@@ -42,6 +42,7 @@ mod shell;
 mod slots;
 mod summary;
 mod summary_mask;
+mod transcript_mask;
 mod values;
 
 pub use action::{

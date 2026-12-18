@@ -75,6 +75,7 @@ code_table! {
     V2221 = 2221, Error, "`prompt` is read outside a model score's api";
     V2222 = 2222, Error, "A summary value does not fit its test";
     V2223 = 2223, Error, "A matrix or baseline does not fit";
+    V2224 = 2224, Error, "A `loop` or `tools` entry does not fit its call";
     V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -140,6 +141,7 @@ code_table! {
     V4024 = 4024, Warning, "A score's `threshold` beside `weight: 0` gates nothing";
     V4025 = 4025, Warning, "A judge grades with the model it judges";
     V4026 = 4026, Warning, "A reducer needs repeated samples the test does not take";
+    V4027 = 4027, Warning, "A loop's setup cannot do what it says";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -191,4 +193,8 @@ code_table! {
     V5150 = 5150, Error, "A summary gate failed";
     V5151 = 5151, Error, "A summary gate could not be computed";
     V5152 = 5152, Warning, "A summary left samples out or was not judged";
+    V5153 = 5153, Error, "The loop stopped at `max` with the model still calling tools";
+    V5154 = 5154, Warning, "The model's tool call got an error result";
+    V5155 = 5155, Warning, "A tool's result could not be made";
+    V5156 = 5156, Error, "The conversation could not go on";
 }

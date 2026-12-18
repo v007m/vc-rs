@@ -173,6 +173,10 @@ impl Redactor {
                 cleanup.outcome = outcome_masked(&masking, cleanup.outcome).await;
                 Event::CleanupFinished { cleanup }
             }
+            Event::Conversed { action, owner, transcript } => {
+                let transcript = Box::new(crate::transcript_mask::masked(&masking, *transcript).await);
+                Event::Conversed { action, owner, transcript }
+            }
             Event::SummaryFinished { summary } => {
                 Event::SummaryFinished { summary: Box::new(crate::summary_mask::masked(&masking, *summary).await) }
             }

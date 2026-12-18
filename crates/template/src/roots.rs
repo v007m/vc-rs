@@ -22,6 +22,7 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Command, codes::ROOT_UNAVAILABLE, "once a command runs: in its expect and save"),
     (Namespace::Prompt, codes::PROMPT_ROOT, "only in the request of an api a `judge` or `embedding` score names"),
+    (Namespace::Tool, codes::ROOT_UNAVAILABLE, "only inside a `tools` entry, about the call it answers"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
     (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
@@ -118,6 +119,12 @@ impl Roots {
     #[must_use]
     pub fn with_prompt(self) -> Self {
         self.with(&[Namespace::Prompt])
+    }
+
+    /// Inside a `tools` entry: `tool`, the call it answers (D1358).
+    #[must_use]
+    pub fn in_tool(self) -> Self {
+        self.with(&[Namespace::Tool])
     }
 
     /// Inside `forEach`: `item` and `iteration`.
@@ -266,10 +273,10 @@ impl Roots {
     }
 }
 
-/// The roots a template starts with. `field` and `prompt` are left out: they are read only in a
-/// redact rule and a model score's api.
+/// The roots a template starts with. `field`, `prompt` and `tool` are left out: they are read only
+/// in a redact rule, a model score's api and a `tools` entry.
 fn roots_help() -> String {
-    let rare = [Namespace::Field, Namespace::Prompt].map(parse::root_name);
+    let rare = [Namespace::Field, Namespace::Prompt, Namespace::Tool].map(parse::root_name);
     let roots = parse::root_names().filter(|root| !rare.contains(&Some(*root))).collect::<Vec<_>>().join(", ");
     format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that ID")
 }

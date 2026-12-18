@@ -26,17 +26,36 @@ pub enum AiFormatName {
     OpenaiEmbeddings,
 }
 
-/// What each format reads besides an answer's text: `(format, logprobs, vectors)` (D1242,
-/// D1243). `custom` reads vectors only where its `paths.vectors` says, so it is not listed as
-/// reading them.
-const READS: [(AiFormatName, bool, bool); 6] = [
-    (AiFormatName::OpenaiChat, true, false),
-    (AiFormatName::OpenaiResponses, true, false),
-    (AiFormatName::Anthropic, false, false),
-    (AiFormatName::Gemini, true, false),
-    (AiFormatName::Custom, false, false),
-    (AiFormatName::OpenaiEmbeddings, false, true),
+/// What each format reads and does besides an answer's text (D1242, D1243, D1354): logprobs,
+/// vectors, whether it converses (a `loop` can call it again with the history), and the pointer
+/// at which a literal body declares its tools, `*` standing for every element. `custom` reads
+/// vectors only where its `paths.vectors` says, so it is not listed as reading them.
+const READS: [Reads; 6] = [
+    Reads {
+        format: AiFormatName::OpenaiChat,
+        logprobs: true,
+        vectors: false,
+        declares: Some("/tools/*/function/name"),
+    },
+    Reads { format: AiFormatName::OpenaiResponses, logprobs: true, vectors: false, declares: Some("/tools/*/name") },
+    Reads { format: AiFormatName::Anthropic, logprobs: false, vectors: false, declares: Some("/tools/*/name") },
+    Reads {
+        format: AiFormatName::Gemini,
+        logprobs: true,
+        vectors: false,
+        declares: Some("/tools/*/functionDeclarations/*/name"),
+    },
+    Reads { format: AiFormatName::Custom, logprobs: false, vectors: false, declares: None },
+    Reads { format: AiFormatName::OpenaiEmbeddings, logprobs: false, vectors: true, declares: None },
 ];
+
+/// One row of [`READS`]; a format converses exactly when it declares tools.
+struct Reads {
+    format: AiFormatName,
+    logprobs: bool,
+    vectors: bool,
+    declares: Option<&'static str>,
+}
 
 impl AiFormatName {
     /// Every format, in the order the docs list them.
@@ -65,13 +84,32 @@ impl AiFormatName {
     /// Whether its answers carry the verdict token's top logprobs, which `logprobs: true` weighs.
     #[must_use]
     pub fn reads_logprobs(self) -> bool {
-        READS.iter().any(|(format, logprobs, _)| *format == self && *logprobs)
+        self.reads().is_some_and(|reads| reads.logprobs)
     }
 
     /// Whether its answers carry embedding vectors, which an `embedding` score compares.
     #[must_use]
     pub fn reads_vectors(self) -> bool {
-        READS.iter().any(|(format, _, vectors)| *format == self && *vectors)
+        self.reads().is_some_and(|reads| reads.vectors)
+    }
+
+    /// Whether a `loop` can converse with it: append the model's turn and the replies to the
+    /// request and ask again (D1354).
+    #[must_use]
+    pub fn converses(self) -> bool {
+        self.declares().is_some()
+    }
+
+    /// The pointer at which a literal request body names the tools the model may call, `*`
+    /// standing for every element: `/tools/*/function/name`; `None` on a format that does not
+    /// converse.
+    #[must_use]
+    pub fn declares(self) -> Option<&'static str> {
+        self.reads().and_then(|reads| reads.declares)
+    }
+
+    fn reads(self) -> Option<&'static Reads> {
+        READS.iter().find(|reads| reads.format == self)
     }
 }
 
@@ -170,6 +208,17 @@ mod tests {
         let logprobs = [AiFormatName::OpenaiChat, AiFormatName::OpenaiResponses, AiFormatName::Gemini];
         assert_eq!(reading(AiFormatName::reads_logprobs), logprobs);
         assert_eq!(reading(AiFormatName::reads_vectors), [AiFormatName::OpenaiEmbeddings]);
-        assert!(super::READS.iter().map(|(format, ..)| *format).eq(AiFormatName::ALL), "one row per format, in order");
+        assert!(super::READS.iter().map(|reads| reads.format).eq(AiFormatName::ALL), "one row per format, in order");
+    }
+
+    #[test]
+    fn the_four_chat_formats_converse_and_name_where_their_tools_are_declared() {
+        let conversing: Vec<_> = AiFormatName::ALL.into_iter().filter(|format| format.converses()).collect();
+        let chat =
+            [AiFormatName::OpenaiChat, AiFormatName::OpenaiResponses, AiFormatName::Anthropic, AiFormatName::Gemini];
+        assert_eq!(conversing, chat);
+        assert_eq!(AiFormatName::OpenaiChat.declares(), Some("/tools/*/function/name"));
+        assert_eq!(AiFormatName::Gemini.declares(), Some("/tools/*/functionDeclarations/*/name"));
+        assert_eq!(AiFormatName::Custom.declares(), None);
     }
 }

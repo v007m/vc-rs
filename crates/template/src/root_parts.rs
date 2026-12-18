@@ -1,6 +1,6 @@
 //! The parts of a root a template or CEL expression can read: `response.<part>` and
 //! `step.<id>.<part>` (D943), the parts of `request`, `run` and `iteration` (D958), and of
-//! `command` (D1149) and `prompt` (D1234).
+//! `command` (D1149), `prompt` (D1234) and `tool` (D1358).
 
 use vc_diagnostics::{Diagnostic, Fix, TextEdit};
 use vc_model::{Namespace, Pos, Reference, Segment, SourceSpan, StringTable};
@@ -28,6 +28,9 @@ pub const COMMAND_PARTS: &[&str] = &["exitCode", "stdout", "stderr"];
 /// `texts` (D1234).
 pub const PROMPT_PARTS: &[&str] = &["system", "user", "messages", "texts"];
 
+/// What the `tool` root holds: the call a `tools` entry answers (D1358).
+pub const TOOL_PARTS: &[&str] = &["name", "id", "args", "turn", "index", "calls"];
+
 /// A root with a fixed list of parts.
 struct Parts {
     ns: Namespace,
@@ -39,13 +42,14 @@ struct Parts {
 }
 
 /// The roots with a fixed list of parts. A step is a response, so it reads the first row's.
-const ROOT_PARTS: [Parts; 6] = [
+const ROOT_PARTS: [Parts; 7] = [
     Parts { ns: Namespace::Response, name: "response", phrase: "a response", list: RESPONSE_PARTS },
     Parts { ns: Namespace::Request, name: "request", phrase: "a request", list: REQUEST_PARTS },
     Parts { ns: Namespace::Run, name: "run", phrase: "the run", list: RUN_PARTS },
     Parts { ns: Namespace::Iteration, name: "iteration", phrase: "an iteration", list: ITERATION_PARTS },
     Parts { ns: Namespace::Command, name: "command", phrase: "a command's result", list: COMMAND_PARTS },
     Parts { ns: Namespace::Prompt, name: "prompt", phrase: "a model score's prompt", list: PROMPT_PARTS },
+    Parts { ns: Namespace::Tool, name: "tool", phrase: "a tool call", list: TOOL_PARTS },
 ];
 
 /// The part of a response that a step already is.
@@ -54,8 +58,8 @@ const RESPONSE: &str = "response";
 /// How long `step.` is.
 const STEP_PREFIX: usize = 5;
 
-/// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command`, `prompt` or
-/// `step.<id>` is not one of its parts.
+/// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command`, `prompt`,
+/// `tool` or `step.<id>` is not one of its parts.
 ///
 /// The fix is certain only when the reference is written in its plain form, so the key's bytes
 /// are known.

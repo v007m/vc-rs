@@ -11,6 +11,7 @@
 //! let test: TestId = api;
 //! ```
 
+mod agent_loop;
 mod agents;
 mod ai;
 mod ai_budget;
@@ -60,9 +61,11 @@ mod summary_result;
 mod template;
 mod test;
 mod tls;
+mod transcript;
 mod units;
 mod verbs;
 
+pub use agent_loop::{AgentLoop, LoopLimits, Stopped, Tool, ToolCall, ToolKind, ToolSource, is_tool_name};
 pub use agents::{Access, AgentPolicy, CallAccess};
 pub use ai::{AiFormatName, AiPaths, AiSpec, ToolCallPaths, UsagePaths};
 pub use ai_budget::AiBudget;
@@ -135,5 +138,6 @@ pub use template::{
 };
 pub use test::{Action, ActionKind, InlineRequest, Test, TestBody, TestFile};
 pub use tls::{ClientCert, ClientMaterial, TlsClient, TlsConfig, inline_pem};
+pub use transcript::{ToolRecord, Transcript, TranscriptTurn, UserLine, UserSpend};
 pub use units::{Duration, Size};
 pub use verbs::{is_third_person, third_person};

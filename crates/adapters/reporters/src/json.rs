@@ -70,22 +70,6 @@ impl JsonReporter {
             Event::FileFinished { file, totals } => {
                 ("fileFinished", json!({"file": names.file(*file), "totals": encode::totals(*totals)}))
             }
-            Event::ActionStarted { action, owner } => ("actionStarted", self.action(*action, *owner)),
-            Event::ActionFinished { action, owner, outcome } => {
-                let (status, failure) = encode::outcome(names, outcome);
-                let fields = with(self.action(*action, *owner), json!({"status": status, "failure": failure}));
-                ("actionFinished", fields)
-            }
-            Event::Exchanged { action, owner, exchange } => {
-                ("exchanged", with(self.action(*action, *owner), encode::exchange(exchange)))
-            }
-            Event::CheckEvaluated { action, owner, check } => {
-                let fields = with(self.action(*action, *owner), json!({"check": encode::check(names, check)}));
-                ("checkEvaluated", fields)
-            }
-            Event::Warned { action, owner, warning } => {
-                ("warned", with(self.action(*action, *owner), json!({"warning": encode::failure(names, warning)})))
-            }
             Event::CleanupFinished { cleanup } => {
                 ("cleanupFinished", json!({"cleanup": encode::cleanup(names, cleanup)}))
             }
@@ -101,8 +85,34 @@ impl JsonReporter {
                 ("runFinished", json!({"status": encode::run_status(*status), "totals": encode::totals(*totals)}))
             }
             tick @ Event::LoadTick { .. } => ("loadTick", encode::tick(tick)),
+            acted => self.acted(acted),
         };
         with(json!({"event": kind}), fields)
+    }
+
+    /// An event about one action: its kind and fields, the action and its owner first.
+    fn acted(&self, event: &Event) -> (&'static str, Value) {
+        let names = &self.names;
+        let (kind, action, owner, fields) = match event {
+            Event::ActionStarted { action, owner } => ("actionStarted", action, owner, json!({})),
+            Event::ActionFinished { action, owner, outcome } => {
+                let (status, failure) = encode::outcome(names, outcome);
+                ("actionFinished", action, owner, json!({"status": status, "failure": failure}))
+            }
+            Event::Exchanged { action, owner, exchange } => ("exchanged", action, owner, encode::exchange(exchange)),
+            Event::Conversed { action, owner, transcript } => {
+                let transcript = serde_json::to_value(transcript).unwrap_or_default();
+                ("conversed", action, owner, json!({"transcript": transcript}))
+            }
+            Event::CheckEvaluated { action, owner, check } => {
+                ("checkEvaluated", action, owner, json!({"check": encode::check(names, check)}))
+            }
+            Event::Warned { action, owner, warning } => {
+                ("warned", action, owner, json!({"warning": encode::failure(names, warning)}))
+            }
+            _ => return ("unknown", json!({})),
+        };
+        (kind, with(self.action(*action, *owner), fields))
     }
 
     fn action(&self, action: ActionId, owner: OwnerKey) -> Value {

@@ -66,6 +66,7 @@ Every dynamic value is written `${root.path}`; `vc check` resolves each referenc
 | `request` | The current call's request as sent: `method`, `url`, `headers`, `body`; available where `response` is (D125) | `${request.headers["x-request-id"]}` |
 | `command` | A `command:` step's result: `exitCode` (a number, `null` when a signal ended the process), `stdout` and `stderr` (its raw text, untrimmed, the last 64 KiB of each); used in that step's `expect` and `save` (D1149) | `${command.stdout \| trim}` |
 | `prompt` | What a `judge` or `embedding` score sends: `system`, `user` and `messages` for a judge, `texts` for an embedding. Read only in the request of an api such a score names, which renders in an isolated scope; anywhere else it is V2221 (D1234; the scores arrive with E6) | `${prompt.messages}` |
+| `tool` | The tool call a `tools` entry answers: `name`, `id` (the provider's, or `vc_<turn>_<n>`), `args` (an object, or the text when it is not JSON), `turn` (from 1), `index` (its place among that turn's calls, from 1) and `calls` (how often this tool has been called in the conversation, this call included). Read only inside a `tools` entry; anywhere else it is V2105 (D1358) | `${tool.args.orderId}` |
 | `step` | The last response (`status`, `headers`, `body`, `timing`) of the action or step with the `id` after it, within the same test or block (D847) | `${step.place.body.total}` |
 | `example` | The current row of `examples` | `${example.email}` |
 | `item` | The current element of a `forEach` loop | `${item.sku}` |

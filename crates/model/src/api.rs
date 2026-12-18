@@ -1,6 +1,8 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
+use crate::Tool;
+
 use crate::{
     ActionId, AiSpec, ApiId, AuthRef, Duration, Effect, Expect, FileId, GrpcCall, HttpRetry, Matcher, Method, Path,
     Protocol, RequestHooks, SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
@@ -118,6 +120,9 @@ pub struct Api {
     /// `None` when neither writes one, on `ai: false` and on a type other than `http` and `sse`
     /// (D1173).
     pub ai: Option<AiSpec>,
+    /// `tools`: how a looped call of this api answers each tool by default, its file's entries
+    /// under its own (D1357).
+    pub tools: IndexMap<String, Tool>,
     /// The whole item.
     pub span: SourceSpan,
 }

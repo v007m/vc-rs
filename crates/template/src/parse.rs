@@ -31,6 +31,7 @@ const ROOTS: &[(&str, Namespace)] = &[
     ("run", Namespace::Run),
     ("command", Namespace::Command),
     ("prompt", Namespace::Prompt),
+    ("tool", Namespace::Tool),
 ];
 
 /// The roots' names, in order: the fixed ones, then `step`.

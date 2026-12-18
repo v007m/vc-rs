@@ -1,0 +1,96 @@
+---
+title: "V5156 — The conversation could not go on"
+description: "A looped call stopped before the model was done: the next request could not be built from the last answer (its body does not fit the format, or it would pass 8 MiB), or the model asked for more tool calls than a turn (32) or a conversation (256) may hold."
+sidebar:
+  label: "V5156 The conversation could not go on"
+  order: 5156
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5156` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A looped call stopped before the model was done: the next request could not be built from the last answer (its body
+does not fit the format, or it would pass 8 MiB), or the model asked for more tool calls than a turn (32) or a
+conversation (256) may hold. The step fails with the cause. Keep the conversation shorter: a lower `loop.max`, smaller
+tool results, or an `until` that stops once the answer you need has come.
+
+## Wrong
+
+```yaml skip title="services/support/support.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: agent
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4.1-mini
+      messages: [{role: user, content: "${var.ask}"}]
+      tools:
+        - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
+```
+
+```yaml skip title="services/support/orders.test.yaml"
+tests:
+  - id: listsTheOrders
+    call: support#agent
+    vars: {ask: List every order I ever made.}
+    loop: {max: 100}
+    tools:
+      lookupOrder: {result: {orderId: "4411", status: shipped, next: "call again for the next order"}}
+```
+
+## Right
+
+```yaml skip title="services/support/support.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: agent
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4.1-mini
+      messages: [{role: user, content: "${var.ask}"}]
+      tools:
+        - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
+```
+
+```yaml skip title="services/support/orders.test.yaml"
+tests:
+  - id: listsTheOrders
+    call: support#agent
+    vars: {ask: List every order I ever made.}
+    loop:
+      max: 10
+      until: {ai: {text: {$contains: "4411"}}}
+    tools:
+      lookupOrder: {result: {orderId: "4411", status: shipped, next: "call again for the next order"}}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5156
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

@@ -400,3 +400,19 @@ fn a_root_part_keeps_its_fix_before_a_pipe_unless_the_pipe_is_spaced_wide() {
     let wide = *check(&roots, "${response.Body  |  upper}").unwrap_err();
     assert!(wide.fixes.is_empty(), "the key's bytes are not certain: {:?}", wide.fixes);
 }
+
+#[test]
+fn the_tool_root_is_read_only_inside_a_tools_entry() {
+    let diagnostic = *check(&Roots::new().with_call(), "${tool.args.orderId}").unwrap_err();
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert_eq!(diagnostic.help, ["`tool` is available only inside a `tools` entry, about the call it answers"]);
+    let inside = Roots::new().in_tool();
+    for text in ["${tool.name}", "${tool.id}", "${tool.args.orderId}", "${tool.turn}", "${tool.index}", "${tool.calls}"]
+    {
+        assert!(check(&inside, text).is_ok(), "{text}");
+    }
+    let mut strings = StringTable::new();
+    let wrong = reference("${tool.argz}", &mut strings);
+    let unknown = Roots::unknown_part(&wrong, &strings).map(|found| found.code);
+    assert_eq!(unknown, Some(Code::V2105), "`argz` is not a part of `tool`");
+}

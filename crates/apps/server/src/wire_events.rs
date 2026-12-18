@@ -59,7 +59,7 @@ impl WireFeed {
         self.seq = seq;
         let Some(names) = &self.names else { return Vec::new() };
         let started = matches!(event, Event::RunStarted { .. });
-        let mut events = vec![at(seq, kind(names, event))];
+        let mut events = vec![wire::RunEvent { seq, kind: kind(names, event) }];
         if started {
             events.push(at(seq, Kind::RunPlanned(run_planned(names))));
         }
@@ -81,9 +81,10 @@ struct Scope {
     owner: Option<wire::Owner>,
 }
 
-/// One event of the run in wire form.
-fn kind(names: &Names, event: Event) -> Kind {
-    match event {
+/// One event of the run in wire form; a conversation has none until its proto lands (#179), and
+/// is sent with no kind so the numbers stay without a gap.
+fn kind(names: &Names, event: Event) -> Option<Kind> {
+    Some(match event {
         Event::RunStarted { files, instances } => Kind::RunStarted(run_started(files, instances)),
         Event::FileStarted { file } => Kind::FileStarted(wire::FileStarted { file: names.file(file).to_owned() }),
         Event::FileFinished { file, totals: sum } => {
@@ -113,7 +114,8 @@ fn kind(names: &Names, event: Event) -> Kind {
         Event::SummaryFinished { summary } => {
             Kind::SummaryFinished(wire::SummaryFinished { summary: Some(wire_results::summary(names, &summary)) })
         }
-    }
+        Event::Conversed { .. } => return None,
+    })
 }
 
 /// A load run's closed second on the wire, its latencies in ms; any other event is empty.

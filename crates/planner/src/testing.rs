@@ -81,6 +81,7 @@ impl Fixture {
             cache: None,
             poll: None,
             repeat: None,
+            agent_loop: None,
             retry: None,
             timeout: None,
             keep: false,
@@ -206,6 +207,7 @@ fn list(group: FileId, id: ApiId) -> Api {
         deprecated: false,
         operation_id: None,
         ai: None,
+        tools: indexmap::IndexMap::new(),
         span: span(),
     }
 }

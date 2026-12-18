@@ -164,6 +164,8 @@ pub enum Namespace {
     Command,
     /// `prompt`: what a model score sends, read only by the api it names (D1234).
     Prompt,
+    /// `tool`: the tool call a `tools` entry answers (D1358).
+    Tool,
 }
 
 /// A path into a JSON value: `.body.items[-1]["x-id"]`.

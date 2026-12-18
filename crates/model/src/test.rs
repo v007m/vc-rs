@@ -1,12 +1,12 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
+use crate::{AgentLoop, Matrix, Summary};
 use crate::{
     AllowFailure, ApiId, AuthRef, BodySpec, CacheSpec, CommandStep, Duration, Examples, ExchangeItem, Expect, FileId,
     HookRef, Lifecycle, Loop, Method, Owner, Poll, Retry, SaveSpec, Skip, SourceSpan, Sym, Tag, Template, TestId,
     VarDefs, VarName,
 };
-use crate::{Matrix, Summary};
 
 /// One test file: what its tests share.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +139,8 @@ pub struct Action {
     pub cache: Option<CacheSpec>,
     /// `repeat` or `forEach`.
     pub repeat: Option<Loop>,
+    /// `loop` with its `tools`: a conversation with a model (D1350).
+    pub agent_loop: Option<Box<AgentLoop>>,
     /// The whole entry.
     pub span: SourceSpan,
 }
@@ -167,6 +169,7 @@ impl Action {
             implied: Vec::new(),
             cache: None,
             repeat: None,
+            agent_loop: None,
             span,
         }
     }

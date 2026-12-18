@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use crate::{
     ActionId, ActionOutcome, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus, SummaryResult,
-    TestResult, Totals,
+    TestResult, Totals, Transcript,
 };
 
 /// Everything observable about a run, in the order it happened (D103).
@@ -59,6 +59,16 @@ pub enum Event {
         owner: OwnerKey,
         /// The request as sent and the response as received, with timings.
         exchange: Box<Exchange>,
+    },
+    /// A looped call's conversation ended (D1368): published after its exchanges and before its
+    /// checks; the redactor has masked its texts, arguments and results.
+    Conversed {
+        /// The looped call.
+        action: ActionId,
+        /// The frame it ran in.
+        owner: OwnerKey,
+        /// Its turns and tools.
+        transcript: Box<Transcript>,
     },
     /// A call's check was evaluated; the redactor has masked it.
     CheckEvaluated {

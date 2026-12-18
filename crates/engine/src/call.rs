@@ -257,6 +257,7 @@ pub fn called(api: &Api, keep: bool) -> Action {
         implied: Vec::new(),
         cache: None,
         repeat: None,
+        agent_loop: None,
         span: api.span,
     }
 }
