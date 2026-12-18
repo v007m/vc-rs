@@ -49,6 +49,8 @@ Layers 5 to 7 reach only these keys:
 | `ai.budget.cost` | `--set ai.budget.cost=5` | `VC_AI_BUDGET_COST` |
 | `ai.budget.users.calls` | `--set ai.budget.users.calls=100` | `VC_AI_BUDGET_USERS_CALLS` |
 | `ai.budget.users.cost` | `--set ai.budget.users.cost=2` | `VC_AI_BUDGET_USERS_COST` |
+| `ai.budget.paraphrase.calls` | `--set ai.budget.paraphrase.calls=200` | `VC_AI_BUDGET_PARAPHRASE_CALLS` |
+| `ai.budget.paraphrase.cost` | `--set ai.budget.paraphrase.cost=1` | `VC_AI_BUDGET_PARAPHRASE_COST` |
 | `vars.<name>` | `--set vars.userId=7` | `VC_VAR_<name>` |
 
 Everything else (`history`, `redact`, `http`, `auth`, ...) is set only in `vibranium.config.yaml`.
@@ -80,7 +82,7 @@ A `--set` on a key that is not settable:
 ```console
 $ vc run --set history.keepRuns=3
 error: --set: `history.keepRuns`: not a setting
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost and vars.<name>
 ```
 
 A bad value is refused before anything runs (exit 2):

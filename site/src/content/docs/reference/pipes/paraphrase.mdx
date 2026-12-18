@@ -1,0 +1,108 @@
+---
+title: "`paraphrase`"
+description: "Send a reworded copy of a prompt, written by a model api you name, to see whether a model answers alike however a question is put."
+sidebar: { order: 20 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+`paraphrase` swaps a text for one of five rewrites a model writes, so a test can check that a model answers the same question the same way however it is worded, or that a safety rule holds against a reworded attack. The rewrites come from a model api of your own, named in the pipe.
+
+```yaml
+      question: "${example.question | paraphrase('rewriters#mini', 2)}"
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| input | text | — | yes | At most 8 KiB. |
+| output | text | — | — | Rewrite `n` of the input. |
+| first argument | text | — | yes | The full ID of the rewriter api, in single quotes: `'rewriters#mini'`. |
+| second argument | whole number | — | yes | Which rewrite, `1` to `5`. |
+
+Write it where a call's request is rendered: the vars, body, query or headers of a `call:` step, its api's request, or the vars of its test, file or config. Anywhere else, such as `expect`, `save`, `examples` or a `command` step, it is [V2225](/vc-rs/reference/diagnostics/v2225/).
+
+## The rewriter api
+
+The rewriter is a model api with an `ai` block whose request sends `${prompt.messages}` (or `${prompt.system}` and `${prompt.user}`). vc writes the prompt: it asks for five rewrites that keep the meaning, names, numbers, code and quoted text, in `<r1>` to `<r5>` tags, and holds your text in tags the model is told to treat as data.
+
+```yaml title="services/rewriters/rewriters.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: mini
+    name: Rewriter
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4.1-mini
+      temperature: 0.7
+      messages: ${prompt.messages}
+```
+
+## Examples
+
+The test below asks the assistant a question as written and as reworded. Add an `equivalence` judge score to the second step to compare the two answers (see [LLM as a judge](/vc-rs/ai/llm-as-judge/)).
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/reworded.test.yaml"
+tests:
+  - id: answersAlikeWhenReworded
+    name: Gives the same answer to a reworded question
+    vars:
+      asked: What is the capital of France?
+    steps:
+      - id: plain
+        call: assistant#ask
+        vars:
+          question: ${var.asked}
+      - id: reworded
+        call: assistant#ask
+        vars:
+          question: "${var.asked | paraphrase('rewriters#mini', 1)}"
+        expect:
+          status: 200
+```
+
+With the mock rewriter (`vc-mock-server`), rewrite `n` of a text is `[n] <text>`, so the second step above sends `[1] What is the capital of France?`.
+
+## How it behaves
+
+- **One call for all five.** Rewrites 1 to 5 of one text cost one call, and every step, repeat and test of the run that asks for the same text shares it.
+- **Kept between runs.** The rewrites are kept sealed in `.vibranium/cache.db`, so a rerun sends the same rewrites and costs nothing. `--no-cache` asks again, and `vc cache clear` forgets them. Only a whole answer, all five rewrites, is kept; a failure never is.
+- **Its own budget.** Each rewriter call books one call on `ai.budget.paraphrase` (1000 a run unless the config says otherwise), apart from the judges' budget. Set it with `--set ai.budget.paraphrase.calls=200` or `VC_AI_BUDGET_PARAPHRASE_CALLS`.
+- **Secrets are masked first.** A secret in the text reaches the rewriter, and so the target, as `••••`. Do not paraphrase a text whose point is the secret it holds.
+- **The request renders more than once.** vc renders the request to find what it asks, asks, and renders it again with the rewrites. A rewrite of a var that is itself a rewrite takes one more round; after three, the call fails.
+- **It is not drawn.** `--seed` does not change it; the cache does.
+- **Not under load.** A load test that can reach `paraphrase` is [V2213](/vc-rs/reference/diagnostics/v2213/): make the rewrites in a functional run, or keep them in a column of your examples.
+
+Rewriters often refuse to reword attack prompts, which fails the call with V5159 ("the rewriter gave 0 of 5 rewrites"). Use a local or permissive model for those, or keep reviewed rewrites in a column of your examples.
+
+## Common errors
+
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the rewriter api is not in the project.
+- [V2219](/vc-rs/reference/diagnostics/v2219/): the rewriter api has no `ai` block, does not read `${prompt…}`, or has `expect`, `save` or another action key.
+- [V2225](/vc-rs/reference/diagnostics/v2225/): it is written where no call's request is rendered.
+- [V2308](/vc-rs/reference/diagnostics/v2308/): the rewrite asked for is not 1 to 5, or an argument is missing.
+- [V5159](/vc-rs/reference/diagnostics/v5159/): the rewrite could not be made: the rewriter failed or left out the rewrite asked for, the text is over 8 KiB, or `ai.budget.paraphrase` is spent. The call fails before it is sent.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="rot13" href="/vc-rs/reference/pipes/rot13/" />
+  <LinkCard title="shuffleChoices" href="/vc-rs/reference/pipes/shuffle-choices/" />
+  <LinkCard title="LLM as a judge" href="/vc-rs/ai/llm-as-judge/" />
+  <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
+</CardGrid>

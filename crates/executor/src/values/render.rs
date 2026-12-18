@@ -14,6 +14,7 @@ use super::lookup::Lookup;
 use super::reads::Reads;
 use super::run::{Defined, RunValues};
 use super::scope::{Found, Scope};
+use crate::ask::AskMemo;
 use crate::{ActionCx, ActionRequest, Frame, Redactor, Saved, Schemas};
 
 /// How many vars a definition may pass through before the lookup gives up on a loop.
@@ -35,6 +36,8 @@ pub struct Render<'a> {
     drawn: Drawn,
     reads: Reads,
     chance: RandomChance<'a>,
+    /// The answers to its asking pipes (D1448); none unless a call's request is rendered.
+    pub(crate) answers: AskMemo,
 }
 
 impl<'a> Render<'a> {
@@ -91,8 +94,8 @@ impl<'a> Render<'a> {
         let Shared { values, program, redactor, schemas } = shared;
         let roots = HashMap::from([(Namespace::Dataset, values.datasets())]);
         let chance = RandomChance(random);
-        let (memo, drawn, reads) = (Saved::new(), Drawn::new(), Reads::default());
-        Self { values, program, redactor, schemas, scope, roots, memo, drawn, reads, chance }
+        let (memo, drawn, reads, answers) = (Saved::new(), Drawn::new(), Reads::default(), AskMemo::default());
+        Self { values, program, redactor, schemas, scope, roots, memo, drawn, reads, chance, answers }
     }
 
     /// Runs `inner` with the levels of `around` put around the scope: an auth definition's vars
@@ -125,6 +128,12 @@ impl<'a> Render<'a> {
         let mut names = fakes(&around.vars);
         names.extend(fakes(&around.fallback).into_iter().filter(|name| !hidden(name)));
         names
+    }
+
+    /// Keeps `fakes`, drawn by an earlier render of the same action, so this one renders alike.
+    pub fn remembering(&mut self, fakes: Saved) {
+        self.memo.extend(fakes);
+        self.drawn.retain(|name, _| !self.memo.contains_key(name));
     }
 
     /// The value of `var.<name>` from the closest level.

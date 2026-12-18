@@ -1,7 +1,8 @@
 //! What the mock's LLM routes share (E4, D1171–D1177): what a request asks, the deterministic
 //! [`Reply`] to it, and server-sent event framing. The answer is `echo: <the last user text>`,
 //! a token per word, so a test can assert exact texts, counts and timings. A judge's prompt gets a
-//! verdict ([`Judged`]) and a simulated user's its scripted line ([`super::llm_user`]).
+//! verdict ([`Judged`]), a simulated user's its scripted line ([`super::llm_user`]) and a
+//! rewriter's its five rewrites ([`super::llm_paraphrase`]).
 
 use std::io;
 use std::time::Duration;
@@ -17,7 +18,7 @@ use serde_json::{Value, json};
 use super::llm_judge::Judged;
 pub use super::llm_judge::TokenLogprob;
 use super::llm_tools::{Next, Steps};
-use super::llm_user;
+use super::{llm_paraphrase, llm_user};
 
 /// The two reasoning deltas a thinking model sends before its answer.
 pub const REASONING: [&str; 2] = ["Thinking", " it over."];
@@ -136,7 +137,8 @@ impl Reply {
         let names = tool_names(body);
         let (tools, said) = match asked.steps.next(&names, query.tools) {
             Next::Fresh => {
-                (fresh(&names, query.tools), llm_user::said(messages).unwrap_or_else(|| format!("echo: {last}")))
+                let said = llm_user::said(messages).or_else(|| llm_paraphrase::said(messages));
+                (fresh(&names, query.tools), said.unwrap_or_else(|| format!("echo: {last}")))
             }
             Next::Call(called) => (called, String::new()),
             Next::Say(text) => (Vec::new(), text),

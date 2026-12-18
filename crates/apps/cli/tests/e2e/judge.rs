@@ -14,14 +14,14 @@ use vc_mock_server::{MockHandle, MockServer, Recorded};
 use crate::{Project, events, of_kind, said};
 
 /// The default profile, the base URL `--set` replaces, and `note`, which a judge api reads.
-const CONFIG: (&str, &str) = (
+pub const CONFIG: (&str, &str) = (
     "vibranium.config.yaml",
     "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x', note: from-config}\n",
 );
 
 /// `assistant#ask` echoes its question; `assistant#rag` answers through `/echo` with two
 /// sources as its contexts.
-const ASSISTANT: (&str, &str) = (
+pub const ASSISTANT: (&str, &str) = (
     "services/assistant/assistant.api.yaml",
     "\
 baseUrl: ${var.baseUrl}

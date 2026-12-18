@@ -66,6 +66,7 @@ mod migrate;
 mod mock;
 mod mtls;
 mod mtls_check;
+mod paraphrase;
 mod paths;
 mod piped;
 mod playground;

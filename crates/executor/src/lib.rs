@@ -19,6 +19,7 @@
 
 mod action;
 mod ai;
+mod ask;
 mod bus;
 mod cancel;
 mod check;
@@ -58,6 +59,7 @@ pub use ai::{
     AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStats, AiStreamed, AiToolCall, AiTurns,
     AiUsage, FormatPlugin, PluginFormats, TokenLogprob, ToolReply, TurnReply, usd, usd_text,
 };
+pub use ask::Desk;
 pub use bus::EventBus;
 pub use cancel::CancelTree;
 pub use error::ExecutorError;

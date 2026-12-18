@@ -39,6 +39,8 @@ const SETTINGS: &[Setting] = &[
     ("ai.budget.cost", None, budget_cost),
     ("ai.budget.users.calls", Some("2000"), users_calls),
     ("ai.budget.users.cost", None, users_cost),
+    ("ai.budget.paraphrase.calls", Some("1000"), paraphrase_calls),
+    ("ai.budget.paraphrase.cost", None, paraphrase_cost),
 ];
 
 /// One value a key was set to, and where.
@@ -210,6 +212,17 @@ fn users_calls(program: &Program) -> Option<String> {
 /// The config's `ai.budget.users.cost`, in USD.
 fn users_cost(program: &Program) -> Option<String> {
     program.config.ai_budget.users.cost.map(vc_executor::usd_text)
+}
+
+/// The config's `ai.budget.paraphrase.calls`, when it is not the built-in count.
+fn paraphrase_calls(program: &Program) -> Option<String> {
+    let calls = program.config.ai_budget.paraphrase.calls;
+    (calls != PoolBudget::PARAPHRASE_CALLS).then(|| calls.to_string())
+}
+
+/// The config's `ai.budget.paraphrase.cost`, in USD.
+fn paraphrase_cost(program: &Program) -> Option<String> {
+    program.config.ai_budget.paraphrase.cost.map(vc_executor::usd_text)
 }
 
 /// `20s`, or `250ms` when it is not whole seconds.

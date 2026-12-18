@@ -18,6 +18,7 @@ pub use budget::{Booking, Budget};
 pub(in crate::score) use drive::{Judged, over_budget, spent};
 pub(in crate::score) use judge::cut;
 pub use pending::Pending;
+pub use recall::versioned_key;
 pub(in crate::score) use recall::{recalled, remember};
 pub use registry::ModelScorers;
 pub use scorer::{Asks, ModelInput, ModelScorer};

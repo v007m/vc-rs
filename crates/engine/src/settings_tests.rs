@@ -134,6 +134,8 @@ fn set_ai_budget_calls_and_cost_replace_the_configs_budget() {
         ("ai.budget.cost", "lots"),
         ("ai.budget.users.calls", "x"),
         ("ai.budget.users.cost", "-"),
+        ("ai.budget.paraphrase.calls", "1.5"),
+        ("ai.budget.paraphrase.cost", "free"),
     ] {
         let error = Settings::resolve(&[&layer("--set", &[(key, value)])], &[]).unwrap_err();
         assert!(error.to_string().contains(key), "{error}");
@@ -167,6 +169,20 @@ fn old_key_defaults_retry_attempts_is_read_with_notice() {
     assert_eq!(Settings::applied(&entries).unwrap().retry_max, Some(4));
     assert_eq!(super::renamed_key("defaults.retry.attempts"), "defaults.retry.max");
     assert_eq!(super::renamed_key("defaults.retry"), "defaults.retry", "a shorter spelling is no old key");
+}
+
+#[test]
+fn set_ai_budget_paraphrase_replaces_the_rewriters_pool_only() {
+    let set = layer("--set", &[("ai.budget.paraphrase.calls", "12"), ("ai.budget.paraphrase.cost", "0.25")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    let mut program = Arc::new(Program::default());
+    settings.apply(&mut program);
+    let budget = program.config.ai_budget;
+    assert_eq!(budget.paraphrase, vc_model::PoolBudget { cost: Some(250_000_000_000), calls: 12 });
+    assert_eq!((budget.users.calls, budget.calls), (2000, 1000), "the other pools are apart");
+    let env = layer("environment", &[("ai.budget.paraphrase.calls", "3")]);
+    assert_eq!(Settings::resolve(&[&env], &[]).unwrap().paraphrase_calls, Some(3));
+    assert_eq!(super::vc_spelling("ai.budget.paraphrase.calls"), "VC_AI_BUDGET_PARAPHRASE_CALLS");
 }
 
 #[test]

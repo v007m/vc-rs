@@ -1,6 +1,7 @@
-//! A run's judge budget (D1246) and its simulated users' (D1372): one actor task each counts
-//! the calls booked and what they cost, so every score or conversation in the run, whatever task
-//! it runs on, draws on one budget without a lock. The two are the same code, named by a label.
+//! A run's judge budget (D1246), its simulated users' (D1372) and its rewriters' (D1465): one
+//! actor task each counts the calls booked and what they cost, so every score, conversation or
+//! paraphrase in the run, whatever task it runs on, draws on one budget without a lock. The three
+//! are the same code, named by a label.
 
 use tokio::sync::{mpsc, oneshot};
 use vc_model::{AiBudget, PoolBudget};
@@ -59,6 +60,12 @@ impl Budget {
     #[must_use]
     pub fn users(limit: PoolBudget) -> Self {
         Self::start(Limit { label: "simulated-user", calls: limit.calls, cost: limit.cost })
+    }
+
+    /// Starts the `paraphrase` pipes' actor, allowing `limit` (D1465).
+    #[must_use]
+    pub fn paraphrase(limit: PoolBudget) -> Self {
+        Self::start(Limit { label: "paraphrase", calls: limit.calls, cost: limit.cost })
     }
 
     fn start(limit: Limit) -> Self {

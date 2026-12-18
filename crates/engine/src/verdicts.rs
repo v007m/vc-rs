@@ -1,13 +1,14 @@
 //! The verdict cache of a run's model scores (D1245): the `verdicts` table of
 //! `.vibranium/cache.db`, under the cache's key. A run whose program has a `judge`, `embedding`
-//! or plugin score (D1408) keeps verdicts unless it says `--no-cache`; with no key, the scores are
-//! judged afresh and the run says so in a V5113 notice. A host that brings its own cache store
-//! keeps no verdicts. Every run, and every call outside one, draws on its own judge budget.
+//! or plugin score (D1408), or a call that asks a `paraphrase` (D1464, sealed like a verdict),
+//! keeps verdicts unless it says `--no-cache`; with no key, the scores are judged afresh and the
+//! run says so in a V5113 notice. A host that brings its own cache store keeps no verdicts. Every
+//! run, and every call outside one, draws on its own judge, users and paraphrase budgets.
 
 use std::sync::Arc;
 
 use vc_adapter_store::SqliteCache;
-use vc_executor::{Budget, ModelScoring};
+use vc_executor::{Budget, Desk, ModelScoring};
 use vc_interfaces::{Environment, VerdictStore};
 use vc_model::{Check, Matcher, Program};
 
@@ -57,19 +58,21 @@ impl Engine {
     }
 }
 
-/// The standard model scoring, drawing on `program`'s `ai.budget`. Call it within a Tokio
-/// runtime: the budget is an actor task.
+/// The standard model scoring, drawing on `program`'s `ai.budget`, with the run's rewrite desk.
+/// Call it within a Tokio runtime: each budget and the desk are actor tasks.
 pub fn budgeted(program: &Program) -> ModelScoring {
     let budget = program.config.ai_budget;
-    ModelScoring::standard().with_budget(Budget::spawn(budget)).with_users(Budget::users(budget.users))
+    let scoring = ModelScoring::standard().with_budget(Budget::spawn(budget)).with_users(Budget::users(budget.users));
+    scoring.with_paraphrase(Budget::paraphrase(budget.paraphrase), Desk::spawn())
 }
 
-/// Whether any check of `program` is a `judge`, `embedding` or plugin score.
+/// Whether any check of `program` is a `judge`, `embedding` or plugin score, or any call asks a
+/// `paraphrase` (D1464).
 pub fn asks_models(program: &Program) -> bool {
     let tests = program.tests.values().flat_map(|test| &test.expect.checks);
     let apis = program.apis.values().flat_map(|api| &api.expect.checks);
     let actions = program.actions.iter().flat_map(|action| &action.expect.checks);
-    tests.chain(apis).chain(actions).any(asks_model)
+    tests.chain(apis).chain(actions).any(asks_model) || program.actions.iter().any(|action| action.asks)
 }
 
 /// Whether `check` is a score whose verdict the cache keeps: a model's or a plugin's (D1408).

@@ -74,7 +74,8 @@ impl CallExecutor {
     /// first read ends it, failed.
     pub(super) async fn live(&self, request: &ActionRequest) -> Result<LiveStream, Failure> {
         self.reflected(request).await?;
-        let Begun { runtime, call, trip, .. } = self.begin(request)?;
+        let rewritten = self.rewritten(request).await?;
+        let Begun { runtime, call, trip, .. } = self.begin(request, rewritten)?;
         let decoder = streaming(&*runtime)?.decoder();
         let opening = trip.open(call).await?;
         let refused = refusal(streaming(&*runtime)?, &opening);

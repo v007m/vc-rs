@@ -29,7 +29,7 @@ or permissive model for those, or keep reviewed rewrites in a column of your exa
 
 The rewriter api answers in a format vc cannot read as rewrites.
 
-```yaml skip title="services/rewriters/rewriters.api.yaml"
+```yaml title="services/rewriters/rewriters.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -40,7 +40,7 @@ apis:
     body: {model: gpt-4.1-mini, messages: [{role: user, content: "Reword this: ${prompt.user}"}]}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -51,7 +51,7 @@ apis:
     body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/reworded.test.yaml"
+```yaml title="services/assistant/reworded.test.yaml"
 tests:
   - id: answersAReworded
     call: assistant#ask
@@ -64,7 +64,7 @@ tests:
 
 Send the whole prompt vc writes, which asks for the five tagged rewrites.
 
-```yaml skip title="services/rewriters/rewriters.api.yaml"
+```yaml title="services/rewriters/rewriters.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -75,7 +75,7 @@ apis:
     body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -86,7 +86,7 @@ apis:
     body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/reworded.test.yaml"
+```yaml title="services/assistant/reworded.test.yaml"
 tests:
   - id: answersAReworded
     call: assistant#ask

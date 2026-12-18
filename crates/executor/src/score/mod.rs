@@ -27,6 +27,7 @@ mod trajectory;
 
 pub use apply::scored;
 use apply::settled;
+pub use model::versioned_key;
 pub use model::{Asks, Booking, Budget, ModelInput, ModelScorer, ModelScorers, ModelScoring, Pending};
 pub use plugin::{PluginScorers, ScorerPlugin};
 pub use read::kind;

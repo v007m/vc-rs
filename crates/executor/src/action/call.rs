@@ -77,13 +77,15 @@ impl CallExecutor {
 
     /// What sending `request` needs: its action and api, the render of its scope, the call
     /// rendered for the api's runtime, and its flight, with the api's auth and hooks, which
-    /// sends any model score's calls through [`Nested`] (D1233).
-    pub(super) fn begin<'r>(&self, request: &'r ActionRequest) -> Result<Begun<'r>, Failure> {
+    /// sends any model score's calls through [`Nested`] (D1233). Its render reads `rewritten`'s
+    /// answers to its asking pipes, and the fake values drawn while they were collected (D1448).
+    pub(super) fn begin<'r>(&self, request: &'r ActionRequest, rewritten: Rewritten) -> Result<Begun<'r>, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
         let api = called(&request.cx.program, action)
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
+        rewritten.apply(&mut render);
         let Ready { call, trip, runtime, pricing } =
             self.ready(&request.cx, &mut render, (request.action, action, api))?;
         let trip = trip.nesting(Nested::new(Arc::clone(&request.cx), self.clone(), request.action));
@@ -118,7 +120,8 @@ impl CallExecutor {
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
         self.reflected(request).await?;
-        let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request)?;
+        let rewritten = self.rewritten(request).await?;
+        let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request, rewritten)?;
         let asked = Asked { action: (request.action, action), api };
         let answer = self.answer((&trip, &mut render), (call, asked, request)).await?;
         let response = trip.answered(&mut render, &answer);
@@ -360,6 +363,11 @@ pub fn bound(render: &mut Render<'_>, exchange: &Exchange, response: Value) -> A
 pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
     Subject { response, size: u64::try_from(exchange.response.body.len()).unwrap_or(u64::MAX) }
 }
+
+#[path = "asked.rs"]
+mod asked;
+
+use asked::Rewritten;
 
 #[path = "nested.rs"]
 mod nested;

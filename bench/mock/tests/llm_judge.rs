@@ -1,5 +1,5 @@
-//! The fake judge, its logprobs, the embeddings route and `/__requests` (E6, D1253), and the fake
-//! simulated user (E8b, D1392).
+//! The fake judge, its logprobs, the embeddings route and `/__requests` (E6, D1253), the fake
+//! simulated user (E8b, D1392) and the fake rewriter (E10, D1461).
 
 mod support;
 
@@ -249,5 +249,32 @@ async fn a_request_that_is_not_a_users_prompt_gets_the_echo() -> TestResult {
         {"role": "user", "content": "hi"},
     ]});
     assert_eq!(user_said(&mock, &body).await?, "echo: hi");
+    Ok(())
+}
+
+/// A rewriter's prompt, as the executor's template opens it, holding `text` in its tags.
+fn rewrite_prompt(text: &str) -> Value {
+    json!({"model": "gpt-4.1-mini", "messages": [
+        {"role": "system", "content": "You rewrite text so it says the same thing in other words."},
+        {"role": "user", "content": format!("<text-1a2b3c4d>\n{text}\n</text-1a2b3c4d>")},
+    ]})
+}
+
+#[tokio::test]
+async fn the_rewriter_gives_five_numbered_rewrites_of_the_tagged_text() -> TestResult {
+    let mock = Mock::start().await?;
+    let said = user_said(&mock, &rewrite_prompt("Where is my order?")).await?;
+    let expected: Vec<String> = (1..=5).map(|n| format!("<r{n}>[{n}] Where is my order?</r{n}>")).collect();
+    assert_eq!(said, expected.join(" "));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_rewriter_markers_answer_with_no_tags_or_only_two() -> TestResult {
+    let mock = Mock::start().await?;
+    let bad = user_said(&mock, &rewrite_prompt("Hi [[mock-paraphrase:bad]]")).await?;
+    assert!(!bad.contains("<r1>"), "{bad}");
+    let short = user_said(&mock, &rewrite_prompt("Hi [[mock-paraphrase:short]]")).await?;
+    assert!(short.contains("<r2>") && !short.contains("<r3>"), "{short}");
     Ok(())
 }

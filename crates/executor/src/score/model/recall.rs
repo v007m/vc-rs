@@ -14,12 +14,17 @@ use crate::action::Prepared;
 /// and body, in order, then the lock integrity of the format plugin reading its answer when one
 /// does (D1439), each length-prefixed. Headers, which carry the api's credentials, stay
 /// out; the store keys it again with the cache secret.
-pub fn key((scorer, api): (&str, &str), prepared: &[Prepared]) -> VerdictKey {
+pub fn key(named: (&str, &str), prepared: &[Prepared]) -> VerdictKey {
+    versioned_key(PROMPT_VERSION, named, prepared)
+}
+
+/// [`key`] under a prompt `version` of another template: a rewriter's (D1464).
+pub fn versioned_key(version: u32, (scorer, api): (&str, &str), prepared: &[Prepared]) -> VerdictKey {
     let mut hasher = blake3::Hasher::new_derive_key("vibranium verdict key v1");
     let mut part = |bytes: &[u8]| {
         hasher.update(&u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes()).update(bytes);
     };
-    for text in [PROMPT_VERSION.to_string().as_str(), scorer, api] {
+    for text in [version.to_string().as_str(), scorer, api] {
         part(text.as_bytes());
     }
     for (request, integrity) in prepared.iter().map(|prepared| (prepared.request(), prepared.integrity())) {

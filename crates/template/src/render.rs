@@ -2,6 +2,7 @@
 //! time"). The values of the roots come from a [`Resolve`], so rendering stays pure.
 
 use serde_json::{Map, Value};
+use vc_diagnostics::Code;
 use vc_model::{CelProgram, Part, PipeCall, Reference, Template, TemplateValue};
 
 use crate::merge;
@@ -126,9 +127,10 @@ impl<'a> Renderer<'a> {
         let name = &call.name;
         let def = self.pipes.get(name).ok_or_else(|| RenderError::invalid(format!("unknown pipe `{name}`")))?;
         let args = PipeArgs { args: &call.args, chance: self.resolve.chance(), answers: self.resolve.answers() };
-        (def.apply)(value, &args).map_err(|reason| {
-            RenderError::invalid(format!("pipe `{name}` cannot take {}: {reason}", select::preview(value)))
-        })
+        let failed =
+            |reason| RenderError::invalid(format!("pipe `{name}` cannot take {}: {reason}", select::preview(value)));
+        (def.apply)(value, &args)
+            .map_err(|reason| if def.asks { failed(reason).coded(Code::V5159) } else { failed(reason) })
     }
 }
 
