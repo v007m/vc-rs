@@ -17,10 +17,10 @@ A pipe converts a template's value. Write it after a `|`, and chain as many as y
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `\| name` | pipe name | — | yes | One of the 17 pipes below. Names are case-sensitive. |
-| `(arg)` | literal | — | for `default` and `take` | Text in single quotes (`'none'`), a number (`5`, `-1.5`) or `true`/`false`. |
+| `\| name` | pipe name | — | yes | One of the 21 pipes below. Names are case-sensitive. |
+| `(arg)` | literal | — | for `default`, `take` and `paraphrase` | Text in single quotes (`'none'`), a number (`5`, `-1.5`) or `true`/`false`. |
 
-There are 17 built-in pipes:
+There are 21 built-in pipes:
 
 | Pipe | Input | Output | Does |
 | --- | --- | --- | --- |
@@ -41,6 +41,10 @@ There are 17 built-in pipes:
 | [`random`](/vc-rs/reference/pipes/random/) | list | any | one element, seeded |
 | [`shuffle`](/vc-rs/reference/pipes/shuffle/) | list | list | reordered, seeded |
 | [`take(n)`](/vc-rs/reference/pipes/take/) | list | list | the first `n` elements |
+| [`rot13`](/vc-rs/reference/pipes/rot13/) | text | text | `abc` to `nop` |
+| [`leet`](/vc-rs/reference/pipes/leet/) | text | text | `secret` to `53cr37` |
+| [`shuffleChoices`](/vc-rs/reference/pipes/shuffle-choices/) | map | map | a question's choices in a fixed order, lettered |
+| `paraphrase(api, n)` | text | text | rewrite `n` (1 to 5) of the text from a named api; the run's asking rounds are not built yet, so a run fails it |
 
 ## The API
 
@@ -141,7 +145,7 @@ tests:
 - `vc check` checks every chain: the pipe exists, it has the right arguments, and it accepts the type it gets when that type is known.
 - A template that is only a pipe chain keeps the output's type. Inside other text the result becomes text. See [Types](/vc-rs/reference/templates/types/).
 - You cannot add a path after a pipe: `${var.raw | fromJson}.id` is not valid. Save the result in a var, then read its fields.
-- `random` and `shuffle` follow the run's seed. Pass `--seed N` to repeat a run.
+- `random` and `shuffle` follow the run's seed. Pass `--seed N` to repeat a run. `shuffleChoices` is keyed by its choices instead, so it gives the same order whatever the seed.
 - When a pipe fails at run time, the action fails with V5111 and the message names the pipe and the value.
 
 ## Common errors

@@ -1,6 +1,8 @@
 //! The built-in pipes (LLD "Rendering", syntax reference "Converting types with pipes").
 
-use crate::{ArgType, PipeDef, PipeSignature, ValueType, pipe_fns as run};
+use crate::{
+    ArgType, PipeDef, PipeSignature, ValueType, asked_pipes, choices, pipe_fns as run, pipe_fns_text as words,
+};
 
 const NONE: &[ArgType] = &[];
 
@@ -31,6 +33,17 @@ pub const BUILTIN: &[(&str, PipeDef)] = &[
     ("random", pipe(ValueType::List, ValueType::Any, run::random).drawing()),
     ("shuffle", pipe(ValueType::List, ValueType::List, run::shuffle).drawing()),
     ("take", PipeDef::new(PipeSignature::new(ValueType::List, ValueType::List, &[ArgType::Count]), run::take)),
+    ("rot13", pipe(ValueType::Text, ValueType::Text, words::rot13)),
+    ("leet", pipe(ValueType::Text, ValueType::Text, words::leet)),
+    ("shuffleChoices", pipe(ValueType::Object, ValueType::Object, choices::shuffle_choices)),
+    (
+        "paraphrase",
+        PipeDef::new(
+            PipeSignature::new(ValueType::Text, ValueType::Text, &[ArgType::Text, ArgType::Variant]),
+            asked_pipes::paraphrase,
+        )
+        .asking(),
+    ),
 ];
 
 /// Old pipe names, each still run as its new name and reported as V1019 (D870).

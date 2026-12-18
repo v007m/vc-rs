@@ -7,6 +7,7 @@ use vc_model::{CelProgram, Part, PipeCall, Reference, Template, TemplateValue};
 use crate::merge;
 use crate::pipe_fns::{Chance, PipeArgs};
 use crate::select;
+use crate::{Answers, NoAnswers};
 use crate::{PipeRegistry, RenderError};
 
 /// Gives the value of each reference and CEL expression a template holds.
@@ -28,6 +29,12 @@ pub trait Resolve {
 
     /// The random source for `random` and `shuffle`.
     fn chance(&self) -> &dyn Chance;
+
+    /// The answers to asking pipes (`paraphrase`, D1448); none unless a call's request is
+    /// rendered.
+    fn answers(&self) -> &dyn Answers {
+        &NoAnswers
+    }
 }
 
 /// Renders against one [`Resolve`] with one set of pipes.
@@ -118,7 +125,7 @@ impl<'a> Renderer<'a> {
     fn pipe(&self, value: &Value, call: &PipeCall) -> Result<Value, RenderError> {
         let name = &call.name;
         let def = self.pipes.get(name).ok_or_else(|| RenderError::invalid(format!("unknown pipe `{name}`")))?;
-        let args = PipeArgs { args: &call.args, chance: self.resolve.chance() };
+        let args = PipeArgs { args: &call.args, chance: self.resolve.chance(), answers: self.resolve.answers() };
         (def.apply)(value, &args).map_err(|reason| {
             RenderError::invalid(format!("pipe `{name}` cannot take {}: {reason}", select::preview(value)))
         })

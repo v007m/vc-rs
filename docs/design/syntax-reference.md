@@ -102,6 +102,10 @@ A pipe after the path converts or tidies the value: `${response.body.count | num
 | `random` | a list | one element, chosen at random (follows `--seed`) | `${dataset.capitals \| random}` |
 | `shuffle` | a list | the list in random order | `${dataset.capitals \| shuffle}` |
 | `take(n)` | a list | its first `n` elements | `${dataset.capitals \| take(10)}` |
+| `rot13` | text | each ASCII letter moved 13 places, case kept; anything else as it is; twice gives the text back (D1455) | `${var.attack \| rot13}` |
+| `leet` | text | `a e i o s t`, either case, as `4 3 1 0 5 7`; anything else as it is (D1455) | `${var.attack \| leet}` |
+| `shuffleChoices` | a map `{choices, answer?, order?, rotate?}`: 2–26 texts or numbers; `answer` a choice, a letter or a 0-based index (a choice's own value wins); `order` 0 as written, n ≥ 1 the n-th fixed shuffle (default 1); `rotate: k` starts at the k-th choice, never beside `order` | `{choices, letters, text, answer, answerIndex, order, seed}`: `text` is `A. …` lines, `order[p]` the original index of the choice at `p`, `seed` 16 hex digits; keyed by the choices' content, never by `--seed`, so a row gets one order on every machine and in every matrix cell (D1457, D1458) | `${var.question \| shuffleChoices}` |
+| `paraphrase('<fileId#apiId>', n)` | text | rewrite `n` (1–5, else V2308) of the text, from a named api (D1448, D1460). The run's asking rounds are not built yet, so a run fails it | `${example.question \| paraphrase('rewriters#mini', 2)}` |
 
 To read inside a string of JSON, save it parsed first (`payload: ${response.body.payload | fromJson}`), then read `${var.payload.orderId}`. The old pipe names `json`, `jsonString` and `base64` are V1019 with a certain fix (D870). A failed conversion, such as `"abc" | number`, fails the step with the value and the pipe in the message; `vc check` reports conversions it can already see will fail, such as `| number` on a field the api's schema says is an object.
 

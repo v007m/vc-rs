@@ -4,9 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use vc_interfaces::Random;
-
-/// `SplitMix64`'s step: the state moves by this odd constant on every draw.
-const GOLDEN: u64 = 0x9E37_79B9_7F4A_7C15;
+use vc_template::{SPLITMIX_GAMMA, splitmix_mix};
 
 /// The largest integer a JSON number holds exactly in JavaScript (2^53 - 1), the cap of a seed a
 /// run picks itself, so a seed read back from `--json`, MCP or the playground replays the same data.
@@ -28,10 +26,7 @@ impl SeededRandom {
 
 impl Random for SeededRandom {
     fn next_u64(&self) -> u64 {
-        let mut mixed = self.state.fetch_add(GOLDEN, Ordering::Relaxed).wrapping_add(GOLDEN);
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        mixed ^ (mixed >> 31)
+        splitmix_mix(self.state.fetch_add(SPLITMIX_GAMMA, Ordering::Relaxed).wrapping_add(SPLITMIX_GAMMA))
     }
 }
 

@@ -7,7 +7,7 @@ use serde_json::Value;
 use vc_diagnostics::{Code, Diagnostic};
 use vc_interfaces::Random;
 use vc_model::{Program, Test, TestId};
-use vc_template::{ROW_HELP, RenderError};
+use vc_template::{ROW_HELP, RenderError, fnv1a};
 
 use super::rows::example_rows;
 use super::run::{ExampleRows, RunValues};
@@ -24,12 +24,6 @@ pub type RandomFor<'a> = &'a dyn Fn(&str) -> Arc<dyn Random>;
 #[must_use]
 pub fn row_seed(seed: u64, id: &str) -> u64 {
     seed ^ fnv1a(id)
-}
-
-/// The 64-bit FNV-1a hash of `text`, the same on every build and platform (unlike `DefaultHasher`).
-fn fnv1a(text: &str) -> u64 {
-    let step = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, step)
 }
 
 /// The rows of each of `wanted` whose `examples:` is a template.
