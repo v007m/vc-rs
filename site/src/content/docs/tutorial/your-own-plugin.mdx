@@ -382,8 +382,8 @@ Each of these is a mistake a plugin type makes easy. Make it, read the error, an
 - **`vc mock` does not serve plugin types.** `vc run`, `vc call` and `vc load` all do.
 - **Ship it** the way you ship code: commit the plugin folder, the config and `vibranium.lock`. Not `.vibranium/`, which `vc plugin add` fills on each machine.
 
-<Aside type="note" title="Coming later">
-Executor plugins add api types. Scorer plugins, which add ways to judge a response, arrive with milestone E9.
+<Aside type="tip" title="Next: a scorer plugin">
+Executor plugins add api types. A scorer plugin adds a way to judge a response instead: [chapter 23](/vc-rs/tutorial/your-own-scorer/) builds one, a toxicity classifier, the same way.
 </Aside>
 
 ## Go deeper

@@ -19,9 +19,10 @@ import { Badge } from '@astrojs/starlight/components';
 
 Every call a `judge` or `embedding` score makes counts against `ai.budget`: at most 1000 calls a run unless the config
 says otherwise, and no more than `ai.budget.cost` when that is set. A score books all its calls at once, one per sample,
-so once the budget cannot cover them the score and every later model score is `unknown` (V5147) and no call is sent. The
-notice is given once per run. Raise `ai.budget` in the config, or for one run with `--set ai.budget.calls=…`, or lower
-`samples`.
+so once the budget cannot cover them the score and every later model or plugin score is `unknown` (V5147) and no call is
+sent. A scorer plugin's score books no call, but the `cost` its plugin reports is spent, so once `ai.budget.cost` is
+spent plugin scores are `unknown` too. The notice is given once per run. Raise `ai.budget` in the config, or for one run
+with `--set ai.budget.calls=…`, or lower `samples`.
 
 ## Wrong
 

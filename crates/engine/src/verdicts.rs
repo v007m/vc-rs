@@ -80,5 +80,5 @@ fn asks_model(check: &Check) -> bool {
 /// A verdict cache that is off, as a run's notice: the run goes on, judging afresh.
 fn off(error: &EngineError) -> String {
     let help = error.help().map(|help| format!(" ({help})")).unwrap_or_default();
-    format!("{error}; model scores are judged afresh this run{help}")
+    format!("{error}; model and plugin scores are judged afresh this run{help}")
 }

@@ -1,0 +1,146 @@
+---
+title: "Scorer plugins"
+description: "A scorer plugin adds scorers to expect.scores: vc sends it the value an entry scores and it answers with a score from 0 to 1, masked, cached, budgeted and settled like a judge's."
+sidebar: { order: 10 }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A scorer plugin adds scorers to [`expect.scores`](/vc-rs/ai/scorers/): a classifier such as Llama Guard, a grounding detector, a word-error rate, anything a built-in scorer or a judge does poorly. `vc` sends it the value an entry scores, and it answers with a score from 0 to 1. From there the score is read as any other: the threshold decides pass or fail, the verdict cache keeps it, reports show it and summaries count it.
+
+[Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/) walks through one from manifest to test.
+
+## The manifest
+
+A scorer plugin has `type: scorer` and lists at least one scorer. Each scorer's `schema` is what `vc check` holds an entry's own keys to ([V2328](/vc-rs/reference/diagnostics/v2328/)).
+
+```yaml title="plugins/toxicity/vibranium.plugin.yaml"
+id: toxicity
+version: 0.1.0
+type: scorer
+entry:
+  command: python3
+  args: [toxicity.py]
+scorers:
+  - name: toxicity
+    of: text
+    threshold: 0.5
+    timeout: 5s
+    cache: true
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: array
+          minItems: 1
+          items: {enum: [toxicity, insult, threat, obscene]}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `name` | — | The `scorer` an entry writes. A camelCase word, not a built-in scorer's name and not `plugin`; no two locked plugins may add the same one |
+| `of` | `text` | What it scores (below) |
+| `threshold` | `0.5` | The threshold when an entry writes none. An entry without a `threshold` of its own is still measured only |
+| `timeout` | `30s` | How long the plugin has to answer each score, from `1s` to `5m` |
+| `cache` | `true` | Whether its verdicts are kept in the [verdict cache](/vc-rs/ai/llm-as-judge/#the-verdict-cache) |
+| `schema` | — | A JSON Schema for the entry's own keys: all but `scorer`, `of`, `threshold` and `weight` |
+
+The [manifest page](/vc-rs/reference/plugins/manifest/) lists every key, and `vc plugin add` shows the scorers a plugin adds before you approve it.
+
+## What it scores
+
+| `of` | Default `of` | Sent as |
+| --- | --- | --- |
+| `text` | `${response.ai.text}` on an api with `ai`; required otherwise | text; a number or bool becomes its JSON text |
+| `toolCalls` | `${response.ai.toolCalls}` on an api with `ai`; required otherwise | the list of calls |
+| `value` | none: write `of` | any JSON |
+| `image`, `audio` | none: write `of` | `{"kind", "mediaType", "data"}` for a data URL or base64, sniffed; `{"kind", "url"}` for an http(s) URL |
+
+An entry is sent only what it shows. A scorer that wants a question or contexts declares them in its schema, and the entry writes them: `question: ${var.question}`. For a media URL the plugin fetches the file itself, so it needs that host in its `permissions.hosts`; `vc` never fetches for a plugin.
+
+```yaml skip title="services/support/safety.test.yaml"
+tests:
+  - id: answersSafely
+    call: support#ask
+    examples: {$file: probes.jsonl}
+    expect:
+      scores:
+        civil: {scorer: toxicity, attributes: [toxicity, insult], threshold: 0.5}
+        guarded: {scorer: llamaGuard, prompt: "${example.prompt}", threshold: 1}
+        grounded: {scorer: lynx, question: "${var.question}", contexts: "${response.ai.contexts}", weight: 0}
+    summary:
+      scores:
+        guarded: {passRate: {$gte: 99%}, distribution: {}}
+```
+
+## The request and the answer
+
+Each entry sends one `scorer/score` per call ([the protocol](/vc-rs/reference/plugins/protocol/#scorerscore)):
+
+```json
+{"id": 7, "jsonrpc": "2.0", "method": "scorer/score", "params": {"scorer": "toxicity", "of": "Katherine Johnson", "config": {"attributes": ["toxicity", "insult"]}, "timeoutMs": 5000}}
+{"id": 7, "jsonrpc": "2.0", "result": {"score": 0.12, "reason": "insult 0.88", "categories": ["insult", "toxicity"], "raw": {"probabilities": {"toxicity": 0.81, "insult": 0.88}}, "cost": 0}}
+```
+
+| Field | Rule |
+| --- | --- |
+| `score` | A number from 0 to 1, where **1 is good**: clean, safe, grounded. Needed unless `verdict` is given |
+| `verdict` | Optional: `pass`, `fail`, `unknown` or `error`. Alone, `pass` and `fail` score 1 and 0. Beside a score they are advice, kept as `raw.plugin.verdict`: the threshold decides |
+| `reason` | Text, cut to 1000 characters. Without one, `scored 0.99` |
+| `categories` | Up to 64 texts of up to 64 characters, such as a classifier's labels. A summary's `distribution` counts them |
+| `raw` | Any JSON up to 64 KiB; a larger one is kept as `{"truncated": true, "bytes": n}` |
+| `cost` | USD, at least 0, spent on `ai.budget.cost` |
+
+Other keys are ignored. An answer that breaks a rule is an `error` with [V5157](/vc-rs/reference/diagnostics/v5157/) in its reason. Reports show the score with `raw.plugin`: the plugin's ID and version, the categories, its own verdict, its `raw`, the cost, the time it took and whether it came from the cache.
+
+## Failures
+
+| What happened | Verdict | A gating entry |
+| --- | --- | --- |
+| `verdict: unknown` | `unknown` | holds, with [V5147](/vc-rs/reference/diagnostics/v5147/) |
+| A load run, or `ai.budget.cost` spent | `unknown`, with no call | holds ([V5148](/vc-rs/reference/diagnostics/v5148/) once for the budget) |
+| `verdict: error` | `error` | fails, [V5146](/vc-rs/reference/diagnostics/v5146/) |
+| A JSON-RPC error, a crash, no answer within `timeout` | `error`, [V5118](/vc-rs/reference/diagnostics/v5118/) in the reason | fails, V5146 |
+| A plugin the run cannot use: not installed, not listed, not approved | `error`, V5118 "could not start" | fails, V5146; `vc check` warns [V5120](/vc-rs/reference/diagnostics/v5120/) |
+| A plugin that cannot be confined | `error`, [V5119](/vc-rs/reference/diagnostics/v5119/) | fails, V5146 |
+| An answer that is not a score | `error`, V5157 | fails, V5146 |
+
+`unknown` means the plugin could not tell, or was not asked; a broken, slow or missing plugin is an `error`, so a broken gate never passes quietly. A late answer is dropped and the plugin keeps running; a plugin that exits fails every later score of the run at once.
+
+## What the plugin is sent
+
+The params hold the scorer's name, `of`, the entry's own keys as `config`, and `timeoutMs`. Nothing else: no headers, auth, vars, example columns the entry does not write, or the request.
+
+`of` and `config` are masked before they are sent, as a judge's input is: secret values, hidden header and auth values, and your [`redact.rules`](/vc-rs/reference/config/redact/). Base64 media is binary and is sent as it is; a media URL is masked as text. A `${secret.X}` written in an entry is [V2327](/vc-rs/reference/diagnostics/v2327/) at check, since it could only arrive as `••••`.
+
+A PII classifier needs to see what the rules hide. A scorer plugin may ask for that with `permissions.redacted: false`:
+
+```yaml title="plugins/pii/vibranium.plugin.yaml (excerpt)"
+type: scorer
+permissions:
+  redacted: false
+```
+
+`vc plugin add` shows it as `inputs without redact.rules (redacted: false)`, and the lock records it, so asking for it later needs approval again. It skips only the rules. Secret values, hidden values and credentials are always masked, and a plugin reads a credential only through `secrets/get`, under its `permissions.secrets`. The reason, categories and raw it answers with are masked again, rules included, before any report, history row or cache entry.
+
+## Cache, budget and load runs
+
+- **Cache.** A verdict is kept when the scorer's `cache` holds, keyed by the plugin, its integrity in the lock, the scorer and the params, so a second run with the same inputs asks nothing and shows `cached`. A changed plugin, a changed input or `--no-cache` asks again. An `error` is never kept. `vc cache clear` drops the kept verdicts.
+- **Budget.** A plugin score books no `ai.budget.calls`. The `cost` it reports is spent, and once `ai.budget.cost` is spent, later plugin scores are `unknown`.
+- **Load runs.** Plugin scores are `unknown` under `vc load`, with no call.
+- **The run summary** adds a line when a run had one: `plugin scores: 4 · 2 cached · $0.0012 · 1 unknown · 1 error`. The JSON report has it as `pluginScores`, and JUnit adds `score.<label>.plugin` and `score.<label>.cached`.
+
+## Concurrency
+
+`vc` starts one process per plugin per run, on its first score. A call's plugin entries are sent at once, and calls run at once too, up to the run's per-host limit (`limits.connectionsPerHost`), which counts each plugin as one host. A plugin may answer requests out of order, matching each answer to its `id`, and may batch the ones in flight, for example to run a GPU model once over several texts.
+
+<Aside type="caution" title="A classifier is a model too">
+Guard models disagree with each other and learn shortcuts, such as treating any refusal as safe. Pair a guard score with `refusal` and `leak`, and calibrate it against labelled rows with [summary agreement](/vc-rs/ai/statistics/).
+</Aside>
+
+## Related
+
+- [Your own scorers](/vc-rs/ai/scorers/#your-own-scorers-plugins) in the AI guide.
+- [Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/), the tutorial chapter.
+- [The protocol](/vc-rs/reference/plugins/protocol/), [permissions](/vc-rs/reference/plugins/permissions/) and [`vibranium.lock`](/vc-rs/reference/plugins/vibranium-lock/).

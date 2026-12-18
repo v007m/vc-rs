@@ -9,7 +9,7 @@ import Playground from '~/components/Playground.svelte';
 
 This page builds two small plugins in Python, using only the standard library: a reporter that writes a Markdown digest of each run, and an auth plugin that stamps each request with a header. Every output below is from a real run.
 
-An executor plugin, which adds an api type, works the same way: the tutorial chapter [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/) builds one that adds the type `kv`.
+An executor plugin, which adds an api type, works the same way: the tutorial chapter [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/) builds one that adds the type `kv`, and so does a scorer plugin, which adds a scorer: [Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/) builds a toxicity classifier.
 
 ## A reporter plugin
 
@@ -287,6 +287,7 @@ auth:
 ## Related
 
 - [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/): an executor plugin, end to end
+- [Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/): a scorer plugin, end to end
 - [Protocol](/vc-rs/reference/plugins/protocol/)
 - [Reporter plugins](/vc-rs/reference/plugins/reporter-plugins/)
 - [Auth plugins](/vc-rs/reference/plugins/auth-plugins/)

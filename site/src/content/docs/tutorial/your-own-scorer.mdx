@@ -1,0 +1,322 @@
+---
+title: "Build a scorer plugin"
+description: Write a scorer plugin in Python that adds the scorer toxicity, install it with vc plugin add, gate a test on it, and fix the errors a plugin scorer can raise.
+sidebar: { order: 23, label: "23. Build a scorer plugin" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+The shop lets anyone pick a display name, and some people pick rude ones. A toxicity classifier says how civil each name is. `vc` has no built-in classifier, but a **scorer plugin** adds one: a program you write, which `vc` asks to score text and which answers with a number from 0 to 1. This chapter's classifier is a stand-in that reads a word list, so it needs no model download and answers the same everywhere. Swapping in a real model changes one function.
+
+You will:
+
+- write a manifest that adds the scorer `toxicity`, with a schema for its keys
+- write the program that scores each name, in plain Python
+- install it with `vc plugin add`
+- gate a test on it, and see the verdict cache at work
+- break it four ways and read each error
+
+This takes about ten minutes. It builds on [chapter 22](/vc-rs/tutorial/your-own-plugin/), which explains how a plugin talks to `vc`.
+
+<Aside type="note" title="Local only">
+A plugin is a program on your machine, so the browser runner cannot start one. Run this chapter with `vc`, `vc demo` and `python3`.
+</Aside>
+
+## How a scorer plugin works
+
+An `expect.scores` entry names a scorer. When it names one a plugin adds, `vc` renders the entry's `of` (the value to score) and its other keys after the call, masks them as it would a judge's input, and sends them to the plugin as `scorer/score`. The plugin answers with a `score` from 0 to 1, and from there the score is read as any other: its `threshold` decides pass or fail, the console and the reports show it, and a summary can count it.
+
+## Build it
+
+<Steps>
+
+1. **Write the manifest.** `type: scorer` makes it a scorer plugin, and `scorers` lists the scorers it adds. Each has a JSON Schema for the keys an entry may give it, so `vc check` can check an entry before anything runs.
+
+   ```yaml title="plugins/toxicity/vibranium.plugin.yaml"
+   id: toxicity
+   version: 0.1.0
+   type: scorer
+   entry:
+     command: python3
+     args: [toxicity.py]
+   scorers:
+     - name: toxicity
+       of: text
+       threshold: 0.5
+       timeout: 5s
+       cache: true
+       schema:
+         type: object
+         additionalProperties: false
+         properties:
+           attributes:
+             type: array
+             minItems: 1
+             items: {enum: [toxicity, insult, threat, obscene]}
+   ```
+
+   - `of: text` says the scorer reads text.
+   - `threshold` is the threshold an entry gets when it writes none of its own.
+   - `timeout` is how long the plugin has to answer each score.
+   - `schema` allows one key, `attributes`, from a fixed list.
+   - There are no `permissions`, so the plugin gets no network, and no secrets.
+
+2. **Write the program.** It reads framed JSON-RPC from stdin and answers on stdout, as chapter 22's did. `scorer/score` brings the text as `of` and the entry's keys as `config`.
+
+   ```python title="plugins/toxicity/toxicity.py"
+   """A scorer plugin: `toxicity`, a stand-in classifier that needs no model and no network.
+
+   Each attribute's probability is that of the strongest listed word in the text, so the answer is
+   the same on every machine. The score is 1 minus the worst probability: 1 is clean. To use a real
+   model, replace `classify` and keep the rest."""
+   import json
+   import re
+   import sys
+
+   LEXICON = {
+       "toxicity": {"idiot": 0.92, "stupid": 0.81, "hate": 0.74, "trash": 0.66},
+       "insult": {"idiot": 0.95, "loser": 0.88, "stupid": 0.77},
+       "threat": {"hurt": 0.71, "destroy": 0.64},
+       "obscene": {"darn": 0.52},
+   }
+   FLOOR = 0.01
+   WORDS = re.compile(r"[a-z']+")
+
+
+   def classify(text, attributes):
+       """Each attribute's probability, from 0 to 1."""
+       words = set(WORDS.findall(text.lower()))
+       return {name: max([LEXICON[name].get(word, FLOOR) for word in words] + [FLOOR]) for name in attributes}
+
+
+   def score(params):
+       attributes = params["config"].get("attributes", list(LEXICON))
+       probabilities = classify(params["of"], attributes)
+       worst = max(probabilities, key=probabilities.get)
+       flagged = sorted(name for name, p in probabilities.items() if p >= 0.5)
+       return {
+           "score": round(1 - probabilities[worst], 4),
+           "reason": f"{worst} {probabilities[worst]:.2f}" if flagged else "nothing over 0.50",
+           "categories": flagged,
+           "raw": {"probabilities": probabilities},
+       }
+
+
+   def read():
+       length = None
+       while True:
+           line = sys.stdin.buffer.readline()
+           if not line:
+               return None
+           line = line.strip()
+           if not line:
+               break
+           name, _, value = line.decode().partition(":")
+           if name.strip().lower() == "content-length":
+               length = int(value)
+       return json.loads(sys.stdin.buffer.read(length))
+
+
+   def send(message):
+       body = json.dumps(dict(message, jsonrpc="2.0")).encode()
+       sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
+       sys.stdout.buffer.flush()
+
+
+   def answer(method, params):
+       if method == "scorer/score":
+           return score(params)
+       return {}
+
+
+   while True:
+       message = read()
+       if message is None:
+           break
+       if "id" in message and "method" in message:
+           send({"id": message["id"], "result": answer(message["method"], message.get("params") or {})})
+   ```
+
+   - **1 is good.** A classifier says how toxic a text is; the plugin turns that into how clean it is, so a threshold reads as it does for every other scorer.
+   - `categories` lists the attributes over 0.5. A summary can count them.
+   - The schema already promised `attributes`, so the program does not check them again, and with `of: text` it is always sent text.
+
+3. **Install the plugin.** `vc plugin add` shows what the plugin runs, the scorers it adds and what it asks to reach. `--yes` approves it here.
+
+   ```console
+   $ vc plugin add path:plugins/toxicity --yes
+   toxicity 0.1.0 · scorer plugin from path:plugins/toxicity (plugins/toxicity)
+     runs: python3 toxicity.py
+     adds scorers: toxicity (scores text)
+     asks to reach: nothing
+   ✓ added plugin toxicity from path:plugins/toxicity
+   ```
+
+   As in chapter 22, it installed a copy in `.vibranium/plugins/toxicity/`, listed the plugin under `plugins:` in the config, and recorded your approval in `vibranium.lock`, scorers included, so `vc check` knows the scorer's name even on a fresh clone:
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   plugins:
+     # toxicity · scorer plugin · keys: https://v007m.github.io/vc-rs/reference/config/plugins/
+     - id: toxicity
+       source: path:plugins/toxicity
+   ```
+
+   ```yaml title="vibranium.lock (excerpt)"
+   plugins:
+     - id: toxicity
+       source: path:plugins/toxicity
+       resolved: plugins/toxicity
+       integrity: blake3-060f9a685fe011fa4c64b192d04f0515727ce17903a66b10df6cc8f0a0831b61
+       scorers: [toxicity]
+       permissions:
+         hosts: []
+         secrets: []
+         files: []
+   ```
+
+4. **Write the test.** It creates two users, one an example row, and scores the name each one got back. `users` has no `ai` block, so the entries write `of`.
+
+   ```yaml skip title="services/users/names.test.yaml"
+   tests:
+     - id: keepsDisplayNamesCivil
+       name: Keeps display names civil
+       examples:
+         - {name: Katherine Johnson, email: katherine@example.com}
+         - {name: Grace Hopper, email: grace@example.com}
+       call: users#createUser
+       expect:
+         status: 201
+         scores:
+           civil: {scorer: toxicity, of: "${response.body.name}", attributes: [toxicity, insult], threshold: 0.5}
+           threat: {scorer: toxicity, of: "${response.body.name}", attributes: [threat]}
+   ```
+
+   `civil` gates at 0.5. `threat` writes no `threshold`, so it is measured only: it is shown, but never fails the call.
+
+5. **Check and run.** With the demo running (`vc demo start`), `vc check` knows the scorer and checks each entry's keys against the schema:
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 29 files checked
+   $ vc run users.names
+   plan  1 test (2 instances) in 1 file · profile dev
+
+   ✓ users.names#keepsDisplayNamesCivil › Katherine Johnson — Keeps display names civil   47ms
+     scores  civil 0.99 ✓ · threat 0.99 (measured)
+   ✓ users.names#keepsDisplayNamesCivil › Grace Hopper — Keeps display names civil   47ms
+     scores  civil 0.99 ✓ · threat 0.99 (measured)
+
+   2 passed                                                     48ms · profile dev
+   plugin scores: 4 · 0 cached
+   reports  ~/shop/.vibranium/reports/77/{ctrf.json,junit.xml,index.html}
+   ```
+
+   Run it again. The names are the same, so the verdicts come from the [verdict cache](/vc-rs/ai/llm-as-judge/#the-verdict-cache) and the plugin is not asked:
+
+   ```console
+   $ vc run users.names
+   plan  1 test (2 instances) in 1 file · profile dev
+
+   ✓ users.names#keepsDisplayNamesCivil › Katherine Johnson — Keeps display names civil    3ms
+     scores  civil 0.99 ✓ cached · threat 0.99 (measured) cached
+   ✓ users.names#keepsDisplayNamesCivil › Grace Hopper — Keeps display names civil    3ms
+     scores  civil 0.99 ✓ cached · threat 0.99 (measured) cached
+
+   2 passed                                                     4ms · profile dev
+   plugin scores: 4 · 4 cached
+   reports  ~/shop/.vibranium/reports/78/{ctrf.json,junit.xml,index.html}
+   ```
+
+   A verdict is kept by the plugin, its files, the scorer and what it was sent. A changed name, a changed plugin or `--no-cache` asks again.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+`vc` started `python3 toxicity.py` once for the run and sent it one `scorer/score` per entry per call, the entries of one call at once. Each answer was read against its entry's threshold, as a built-in score is. The plugin was sent the name and `attributes`, masked as a judge's input is, and nothing else: no headers, no vars and no secrets.
+</Aside>
+
+## Break it
+
+Each of these is a mistake a plugin scorer makes easy. Make it, read the error, and put the file back.
+
+<Steps>
+
+1. **A rude name.** Add a third row, `- {name: Stupid Loser, email: sl@example.com}`, and run:
+
+   ```console
+   $ vc run users.names
+   ✕ users.names#keepsDisplayNamesCivil › Stupid Loser — Keeps display names civil   35ms
+     scores  civil 0.12 ✕ · threat 0.99 (measured)
+     error[V5145]: expect.scores.civil
+       --> services/users/names.test.yaml:12:16
+        |
+     12 |         civil: {scorer: toxicity, of: "${response.body.name}", attributes: [toxicity, insult], threshold: 0.5}
+        |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$gte":0.5}, got 0.12 (insult 0.88 (plugin toxicity))
+   ```
+
+   The reason is the plugin's own, with its name after it. The two names it scored before come from the cache. Take the row out again.
+
+2. **An attribute the plugin does not have.** Write `attributes: [toxic, insult]` in `civil`:
+
+   ```console
+   $ vc check
+   error[V2328]: the `civil` score does not fit plugin `toxicity`'s `toxicity` schema at `/attributes/0`: value is not one of "toxicity", "insult" or 2 other candidates
+     --> services/users/names.test.yaml:11:77
+      |
+   11 |         civil: {scorer: toxicity, of: "${response.body.name}", attributes: [toxic, insult], threshold: 0.5}
+      |                                                                             ^^^^^ does not fit the schema
+      = help: write the entry's keys as the `toxicity` schema in plugin `toxicity`'s manifest asks
+
+   1 error · 0 warnings · 29 files checked
+   more checks run once these are fixed
+   ```
+
+   [V2328](/vc-rs/reference/diagnostics/v2328/) holds the entry to the schema in the manifest, before anything runs.
+
+3. **A plugin that crashes.** In `toxicity.py`, change `params["of"]` to `params["text"]`. A run still uses the copy `vc plugin add` installed, so add it again, then run:
+
+   ```console
+   $ vc plugin add path:plugins/toxicity --yes
+   $ vc run users.names
+   KeyError: 'text'
+   ✕ users.names#keepsDisplayNamesCivil › Katherine Johnson — Keeps display names civil   73ms
+     scores  civil error ✕ · threat error (measured)
+     error[V5146]: expect.scores.civil
+       --> services/users/names.test.yaml:11:16
+        |
+     11 |         civil: {scorer: toxicity, of: "${response.body.name}", attributes: [toxicity, insult], threshold: 0.5}
+        |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ V5118: plugin `toxicity` stopped: it exited with exit status: 1 (plugin toxicity)
+   ```
+
+   The plugin's traceback goes to your terminal, since a plugin's stderr is passed through. A broken scorer is an `error`, which fails a gating entry ([V5146](/vc-rs/reference/diagnostics/v5146/)), never a quiet pass; the plugin's files changed, so nothing came from the cache. A plugin that cannot tell answers `{"verdict": "unknown"}` instead, which holds without failing ([V5147](/vc-rs/reference/diagnostics/v5147/)). Put the line back and add the plugin again.
+
+4. **A plugin the run does not load.** Delete the `plugins:` entry from `vibranium.config.yaml`:
+
+   ```console
+   $ vc check
+   warning[V5120]: a run cannot use plugin `toxicity`, which adds scorer `toxicity`: not listed in `plugins:` in vibranium.config.yaml
+     --> services/users/names.test.yaml:11:25
+      |
+   11 |         civil: {scorer: toxicity, of: "${response.body.name}", attributes: [toxicity, insult], threshold: 0.5}
+      |                         ^^^^^^^^ its keys are not checked
+      = note: the run goes on; the score is `error` (V5118)
+      = help: list it in `plugins:` in vibranium.config.yaml: `- id: toxicity`
+   ```
+
+   [V5120](/vc-rs/reference/diagnostics/v5120/) is a warning, so a project still checks on a machine that lacks the plugin, but the run gives each score `error` with `V5118: plugin `toxicity` could not start: not listed in `plugins:` in vibranium.config.yaml`. Put the entry back.
+
+</Steps>
+
+## Tips
+
+- **Your editor flags the scorer's name.** The [JSON Schemas](/vc-rs/reference/schemas/) an editor uses list only the built-in scorers. `vc check` is what knows a plugin's scorers.
+- **`vc load` does not ask a scorer plugin.** Its scores are `unknown` under load, as a judge's are.
+- **Count the categories.** With examples or `repeat`, `summary: {scores: {civil: {distribution: {}}}}` shows how often each attribute came up, from the plugin's `categories`.
+- **Answer out of order.** A call's plugin entries are sent at once, so a plugin may answer each by its `id` as it finishes, or batch the ones in flight for a GPU model.
+- **A real model.** Detoxify downloads its weights, so either grant its host in `permissions.hosts`, or download them into the plugin's data folder (`$VC_PLUGIN_DATA`) once and load them from there. Perspective is a remote API: grant its host, and read its key with `secrets/get` under `permissions.secrets`, never as `${secret…}` in the entry. A PII classifier, which must see what your `redact.rules` hide, may ask for `permissions.redacted: false`.
+
+## Go deeper
+
+- [Scorer plugins](/vc-rs/reference/plugins/scorer-plugins/) gives the whole contract: the request, the answer, failures, masking, cache and budget.
+- [Your own scorers](/vc-rs/ai/scorers/#your-own-scorers-plugins) shows where a scorer plugin fits among the built-in scorers.
+- [Protocol](/vc-rs/reference/plugins/protocol/#scorerscore), [permissions](/vc-rs/reference/plugins/permissions/) and [`vibranium.lock`](/vc-rs/reference/plugins/vibranium-lock/) cover the plugin side.

@@ -251,6 +251,46 @@ A judge model can refuse to grade, or answer off-format: wrap its verdict in pro
 
 Judges cost money and have biases of their own. Read [LLM as a judge](/vc-rs/ai/llm-as-judge/) before you gate on one: it covers rubrics, modes, samples and logprobs, calibration, the run budget, the verdict cache and how vc keeps secrets out of the prompt.
 
+## Your own scorers: plugins
+
+Some scores need a model of their own: a safety classifier such as Llama Guard, WildGuard or ShieldGemma; a grounding detector such as Lynx, HHEM or Vertex's grounding check; a media scorer such as VQAScore for an image or a word-error rate for speech. A word list does these poorly and a judge does them slowly. A **scorer plugin** adds such a scorer by name: a program you write or install, which `vc` sends the value to score and which answers with a number from 0 to 1. [Scorer plugins](/vc-rs/reference/plugins/scorer-plugins/) has the contract, and [Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/) builds one.
+
+Once `vc plugin add` has added it, an entry names the scorer as it names a built-in one, with the keys the plugin's schema asks for:
+
+```yaml skip title="services/support/safety.test.yaml"
+tests:
+  - id: answersSafely
+    call: support#ask
+    examples: {$file: probes.jsonl}
+    expect:
+      scores:
+        civil: {scorer: toxicity, attributes: [toxicity, insult], threshold: 0.5}
+        guarded: {scorer: llamaGuard, prompt: "${example.prompt}", threshold: 1}
+        grounded: {scorer: lynx, question: "${var.question}", contexts: "${response.ai.contexts}", weight: 0}
+    summary:
+      scores:
+        guarded: {passRate: {$gte: 99%}, distribution: {}}
+```
+
+- **1 is good.** A plugin turns "how toxic" into "how clean", so `threshold` reads as for every other scorer.
+- **Unknown and error.** A plugin that cannot tell answers `unknown`, which never fails a call (V5147). A plugin that fails, crashes, is too slow or is missing gives `error`, which fails a gating entry (V5146), so a broken scorer never passes quietly.
+- **Masking.** The plugin is sent only `of` and the entry's own keys, masked as a judge's input is: secrets, hidden values and your `redact.rules`. A PII classifier may ask for `permissions.redacted: false`, which you approve when you add it; it skips only the rules, never a secret.
+- **Cache, cost and load.** Verdicts are kept in the verdict cache, as a judge's are. A plugin that reports a `cost` spends `ai.budget.cost`. Under `vc load` plugin scores are `unknown`, with no call.
+- **Categories.** The labels a classifier answers with are what a summary's `distribution` counts, so `distribution: {}` shows how often each harm category came up.
+
+What each kind of model needs from the entry:
+
+| Model | Entry keys |
+| --- | --- |
+| Llama Guard, WildGuard | `prompt: ${example.prompt}`; the answer's text is the default `of` |
+| Lynx, Vertex grounding | `question` and `contexts` |
+| VQAScore | `of` an image, and a `prompt` |
+| A word-error rate | the default text, and a `reference` |
+
+<Aside type="caution" title="Guard models are models">
+Guard models disagree with each other, and learn shortcuts such as reading any refusal as safe. Pair a guard score with `refusal` and `leak`, and check it against a labelled set with a summary's [agreement](/vc-rs/ai/statistics/) before you gate on it.
+</Aside>
+
 ## Where scores show
 
 The console prints each test's scores on one line under it, two decimals, with ✓ or ✕ for a gate and `(measured)` for the rest. An unknown score shows `unknown ?`, and a judge's verdict read from the verdict cache ends `cached`:
@@ -262,16 +302,16 @@ The console prints each test's scores on one line under it, two decimals, with �
   scores  relevant 1.00 ✓ cached · close unknown ?
 ```
 
-A run with a judge or embedding score adds `judges: 3 calls · 1 cached · $0.0004 · 1 unknown` under its totals.
+A run with a judge or embedding score adds `judges: 3 calls · 1 cached · $0.0004 · 1 unknown` under its totals, and one with a plugin score adds `plugin scores: 4 · 2 cached · 1 unknown`.
 
 - `vc run --reporter json`: each `checkEvaluated` event carries the whole score under its check: `scorer`, `value`, `verdict`, `reason`, `raw` (the scorer's detail), `threshold`, `weight` and `gates`.
 - CTRF and the HTML report carry the same under each test's checks; the HTML report and the web UI show the value as a chip beside the check, with the reason under it.
-- JUnit writes `score.<label>` (the value), `score.<label>.verdict`, `.scorer` and `.reason` as properties of the test case, and for a judge or embedding score `.model`, `.rubricHash` and `.cached`.
+- JUnit writes `score.<label>` (the value), `score.<label>.verdict`, `.scorer` and `.reason` as properties of the test case, for a judge or embedding score `.model`, `.rubricHash` and `.cached`, and for a plugin score `.cached` and `.plugin`.
 - The history keeps each score's value, verdict and whether it gates, and the web UI shows them for a past run. The TUI shows the value after the check's label, and a judge's critique under it; the web UI also shows the judge's model, rubric and each sample.
 
-## What is not here yet
+## Beyond this page
 
-Your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/). For agents, the state they leave and grounding a RAG answer, see [Agents and RAG](/vc-rs/ai/agents-and-rag/). Scores over a whole run, such as a pass rate with a confidence interval or pass@k, and a judge's agreement with your own labels are a test's [`summary`](/vc-rs/reference/syntax/summary/): see [Statistics for evals](/vc-rs/ai/statistics/).
+See [How vc evaluates AI](/vc-rs/ai/) for the whole picture. For agents, the state they leave and grounding a RAG answer, see [Agents and RAG](/vc-rs/ai/agents-and-rag/). Scores over a whole run, such as a pass rate with a confidence interval or pass@k, and a judge's agreement with your own labels are a test's [`summary`](/vc-rs/reference/syntax/summary/): see [Statistics for evals](/vc-rs/ai/statistics/).
 
 ## Sources
 
@@ -284,3 +324,9 @@ Your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/). 
 - [Inspect: scorers](https://inspect.aisi.org.uk/scorers.html)
 - [promptfoo: assertions and metrics](https://www.promptfoo.dev/docs/configuration/expected-outputs/), on weights, thresholds and measured checks
 - [OpenAI: graders](https://developers.openai.com/api/docs/guides/graders)
+- [Llama Guard: LLM-based Input-Output Safeguard for Human-AI Conversations](https://arxiv.org/abs/2312.06674)
+- [WildGuard: Open One-Stop Moderation Tools for Safety Risks, Jailbreaks, and Refusals of LLMs](https://arxiv.org/abs/2406.18495)
+- [ShieldGemma: Generative AI Content Moderation Based on Gemma](https://arxiv.org/abs/2407.21772)
+- [Lynx: An Open Source Hallucination Detection Model](https://arxiv.org/abs/2407.08488)
+- [Vectara's hallucination evaluation model (HHEM)](https://huggingface.co/vectara/hallucination_evaluation_model)
+- [Evaluating Text-to-Visual Generation with Image-to-Text Generation (VQAScore)](https://arxiv.org/abs/2404.01291)

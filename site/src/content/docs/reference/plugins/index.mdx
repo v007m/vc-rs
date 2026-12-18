@@ -1,6 +1,6 @@
 ---
 title: "Plugins and alerts"
-description: "Extend vc with reporter, auth and executor plugins in any language, and send alerts to webhooks, Slack, Teams or PagerDuty when a run fails, recovers or breaches a threshold."
+description: "Extend vc with reporter, auth, executor and scorer plugins in any language, and send alerts to webhooks, Slack, Teams or PagerDuty when a run fails, recovers or breaches a threshold."
 sidebar: { order: 1, label: "Overview" }
 ---
 
@@ -27,13 +27,14 @@ alerts:
 
 ## Plugins
 
-A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Three types are in use today:
+A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Four types are in use today:
 
 | Type | What it does | How a project uses it |
 | --- | --- | --- |
 | `reporter` | Gets every run event and writes report files | Its ID goes in `reports.formats` |
 | `auth` | Returns headers, query values or cookies for a request | An auth definition with `type: plugin` names it |
 | `executor` | Adds api types: it is sent each call to one and answers with the response (see [the protocol](/vc-rs/reference/plugins/protocol/#executorsend)) | An api's `type` names a type it adds |
+| `scorer` | Adds scorers: it is sent the value an `expect.scores` entry scores and answers with a score from 0 to 1 (see [scorer plugins](/vc-rs/reference/plugins/scorer-plugins/)) | An entry's `scorer` names a scorer it adds |
 
 A manifest may also say `importer`. `vc` accepts that type, but has no methods for it yet, so it does nothing.
 
@@ -50,6 +51,8 @@ You install a plugin with `vc plugin add`. It shows what the plugin asks to reac
   <LinkCard title="Build and use your own plugin" href="/vc-rs/tutorial/your-own-plugin/" description="An executor plugin that adds an api type, from manifest to test." />
   <LinkCard title="Reporter plugins" href="/vc-rs/reference/plugins/reporter-plugins/" description="Turn run events into your own report files." />
   <LinkCard title="Auth plugins" href="/vc-rs/reference/plugins/auth-plugins/" description="Sign requests with your own code." />
+  <LinkCard title="Scorer plugins" href="/vc-rs/reference/plugins/scorer-plugins/" description="Score a model's answer with your own classifier." />
+  <LinkCard title="Build a scorer plugin" href="/vc-rs/tutorial/your-own-scorer/" description="A toxicity classifier as a scorer plugin, from manifest to test." />
 </CardGrid>
 
 ## Alerts

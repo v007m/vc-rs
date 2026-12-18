@@ -34,7 +34,7 @@ A message that is not a framed JSON-RPC object stops the plugin for the rest of 
 | Step | Direction | Deadline | Params | Result |
 | --- | --- | --- | --- | --- |
 | `initialize` | host → plugin | 5 s | `{"protocolVersion": 1, "plugin": "<id>", "config": <plugins[].config or null>}` | Anything; any result means ready |
-| calls for its type | host → plugin | 30 s each | see below | see below |
+| calls for its type | host → plugin | 30 s each; a scorer's own `timeout` | see below | see below |
 | `shutdown` | host → plugin | 1 s | none | ignored |
 
 An error or timeout in `initialize` fails every call to that plugin in the run. On a slow CI machine, `VC_PLUGINS_INITIALIZE_TIMEOUT` (whole seconds, 1 to 300) gives `initialize` longer than 5 s.
@@ -51,6 +51,7 @@ Once `vc run` or `vc load` has written its reports and sent its alerts, and once
 | reporter | `reporter/finish` | `{"summary": <run summary>}` | `{"files": [{"name": "<relative path>", "content": "<text>"}]}` |
 | auth | `auth/credentials` | `{"auth": "<auth id>", "config": <the auth's config or null>}` | `{"headers": {…}, "query": {…}, "cookies": {…}, "expiresIn": <seconds>}` |
 | executor | `executor/send` | `{"api": "<api full ID>", "type": "<type>", "request": <the api's rendered block>, "timeoutMs": <attempt timeout>}` | `{"status": <100–999, default 200>, "headers": {"<name>": "<text>"}, "body": <any JSON>}` |
+| scorer | `scorer/score` | `{"scorer": "<name>", "of": <the value scored>, "config": <the entry's own keys>, "timeoutMs": <the scorer's timeout>}` | `{"score": <0 to 1>, "verdict": "…", "reason": "…", "categories": […], "raw": <any JSON>, "cost": <USD>}` |
 
 Events have the same shape as the `json` console format prints. See [reporter plugins](/vc-rs/reference/plugins/reporter-plugins/) for a full run and [auth plugins](/vc-rs/reference/plugins/auth-plugins/) for the credential rules.
 
@@ -68,6 +69,20 @@ An executor plugin gets one `executor/send` for each attempt of a call to an api
 ```json
 {"id": 2, "jsonrpc": "2.0", "method": "executor/send", "params": {"api": "sessions#getSession", "type": "kv", "request": {"op": "get", "key": "u-7"}, "timeoutMs": 30000}}
 {"id": 2, "jsonrpc": "2.0", "result": {"status": 200, "headers": {"x-kv-hit": "true"}, "body": {"value": "v-1"}}}
+```
+
+### `scorer/score`
+
+A scorer plugin gets one `scorer/score` for each `expect.scores` entry whose `scorer` it adds, once per call, after the call's other scores. A call's plugin entries are sent at once, so answer them in any order, or batch the ones in flight. [Scorer plugins](/vc-rs/reference/plugins/scorer-plugins/) has the whole contract.
+
+- The params hold the scorer's name, `of` (the value scored), the entry's own keys as `config` and `timeoutMs`, and nothing else: no headers, auth, vars or request.
+- `of` and `config` are masked as a judge's input is: secret values, hidden values, credentials and your `redact.rules`. A plugin with `permissions.redacted: false` skips only the rules.
+- `score` is a number from 0 to 1, and **1 is good**. The entry's `threshold`, else the manifest's, decides pass or fail. `verdict: unknown` holds without failing; `verdict: error`, a JSON-RPC error, a crash or no answer within the scorer's `timeout` is an `error`, which fails a gating entry. An answer that is not a score is an `error` with [V5157](/vc-rs/reference/diagnostics/v5157/).
+- `reason`, `categories` and `raw` are masked again before any report. `cost` is spent on `ai.budget.cost`.
+
+```json
+{"id": 7, "jsonrpc": "2.0", "method": "scorer/score", "params": {"scorer": "toxicity", "of": "Katherine Johnson", "config": {"attributes": ["toxicity", "insult"]}, "timeoutMs": 5000}}
+{"id": 7, "jsonrpc": "2.0", "result": {"score": 0.99, "reason": "nothing over 0.50", "categories": [], "raw": {"probabilities": {"toxicity": 0.01, "insult": 0.01}}}}
 ```
 
 ## Methods the plugin calls

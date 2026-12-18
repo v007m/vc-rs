@@ -14,6 +14,7 @@ mod config;
 mod demo;
 mod demo_grpc;
 mod demo_routes;
+mod demo_scorer_chapter;
 mod demo_tutorial;
 mod demo_walkthroughs;
 mod explain;
