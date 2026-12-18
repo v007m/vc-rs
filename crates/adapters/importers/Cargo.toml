@@ -8,12 +8,20 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["parquet"]
+# Reads `.parquet` datasets (D1494); without it `vc import dataset` refuses them with help.
+parquet = ["dep:parquet", "dep:bytes"]
+
 [dependencies]
 async-trait.workspace = true
+bytes = { workspace = true, optional = true }
+csv.workspace = true
 futures-util.workspace = true
 har.workspace = true
 indexmap.workspace = true
 oas3.workspace = true
+parquet = { workspace = true, optional = true }
 percent-encoding.workspace = true
 prost-reflect.workspace = true
 serde.workspace = true

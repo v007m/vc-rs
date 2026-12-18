@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use vc_model::Method;
 
-use crate::{DraftGrpc, FetchError};
+use crate::{DatasetOptions, DraftDataset, DraftGrpc, FetchError};
 
 /// Reads one kind of foreign file into an [`ImportDraft`].
 ///
@@ -96,6 +96,8 @@ pub struct ImportOptions {
     pub flow: Option<String>,
     /// HAR: which recorded calls are the project's.
     pub recording: RecordingFilter,
+    /// `vc import dataset`: what to make of the rows.
+    pub dataset: Option<DatasetOptions>,
 }
 
 /// Which calls in a recording are the project's; the rest are noise.
@@ -133,6 +135,8 @@ pub struct ImportDraft {
     pub summary: Option<String>,
     /// `OpenAPI`: the bundled 3.1 document, saved as the sync snapshot `openapi/<fileId>.yaml`.
     pub snapshot: Option<Value>,
+    /// `vc import dataset`: the dataset files to write.
+    pub datasets: Vec<DraftDataset>,
 }
 
 /// One api file of a draft.

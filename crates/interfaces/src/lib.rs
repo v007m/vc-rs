@@ -77,6 +77,7 @@ mod history_rows;
 mod hooks;
 mod host;
 mod import;
+mod import_dataset;
 mod import_grpc;
 mod keychain;
 mod listen;
@@ -129,6 +130,7 @@ pub use import::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftFlow, DraftGroup, DraftStep, DraftTest, ImportDraft,
     ImportError, ImportNote, ImportOptions, ImportSource, Importer, RecordingFilter, SecretFinding,
 };
+pub use import_dataset::{DatasetOptions, DraftDataset};
 pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
 pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal};

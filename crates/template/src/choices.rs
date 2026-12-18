@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::pipe_fns::PipeArgs;
 use crate::render::to_text;
 use crate::select::preview;
-use crate::splitmix::{SPLITMIX_GAMMA, SplitMix, fnv1a};
+use vc_model::{SPLITMIX_GAMMA, SplitMix, fnv1a};
 
 /// The letters choices are shown under, one per choice.
 const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

@@ -263,6 +263,7 @@ fn options(request: &ImportRequest) -> ImportOptions {
             keep_static: request.keep.assets,
             ..RecordingFilter::default()
         },
+        dataset: None,
     }
 }
 

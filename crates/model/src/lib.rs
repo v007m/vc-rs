@@ -56,6 +56,7 @@ mod score;
 mod secrets;
 mod source;
 mod span;
+mod splitmix;
 mod strings;
 mod summary;
 mod summary_grid;
@@ -132,6 +133,7 @@ pub use source::{
     resolve_path, yml_renamed,
 };
 pub use span::{Pos, SourceSpan};
+pub use splitmix::{SPLITMIX_GAMMA, SplitMix, fnv1a, splitmix_mix};
 pub use strings::{StringTable, Sym};
 pub use summary::{Baseline, CiLevel, Distribution, GateUnit, Reducer, Summary, SummaryEntry, SummaryMetric};
 pub use summary_grid::{GridRow, SummaryGrid, partial_text, stat_value, summary_grid};

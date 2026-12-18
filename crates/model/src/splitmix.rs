@@ -1,6 +1,7 @@
 //! The seeded steps every draw in vc shares (D1458): `SplitMix64` (Steele, Lea and Flood 2014),
-//! for the run's `--seed` source and `shuffleChoices`' content-keyed shuffles alike, and FNV-1a,
-//! which keys a draw by text.
+//! for the run's `--seed` source, `shuffleChoices`' content-keyed shuffles and `vc import dataset
+//! --sample` alike, and FNV-1a, which keys a draw by text. Held in `vc-model` so adapters share it
+//! too (D1494); `vc-template` re-exports it.
 
 /// The state moves by this odd constant (the golden ratio's fraction) on every draw.
 pub const SPLITMIX_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;

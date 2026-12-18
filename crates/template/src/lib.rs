@@ -59,7 +59,6 @@ mod rows;
 mod sample;
 mod select;
 mod span_map;
-mod splitmix;
 mod time;
 mod units;
 
@@ -79,6 +78,6 @@ pub use roots::Roots;
 pub use rows::{ROW_HELP, ROW_ROOTS, row_readable, row_root_label, row_var_unread};
 pub use sample::{sample_of_name, sample_of_schema};
 pub use select::{dotted, path_text, preview, select};
-pub use splitmix::{SPLITMIX_GAMMA, SplitMix, fnv1a, splitmix_mix};
 pub use time::rfc3339;
 pub use units::{parse_duration, parse_rate, parse_size, parse_status};
+pub use vc_model::{SPLITMIX_GAMMA, SplitMix, fnv1a, splitmix_mix};
