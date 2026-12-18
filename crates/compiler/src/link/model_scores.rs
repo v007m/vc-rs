@@ -21,6 +21,7 @@ use super::data::Data;
 use super::project::{self, Item, Project, Source};
 use super::protocol_keys::remove_fix;
 use super::rubrics::{Lookup, Rubrics};
+use super::template_reads::TemplateReads;
 use super::uses::piece_refs;
 use super::{refs, scores};
 use crate::suggest::{self, Misspelling};
@@ -87,9 +88,14 @@ pub fn named(node: &Node) -> Option<(ScorerName, &Node)> {
     Some((scorer, node.get(api_key(scorer)?)?))
 }
 
+/// Every api a model score, a loop's simulated user or a `paraphrase` names, by full ID, with who
+/// names it first.
+pub type ModelApis = BTreeMap<String, Asker>;
+
 /// Every api a model score, a loop's simulated user or a `paraphrase` names, by full ID, with
-/// who names it first: the scores, then the users, then the paraphrases.
-pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
+/// who names it first: the scores, then the users, then the paraphrases. The link finds them once
+/// and hands them to each check that needs them.
+pub fn model_apis(project: &Project<'_>, reads: &[TemplateReads<'_>]) -> ModelApis {
     let mut found = BTreeMap::new();
     for source in &project.sources {
         for entry in scores::entries(source) {
@@ -101,22 +107,22 @@ pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
     for full in super::sim_user::user_apis(project) {
         found.entry(full).or_insert(Asker::User);
     }
-    for full in super::asks::asked_apis(project) {
+    for full in super::asks::asked_apis(project, reads) {
         found.entry(full).or_insert(Asker::Paraphrase);
     }
     found
 }
 
-pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
+pub fn check(project: &Project<'_>, data: &Data<'_>, models: &ModelApis) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
         for (entry, answers) in scores::answered(project, source) {
             diagnostics.extend(problems(project, data.rubrics(), (source, &entry.value, answers)));
         }
     }
-    for (full, asker) in model_apis(project) {
-        let Some(item) = project.apis.get(&full) else { continue };
-        diagnostics.extend(unfit(project, *item, asker));
+    for (full, asker) in models {
+        let Some(item) = project.apis.get(full) else { continue };
+        diagnostics.extend(unfit(project, *item, *asker));
     }
     diagnostics
 }

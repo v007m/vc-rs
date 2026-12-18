@@ -5,20 +5,17 @@
 //! adds `loop: {max: 10}`. On a call without `loop`, `expect.ai` paths and `${response.ai…}`
 //! reads under `loop` or `turns` are V2213: only a conversation has them (D1355).
 
-use std::collections::BTreeMap;
-
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix};
 use vc_model::{AiFormatName, AiSpec, FILE_KEY, Namespace, PluginFormatRef, Reference, Segment};
 use vc_parser::{Entry, Node, Value};
 
 use super::build;
-use super::model_scores::{self, Asker};
+use super::model_scores::ModelApis;
 use super::project::{self, Item, Project, Source};
 use super::protocol_keys::{self, remove_fix};
 use super::saves;
+use super::template_reads::TemplateReads;
 use super::tools::unfit;
-use super::uses::piece_refs;
-use crate::parts::Piece;
 
 /// The parts of `response.ai` only a looped call has.
 const LOOP_PARTS: [&str; 2] = ["loop", "turns"];
@@ -26,28 +23,28 @@ const LOOP_PARTS: [&str; 2] = ["loop", "turns"];
 /// The single-key body maps that are not JSON.
 const NOT_JSON: [&str; 2] = [FILE_KEY, "$base64"];
 
-pub fn check(project: &Project<'_>) -> Diagnostics {
-    let models = model_scores::model_apis(project);
+/// Each call's problems are found before its api is looked up: only a call that has some, and
+/// reaches an api, reports them.
+pub fn check(project: &Project<'_>, models: &ModelApis, reads: &[TemplateReads<'_>]) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
-    for source in &project.sources {
-        for (call, _) in protocol_keys::calls(project, source) {
-            diagnostics.extend(holder(project, (source, call), &models));
+    for (source, file) in project.sources.iter().zip(reads) {
+        for call in protocol_keys::may_call(source) {
+            let mut found = holder(project, (source, call), models);
+            if call.entry("loop").is_none() {
+                found.extend(loop_reads(file, call));
+            }
+            if !found.is_empty() && protocol_keys::reached(project, source, call).is_some() {
+                diagnostics.extend(found);
+            }
         }
     }
     diagnostics
 }
 
 /// The problems of `loop` and `tools` on one call.
-fn holder(
-    project: &Project<'_>,
-    (source, node): (&Source<'_>, &Node),
-    models: &BTreeMap<String, Asker>,
-) -> Vec<Diagnostic> {
+fn holder(project: &Project<'_>, (source, node): (&Source<'_>, &Node), models: &ModelApis) -> Vec<Diagnostic> {
     let Some(looped) = node.entry("loop") else {
-        let mut found: Vec<Diagnostic> =
-            node.entry("tools").map(|tools| unlooped(source, node, tools)).into_iter().collect();
-        found.extend(loop_reads(source, node));
-        return found;
+        return node.entry("tools").map(|tools| unlooped(source, node, tools)).into_iter().collect();
     };
     let mut found = clashes(source, node);
     found.extend(until_scores(&looped.value));
@@ -96,7 +93,7 @@ fn until_scores(looped: &Node) -> Option<Diagnostic> {
 fn unfit_api(
     project: &Project<'_>,
     (looped, call, item): (&Entry, &Node, Item<'_>),
-    models: &BTreeMap<String, Asker>,
+    models: &ModelApis,
 ) -> Option<Diagnostic> {
     let source = project.source(item);
     let full = source.full(project::text(item.node, "id")?);
@@ -139,7 +136,7 @@ fn json_body(body: Option<&Node>) -> bool {
 
 /// V2213 for each `expect.ai` path and `${response.ai…}` read under `loop` or `turns` on a call
 /// without `loop`.
-fn loop_reads(source: &Source<'_>, node: &Node) -> Vec<Diagnostic> {
+fn loop_reads(file: &TemplateReads<'_>, node: &Node) -> Vec<Diagnostic> {
     let until = node.get("poll").and_then(|poll| poll.get("until"));
     let checks: Vec<&Node> = node.get("expect").into_iter().chain(until).collect();
     let paths = checks.iter().filter_map(|checks| checks.get("ai")).flat_map(Node::entries);
@@ -148,15 +145,8 @@ fn loop_reads(source: &Source<'_>, node: &Node) -> Vec<Diagnostic> {
         .map(|entry| unread(entry.key_span, &entry.key))
         .collect();
     for read in checks.into_iter().chain(node.get("save")) {
-        let mut references = Vec::new();
-        let templates = source.pieces(read.span, &[]).filter(|piece| !matches!(piece, Piece::Cel(_)));
-        templates.for_each(|piece| piece_refs(piece, &mut references));
-        found.extend(
-            references
-                .into_iter()
-                .filter_map(read_part)
-                .map(|(span, part)| unread(span, &format!("response.ai.{part}"))),
-        );
+        let parts = file.answers_in(read.span).filter_map(read_part);
+        found.extend(parts.map(|(span, part)| unread(span, &format!("response.ai.{part}"))));
     }
     found
 }

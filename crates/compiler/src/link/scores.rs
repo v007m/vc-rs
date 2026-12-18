@@ -8,12 +8,12 @@
 //! is [`plugin_scores`](super::plugin_scores)'.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FileKind, ScorerName};
+use vc_model::ScorerName;
 use vc_parser::{Entry, Node};
 
 use super::ai_reads::Answers;
 use super::project::{self, Item, Project, Source};
-use super::protocol_keys::{self, remove_fix};
+use super::protocol_keys::remove_fix;
 use super::{saves, score_values};
 use crate::{shape_check, shapes, suggest};
 
@@ -26,7 +26,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         for (entry, answers) in answered(project, source) {
             diagnostics.extend(problems(&entry.value, answers));
         }
-        diagnostics.extend(holders(source).into_iter().filter_map(|(holder, _)| polled(source, holder)));
+        diagnostics.extend(source.scored().iter().filter_map(|&(holder, _)| polled(source, holder)));
     }
     diagnostics
 }
@@ -35,9 +35,12 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 /// that is known.
 pub fn answered<'n>(project: &Project<'_>, source: &Source<'n>) -> Vec<(&'n Entry, Option<Answers>)> {
     let mut found = Vec::new();
-    for (holder, is_api) in holders(source) {
-        let answers = if is_api { Some(Answers::of(project, source, holder)) } else { called(project, source, holder) };
+    for &(holder, is_api) in source.scored() {
         let scores = holder.get("expect").map(scored).unwrap_or_default();
+        if scores.is_empty() {
+            continue;
+        }
+        let answers = if is_api { Some(Answers::of(project, source, holder)) } else { called(project, source, holder) };
         found.extend(scores.iter().map(|entry| (entry, answers)));
     }
     found
@@ -45,16 +48,19 @@ pub fn answered<'n>(project: &Project<'_>, source: &Source<'n>) -> Vec<(&'n Entr
 
 /// Every `expect.scores` entry of `source`, for the lints.
 pub fn entries<'n>(source: &Source<'n>) -> Vec<&'n Entry> {
-    holders(source).into_iter().filter_map(|(holder, _)| holder.get("expect")).flat_map(scored).collect()
+    source.scored().iter().filter_map(|&(holder, _)| holder.get("expect")).flat_map(scored).collect()
 }
 
 /// Every `expect.scores` entry of `source`, each with the api whose answer it scores: the api it
 /// is written on, or the one its call reaches; `None` on a test's `defaults`.
 pub fn subjects<'a>(project: &Project<'a>, source: &Source<'a>) -> Vec<(&'a Entry, Option<Item<'a>>)> {
     let mut found = Vec::new();
-    for (holder, is_api) in holders(source) {
-        let subject = if is_api { own(project, source, holder) } else { saves::called(project, (source, holder)) };
+    for &(holder, is_api) in source.scored() {
         let entries = holder.get("expect").map(scored).unwrap_or_default();
+        if entries.is_empty() {
+            continue;
+        }
+        let subject = if is_api { own(project, source, holder) } else { saves::called(project, (source, holder)) };
         found.extend(entries.iter().map(|entry| (entry, subject)));
     }
     found
@@ -63,16 +69,6 @@ pub fn subjects<'a>(project: &Project<'a>, source: &Source<'a>) -> Vec<(&'a Entr
 /// The api `node` itself, by its ID.
 fn own<'a>(project: &Project<'a>, source: &Source<'_>, node: &Node) -> Option<Item<'a>> {
     project.apis.get(&source.full(project::text(node, "id")?)).copied()
-}
-
-/// The maps of `source` that hold an `expect`, each with whether it is an api.
-fn holders<'n>(source: &Source<'n>) -> Vec<(&'n Node, bool)> {
-    let of = |key, kind| project::list(source.root, key).iter().filter(move |_| source.kind == kind);
-    let mut found: Vec<(&Node, bool)> = of("apis", FileKind::Api).map(|api| (api, true)).collect();
-    let callers = of("tests", FileKind::Test).chain(project::actions(source)).flat_map(protocol_keys::nested);
-    found.extend(callers.map(|node| (node, false)));
-    found.extend(of("tests", FileKind::Test).filter_map(|test| test.get("defaults")).map(|defaults| (defaults, false)));
-    found
 }
 
 fn scored(expect: &Node) -> &[Entry] {

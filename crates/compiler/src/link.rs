@@ -58,6 +58,7 @@ mod spec_files;
 mod summary;
 mod summary_labels;
 mod summary_needs;
+mod template_reads;
 mod tls;
 mod tool_reach;
 mod tools;
@@ -220,24 +221,7 @@ fn always(
     diagnostics.extend(tls::check(project));
     diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
-    diagnostics.extend(ai_keys::check(project));
-    diagnostics.extend(plugin_formats::check(project));
-    diagnostics.extend(ai_prices::check(project));
-    diagnostics.extend(ai_budget::check(project));
-    diagnostics.extend(ai_reads::check(project));
-    diagnostics.extend(scores::check(project));
-    diagnostics.extend(plugin_scores::check(project));
-    diagnostics.extend(model_scores::check(project, data));
-    diagnostics.extend(summary::check(project, data));
-    diagnostics.extend(matrix::check(project, data));
-    diagnostics.extend(prompt_root::check(project));
-    diagnostics.extend(asks::check(project));
-    diagnostics.extend(ai_load::check(project));
-    diagnostics.extend(exchange_keys::check(project));
-    diagnostics.extend(action_keys::check(project));
-    diagnostics.extend(agent_loop::check(project));
-    diagnostics.extend(sim_user::check(project));
-    diagnostics.extend(tools::check(project, data));
+    ai_checks(project, data, diagnostics);
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
     diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));
@@ -246,6 +230,32 @@ fn always(
     diagnostics.extend(schedules::check(project));
     diagnostics.extend(shared::profiles(project));
     diagnostics.extend(world.secrets.map(|names| secrets::check(project, &names.declared)).unwrap_or_default());
+}
+
+/// The checks of [`always`] from the `ai` keys to the `tools` maps, in their order. What the
+/// templates read and the apis a model is asked through are found once, for every check that
+/// needs them.
+fn ai_checks(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics) {
+    let reads = template_reads::of(project);
+    let models = model_scores::model_apis(project, &reads);
+    diagnostics.extend(ai_keys::check(project));
+    diagnostics.extend(plugin_formats::check(project));
+    diagnostics.extend(ai_prices::check(project));
+    diagnostics.extend(ai_budget::check(project));
+    diagnostics.extend(ai_reads::check(project, &reads));
+    diagnostics.extend(scores::check(project));
+    diagnostics.extend(plugin_scores::check(project));
+    diagnostics.extend(model_scores::check(project, data, &models));
+    diagnostics.extend(summary::check(project, data));
+    diagnostics.extend(matrix::check(project, data));
+    diagnostics.extend(prompt_root::check(project, &models));
+    diagnostics.extend(asks::check(project, &models, &reads));
+    diagnostics.extend(ai_load::check(project));
+    diagnostics.extend(exchange_keys::check(project));
+    diagnostics.extend(action_keys::check(project));
+    diagnostics.extend(agent_loop::check(project, &models, &reads));
+    diagnostics.extend(sim_user::check(project));
+    diagnostics.extend(tools::check(project, data, &models));
 }
 
 /// The lifecycle and convention lints over a project whose program was built.

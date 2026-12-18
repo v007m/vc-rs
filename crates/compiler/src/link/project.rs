@@ -8,6 +8,7 @@ use vc_diagnostics::TextEdit;
 use vc_model::{FileKind, Protocol, SourceFile, SourceFileId, SourceSpan, StringTable};
 use vc_parser::{Entry, Node};
 
+use super::protocol_keys::nested;
 use crate::parts::Piece;
 use crate::stage::FileUnit;
 use crate::{PluginFormats, PluginScorers, PluginTypes};
@@ -36,6 +37,10 @@ pub struct Source<'a> {
     /// Whether the per-file stages found an error in it.
     pub broken: bool,
     pieces: Vec<(usize, usize, &'a Piece)>,
+    /// Its [`actions`], found once: most link checks walk them.
+    actions: Vec<&'a Node>,
+    /// Its maps that write `scores`, found once for the score checks.
+    scored: Vec<(&'a Node, bool)>,
 }
 
 impl<'a> Source<'a> {
@@ -47,7 +52,21 @@ impl<'a> Source<'a> {
         pieces.sort_by_key(|(start, end, _)| (*start, *end));
         let id = (kind != FileKind::Config).then(|| file_id(source.path.as_str(), kind));
         let broken = unit.diagnostics.has_errors();
-        Some(Self { file, path: source.path.as_str(), text: &source.text, kind, root, id, broken, pieces })
+        let actions = declared_actions(kind, root);
+        let scored = score_holders(kind, root, &actions);
+        let path = source.path.as_str();
+        Some(Self { file, path, text: &source.text, kind, root, id, broken, pieces, actions, scored })
+    }
+
+    /// The maps of the file that hold an `expect` and write `scores` in it or in their
+    /// `poll.until`, in file order, each with whether it is an api.
+    pub fn scored(&self) -> &[(&'a Node, bool)] {
+        &self.scored
+    }
+
+    /// Every piece, with its byte range, in file order.
+    pub fn placed_pieces(&self) -> impl Iterator<Item = (Range<usize>, &'a Piece)> + '_ {
+        self.pieces.iter().map(|(start, end, piece)| (*start..*end, *piece))
     }
 
     /// The pieces inside `span`, minus those inside any of `holes`.
@@ -172,17 +191,40 @@ impl<'a> Project<'a> {
 /// Every action a file declares: in its lifecycle blocks and in its tests' `before`, `steps`
 /// and `after`, in file order.
 pub fn actions<'n>(source: &Source<'n>) -> Vec<&'n Node> {
-    let blocks: &[&str] = match source.kind {
+    source.actions.clone()
+}
+
+/// The [`actions`] of a file of `kind` whose tree is `root`.
+fn declared_actions(kind: FileKind, root: &Node) -> Vec<&Node> {
+    let blocks: &[&str] = match kind {
         FileKind::Test => &FILE_BLOCKS,
         FileKind::Config => &RUN_BLOCKS,
         FileKind::Api | FileKind::Load => &[],
     };
-    let root = source.root;
     let mut nodes: Vec<&Node> = blocks.iter().flat_map(|key| list(root, key)).collect();
-    let tests = list(root, "tests").iter().filter(|_| source.kind == FileKind::Test);
+    let tests = list(root, "tests").iter().filter(|_| kind == FileKind::Test);
     nodes.extend(tests.flat_map(|test| TEST_BLOCKS.iter().flat_map(|key| list(test, key))));
     nodes.sort_by_key(|node| node.span.start.offset);
     nodes
+}
+
+/// The maps of a file of `kind` whose tree is `root` that hold an `expect`, each with whether it
+/// is an api: its apis, its tests and `actions` (nested `cache.verify` calls included) and its
+/// tests' `defaults`. Only those that write `scores` in their `expect` or `poll.until` are kept.
+fn score_holders<'n>(kind: FileKind, root: &'n Node, actions: &[&'n Node]) -> Vec<(&'n Node, bool)> {
+    let of = |key, wanted| list(root, key).iter().filter(move |_| kind == wanted);
+    let mut found: Vec<(&Node, bool)> = of("apis", FileKind::Api).map(|api| (api, true)).collect();
+    let callers = of("tests", FileKind::Test).chain(actions.iter().copied()).flat_map(nested);
+    found.extend(callers.map(|node| (node, false)));
+    found.extend(of("tests", FileKind::Test).filter_map(|test| test.get("defaults")).map(|defaults| (defaults, false)));
+    found.retain(|(holder, _)| writes_scores(holder));
+    found
+}
+
+/// Whether `holder` writes `scores` in its `expect` or its `poll.until`.
+fn writes_scores(holder: &Node) -> bool {
+    let until = holder.get("poll").and_then(|poll| poll.get("until"));
+    holder.get("expect").into_iter().chain(until).any(|checks| checks.get("scores").is_some())
 }
 
 /// The text of `key` in a map node.

@@ -7,14 +7,12 @@
 //! score names or a stream api is V2224, and so is a var it sets from `tool` that the api reads
 //! in its `baseUrl`, the part of its `path` before the first `/`, or its auth (the host rule).
 
-use std::collections::BTreeMap;
-
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FILE_KEY, FileKind, LoopLimits, Namespace, Protocol, Segment, is_tool_name};
 use vc_parser::{Entry, Node, Value};
 
 use super::data::Data;
-use super::model_scores::{self, Asker};
+use super::model_scores::ModelApis;
 use super::project::{self, Item, Project, Source};
 use super::uses::piece_refs;
 use super::{protocol_keys, refs};
@@ -27,7 +25,7 @@ const FORMS: [&str; 5] = ["result", "results", "call", "error", FILE_KEY];
 struct Cx<'c, 'a> {
     project: &'c Project<'a>,
     data: &'c Data<'a>,
-    models: BTreeMap<String, Asker>,
+    models: &'c ModelApis,
 }
 
 /// One `tools` map, where it is written, and the api it answers for, when it is one api's.
@@ -37,8 +35,8 @@ struct Holder<'n> {
     looped: Option<String>,
 }
 
-pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
-    let cx = Cx { project, data, models: model_scores::model_apis(project) };
+pub fn check(project: &Project<'_>, data: &Data<'_>, models: &ModelApis) -> Diagnostics {
+    let cx = Cx { project, data, models };
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
         for holder in holders(project, source) {
@@ -55,11 +53,12 @@ fn holders<'n>(project: &Project<'n>, source: &'n Source<'n>) -> Vec<Holder<'n>>
     if source.kind == FileKind::Api {
         found.extend(root.entry("tools").map(|entry| Holder { source, entry, looped: None }));
         for api in project::list(root, "apis") {
+            let Some(entry) = api.entry("tools") else { continue };
             let looped = project::text(api, "id").map(|id| source.full(id));
-            found.extend(api.entry("tools").map(|entry| Holder { source, entry, looped }));
+            found.push(Holder { source, entry, looped });
         }
     }
-    for (call, _) in protocol_keys::calls(project, source) {
+    for (call, _) in protocol_keys::calls_with(project, source, "tools") {
         let looped = project::text(call, "call").map(|written| source.resolve(written));
         found.extend(call.entry("tools").map(|entry| Holder { source, entry, looped }));
     }

@@ -15,8 +15,7 @@ use super::build;
 use super::project::{self, Project, Source};
 use super::protocol_keys;
 use super::saves;
-use super::uses::piece_refs;
-use crate::parts::Piece;
+use super::template_reads::TemplateReads;
 
 /// The parts of a response only an `ai` api has.
 const ANSWER_PARTS: [&str; 2] = ["ai", "rate"];
@@ -45,34 +44,58 @@ impl Answers {
     }
 }
 
-pub fn check(project: &Project<'_>) -> Diagnostics {
+/// `reads` are each source's [`TemplateReads`].
+pub fn check(project: &Project<'_>, reads: &[TemplateReads<'_>]) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
-    for source in &project.sources {
+    for (source, file) in project.sources.iter().zip(reads) {
         let apis = project::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
         for api in apis {
-            diagnostics.extend(reads(source, api, Answers::of(project, source, api)));
+            let Some(found) = Reads::of(file, api) else { continue };
+            diagnostics.extend(found.problems(Answers::of(project, source, api)));
         }
-        for (call, _) in protocol_keys::calls(project, source) {
+        for call in protocol_keys::may_call(source) {
+            let Some(found) = Reads::of(file, call) else { continue };
             let Some(item) = saves::called(project, (source, call)) else { continue };
-            let answers = Answers::of(project, project.source(item), item.node);
-            diagnostics.extend(reads(source, call, answers));
+            diagnostics.extend(found.problems(Answers::of(project, project.source(item), item.node)));
         }
     }
     diagnostics
 }
 
-/// The problems of what `node`, an api or a call, checks and saves of `answers`.
-fn reads(source: &Source<'_>, node: &Node, answers: Answers) -> Vec<Diagnostic> {
-    let until = node.get("poll").and_then(|poll| poll.get("until"));
-    let checks: Vec<&Node> = node.get("expect").into_iter().chain(until).collect();
-    let mut found: Vec<Diagnostic> = checks.iter().flat_map(|checks| keys(checks, answers)).collect();
-    for read in checks.into_iter().chain(node.get("save")) {
-        let mut references = Vec::new();
-        let templates = source.pieces(read.span, &[]).filter(|piece| !matches!(piece, Piece::Cel(_)));
-        templates.for_each(|piece| piece_refs(piece, &mut references));
-        found.extend(references.into_iter().filter_map(|reference| unread(reference, answers)));
+/// What an api or a call checks and saves that its api may not answer: the maps of its checks
+/// (its `expect` and `poll.until`), and the reads of an answer part or a token timing in them
+/// and in its `save`, outside CEL.
+struct Reads<'n> {
+    checks: Vec<&'n Node>,
+    references: Vec<&'n Reference>,
+}
+
+impl<'n> Reads<'n> {
+    /// The reads of `node`; `None` when it checks no answer part and reads none, so no api's
+    /// answers can make a problem of it.
+    fn of(file: &TemplateReads<'n>, node: &'n Node) -> Option<Self> {
+        let until = node.get("poll").and_then(|poll| poll.get("until"));
+        let checks: Vec<&Node> = node.get("expect").into_iter().chain(until).collect();
+        let reads = checks.iter().copied().chain(node.get("save"));
+        let references: Vec<&Reference> = reads.flat_map(|read| file.answers_in(read.span)).collect();
+        let checked = checks.iter().any(|checks| checked_parts(checks).next().is_some());
+        (checked || !references.is_empty()).then_some(Self { checks, references })
     }
-    found
+
+    /// The problems of these reads of an api that answers with `answers`.
+    fn problems(self, answers: Answers) -> Vec<Diagnostic> {
+        let mut found: Vec<Diagnostic> = self.checks.iter().flat_map(|checks| keys(checks, answers)).collect();
+        found.extend(self.references.into_iter().filter_map(|reference| unread(reference, answers)));
+        found
+    }
+}
+
+/// The answer parts and token timings `checks` checks: its `ai` and `rate`, and its token
+/// timings.
+fn checked_parts(checks: &Node) -> impl Iterator<Item = &Entry> {
+    let parts = checks.entries().iter().filter(|entry| ANSWER_PARTS.contains(&entry.key.as_str()));
+    let timings = checks.get("timing").map(Node::entries).unwrap_or_default();
+    parts.chain(timings.iter().filter(|entry| TOKEN_TIMINGS.contains(&entry.key.as_str())))
 }
 
 /// V2213 for each key of `checks` the api's answers lack.
@@ -111,8 +134,9 @@ fn untimed(entry: &Entry, answers: Answers) -> Diagnostic {
     ))
 }
 
-/// V2105 when `reference` reads a part of `response` the api's answers lack.
-fn unread(reference: &Reference, answers: Answers) -> Option<Diagnostic> {
+/// The answer part (`ai`, `rate`) or token timing (`timing.firstToken`) `reference` reads of
+/// `response`, as its first two keys; `None` for any other read.
+pub fn answer_part(reference: &Reference) -> Option<(&str, &str)> {
     if reference.ns != Namespace::Response {
         return None;
     }
@@ -120,7 +144,14 @@ fn unread(reference: &Reference, answers: Answers) -> Option<Diagnostic> {
         Some(Segment::Key(key)) => key.as_str(),
         _ => "",
     };
-    let (read, why) = match (key(0), key(1)) {
+    let (first, second) = (key(0), key(1));
+    let part = ANSWER_PARTS.contains(&first) || first == "timing" && TOKEN_TIMINGS.contains(&second);
+    part.then_some((first, second))
+}
+
+/// V2105 when `reference` reads a part of `response` the api's answers lack.
+fn unread(reference: &Reference, answers: Answers) -> Option<Diagnostic> {
+    let (read, why) = match answer_part(reference)? {
         (part, _) if ANSWER_PARTS.contains(&part) && !answers.ai => (part.to_owned(), "the api has no `ai` block"),
         ("timing", timing) if TOKEN_TIMINGS.contains(&timing) && !answers.timed() => {
             (format!("timing.{timing}"), "the api is not an `sse` api with an `ai` block")

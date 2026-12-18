@@ -152,10 +152,27 @@ fn refused(steps: &[(&Node, Protocol)], (table, entry, place): (&Table, &Entry, 
 /// The tests and actions of `source` that `call` an api, each with that api's type, nested
 /// `cache.check` actions included.
 pub fn calls<'n>(project: &Project<'n>, source: &Source<'n>) -> Vec<(&'n Node, Protocol)> {
-    let tests = project::list(source.root, "tests").iter().filter(|_| source.kind == FileKind::Test);
-    let callers = tests.chain(project::actions(source)).flat_map(nested);
+    reaching(project, source, |_| true)
+}
+
+/// The [`calls`] of `source` that write `key`; the others are passed over before their api is
+/// looked up.
+pub fn calls_with<'n>(project: &Project<'n>, source: &Source<'n>, key: &str) -> Vec<(&'n Node, Protocol)> {
+    reaching(project, source, |node| node.get(key).is_some())
+}
+
+/// The tests and actions of `source`, nested ones included, that `keep` keeps and whose `call`
+/// reaches an api, each with that api's type.
+fn reaching<'n>(project: &Project<'n>, source: &Source<'n>, keep: impl Fn(&Node) -> bool) -> Vec<(&'n Node, Protocol)> {
     let reached = |node: &'n Node| Some((node, reached(project, source, node)?));
-    callers.filter_map(reached).collect()
+    may_call(source).filter(|node| keep(node)).filter_map(reached).collect()
+}
+
+/// The tests and actions of `source`, nested `cache.check` actions included, that may `call` an
+/// api: [`calls`] before their api is looked up.
+pub fn may_call<'n>(source: &Source<'n>) -> impl Iterator<Item = &'n Node> {
+    let tests = project::list(source.root, "tests").iter().filter(|_| source.kind == FileKind::Test);
+    tests.chain(project::actions(source)).flat_map(nested)
 }
 
 /// `action`, then each `cache.check` action nested in it, the innermost last.

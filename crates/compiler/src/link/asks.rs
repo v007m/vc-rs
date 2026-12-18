@@ -7,33 +7,35 @@
 //! (V2221). A call whose file, the config or its api's file asks is marked `asks`, so the run
 //! renders it once collecting before it renders it for real.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashSet};
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, PipeCall, SourceFileId, SourceSpan};
 use vc_parser::Node;
 use vc_template::PipeRegistry;
 
-use super::model_scores::{self, Asker};
+use super::model_scores::ModelApis;
 use super::project::{self, Project, Source};
+use super::template_reads::TemplateReads;
 use super::uses::piece_refs;
 
 /// The keys under which no call's request is rendered.
 const UNASKED: [&str; 10] =
     ["expect", "save", "examples", "forEach", "tools", "until", "cleanup", "poll", "command", "script"];
 
-pub fn check(project: &Project<'_>) -> Diagnostics {
+/// `reads` are each source's [`TemplateReads`]: a source that writes no asking pipe has nothing
+/// to check, so only the others are walked.
+pub fn check(project: &Project<'_>, model: &ModelApis, reads: &[TemplateReads<'_>]) -> Diagnostics {
     let pipes = PipeRegistry::builtin();
-    let model = model_scores::model_apis(project);
     let mut diagnostics = Diagnostics::new();
-    for source in &project.sources {
+    let written = project.sources.iter().zip(reads).map(|(source, reads)| (source, &reads.asking));
+    for (source, named) in written.filter(|(_, named)| !named.is_empty()) {
         let mut spans = Vec::new();
         unasked(source.root, &mut spans);
-        spans.extend(model_requests(source, &model));
+        spans.extend(model_requests(source, model));
         let misplaced = spans.into_iter().flat_map(|span| asking(&pipes, source, span));
         diagnostics.extend(misplaced.map(unrendered));
-        let named = asking(&pipes, source, source.root.span).into_iter();
-        diagnostics.extend(named.filter_map(|call| unknown_api(project, source, call)));
+        diagnostics.extend(named.iter().filter_map(|call| unknown_api(project, source, call)));
     }
     diagnostics
 }
@@ -48,11 +50,9 @@ pub fn asking<'a>(pipes: &PipeRegistry, source: &Source<'a>, span: SourceSpan) -
 }
 
 /// The full ID of each api a `paraphrase` names literally.
-pub fn asked_apis(project: &Project<'_>) -> BTreeSet<String> {
-    let pipes = PipeRegistry::builtin();
-    let named = project.sources.iter().flat_map(|source| {
-        let calls = asking(&pipes, source, source.root.span).into_iter();
-        calls.filter_map(move |call| Some(source.resolve(call.args.first()?.as_str()?)))
+pub fn asked_apis(project: &Project<'_>, reads: &[TemplateReads<'_>]) -> BTreeSet<String> {
+    let named = project.sources.iter().zip(reads).flat_map(|(source, reads)| {
+        reads.asking.iter().filter_map(move |call| Some(source.resolve(call.args.first()?.as_str()?)))
     });
     named.collect()
 }
@@ -67,10 +67,12 @@ pub fn asking_files(project: &Project<'_>) -> HashSet<SourceFileId> {
 /// Whether the call `node` of `source` may render an asking pipe: its file, the config or its
 /// api's file writes one (`asking` is [`asking_files`]).
 pub fn reaches(project: &Project<'_>, (source, node): (&Source<'_>, &Node), asking: &HashSet<SourceFileId>) -> bool {
-    let Some(call) = project::text(node, "call") else { return false };
+    let Some(call) = project::text(node, "call").filter(|_| !asking.is_empty()) else { return false };
+    if asking.contains(&source.file) || project.config().is_some_and(|config| asking.contains(&config.file)) {
+        return true;
+    }
     let api = project.apis.get(&source.resolve(call)).map(|item| project.source(*item).file);
-    let files = [Some(source.file), project.config().map(|config| config.file), api];
-    files.into_iter().flatten().any(|file| asking.contains(&file))
+    api.is_some_and(|file| asking.contains(&file))
 }
 
 /// The spans under `node` where no call's request is rendered.
@@ -86,7 +88,7 @@ fn unasked(node: &Node, spans: &mut Vec<SourceSpan>) {
 }
 
 /// The span of each api of `source` that a model score, a simulated user or a paraphrase names.
-fn model_requests(source: &Source<'_>, model: &BTreeMap<String, Asker>) -> Vec<SourceSpan> {
+fn model_requests(source: &Source<'_>, model: &ModelApis) -> Vec<SourceSpan> {
     let apis = project::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
     let named = apis.filter(|api| project::text(api, "id").is_some_and(|id| model.contains_key(&source.full(id))));
     named.map(|api| api.span).collect()

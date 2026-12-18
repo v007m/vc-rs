@@ -25,15 +25,18 @@ impl Lint for UnknownPrices {
         Code::V4022
     }
 
+    /// The built-in table is read only when a literal price is written.
     fn check(&self, cx: &LintCx<'_, '_>) -> Vec<Diagnostic> {
+        let literal = written_prices(cx).filter_map(|node| Some((node, node.as_str()?)));
+        let written: Vec<(&Node, &str)> = literal.filter(|(_, price)| !price.contains("${")).collect();
+        if written.is_empty() {
+            return Vec::new();
+        }
         let table = PriceTable::vendored().unwrap_or_default();
         let config = &cx.program.config.ai_prices;
         let known: Vec<&str> = table.models.keys().chain(config.keys()).map(String::as_str).collect();
-        written_prices(cx)
-            .filter_map(|node| Some((node, node.as_str()?)))
-            .filter(|(_, price)| !price.contains("${") && !known.contains(price))
-            .map(|(node, price)| unknown(node, price, &known))
-            .collect()
+        let unknown_prices = written.into_iter().filter(|(_, price)| !known.contains(price));
+        unknown_prices.map(|(node, price)| unknown(node, price, &known)).collect()
     }
 }
 
@@ -88,9 +91,10 @@ impl Lint for StreamsOverHttp {
         let mut found = Vec::new();
         for source in cx.project.sources.iter().filter(|source| source.kind == FileKind::Api) {
             for api in link::list(source.root, "apis") {
-                let http = cx.project.protocol(source.root, api) == Protocol::Http;
-                let read = http && built_in(cx, source, api);
-                found.extend(streamed(api).filter(|_| read).map(|asked| over_http(source, api, asked)));
+                let Some(asked) = streamed(api) else { continue };
+                if cx.project.protocol(source.root, api) == Protocol::Http && built_in(cx, source, api) {
+                    found.push(over_http(source, api, asked));
+                }
             }
         }
         found

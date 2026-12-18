@@ -39,7 +39,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 
 /// Each `loop.user` of `source`'s calls, with its `loop`.
 fn users<'n>(project: &Project<'n>, source: &Source<'n>) -> Vec<(&'n Node, &'n Node)> {
-    let calls = protocol_keys::calls(project, source).into_iter().map(|(call, _)| call);
+    let calls = protocol_keys::calls_with(project, source, "loop").into_iter().map(|(call, _)| call);
     calls.filter_map(|call| call.get("loop")).filter_map(|looped| Some((looped.get("user")?, looped))).collect()
 }
 
