@@ -149,8 +149,8 @@ impl CallExecutor {
         }
         Ok(match (trip.runtime().stream(), &action.poll) {
             (Some(_), _) => stream_call::run(trip, render, (call, asked)).await?,
-            (None, Some(poll)) => trip.poll(render, (call, poll)).await?.into(),
-            (None, None) => trip.send(call).await?.into(),
+            (None, Some(poll)) => trip.poll(render, (call, poll)).await?,
+            (None, None) => trip.send(call).await?,
         })
     }
 

@@ -13,7 +13,7 @@ use vc_interfaces::TransportError;
 use vc_model::{Check, CheckKind, CheckResult, Exchange, Failure, HookRef, Poll, RequestHooks, Transcript};
 
 use super::call::Nested;
-use super::call::{bind, bound, subject};
+use super::call::{bound, subject};
 use super::hooks::{self, HookBridge, HookStage};
 use super::protocol::ProtocolRuntime;
 use super::request;
@@ -214,21 +214,22 @@ impl Flight {
         delivery.result.map_err(|error| self.failed(&error, delivery.attempts))
     }
 
-    /// Sends `call`, then runs the `afterResponse` hooks on the exchange; what they return is
+    /// Sends `call`, then runs the `afterResponse` hooks on its answer; what they return is
     /// not used.
     ///
     /// # Errors
     ///
     /// A transport error under its code, a `beforeRequest` hook's failure (V5115, V5116), or an
     /// `afterResponse` hook's.
-    pub async fn send(&self, call: Call) -> Result<Exchange, Failure> {
+    pub async fn send(&self, call: Call) -> Result<Answer, Failure> {
         let delivery = match self.pipeline.clone().oneshot(call).await {
             Ok(delivery) => delivery,
             Err(never) => match never {},
         };
         let exchange = delivery.result.map_err(|error| self.failed(&error, delivery.attempts))?;
-        self.after(&exchange, || self.runtime.response(&exchange)).await?;
-        Ok(exchange)
+        let answer = Answer::from(exchange);
+        self.after(&answer.exchange, || answer.response(&*self.runtime)).await?;
+        Ok(answer)
     }
 
     /// Runs the `afterResponse` hooks on `exchange`, whose `response` root `response` gives.
@@ -248,32 +249,27 @@ impl Flight {
     }
 
     /// Sends `call` until `poll.until` holds, waiting `poll.every` between sends; the first
-    /// exchange that holds is the call's.
+    /// answer that holds is the call's.
     ///
     /// # Errors
     ///
     /// As [`Self::send`], or V5104 with the last exchange when `poll.until` does not hold
     /// within `poll.timeout`, so the events show what the server last answered.
-    pub async fn poll(&self, render: &mut Render<'_>, (call, poll): (Call, &Poll)) -> Result<Exchange, Halted> {
+    pub async fn poll(&self, render: &mut Render<'_>, (call, poll): (Call, &Poll)) -> Result<Answer, Halted> {
         let deadline = Instant::now() + poll.timeout.get();
         loop {
-            let exchange = self.send(call.clone()).await?;
-            let response = self.bind(render, &exchange);
-            let until = (poll.until.checks.as_slice(), subject(&response, &exchange));
+            let answer = self.send(call.clone()).await?;
+            let response = self.answered(render, &answer);
+            let until = (poll.until.checks.as_slice(), subject(&response, &answer.exchange));
             let results = self.judge(render, until).await.checks;
-            let Some(failure) = check::verdict(&results) else { return Ok(exchange) };
+            let Some(failure) = check::verdict(&results) else { return Ok(answer) };
             if Instant::now() + poll.every.get() > deadline {
                 let message = format!("poll timeout {}: `poll.until` did not hold: {}", poll.timeout, failure.message);
                 let failure = Failure::new(message).with_code(Code::V5104.to_string());
-                return Err(Halted::with(failure, exchange));
+                return Err(Halted::with(failure, answer.exchange));
             }
             time::sleep(poll.every.get()).await;
         }
-    }
-
-    /// Binds `response` and `request` for `exchange`, read by the api type's runtime.
-    pub fn bind(&self, render: &mut Render<'_>, exchange: &Exchange) -> Arc<Value> {
-        bind(render, exchange, &*self.runtime)
     }
 
     /// Binds `answer`'s `request` and `response` roots, its `exchange` items included.

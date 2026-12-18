@@ -102,12 +102,12 @@ impl Nested {
     /// other than 2xx, or its answer does not fit its format (V5143).
     pub async fn send(&self, prepared: Prepared) -> Result<Reply, String> {
         let Prepared { api, ready: Ready { call, trip, runtime, pricing }, sent_model } = prepared;
-        let exchange = trip.send(call).await.map_err(|failure| self.named(api, &failure.message))?;
-        let status = runtime.status(&exchange);
+        let sent = trip.send(call).await.map_err(|failure| self.named(api, &failure.message))?;
+        let status = runtime.status(&sent.exchange);
         if !(200..300).contains(&status) {
             return Err(self.named(api, &format!("it answered {status}")));
         }
-        let answer = self.answer(api, &runtime.response(&exchange)).map_err(|why| self.named(api, &why))?;
+        let answer = self.answer(api, &sent.response(&*runtime)).map_err(|why| self.named(api, &why))?;
         let cost = pricing.and_then(|pricing| pricing.cost(&answer));
         Ok(Reply { answer, cost, sent_model })
     }

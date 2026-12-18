@@ -15,6 +15,10 @@ pub const INITIALIZE_DEADLINE: Duration = Duration::from_secs(5);
 /// How long a plugin has to answer any other call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);
 
+/// The most bytes vc sends a plugin as one call's params: the host's 16 MiB message cap, less
+/// 64 KiB for the envelope.
+pub const PLUGIN_PARAMS_CAP: usize = 16 * 1024 * 1024 - 64 * 1024;
+
 /// The JSON-RPC error code of a request for something the plugin was not granted.
 pub const PERMISSION_DENIED: i64 = -32_001;
 

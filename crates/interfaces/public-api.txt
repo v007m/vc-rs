@@ -2087,6 +2087,7 @@ pub const vc_interfaces::NOT_REDACTED: &str
 pub const vc_interfaces::OLD_MANIFEST_FILE: &str
 pub const vc_interfaces::PERMISSION_DENIED: i64
 pub const vc_interfaces::PLUGINS_DIR: &str
+pub const vc_interfaces::PLUGIN_PARAMS_CAP: usize
 pub const vc_interfaces::SCORER_THRESHOLD: f64
 pub const vc_interfaces::SCORER_TIMEOUT: core::time::Duration
 pub trait vc_interfaces::ActionRunner: core::marker::Send + core::marker::Sync

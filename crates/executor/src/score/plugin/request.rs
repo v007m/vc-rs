@@ -11,7 +11,7 @@ use super::media;
 
 /// The largest params a plugin is sent: the host's 16 MiB message cap, less room for the
 /// JSON-RPC envelope.
-pub const PARAMS_CAP: usize = 16 * 1024 * 1024 - 64 * 1024;
+pub use vc_interfaces::PLUGIN_PARAMS_CAP as PARAMS_CAP;
 
 /// How one kind of scorer is sent its rendered `of`.
 type Send = fn(&Value) -> Result<Value, String>;

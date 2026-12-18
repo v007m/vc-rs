@@ -73,7 +73,7 @@ impl Shell<'_, '_> {
         if self.trip.runtime().stream().is_some() {
             return stream_call::run(self.trip, self.render, (call, self.looped.asked)).await;
         }
-        Ok(self.trip.send(call).await?.into())
+        Ok(self.trip.send(call).await?)
     }
 
     /// What the machine needs of `answer`, the turn now kept in the log.

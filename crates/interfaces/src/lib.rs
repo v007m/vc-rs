@@ -134,8 +134,8 @@ pub use keychain::{Keychain, KeychainError};
 pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal};
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{
-    CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, NOT_REDACTED, PERMISSION_DENIED, PluginError, PluginHost,
-    PluginKind, PluginManifest, PluginPermissions, PluginStderr, PluginType,
+    CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, NOT_REDACTED, PERMISSION_DENIED, PLUGIN_PARAMS_CAP,
+    PluginError, PluginHost, PluginKind, PluginManifest, PluginPermissions, PluginStderr, PluginType,
 };
 pub use plugin_format::PluginFormat;
 pub use plugin_scorer::{PluginScorer, SCORER_THRESHOLD, SCORER_TIMEOUT};

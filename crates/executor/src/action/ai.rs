@@ -37,12 +37,7 @@ impl AiRuntime {
     /// pricing, and `messages`, the conversation so far (D1353).
     fn ai(&self, root: &Value, (sent, answer): (&[u8], &AiAnswer)) -> Value {
         let cost = self.pricing.as_ref().and_then(|pricing| pricing.cost(answer));
-        let mut ai = answer.to_json();
-        if let Some(object) = ai.as_object_mut() {
-            drop(object.insert("cost".to_owned(), cost.map_or(Value::Null, usd)));
-            drop(object.insert("messages".to_owned(), self.messages(root, (sent, answer))));
-        }
-        ai
+        ai_value(answer, (cost, self.messages(root, (sent, answer))))
     }
 
     /// The request's conversation and the model's turn, in the provider's shape; null when the
@@ -57,6 +52,17 @@ impl AiRuntime {
     fn read(&self, root: &Value) -> Result<AiStreamed, AiMismatch> {
         read(&*self.format, root)
     }
+}
+
+/// `response.ai` for `answer`: its JSON, with `cost` in USD (null when unpriced) and
+/// `messages`.
+pub fn ai_value(answer: &AiAnswer, (cost, messages): (Option<u64>, Value)) -> Value {
+    let mut ai = answer.to_json();
+    if let Some(object) = ai.as_object_mut() {
+        drop(object.insert("cost".to_owned(), cost.map_or(Value::Null, usd)));
+        drop(object.insert("messages".to_owned(), messages));
+    }
+    ai
 }
 
 /// The answer `format` reads in `root`, a response root: its stream's messages, marked, when it
