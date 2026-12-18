@@ -23,6 +23,15 @@ fn the_first_rule_that_finds_an_option_wins() {
 }
 
 #[test]
+fn the_answer_rule_takes_an_option_only_before_a_delimiter_so_an_article_is_no_option() {
+    let (score, _, raw) = scored("The answer is a judgement call. Answer: C", &json!({"value": "C"}));
+    assert!((score - 1.0).abs() < f64::EPSILON);
+    assert_eq!(raw, json!({"extracted": "C", "pattern": "answer", "category": "C"}));
+    let (_, _, raw) = scored("Answer: d\r\nDone", &json!({"value": "D"}));
+    assert_eq!(raw["pattern"], json!("answer"), "a line's end closes it too");
+}
+
+#[test]
 fn the_last_rule_reads_options_as_written_so_an_article_is_no_option() {
     let (score, _, raw) = scored("B is a good choice", &json!({"value": "B"}));
     assert!((score - 1.0).abs() < f64::EPSILON);

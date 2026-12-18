@@ -129,8 +129,10 @@ pub enum Outcome {
     Decided {
         /// The word.
         word: String,
-        /// Its score.
+        /// Its score: the word's own, or under `logprobs: true` G-Eval's weighting.
         score: f64,
+        /// The word's own score, whatever the weighting, so pairwise orders agree by their words.
+        stated: f64,
     },
     /// No verdict: the judge answered `unknown`, gave no `Verdict:` line, or a foreign word.
     Undecided(String),
@@ -188,8 +190,8 @@ impl Weighing {
 pub fn weighed(reading: &dyn Reading, answer: &AiAnswer) -> (Graded, Weighing) {
     let mut graded = graded(reading, &answer.text);
     let Some(logprobs) = &answer.logprobs else { return (graded, Weighing::Missing) };
-    let Outcome::Decided { score, .. } = &mut graded.outcome else { return (graded, Weighing::Text) };
-    match weighted(logprobs, reading.words()) {
+    let Outcome::Decided { word, score, .. } = &mut graded.outcome else { return (graded, Weighing::Text) };
+    match weighted(logprobs, reading.words(), word) {
         Some(weighed) => {
             *score = weighed;
             (graded, Weighing::Weighted)
@@ -206,7 +208,7 @@ fn outcome(reading: &dyn Reading, word: &str) -> Outcome {
     let found = reading.words().iter().find(|(known, _)| known == word);
     found.map_or_else(
         || Outcome::Undecided(format!("the judge's verdict `{word}` is not {}", reading.contract())),
-        |(word, score)| Outcome::Decided { word: word.clone(), score: *score },
+        |(word, score)| Outcome::Decided { word: word.clone(), score: *score, stated: *score },
     )
 }
 

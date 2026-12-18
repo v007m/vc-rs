@@ -4,7 +4,12 @@ use super::super::output::{Graded, Outcome};
 use super::{Sample, mode};
 
 fn said(word: &str, score: f64) -> Graded {
-    Graded { outcome: Outcome::Decided { word: word.to_owned(), score }, critique: format!("why {word}") }
+    weighed(word, score, score)
+}
+
+/// A verdict whose word scores `stated`, weighed by its logprobs to `score`.
+fn weighed(word: &str, stated: f64, score: f64) -> Graded {
+    Graded { outcome: Outcome::Decided { word: word.to_owned(), score, stated }, critique: format!("why {word}") }
 }
 
 fn undecided(why: &str) -> Graded {
@@ -65,6 +70,21 @@ fn pairwise_scores_a_win_in_both_orders_1_a_loss_0_and_anything_else_a_tie() {
     assert_eq!(other_way.note.as_deref(), Some("preferred as B, not as A (position bias)"));
     let tie = combined(said("tie", 0.5), said("tie", 0.5));
     assert_eq!(scored(&tie), (Some("tie"), Some(0.5), Some("judged a tie")));
+}
+
+#[test]
+fn weighted_pairwise_orders_agree_by_their_words_and_average_their_scores() {
+    let pairwise = mode(JudgeMode::Pairwise);
+    let won = pairwise.combine(&[weighed("a", 1.0, 0.97), weighed("b", 0.0, 0.03)]);
+    assert_eq!((won.verdict.as_deref(), won.note.as_deref()), (Some("win"), None));
+    assert!(won.score.is_some_and(|score| (score - 0.97).abs() < 1e-9), "{won:?}");
+    let surer_once = pairwise.combine(&[weighed("a", 1.0, 0.97), weighed("b", 0.0, 0.11)]);
+    assert_eq!(surer_once.verdict.as_deref(), Some("win"), "both orders said the answer won");
+    assert!(surer_once.score.is_some_and(|score| (score - 0.93).abs() < 1e-9), "{surer_once:?}");
+    let lost = pairwise.combine(&[weighed("b", 0.0, 0.1), weighed("a", 1.0, 0.8)]);
+    assert!(lost.verdict.as_deref() == Some("loss") && lost.score.is_some_and(|score| (score - 0.15).abs() < 1e-9));
+    let biased = pairwise.combine(&[weighed("a", 1.0, 0.97), weighed("a", 1.0, 0.9)]);
+    assert_eq!(scored(&biased), (Some("tie"), Some(0.5), Some("preferred as A, not as B (position bias)")));
 }
 
 #[test]

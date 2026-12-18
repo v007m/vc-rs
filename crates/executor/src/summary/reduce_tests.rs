@@ -421,6 +421,30 @@ fn overall_is_the_weighted_mean_and_passes_when_every_gating_entry_passed() {
 }
 
 #[test]
+fn overall_leaves_out_an_instance_whose_gating_score_erred_or_is_unknown() {
+    let mut spec = summary(vec![("a", entry(&[])), ("b", entry(&[]))]);
+    spec.overall = Some(entry(&[]));
+    let case = Case::new(spec);
+    let mut erred = sampled((None, None, 0), &[("a", Some(true)), ("b", Some(true))]);
+    erred.samples.labels.insert("b".to_owned(), LabelSample::new(Verdict::Error, None));
+    let unknown = sampled((None, None, 1), &[("a", Some(true)), ("b", None)]);
+    let passed = sampled((None, None, 2), &[("a", Some(true)), ("b", Some(true))]);
+    let failed = sampled((None, None, 3), &[("a", Some(false)), ("b", None)]);
+    let mut measured = sampled((None, None, 4), &[("a", Some(true)), ("b", Some(true))]);
+    let mut ungated = LabelSample::new(Verdict::Error, None);
+    ungated.gates = false;
+    measured.samples.labels.insert("b".to_owned(), ungated);
+    let result = case.reduce(&case.job(vec![erred, unknown, passed, failed, measured]));
+    let pass_rate = value(&stat(&result, "overall", Reducer::PassRate));
+    assert!(
+        (pass_rate - 2.0 / 3.0).abs() < 1e-12,
+        "a fail beats an unknown; a measured-only error is left out: {pass_rate}"
+    );
+    let excluded = value(&stat(&result, "overall", Reducer::Excluded));
+    assert!((excluded - 0.4).abs() < 1e-12, "the error and the unknown: {excluded}");
+}
+
+#[test]
 fn a_summary_with_no_scores_measures_every_label_and_a_metric_with_no_value_fails() {
     let mut spec = Summary::measured(span());
     spec.metrics.insert(SummaryMetric::Cost, gate("lt", 2.0));

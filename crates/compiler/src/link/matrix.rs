@@ -84,17 +84,30 @@ fn not_scalar(item: &Node) -> Diagnostic {
 fn duplicate(source: &Source<'_>, item: &Node) -> Diagnostic {
     let message = "this value is already in the list, so two cells would be the same";
     let diagnostic = Diagnostic::new(Code::V2223, item.span, message).label("a duplicate");
-    let edit = TextEdit { file: source.file, range: with_comma(source.text, item), new_text: String::new() };
+    let edit = TextEdit { file: source.file, range: deleted(source.text, item), new_text: String::new() };
     diagnostic.fix(Fix::suggested("Delete the duplicate", vec![edit]))
 }
 
-/// `item`'s bytes, with the `, ` before it in a flow list.
-fn with_comma(text: &str, item: &Node) -> std::ops::Range<usize> {
+/// The bytes that delete `item`: with the `, ` before it in a flow list, or its whole `- item`
+/// line, newline included, in a block list.
+fn deleted(text: &str, item: &Node) -> std::ops::Range<usize> {
     let range = item.span.byte_range();
     let before = text.get(..range.start).unwrap_or_default();
-    let trimmed = before.trim_end();
-    let start = trimmed.strip_suffix(',').map_or(range.start, str::len);
-    start..range.end
+    if let Some(start) = before.trim_end().strip_suffix(',').map(str::len) {
+        return start..range.end;
+    }
+    block_line(text, before, range.end).unwrap_or(range)
+}
+
+/// The line of a block list item ending at `end`, when only `- ` comes before it on its line.
+fn block_line(text: &str, before: &str, end: usize) -> Option<std::ops::Range<usize>> {
+    let start = before.rfind('\n').map_or(0, |at| at + 1);
+    let dash = before.get(start..)?.trim_start().strip_prefix('-')?;
+    if !dash.trim().is_empty() {
+        return None;
+    }
+    let after = text.get(end..)?;
+    Some(start..after.find('\n').map_or(text.len(), |at| end + at + 1))
 }
 
 /// V4019 at each matrix var named like an example column: the cell's value wins in every row.

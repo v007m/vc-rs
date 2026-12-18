@@ -218,3 +218,25 @@ fn an_answer_without_usable_logprobs_is_read_from_its_text() {
     let Scored::Value { score, raw, .. } = weighed(&json!({"logprobs": true}), odd) else { panic!("a score") };
     assert_eq!((score, &raw["judge"]["logprobs"]), (1.0, &json!("text")));
 }
+
+#[test]
+fn a_scale_verdict_split_over_digit_tokens_is_read_from_its_text() {
+    let scale = rubric(RubricOutput::Scale { min: 1, max: 10 }, &[RubricInput::Answer]);
+    let token = |text: &str, top: &[(&str, f64)]| crate::TokenLogprob {
+        token: text.to_owned(),
+        logprob: 0.0,
+        top: top.iter().map(|(token, p)| ((*token).to_owned(), p.ln())).collect(),
+    };
+    let logprobs = vec![
+        token("Verdict", &[]),
+        token(":", &[]),
+        token(" ", &[]),
+        token("1", &[("1", 0.9), ("9", 0.1)]),
+        token("0", &[]),
+    ];
+    let answer = AiAnswer { text: "Verdict: 10".to_owned(), logprobs: Some(logprobs), ..AiAnswer::default() };
+    let config = config(&json!({"logprobs": true}));
+    let read = RubricJudge.read(&ModelInput::new(&json!("x"), &config, Some(&scale)), &[answer]);
+    let Scored::Value { score, raw, .. } = read else { panic!("a score") };
+    assert_eq!((score, &raw["judge"]["logprobs"]), (1.0, &json!("text")), "`1` of `10` is not weighed");
+}

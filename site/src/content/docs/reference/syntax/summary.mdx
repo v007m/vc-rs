@@ -81,7 +81,7 @@ The summary's own keys. A metric is reported only when written:
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `scores` | map of score label to an entry (below) | every label, measured | The label is an `expect.scores` label of the test: its own, its `defaults`', its steps', its called apis' or its reused tests'. Another is [V2222](/vc-rs/reference/diagnostics/v2222/), with the closest label as a fix. |
-| `overall` | an entry with `mean`, `passRate`, `ci`, `diff` and `excluded` | none | Each instance's weighted mean of the summary's entries (their `weight`s). `overall.passRate` counts an instance passing when every gating entry passed, so it needs one: a score with a `threshold` and a `weight` that is not 0 ([V2222](/vc-rs/reference/diagnostics/v2222/)). |
+| `overall` | an entry with `mean`, `passRate`, `ci`, `diff` and `excluded` | none | Each instance's weighted mean of the summary's entries (their `weight`s). `overall.passRate` counts an instance passing when every gating entry passed; one with a gating entry that is `error` or `unknown`, and none that failed, is left out and counted in `excluded`. It needs one: a score with a `threshold` and a `weight` that is not 0 ([V2222](/vc-rs/reference/diagnostics/v2222/)). |
 | `cost` | ordering, a number in USD | none | The total cost of each cell's calls. A unit is [V2301](/vc-rs/reference/diagnostics/v2301/). |
 | `p50`, `p90`, `p95`, `p99`, `max` | ordering, a duration | none | Each cell's call latency, nearest rank. |
 | `firstTokenP50`, `firstTokenP95`, `firstTokenP99`, `perTokenP95` | ordering, a duration | none | Time to the first token and per token, on a streamed api with an `ai` block. A metric no call of the test can give is [V2213](/vc-rs/reference/diagnostics/v2213/). |

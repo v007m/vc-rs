@@ -44,6 +44,19 @@ fn a_duplicate_value_is_v2223_and_the_fix_deletes_it() {
 }
 
 #[test]
+fn the_duplicate_fix_deletes_a_block_item_with_its_line() {
+    let block = "    matrix:\n      model:\n        - o3\n        - gpt-6\n        - o3\n      seed: [1]\n";
+    let found = found(block);
+    let [duplicate] = found.as_slice() else { panic!("{found:?}") };
+    let fix = duplicate.fixes.first().unwrap();
+    let mut text = tests(block);
+    text.replace_range(fix.edits[0].range.clone(), &fix.edits[0].new_text);
+    assert_eq!(text, tests("    matrix:\n      model:\n        - o3\n        - gpt-6\n      seed: [1]\n"));
+    let reparsed: Vec<Diagnostic> = feed(APIS, &text).diagnostics.iter().cloned().collect();
+    assert!(reparsed.is_empty(), "{reparsed:?}");
+}
+
+#[test]
 fn more_than_64_cells_or_8_vars_is_v2223() {
     let wide = "    matrix: {model: [1, 2, 3, 4, 5, 6, 7, 8, 9], b: [1, 2, 3, 4, 5, 6, 7, 8]}\n";
     assert_eq!(said(wide), [(Code::V2223, "a matrix takes at most 8 vars and 64 cells".to_owned())]);

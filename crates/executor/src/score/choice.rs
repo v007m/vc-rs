@@ -126,9 +126,10 @@ fn extracted<'o>(answer: &str, options: &'o [String]) -> Result<Option<Found<'o>
     Ok(None)
 }
 
-/// `Answer: B`, `the answer is (B)`, any case.
+/// `Answer: B`, `the answer is (B)`, any case, the option closed by `)`, `.`, `:` or the line's
+/// end, so the article in `the answer is a judgement call` is no option.
 fn answer(options: &str) -> String {
-    format!(r"(?i)answer\s*(?:is|:)\s*:?\s*\(?({options})\b")
+    format!(r"(?im)answer\s*(?:is|:)\s*:?\s*\(?({options})(?:[).:]|[ \t\r]*$)")
 }
 
 /// A line that is only the option: `B`, `(B)`, `B.` or `B)`, any case.

@@ -49,11 +49,14 @@ pub fn gemini(result: &Value) -> Option<Vec<TokenLogprob>> {
 
 /// G-Eval's score: at the token holding the verdict, after the last `Verdict:`, each alternative
 /// that is one of `words` weighs its score by its probability, renormalised over those words.
-/// `None` when no token follows `Verdict:`, the one that does is not a whole word, or no
-/// alternative is a word.
-pub fn weighted(logprobs: &[TokenLogprob], words: &[(String, f64)]) -> Option<f64> {
+/// `None` when no token follows `Verdict:`, the one that does is not the whole `verdict` the text
+/// gives (the `1` of a `10` split into digits), or no alternative is a word.
+pub fn weighted(logprobs: &[TokenLogprob], words: &[(String, f64)], verdict: &str) -> Option<f64> {
     let chosen = verdict_token(logprobs)?;
     let score = |token: &str| words.iter().find(|(word, _)| *word == plain(token)).map(|(_, score)| *score);
+    if plain(&chosen.token) != verdict {
+        return None;
+    }
     score(&chosen.token)?;
     let listed = chosen.top.iter().any(|(token, _)| *token == chosen.token);
     let own = (!listed).then(|| (chosen.token.clone(), chosen.logprob));

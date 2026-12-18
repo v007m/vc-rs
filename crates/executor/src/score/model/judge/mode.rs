@@ -88,7 +88,7 @@ impl Mode for Alone {
     fn combine(&self, graded: &[Graded]) -> Sample {
         let Some(only) = graded.first() else { return undecided(String::new(), "the sample has no answer") };
         match &only.outcome {
-            Outcome::Decided { word, score } => {
+            Outcome::Decided { word, score, .. } => {
                 Sample { verdict: Some(word.clone()), score: Some(*score), critique: only.critique.clone(), note: None }
             }
             Outcome::Undecided(why) => undecided(only.critique.clone(), why),
@@ -124,8 +124,8 @@ impl Mode for Pairwise {
         let critique = graded.first().map(|first| first.critique.clone()).unwrap_or_default();
         let [first, second] = graded else { return undecided(critique, "a pairwise sample takes two answers") };
         match (&first.outcome, &second.outcome) {
-            (Outcome::Decided { score: as_a, .. }, Outcome::Decided { score: as_b, .. }) => {
-                both_orders(*as_a, 1.0 - as_b, &critique)
+            (Outcome::Decided { score: a, stated: said_a, .. }, Outcome::Decided { score: b, stated: said_b, .. }) => {
+                both_orders((*said_a, 1.0 - said_b), f64::midpoint(*a, 1.0 - b), &critique)
             }
             (Outcome::Undecided(why), _) | (_, Outcome::Undecided(why)) => undecided(critique, why),
         }
@@ -140,9 +140,10 @@ pub fn mode(mode: JudgeMode) -> &'static dyn Mode {
     MODES.into_iter().find(|strategy| strategy.mode() == mode).unwrap_or(&SINGLE)
 }
 
-/// A pairwise sample from the answer's score shown as A and shown as B (D1240): the same in both
-/// orders stands; orders that disagree are a tie, 0.5, from position bias.
-fn both_orders(as_a: f64, as_b: f64, critique: &str) -> Sample {
+/// A pairwise sample from the answer's word scores shown as A and shown as B (D1240): the same
+/// in both orders stands, scored `mean`, the two orders' scores averaged (D1503); orders whose
+/// words disagree are a tie, 0.5, from position bias.
+fn both_orders((as_a, as_b): (f64, f64), mean: f64, critique: &str) -> Sample {
     let decided = |word: &str, score: f64, note: Option<String>| Sample {
         verdict: Some(word.to_owned()),
         score: Some(score),
@@ -154,9 +155,9 @@ fn both_orders(as_a: f64, as_b: f64, critique: &str) -> Sample {
         return decided("tie", 0.5, Some(format!("preferred as {won}, not as {lost} (position bias)")));
     }
     match as_a {
-        won if won >= 1.0 => decided("win", 1.0, None),
-        lost if lost <= 0.0 => decided("loss", 0.0, None),
-        tie => decided("tie", tie, Some("judged a tie".to_owned())),
+        won if won >= 1.0 => decided("win", mean, None),
+        lost if lost <= 0.0 => decided("loss", mean, None),
+        _ => decided("tie", mean, Some("judged a tie".to_owned())),
     }
 }
 

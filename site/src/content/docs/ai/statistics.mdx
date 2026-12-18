@@ -162,7 +162,7 @@ $ vc run assistant.budget
 
 Without `cluster`, `short`'s rate reads `0.50 [0.18, 0.82]`; with it, `[0.12, 0.88]`. The four rows are really two sources, and the wider interval says so. The `n` row states the clusters each entry's rows fall in. With fewer than two clusters there is no interval at all. In the JSON events, `counts.clusters` holds the count, and a clustered mean's `df` is the clusters less one.
 
-`overall` is each instance's mean over the summary's entries, weighed by each score's `weight`: here `short` counts twice. Its `passRate` counts an instance as passing when every gating score passed.
+`overall` is each instance's mean over the summary's entries, weighed by each score's `weight`: here `short` counts twice. Its `passRate` counts an instance as passing when every gating score passed. An instance with a gating score that is `error` or `unknown`, and none that failed, is left out of `overall` and counted in its `excluded`, as any such sample is: it neither passes nor fails.
 
 ## pass@k and pass^k
 

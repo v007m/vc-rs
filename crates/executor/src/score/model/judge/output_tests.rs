@@ -8,7 +8,7 @@ fn labels() -> RubricOutput {
 }
 
 fn decided(word: &str, score: f64) -> Outcome {
-    Outcome::Decided { word: word.to_owned(), score }
+    Outcome::Decided { word: word.to_owned(), score, stated: score }
 }
 
 #[test]

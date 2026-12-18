@@ -1,5 +1,6 @@
 //! `overall` (D1311, delivering D1193): per instance, the weighted mean of its entries' values,
-//! passing when every gating entry passed.
+//! passing when every gating entry passed, and left out when a gating entry erred or is unknown
+//! and none failed (D1503).
 
 use serde_json::Number;
 use vc_model::Verdict;
@@ -25,8 +26,17 @@ pub fn overall(sampled: &Sampled, labels: &[String]) -> Option<LabelSample> {
         });
         return Some(LabelSample::new(if erred { Verdict::Error } else { Verdict::Unknown }, None));
     }
-    let failed = found.iter().any(|sample| sample.gates && sample.verdict == Verdict::Fail);
-    Some(LabelSample::new(if failed { Verdict::Fail } else { Verdict::Pass }, Number::from_f64(weighted / weights)))
+    let verdict = gated(&found);
+    let decided = matches!(verdict, Verdict::Pass | Verdict::Fail);
+    Some(LabelSample::new(verdict, decided.then(|| Number::from_f64(weighted / weights)).flatten()))
+}
+
+/// The instance's verdict from its gating samples, as one label's occurrences make one: fail if
+/// any failed, else error if any erred, else unknown if any is unknown, else pass. An error or
+/// unknown is left out of the statistics, as any such sample is (D1247).
+fn gated(found: &[&LabelSample]) -> Verdict {
+    let any = |verdict: Verdict| found.iter().any(|sample| sample.gates && sample.verdict == verdict);
+    [Verdict::Fail, Verdict::Error, Verdict::Unknown].into_iter().find(|verdict| any(*verdict)).unwrap_or(Verdict::Pass)
 }
 
 /// A valid sample's value and its weight, when the weight is above 0.
