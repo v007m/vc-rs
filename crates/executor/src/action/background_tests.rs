@@ -9,7 +9,9 @@ use vc_testkit::FakeCommands;
 
 use super::process_fakes::{FakeProcess, Spawner};
 use crate::fixture::{self, Fixture};
-use crate::{ActionExecutors, ActionKindTag, ActionReport, ActionRequest, CommandExecutor, Frame, PendingCleanup};
+use crate::{
+    ActionExecutors, ActionKindTag, ActionReport, ActionRequest, CommandExecutor, CommandShell, Frame, PendingCleanup,
+};
 
 /// A background `serve ${secret.KEY}` that is ready once `ready` holds, within `within`.
 fn serving(fixture: &mut Fixture, ready: Ready, within: Duration) -> ActionId {
@@ -27,9 +29,10 @@ fn spawner(process: FakeProcess) -> Started {
     (Arc::clone(&process), Arc::new(Spawner { process, specs }), given)
 }
 
-/// Runs `action` with `runner` in `frame`, with the secret `KEY` set to `k3y-v4lue`.
+/// Runs `action` with `runner` in `frame`, with the secret `KEY` set to `k3y-v4lue`, through `sh`
+/// on every host so the quoted line reads the same on Windows.
 async fn execute(fixture: Fixture, (action, frame): (ActionId, Frame), runner: Arc<dyn CommandRunner>) -> ActionReport {
-    let executor = CommandExecutor::new(runner, PathBuf::from("/project"), Vec::new());
+    let executor = CommandExecutor::new(runner, PathBuf::from("/project"), Vec::new()).with_shell(CommandShell::POSIX);
     let mut secrets = Secrets::new();
     secrets.insert("KEY", Secret::new("k3y-v4lue"));
     let executors = ActionExecutors::new().with(ActionKindTag::Command, Arc::new(executor));
