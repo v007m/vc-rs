@@ -1,5 +1,12 @@
 import { type Action } from './actions.js';
-import { type AiBlock, type AiFormat, type ApiBuilder, type ApiType, fnList } from './api.js';
+import {
+  type AiBlock,
+  type AiFormat,
+  type ApiBuilder,
+  type ApiType,
+  type PluginFormat,
+  fnList,
+} from './api.js';
 import {
   BUILD,
   BuildContext,
@@ -158,7 +165,7 @@ export class ApiFileBuilder extends VarsFileBuilder {
   }
 
   /** How every `http` and `sse` api reads a model's answer, unless it writes its own. */
-  ai(ai: AiBlock & { readonly format: AiFormat }): this {
+  ai(ai: AiBlock & { readonly format: AiFormat | PluginFormat }): this {
     return this.with('ai', ai as unknown as Valueish);
   }
 

@@ -5,7 +5,7 @@
       "description": "How a model's answer is read from the response, into `response.ai`",
       "properties": {
         "format": {
-          "description": "The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`; `openai-embeddings` reads an embeddings api's vectors",
+          "description": "The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`; `openai-embeddings` reads an embeddings api's vectors; a format plugin's format reads whole bodies through the plugin",
           "enum": [
             "openai-chat",
             "openai-responses",

@@ -130,6 +130,7 @@ mod notify;
 mod paths;
 mod plan;
 mod plugin_client;
+mod plugin_formats;
 mod plugin_hosts;
 mod plugin_intact;
 mod plugin_lock;

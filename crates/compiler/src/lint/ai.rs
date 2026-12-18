@@ -3,10 +3,11 @@
 //! close model name is offered as a fix. A `price` with `${…}` is priced at run time (V5144).
 //! V4023: an `http` api with an `ai` block that asks for a stream (`stream: true` in its body,
 //! or a path ending in `:streamGenerateContent`), whose answer its format cannot read whole; the
-//! fix makes it `type: sse` (D1173).
+//! fix makes it `type: sse` (D1173). A plugin's format is skipped: it may read a streamed array
+//! whole (D1431).
 
 use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
-use vc_model::{FileKind, PriceTable, Protocol};
+use vc_model::{AiFormatName, FileKind, PriceTable, Protocol};
 use vc_parser::{Node, ScalarKind};
 
 use super::{Lint, LintCx};
@@ -88,13 +89,20 @@ impl Lint for StreamsOverHttp {
         for source in cx.project.sources.iter().filter(|source| source.kind == FileKind::Api) {
             for api in link::list(source.root, "apis") {
                 let http = cx.project.protocol(source.root, api) == Protocol::Http;
-                let blocks = link::ai_blocks(cx.project, source, api);
-                let ai = blocks.is_some_and(|blocks| blocks.iter().any(Option::is_some));
-                found.extend(streamed(api).filter(|_| http && ai).map(|asked| over_http(source, api, asked)));
+                let read = http && built_in(cx, source, api);
+                found.extend(streamed(api).filter(|_| read).map(|asked| over_http(source, api, asked)));
             }
         }
         found
     }
+}
+
+/// Whether `api` reads an `ai` block whose format is not a plugin's, which may read a streamed
+/// array whole.
+fn built_in(cx: &LintCx<'_, '_>, source: &Source<'_>, api: &Node) -> bool {
+    let blocks = link::ai_blocks(cx.project, source, api);
+    let ai = blocks.is_some_and(|blocks| blocks.iter().any(Option::is_some));
+    ai && link::ai_spec(cx.project, source, api).is_none_or(|spec| spec.format != AiFormatName::Plugin)
 }
 
 /// Where `api` asks for a stream: `stream: true` in its body, or a path ending in

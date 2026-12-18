@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal, Self, TypeAlias, TypeVar
 
 from vibranium._actions import Action
-from vibranium._api import AiFormat, ApiBuilder, ApiType, HookRef, ai_block, fn_list
+from vibranium._api import AiFormat, ApiBuilder, ApiType, HookRef, PluginFormat, ai_block, fn_list
 from vibranium._callback import CallbackRegistry
 from vibranium._matchers import Matcher
 from vibranium._node import (
@@ -179,7 +179,11 @@ class ApiFileBuilder(VarsFileBuilder):
         return self._with("tools", merged(values, more), "merge")
 
     def ai(
-        self, format: AiFormat, *, price: str | None = None, paths: ValueMap | None = None
+        self,
+        format: AiFormat | PluginFormat,
+        *,
+        price: str | None = None,
+        paths: ValueMap | None = None,
     ) -> Self:
         """How every `http` and `sse` api reads a model's answer, unless it writes its own."""
         return self._with("ai", ai_block(format, price, paths))

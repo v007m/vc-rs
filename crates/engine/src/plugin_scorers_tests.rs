@@ -6,8 +6,8 @@ use vc_diagnostics::Code;
 use vc_interfaces::{PluginStderr, Secrets};
 use vc_model::PluginScorerOf;
 
-use crate::sample::plugin_engine;
-use crate::{CheckRequest, Engine};
+use crate::Engine;
+use crate::sample::{checked_codes as checked, plugin_engine};
 
 const CONFIG: &str = "syntaxVersion: 2\nvars: {apiUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\nplugins:\n  - id: guard\n    source: path:guard\n";
 
@@ -48,14 +48,8 @@ fn added(engine: &Engine) {
 fn scorers(engine: &Engine) -> (PluginScorers, Vec<String>) {
     let found = engine.discover().unwrap();
     let mut notices = Vec::new();
-    let (_, scorers) = engine.plugins_added(&found.files, &mut notices);
+    let scorers = engine.plugins_added(&found.files, &mut notices).scorers;
     (scorers, notices)
-}
-
-/// The codes `vc check` gives, but the `V4` lints.
-fn checked(engine: &Engine) -> Vec<Code> {
-    let report = engine.check(&CheckRequest::default()).unwrap();
-    report.diagnostics.iter().map(|found| found.code).filter(|code| !code.to_string().starts_with("V4")).collect()
 }
 
 #[test]

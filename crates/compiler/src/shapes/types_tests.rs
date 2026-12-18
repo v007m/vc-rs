@@ -51,6 +51,8 @@ fn a_pluggable_word_names_what_a_plugin_adds_and_which_words_fit() {
     use super::Naming;
     assert_eq!(Ty::Pluggable(&["http"], Naming::TYPE).describe(), "one of http, or a plugin's type");
     assert_eq!(Ty::Pluggable(&["match"], Naming::SCORER).describe(), "one of match, or a plugin's scorer");
+    assert_eq!(Ty::Pluggable(&["gemini"], Naming::FORMAT).describe(), "one of gemini, or a plugin's format");
+    assert!((Naming::FORMAT.fits)("gemini-array") && !(Naming::FORMAT.fits)("Gemini_Array") && !Naming::FORMAT.open);
     assert!((Naming::TYPE.fits)("kv") && !(Naming::TYPE.fits)("myKv"));
     assert!((Naming::SCORER.fits)("toxicity") && (Naming::SCORER.fits)("myTone") && !(Naming::SCORER.fits)("my_tone"));
     const { assert!(Naming::TYPE.open && !Naming::SCORER.open, "the editor schema lists only built-in scorers (D1167)") };

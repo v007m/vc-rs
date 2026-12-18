@@ -36,7 +36,7 @@ fn added(engine: &Engine) {
 /// The state the compile sees for the type `kv`, when it sees one.
 fn kv_state(engine: &Engine) -> Option<TypeState> {
     let found = engine.discover().unwrap();
-    engine.plugins_added(&found.files, &mut Vec::new()).0.remove("kv").map(|added| added.state)
+    engine.plugins_added(&found.files, &mut Vec::new()).types.remove("kv").map(|added| added.state)
 }
 
 fn unlist(dir: &Path) {
@@ -49,7 +49,7 @@ fn a_type_is_unknown_until_its_plugin_is_added_and_then_carries_its_schema_and_s
     assert_eq!(kv_state(&engine), None);
     added(&engine);
     let found = engine.discover().unwrap();
-    let (types, _) = engine.plugins_added(&found.files, &mut Vec::new());
+    let types = engine.plugins_added(&found.files, &mut Vec::new()).types;
     let kv = &types["kv"];
     assert_eq!((kv.plugin.as_str(), &kv.state), ("kv", &TypeState::Ready));
     assert_eq!(kv.schema, Some(json!({"type": "object", "required": ["op"]})));

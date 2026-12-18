@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix};
-use vc_model::{AiFormatName, FILE_KEY, Namespace, Reference, Segment};
+use vc_model::{AiFormatName, AiSpec, FILE_KEY, Namespace, PluginFormatRef, Reference, Segment};
 use vc_parser::{Entry, Node, Value};
 
 use super::build;
@@ -100,21 +100,31 @@ fn unfit_api(
 ) -> Option<Diagnostic> {
     let source = project.source(item);
     let full = source.full(project::text(item.node, "id")?);
-    let format = build::ai_spec(project, source, item.node).map(|spec| spec.format);
-    let why = match format {
+    let spec = build::ai_spec(project, source, item.node);
+    let why = match spec.as_ref() {
         _ if let Some(asker) = models.get(&full) => format!("{} calls it, and its call is not an action", asker.who()),
         None => "it has no `ai` block, so its answers cannot be read".to_owned(),
-        Some(format) if !format.converses() => format!("its format `{}` does not converse", format.key()),
+        Some(spec) if !spec.format.converses() => silent(spec),
         Some(_) if !json_body(call.get("body").or_else(|| item.node.get("body"))) => "its body is not JSON".to_owned(),
         Some(_) => return None,
     };
-    let help = match format {
-        Some(AiFormatName::Custom | AiFormatName::OpenaiEmbeddings) | None => {
+    let help = match spec.map(|spec| spec.format) {
+        Some(AiFormatName::Custom | AiFormatName::OpenaiEmbeddings | AiFormatName::Plugin) | None => {
             "give the api `ai: {format: openai-chat}` (or `openai-responses`, `anthropic`, `gemini`)"
         }
         Some(_) => "a loop appends to a JSON body: write the request as a map",
     };
     Some(unfit(looped.key_span, format!("`{full}` cannot hold a conversation: {why}"), help))
+}
+
+/// Why an api read with `spec`'s format cannot converse: a built-in's name, or the plugin
+/// format's (D1431).
+fn silent(spec: &AiSpec) -> String {
+    let built_in = || format!("its format `{}` does not converse", spec.format.key());
+    let added = |added: &PluginFormatRef| {
+        format!("its format `{}` does not converse: a plugin format reads answers only", added.name)
+    };
+    spec.plugin.as_ref().map_or_else(built_in, added)
 }
 
 /// Whether a body as written is JSON: a map or a list, not text, `$file` or `$base64`.

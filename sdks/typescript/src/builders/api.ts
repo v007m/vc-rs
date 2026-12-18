@@ -32,9 +32,16 @@ export interface AiPaths {
   };
 }
 
+/** A format a format plugin adds, by the name its manifest gives it (D1442). */
+export type PluginFormat = string & { readonly __pluginFormat: true };
+
+/** A format plugin's format for `ai.format`: `pluginFormat('gemini-array')`. Any name passes
+ * here; `vc check` knows it once `vc plugin add` records the plugin (V2302 before). */
+export const pluginFormat = (name: string): PluginFormat => name as PluginFormat;
+
 /** An `ai` block: the answer's format, the price key, and a `custom` body's `paths`. */
 export interface AiBlock {
-  readonly format?: AiFormat;
+  readonly format?: AiFormat | PluginFormat;
   readonly price?: string;
   readonly paths?: AiPaths;
 }

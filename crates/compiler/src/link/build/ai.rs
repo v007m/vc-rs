@@ -1,7 +1,7 @@
 //! An api's `ai` block (D1173): its own keys over its file's, key by key, as `sse` merges. Only
 //! an `http` or `sse` api reads one, and only an `http` or `sse` file's block is a default.
 
-use vc_model::{AiFormatName, AiPaths, AiSpec, PROTOCOL_KEYS, Protocol, ToolCallPaths, UsagePaths};
+use vc_model::{AiFormatName, AiPaths, AiSpec, PROTOCOL_KEYS, PluginFormatRef, Protocol, ToolCallPaths, UsagePaths};
 use vc_parser::Node;
 
 use super::{expect, read};
@@ -28,15 +28,25 @@ pub fn takes_ai(protocol: Protocol) -> bool {
     keys.is_some_and(|keys| keys.takes(|keys| keys.api, "ai"))
 }
 
-/// The api's [`AiSpec`]: `None` without a block or a known `format`. `paths` is read only for
-/// `custom`, so an api that names another format does not take its file's.
+/// The api's [`AiSpec`]: `None` without a block or a known `format`, a built-in one or one a
+/// plugin adds (D1430). `paths` is read only for `custom`, so an api that names another format
+/// does not take its file's.
 pub fn spec(project: &Project<'_>, source: &Source<'_>, api: &Node) -> Option<AiSpec> {
     let blocks = blocks(project, source, api)?;
     let pick = |key: &str| blocks.iter().flatten().find_map(|block| block.get(key));
-    let format = AiFormatName::from_key(pick("format")?.as_str()?)?;
+    let (format, plugin) = format(project, pick("format")?.as_str()?)?;
     let price = pick("price").and_then(|node| read::template(source, node));
     let paths = pick("paths").filter(|_| format == AiFormatName::Custom).and_then(paths);
-    Some(AiSpec { format, price, paths, plugin: None })
+    Some(AiSpec { format, price, paths, plugin })
+}
+
+/// The format `written` names, and the plugin that adds it when no built-in is called so.
+fn format(project: &Project<'_>, written: &str) -> Option<(AiFormatName, Option<PluginFormatRef>)> {
+    if let Some(format) = AiFormatName::from_key(written) {
+        return Some((format, None));
+    }
+    let added = project.plugin_formats.get(written)?;
+    Some((AiFormatName::Plugin, Some(PluginFormatRef { plugin: added.plugin.clone(), name: written.to_owned() })))
 }
 
 /// A `custom` block's `paths`; `None` without `text`.

@@ -1908,30 +1908,36 @@ class PluginListing(_message.Message):
     def __init__(self, id: _Optional[str] = ..., source: _Optional[str] = ..., manifest: _Optional[_Union[PluginManifest, _Mapping]] = ..., granted: _Optional[_Union[PluginPermissions, _Mapping]] = ..., state: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class PluginManifest(_message.Message):
-    __slots__ = ("id", "version", "kind", "command", "args", "permissions")
+    __slots__ = ("id", "version", "kind", "command", "args", "permissions", "scorers", "formats")
     ID_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     COMMAND_FIELD_NUMBER: _ClassVar[int]
     ARGS_FIELD_NUMBER: _ClassVar[int]
     PERMISSIONS_FIELD_NUMBER: _ClassVar[int]
+    SCORERS_FIELD_NUMBER: _ClassVar[int]
+    FORMATS_FIELD_NUMBER: _ClassVar[int]
     id: str
     version: str
     kind: str
     command: str
     args: _containers.RepeatedScalarFieldContainer[str]
     permissions: PluginPermissions
-    def __init__(self, id: _Optional[str] = ..., version: _Optional[str] = ..., kind: _Optional[str] = ..., command: _Optional[str] = ..., args: _Optional[_Iterable[str]] = ..., permissions: _Optional[_Union[PluginPermissions, _Mapping]] = ...) -> None: ...
+    scorers: _containers.RepeatedScalarFieldContainer[str]
+    formats: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, id: _Optional[str] = ..., version: _Optional[str] = ..., kind: _Optional[str] = ..., command: _Optional[str] = ..., args: _Optional[_Iterable[str]] = ..., permissions: _Optional[_Union[PluginPermissions, _Mapping]] = ..., scorers: _Optional[_Iterable[str]] = ..., formats: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class PluginPermissions(_message.Message):
-    __slots__ = ("network", "secrets", "files")
+    __slots__ = ("network", "secrets", "files", "redacted")
     NETWORK_FIELD_NUMBER: _ClassVar[int]
     SECRETS_FIELD_NUMBER: _ClassVar[int]
     FILES_FIELD_NUMBER: _ClassVar[int]
+    REDACTED_FIELD_NUMBER: _ClassVar[int]
     network: _containers.RepeatedScalarFieldContainer[str]
     secrets: _containers.RepeatedScalarFieldContainer[str]
     files: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, network: _Optional[_Iterable[str]] = ..., secrets: _Optional[_Iterable[str]] = ..., files: _Optional[_Iterable[str]] = ...) -> None: ...
+    redacted: bool
+    def __init__(self, network: _Optional[_Iterable[str]] = ..., secrets: _Optional[_Iterable[str]] = ..., files: _Optional[_Iterable[str]] = ..., redacted: _Optional[bool] = ...) -> None: ...
 
 class PluginAddRequest(_message.Message):
     __slots__ = ("source", "write", "expected_digest")

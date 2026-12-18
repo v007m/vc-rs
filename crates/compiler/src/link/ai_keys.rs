@@ -1,6 +1,7 @@
 //! The `ai` block's keys (D1173), checked where they are written. A file's block on a file
-//! whose type reads none, and `paths` beside a format other than `custom`, are V2213 with a fix
-//! that removes them; `custom` on an `sse` api, which streams, is V2213 too. An api that reads a
+//! whose type reads none, and `paths` beside a format other than `custom` (a plugin's included,
+//! D1431), are V2213 with a fix that removes them; `custom` or a plugin's format on an `sse` api,
+//! which streams, is V2213 too. An api that reads a
 //! block with no `format` is V1005, `custom` without `paths` is V2211, and `ai: true` is V2302.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -41,7 +42,7 @@ fn file_block(project: &Project<'_>, source: &Source<'_>) -> Option<Diagnostic> 
         return Some(stray_file_block(source, entry, file));
     }
     let format = entry.value.entry("format")?;
-    stray_paths(source, &entry.value, format)
+    stray_paths(project, (source, &entry.value), format)
 }
 
 fn stray_file_block(source: &Source<'_>, entry: &Entry, file: Protocol) -> Diagnostic {
@@ -64,12 +65,17 @@ fn api_block(project: &Project<'_>, source: &Source<'_>, api: &Node) -> Vec<Diag
         return vec![shape_check::missing_key(&written.value, shapes::ai(), ("format", Some("an `ai` block")))];
     };
     let mut found: Vec<Diagnostic> =
-        blocks[0].and_then(|block| stray_paths(source, block, format)).into_iter().collect();
+        blocks[0].and_then(|block| stray_paths(project, (source, block), format)).into_iter().collect();
+    let sse = project.protocol(source.root, api) == Protocol::Sse;
+    if let Some(name) = format.value.as_str().filter(|name| sse && project.plugin_formats.contains_key(*name)) {
+        found.push(streamed(api, format, (name, "plugin formats read whole bodies")));
+        return found;
+    }
     if format.value.as_str() != Some(AiFormatName::Custom.key()) {
         return found;
     }
-    if project.protocol(source.root, api) == Protocol::Sse {
-        found.push(streamed_custom(api, format));
+    if sse {
+        found.push(streamed(api, format, (AiFormatName::Custom.key(), "reads whole bodies only")));
     } else if !blocks.iter().flatten().any(|block| block.get("paths").is_some()) {
         found.push(no_paths(format));
     }
@@ -90,11 +96,13 @@ fn not_false(entry: &Entry) -> Option<Diagnostic> {
     )
 }
 
-/// V2213 with a removing fix at `block`'s `paths` when `format` is a known one but `custom`.
-fn stray_paths(source: &Source<'_>, block: &Node, format: &Entry) -> Option<Diagnostic> {
+/// V2213 with a removing fix at `block`'s `paths` when `format` is a known one but `custom`, a
+/// plugin's included.
+fn stray_paths(project: &Project<'_>, (source, block): (&Source<'_>, &Node), format: &Entry) -> Option<Diagnostic> {
     let paths = block.entry("paths")?;
     let name = format.value.as_str().filter(|name| *name != AiFormatName::Custom.key())?;
-    AiFormatName::from_key(name)?;
+    let known = AiFormatName::from_key(name).is_some() || project.plugin_formats.contains_key(name);
+    known.then_some(())?;
     let message = format!("`paths` does not apply to `format: {name}`");
     let diagnostic = Diagnostic::new(Code::V2213, paths.key_span, message)
         .label("read only with `format: custom`")
@@ -103,11 +111,11 @@ fn stray_paths(source: &Source<'_>, block: &Node, format: &Entry) -> Option<Diag
     Some(remove_fix(diagnostic, source, paths))
 }
 
-/// V2213 at `custom` read by an `sse` api: it reads whole bodies only.
-fn streamed_custom(api: &Node, format: &Entry) -> Diagnostic {
-    let message = "`format: custom` does not apply to an `sse` api".to_owned();
+/// V2213 at `custom`, or a plugin's format, read by an `sse` api: it reads whole bodies only.
+fn streamed(api: &Node, format: &Entry, (name, label): (&str, &str)) -> Diagnostic {
+    let message = format!("`format: {name}` does not apply to an `sse` api");
     let diagnostic = Diagnostic::new(Code::V2213, format.value.span, message)
-        .label("reads whole bodies only")
+        .label(label)
         .help("read the stream with a provider's format, such as `openai-chat`, or make the api `http`");
     match api.entry("type") {
         Some(typed) => diagnostic.secondary(typed.value.span, "an `sse` api"),

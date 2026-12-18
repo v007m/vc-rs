@@ -28,6 +28,7 @@ import {
   judge,
   embedding,
   pluginScore,
+  pluginFormat,
   summaryGate,
   summaryOf,
   conversedOf,
@@ -285,6 +286,18 @@ describe('expect', () => {
     });
     // @ts-expect-error `threshold` is a number from 0 to 1
     pluginScore('x', 'toxicity', { threshold: 'high' });
+  });
+
+  it('writes a format plugin format in an api and a file block', () => {
+    const file = apiFile()
+      .ai({ format: pluginFormat('gemini-array') })
+      .apis(api('ask').ai({ format: pluginFormat('ndjson'), price: 'gemini-2.5-flash' }));
+    expect(tree(file)).toEqual({
+      ai: { format: 'gemini-array' },
+      apis: [{ id: 'ask', ai: { format: 'ndjson', price: 'gemini-2.5-flash' } }],
+    });
+    // @ts-expect-error a plugin's format goes through pluginFormat()
+    api('x').ai({ format: 'gemini-array' });
   });
 
   it('writes a matrix and a typed summary with gates, settings and a baseline', () => {

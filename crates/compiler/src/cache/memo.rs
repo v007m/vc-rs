@@ -10,7 +10,7 @@ use vc_model::{Date, Program, SourceFiles, SourcePath, SourceSpan};
 
 use super::{encode, read_all};
 use crate::link::DataWanted;
-use crate::{CompileInput, PluginScorerInput, PluginTypeInput};
+use crate::{CompileInput, PluginFormatInput, PluginScorerInput, PluginTypeInput};
 
 /// What a compile reads besides its files: today's date, the asset paths, the secret schema, the
 /// files that may hold callbacks and the api types and scorers plugins add. Compared whole, so
@@ -26,6 +26,8 @@ pub struct LinkKey {
     plugin_types: Vec<AddedType>,
     #[serde(default)]
     plugin_scorers: Vec<AddedScorer>,
+    #[serde(default)]
+    plugin_formats: Vec<AddedFormat>,
 }
 
 /// An api type a plugin adds, as the memo tells one from another: its name, its plugin, its
@@ -35,6 +37,10 @@ type AddedType = (String, String, String, Option<[u8; 32]>, Vec<String>);
 /// A scorer a plugin adds, as the memo tells one from another: its name, its plugin, its state,
 /// what it scores and the hash of its schema (D1399).
 type AddedScorer = (String, String, String, String, Option<[u8; 32]>);
+
+/// A response format a plugin adds, as the memo tells one from another: its name, its plugin and
+/// its state (D1431).
+type AddedFormat = (String, String, String);
 
 impl LinkKey {
     /// The key of a compile of `input`.
@@ -48,6 +54,7 @@ impl LinkKey {
             callback_files: paths(&input.callback_files),
             plugin_types: input.plugin_types.iter().map(added).collect(),
             plugin_scorers: input.plugin_scorers.iter().map(scorer).collect(),
+            plugin_formats: input.plugin_formats.iter().map(format).collect(),
         }
     }
 }
@@ -62,6 +69,11 @@ fn added((name, added): (&String, &PluginTypeInput)) -> AddedType {
 fn scorer((name, added): (&String, &PluginScorerInput)) -> AddedScorer {
     let (state, of) = (added.state.reason().to_owned(), added.of.word().to_owned());
     (name.clone(), added.plugin.clone(), state, of, added.schema.as_ref().map(hashed))
+}
+
+/// The memo's view of the format `name`.
+fn format((name, added): (&String, &PluginFormatInput)) -> AddedFormat {
+    (name.clone(), added.plugin.clone(), added.state.reason().to_owned())
 }
 
 /// The hash of a plugin's schema, as its text.

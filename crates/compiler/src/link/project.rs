@@ -10,7 +10,7 @@ use vc_parser::{Entry, Node};
 
 use crate::parts::Piece;
 use crate::stage::FileUnit;
-use crate::{PluginScorers, PluginTypes};
+use crate::{PluginFormats, PluginScorers, PluginTypes};
 
 /// The lifecycle blocks of a test file, in run order.
 pub const FILE_BLOCKS: [&str; 4] = ["beforeAll", "beforeEach", "afterEach", "afterAll"];
@@ -118,14 +118,17 @@ pub struct Project<'a> {
     pub plugin_types: Cow<'a, PluginTypes>,
     /// The scorers the project's scorer plugins add (D1399).
     pub plugin_scorers: Cow<'a, PluginScorers>,
+    /// The response formats the project's format plugins add (D1431).
+    pub plugin_formats: Cow<'a, PluginFormats>,
 }
 
 impl<'a> Project<'a> {
     /// Indexes `sources`; the first of two items with one full ID wins (the second is V2001).
     pub fn new(sources: Vec<Source<'a>>, strings: &'a StringTable, unreadable: HashSet<String>) -> Self {
         let (apis, tests, plugin_types) = (HashMap::new(), HashMap::new(), Cow::Owned(PluginTypes::new()));
-        let plugin_scorers = Cow::Owned(PluginScorers::new());
-        let mut project = Self { sources, strings, apis, tests, unreadable, plugin_types, plugin_scorers };
+        let (plugin_scorers, plugin_formats) = (Cow::Owned(PluginScorers::new()), Cow::Owned(PluginFormats::new()));
+        let mut project =
+            Self { sources, strings, apis, tests, unreadable, plugin_types, plugin_scorers, plugin_formats };
         for (index, source) in project.sources.iter().enumerate() {
             let table = match source.kind {
                 FileKind::Api => (&mut project.apis, "apis"),
@@ -140,10 +143,11 @@ impl<'a> Project<'a> {
         project
     }
 
-    /// The project with the api types and scorers its plugins add.
+    /// The project with the api types, scorers and response formats its plugins add.
     #[must_use]
-    pub fn adding(self, (types, scorers): (&'a PluginTypes, &'a PluginScorers)) -> Self {
-        Self { plugin_types: Cow::Borrowed(types), plugin_scorers: Cow::Borrowed(scorers), ..self }
+    pub fn adding(self, (types, scorers, formats): (&'a PluginTypes, &'a PluginScorers, &'a PluginFormats)) -> Self {
+        let (plugin_types, plugin_scorers) = (Cow::Borrowed(types), Cow::Borrowed(scorers));
+        Self { plugin_types, plugin_scorers, plugin_formats: Cow::Borrowed(formats), ..self }
     }
 
     /// An api's `type` as [`protocol`] reads it, where a type a plugin adds is

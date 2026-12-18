@@ -9,7 +9,7 @@ use vc_interfaces::{PluginStderr, SourceProvider, Vcs};
 use vc_model::Date;
 use vc_testkit::{FakeVcs, FixedClock, MemoryApprovals, MemoryCompileCache, MemoryEnvironment, MemorySources};
 
-use crate::{Engine, EngineBuilder};
+use crate::{CheckRequest, Engine, EngineBuilder};
 
 const CONFIG: (&str, &[u8]) = (
     "vibranium.config.yaml",
@@ -63,6 +63,12 @@ pub fn builder(vcs: impl Vcs + 'static) -> EngineBuilder {
         .clock(Arc::new(FixedClock(Date::new(2026, 11, 5).unwrap())))
         .environment(Arc::new(MemoryEnvironment::new(&[])))
         .vcs(Arc::new(vcs))
+}
+
+/// The codes `vc check` gives in `engine`'s project, but the `V4` lints.
+pub fn checked_codes(engine: &Engine) -> Vec<vc_diagnostics::Code> {
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    report.diagnostics.iter().map(|found| found.code).filter(|code| !code.to_string().starts_with("V4")).collect()
 }
 
 /// An engine over the files under `root`, with the standard plugin store, its plugins' stderr

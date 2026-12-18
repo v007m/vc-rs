@@ -32,6 +32,7 @@ mod matrix;
 mod model_scores;
 mod path_rule;
 mod plugin_blocks;
+mod plugin_formats;
 mod plugin_schema;
 mod plugin_scores;
 mod plugin_types;
@@ -78,7 +79,7 @@ use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles,
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
-pub use build::{ProtocolRulesRegistry, ai_blocks, body_path, duration, flag, root_free};
+pub use build::{ProtocolRulesRegistry, ai_blocks, ai_spec, body_path, duration, flag, root_free};
 pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
@@ -94,7 +95,7 @@ pub use uses::piece_refs;
 use crate::cache::CacheEntry;
 use crate::graphql::Documents;
 use crate::lint::{LintCx, LintRegistry};
-use crate::{PluginScorers, PluginTypes};
+use crate::{PluginFormats, PluginScorers, PluginTypes};
 use data::Data;
 
 /// What linking found, and the program when nothing is an error.
@@ -130,6 +131,8 @@ pub struct World<'w> {
     pub plugin_types: &'w PluginTypes,
     /// The scorers the project's scorer plugins add (D1399).
     pub plugin_scorers: &'w PluginScorers,
+    /// The response formats the project's format plugins add (D1431).
+    pub plugin_formats: &'w PluginFormats,
 }
 
 /// Links the units in `entries`, whose spans point into `files`.
@@ -142,7 +145,8 @@ pub struct World<'w> {
 pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> Linked {
     let (sources, unreadable) = sources(entries, files);
     let clean = migrating_only(entries);
-    let project = Project::new(sources, world.strings, unreadable).adding((world.plugin_types, world.plugin_scorers));
+    let added = (world.plugin_types, world.plugin_scorers, world.plugin_formats);
+    let project = Project::new(sources, world.strings, unreadable).adding(added);
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
     let hooks = hooks::link(&project, (entries, files), world);
@@ -216,6 +220,7 @@ fn always(
     diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(ai_keys::check(project));
+    diagnostics.extend(plugin_formats::check(project));
     diagnostics.extend(ai_prices::check(project));
     diagnostics.extend(ai_budget::check(project));
     diagnostics.extend(ai_reads::check(project));

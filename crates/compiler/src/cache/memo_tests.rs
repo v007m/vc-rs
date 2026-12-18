@@ -9,8 +9,8 @@ use vc_model::{ContentHash, Date, FileKind, SourceFile, SourcePath};
 use super::LinkKey;
 use crate::cache::{BUILD, Body, MAGIC, Recall, SUM_AT, SUMMED, seal};
 use crate::{
-    CompileCache, CompileInput, Compiled, PluginScorerInput, PluginScorers, PluginTypeInput, PluginTypes, TypeState,
-    compile,
+    CompileCache, CompileInput, Compiled, PluginFormatInput, PluginScorerInput, PluginScorers, PluginTypeInput,
+    PluginTypes, TypeState, compile,
 };
 
 #[path = "../../tests/common/tree.rs"]
@@ -132,6 +132,7 @@ fn base() -> CompileInput {
         callback_files: BTreeSet::new(),
         plugin_types: PluginTypes::new(),
         plugin_scorers: PluginScorers::new(),
+        plugin_formats: crate::PluginFormats::new(),
     }
 }
 
@@ -242,6 +243,25 @@ fn another_plugin_scorer_misses() {
         other.plugin_scorers.values_mut().for_each(change);
         assert_ne!(key(&first), key(&other));
     }
+}
+
+#[test]
+fn another_plugin_format_misses_and_the_unit_cache_is_unchanged() {
+    let reader = || PluginFormatInput { plugin: "geminiArray".into(), state: TypeState::NotInstalled };
+    misses(|input| {
+        input.plugin_formats.insert("gemini-array".into(), reader());
+    });
+    let mut first = base();
+    first.plugin_formats.insert("gemini-array".into(), reader());
+    let changes: [fn(&mut PluginFormatInput); 2] =
+        [|added| added.state = TypeState::Ready, |added| added.plugin = "other".into()];
+    for change in changes {
+        let mut other = first.clone();
+        other.plugin_formats.values_mut().for_each(change);
+        assert_ne!(key(&first), key(&other));
+    }
+    let (plain, with) = (compile(base()), compile(first));
+    assert_eq!(plain.cache.units(), with.cache.units(), "the per-file units do not read plugins");
 }
 
 #[test]

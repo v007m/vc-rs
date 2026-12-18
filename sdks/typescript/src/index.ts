@@ -105,6 +105,8 @@ export {
   type HttpMethod,
   type ApiType,
   type AiFormat,
+  type PluginFormat,
+  pluginFormat,
   type AiPaths,
   type AiBlock,
   type HttpRetry,

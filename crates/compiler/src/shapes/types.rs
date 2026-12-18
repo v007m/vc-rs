@@ -28,8 +28,8 @@ pub enum Ty {
     /// One of a fixed list of words.
     Enum(&'static [&'static str]),
     /// One of the built-in words, or any word written as `Naming` says, which names what a
-    /// plugin adds: an api `type` (D1165) or a score's `scorer` (D1399); the linker tells a
-    /// plugin's word from a typo.
+    /// plugin adds: an api `type` (D1165), a score's `scorer` (D1399) or an `ai.format` (D1431);
+    /// the linker tells a plugin's word from a typo.
     Pluggable(&'static [&'static str], Naming),
     /// Any value; text inside it may hold templates, `{$cel: …}` computes one.
     Value,
@@ -57,7 +57,7 @@ pub type ShapeFn = fn() -> &'static Shape;
 /// How a word a plugin adds is written where a built-in one may be.
 #[derive(Clone, Copy, Debug)]
 pub struct Naming {
-    /// What a plugin adds: `type`, `scorer`.
+    /// What a plugin adds: `type`, `scorer`, `format`.
     pub noun: &'static str,
     /// Whether a written word is one a plugin may add.
     pub fits: fn(&str) -> bool,
@@ -71,6 +71,8 @@ impl Naming {
     pub const TYPE: Self = Self { noun: "type", fits: |word| crate::is_lower_word(word, false), open: true };
     /// A score's `scorer`: a camelCase word (D1396).
     pub const SCORER: Self = Self { noun: "scorer", fits: crate::is_camel_id, open: false };
+    /// An api's `ai.format`: a lowercase word, dashes allowed (D1428, D1431).
+    pub const FORMAT: Self = Self { noun: "format", fits: |word| crate::is_lower_word(word, true), open: false };
 }
 
 /// The unit that `eq`, `ne`, `gt`, `lt`, `between` and a bare literal compare in.

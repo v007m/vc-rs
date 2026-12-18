@@ -25,6 +25,7 @@ from vibranium import (
     is_,
     judge,
     overlay_path,
+    plugin_format,
     plugin_score,
     response,
     score,
@@ -218,6 +219,18 @@ def test_writes_a_plugin_score_with_its_scorer_and_the_keys_its_schema_asks_for(
             "civil": {"scorer": "toxicity", "attributes": ["toxicity", "insult"], "threshold": 0.5},
             "guarded": {"scorer": "llamaGuard", "of": "${var.prompt}", "weight": 0},
         }
+    }
+
+
+def test_writes_a_format_plugin_s_format_in_an_api_and_a_file_block() -> None:
+    built = (
+        api_file()
+        .ai(plugin_format("gemini-array"))
+        .apis(api("ask").ai(plugin_format("ndjson"), price="gemini-2.5-flash"))
+    )
+    assert load_yaml(emit_yaml(built.build().tree)) == {
+        "ai": {"format": "gemini-array"},
+        "apis": [{"id": "ask", "ai": {"format": "ndjson", "price": "gemini-2.5-flash"}}],
     }
 
 

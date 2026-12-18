@@ -7,7 +7,7 @@ use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath,
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
 use crate::link::DataWanted;
 use crate::parts::Tools;
-use crate::{CompileCache, PluginScorers, PluginTypes, link, stage};
+use crate::{CompileCache, PluginFormats, PluginScorers, PluginTypes, link, stage};
 
 /// What one compile needs: the project's files, the cache the previous compile returned, and
 /// what the files cannot say themselves (today's date, the project's other files).
@@ -33,6 +33,9 @@ pub struct CompileInput {
     pub plugin_types: PluginTypes,
     /// The scorers the project's scorer plugins add (D1399); a `scorer` none adds is V2302.
     pub plugin_scorers: PluginScorers,
+    /// The response formats the project's format plugins add (D1431); an `ai.format` none adds
+    /// is V2302.
+    pub plugin_formats: PluginFormats,
 }
 
 /// What one compile produced.
@@ -98,6 +101,7 @@ pub fn compile(input: CompileInput) -> Compiled {
         callback_files: &input.callback_files,
         plugin_types: &input.plugin_types,
         plugin_scorers: &input.plugin_scorers,
+        plugin_formats: &input.plugin_formats,
     };
     let linked = link::link(&entries, &files, &world);
     let stages = linked.stages;

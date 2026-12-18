@@ -26,7 +26,7 @@ apis:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `ai` | map, or `false` | the file's `ai` | no | On an `http` or `sse` api, or at the top of an api file of those types as the default of its apis. |
-| `ai.format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom`, `openai-embeddings` | the file's | yes, here or on the file | The shape the provider answers in. |
+| `ai.format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom`, `openai-embeddings`, or a format a plugin adds | the file's | yes, here or on the file | The shape the provider answers in. A [format plugin](/vc-rs/reference/plugins/format-plugins/)'s format, such as `gemini-array`, is a lowercase word with dashes. |
 | `ai.price` | template | the model the answer names | no | The key the call's cost is priced by, in the config's [`ai.prices`](/vc-rs/reference/config/ai/) and then the built-in table. |
 | `ai.paths` | map | — | with `format: custom` | Where a custom body holds each part of the answer, written as [`body.match`](/vc-rs/reference/syntax/expect-body/) paths. Only with `format: custom`. |
 | `ai.paths.text` | path | — | yes | The answer's text. |
@@ -43,8 +43,9 @@ apis:
 | `gemini` | Gemini's `generateContent` answer |
 | `custom` | Any other JSON body, through `paths`; whole bodies only |
 | `openai-embeddings` | OpenAI's Embeddings answer: one vector per input, for an `embedding` score; whole bodies only |
+| a plugin's format | Whatever its [format plugin](/vc-rs/reference/plugins/format-plugins/) reads; whole bodies only |
 
-Every format but `custom` and `openai-embeddings` reads both a whole body, on an `http` api, and the events of a stream, on an `sse` api.
+Every format but `custom`, `openai-embeddings` and a plugin's reads both a whole body, on an `http` api, and the events of a stream, on an `sse` api.
 
 ## Examples
 
@@ -182,7 +183,9 @@ apis:
         text: choices[0].message.content
 ```
 
-`custom` reads whole bodies only, so on an `sse` api it is V2213 with no fix: pick the provider's format.
+`custom` reads whole bodies only, so on an `sse` api it is V2213 with no fix: pick the provider's format. So is a plugin's format, which also takes no `paths` and cannot hold a `loop` conversation ([V2224](/vc-rs/reference/diagnostics/v2224/)).
+
+A lowercase word that is neither a built-in format nor one a plugin in `vibranium.lock` adds is V2302, with the close name as its fix, or the help `a plugin format needs \`vc plugin add <source>\``. A plugin's format whose plugin a run cannot use, and that `plugins:` does not list, is a [V5120](/vc-rs/reference/diagnostics/v5120/) warning: each call that reads with it fails.
 
 `ai: true` is [V2302](/vc-rs/reference/diagnostics/v2302/): name the format instead. An `ai` block with no `format` on the api or its file is [V1005](/vc-rs/reference/diagnostics/v1005/), and `format: custom` with no `paths.text` is [V2211](/vc-rs/reference/diagnostics/v2211/).
 
