@@ -17,6 +17,7 @@ mod llm_gemini;
 mod llm_judge;
 mod llm_openai;
 mod llm_tools;
+mod llm_user;
 mod oauth;
 mod openapi;
 mod owned;

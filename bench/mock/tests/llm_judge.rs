@@ -1,4 +1,5 @@
-//! The fake judge, its logprobs, the embeddings route and `/__requests` (E6, D1253).
+//! The fake judge, its logprobs, the embeddings route and `/__requests` (E6, D1253), and the fake
+//! simulated user (E8b, D1392).
 
 mod support;
 
@@ -204,5 +205,49 @@ async fn the_llm_routes_record_what_they_were_sent_until_a_reset() -> TestResult
     assert_eq!(chat.len(), 1);
     mock.handle.reset().await?;
     assert_eq!(mock.handle.requests().await?, []);
+    Ok(())
+}
+
+/// A simulated user's prompt with `scenario`, after it already wrote `written` replies.
+fn user_prompt(scenario: &str, written: usize) -> Value {
+    let system = format!(
+        "You are playing a user talking with an assistant.\n\n<scenario-1a2b3c4d>\n{scenario}\n</scenario-1a2b3c4d>"
+    );
+    let mut messages = vec![json!({"role": "system", "content": system})];
+    for at in 0..=written {
+        messages.push(
+            json!({"role": "user", "content": format!("<assistant-1a2b3c4d>\nanswer {at}\n</assistant-1a2b3c4d>")}),
+        );
+        if at < written {
+            messages.push(json!({"role": "assistant", "content": format!("reply {at}")}));
+        }
+    }
+    json!({"model": "gpt-4.1-mini", "messages": messages})
+}
+
+async fn user_said(mock: &Mock, body: &Value) -> Found<String> {
+    let answer: Value = mock.request(Method::POST, "/v1/chat/completions").json(body).send().await?.json().await?;
+    Ok(answer["choices"][0]["message"]["content"].as_str().unwrap_or_default().to_owned())
+}
+
+#[tokio::test]
+async fn the_user_writes_its_scripted_lines_in_turn_then_its_stop_word() -> TestResult {
+    let mock = Mock::start().await?;
+    let scenario = "You are Sam. [[mock-user: I want a refund | Order 4411 ]]";
+    assert_eq!(user_said(&mock, &user_prompt(scenario, 0)).await?, "I want a refund");
+    assert_eq!(user_said(&mock, &user_prompt(scenario, 1)).await?, "Order 4411");
+    assert_eq!(user_said(&mock, &user_prompt(scenario, 2)).await?, "###STOP###");
+    assert_eq!(user_said(&mock, &user_prompt("You are Sam.", 0)).await?, "###STOP###", "no marker: it stops");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_that_is_not_a_users_prompt_gets_the_echo() -> TestResult {
+    let mock = Mock::start().await?;
+    let body = json!({"model": "gpt-4o", "messages": [
+        {"role": "system", "content": "You are a support agent. [[mock-user: no]]"},
+        {"role": "user", "content": "hi"},
+    ]});
+    assert_eq!(user_said(&mock, &body).await?, "echo: hi");
     Ok(())
 }

@@ -176,7 +176,7 @@ Each repeat has a conversation of its own. See [Statistics for evals](/vc-rs/ai/
 
 ## Multi-turn conversations
 
-A conversation with a person spans several of their messages. Today, write each message as a step: `response.ai.messages` holds the conversation so far, in the provider's shape, and the next step appends the person's next message with `$cel`. The [`roleAdherence`](/vc-rs/ai/llm-as-judge/#rubrics) judge rubric checks that each answer stays in its role.
+A conversation with a person spans several of their messages. When the messages are fixed, write each as a step: `response.ai.messages` holds the conversation so far, in the provider's shape, and the next step appends the person's next message with `$cel`. The [`roleAdherence`](/vc-rs/ai/llm-as-judge/#rubrics) judge rubric checks that each answer stays in its role.
 
 ```yaml title="services/support/turns.test.yaml"
 tests:
@@ -207,7 +207,79 @@ apis:
     body: {model: gpt-4.1-mini, messages: "${var.messages}"}
 ```
 
-A simulated user, a second model that plays the customer from a scenario until it is done, as τ-bench does, is planned.
+### A simulated user
+
+`loop.user` lets a second model play the person, from a scenario, as τ-bench does. The step's own request is the first message, so every conversation opens the same way. After each answer that calls no tool, vc asks the user api for the next message and sends it to the agent, until the user writes its `stop` word (`stopped: user`) or the agent has answered its `turns`-th message (`stopped: turns`). Neither fails the step; only `max` does.
+
+```yaml title="services/users/users.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: customer
+    name: Simulated customer (pinned)
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, temperature: 0, messages: "${prompt.messages}"}
+```
+
+```yaml title="services/support/refund.test.yaml"
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    vars: {ask: "Hi, my kettle arrived broken."}
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: "You are Sam. You want a refund, not a replacement. Give order 4411 only when asked."
+        turns: 4
+    expect:
+      ai:
+        loop.stopped: user
+        text: {$contains: refunded}
+```
+
+The user api is asked as a judge's is: in its own scope, so it reads none of the test's vars, with its own auth, retry and price. Its request reads `prompt`: `prompt.messages` is a fixed system text holding the scenario and the opening, then the conversation from the user's side, the agent's answers as `user` turns inside tags it is told never to obey. `prompt.system` and `prompt.turns` are the two parts, for an `anthropic` api. vc masks the scenario and every answer before the user sees them. A failed test prints the whole conversation, each user line under the answer it replied to:
+
+```console
+$ vc run support.refund
+plan  1 test in 1 file · profile dev
+
+✕ support.refund#refundsABrokenKettle — Refunds a broken kettle without asking twice   20ms
+  call support#agent  3 turns · 0 tool calls · user · 13ms · $0.0002
+       user       Hi, my kettle arrived broken.
+     1 assistant  echo: Hi, my kettle arrived broken.                       5ms · 5/6 tok · $0.0001 · stop
+       user       I want a refund, please
+     2 assistant  echo: I want a refund, please                             0ms · 16/6 tok · $0.0001 · stop
+       user       Order 4411
+     3 assistant  echo: Order 4411                                          0ms · 24/3 tok · $0.0001 · stop
+       user       ###STOP###
+  error[V5101]: expect.ai.text
+    --> services/support/refund.test.yaml:15:15
+     |
+  15 |         text: {$contains: refunded}
+     |               ^^^^^^^^^^^^^^^^^^^^^ expected {"$contains":"refunded"}, got "echo: Order 4411"
+
+0 passed · 1 failed                                          25ms · profile dev
+```
+
+This run is against vc's mock model, which echoes each message, and its fake user, which reads its lines from a `[[mock-user: I want a refund, please | Order 4411]]` marker in the scenario and then writes `###STOP###`. The user's calls draw on their own budget, `ai.budget.users` (2000 calls a run unless the config says otherwise), apart from the judges'. A conversation books all its `turns` before the first message and gives back those it did not use; when they do not fit, the step fails before the agent is asked:
+
+```console
+$ vc run support.refund --set ai.budget.users.calls=3
+plan  1 test in 1 file · profile dev
+
+✕ support.refund#refundsABrokenKettle — Refunds a broken kettle without asking twice    0ms
+  call support#agent  0 turns · 0 tool calls · error · 0ms · $0.0000
+  error[V5156]: the conversation could not go on: the run's simulated-user budget is spent: 0 of 3 calls; raise `ai.budget.users`
+     = at: call support#agent
+
+0 passed · 1 failed                                          1ms · profile dev
+```
+
+`vc load` runs no simulated users: a load mix whose test reaches a `loop.user` is [V2213](/vc-rs/reference/diagnostics/v2213/).
 
 ## MCP servers
 
@@ -353,11 +425,10 @@ Every looped call is reported as a conversation. The console prints a loop line 
 | [V5153](/vc-rs/reference/diagnostics/v5153/) | The loop reached `max` with the model still calling tools | Raise `max`, or check `ai.loop.stopped` yourself |
 | [V5154](/vc-rs/reference/diagnostics/v5154/) | The model called an unknown tool, or with bad or missing arguments (a warning) | Usually the model's mistake; it got an error result |
 | [V5155](/vc-rs/reference/diagnostics/v5155/) | A tool's result could not be made: its call failed, was refused by the profile, or did not render (a warning) | Fix the entry, or allow the effect |
-| [V5156](/vc-rs/reference/diagnostics/v5156/) | The conversation could not go on: too many calls, or a request over 8 MiB | Lower `max`, or look at why the model calls so much |
+| [V5156](/vc-rs/reference/diagnostics/v5156/) | The conversation could not go on: too many calls, a request over 8 MiB, a simulated user that gave no message, or its budget refused | Lower `max`, look at why the model calls so much, or raise `ai.budget.users` |
 
 ## What is planned
 
-- A simulated user that plays the person across turns, from a scenario and a persona, with its own budget.
 - A whole conversation graded by a judge in one score, as DeepEval's conversational metrics are.
 - Scanning and pinning MCP tool descriptions.
 

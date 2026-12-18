@@ -58,6 +58,7 @@ mod loop_masking;
 mod loop_runs;
 mod loop_scores;
 mod loop_tools;
+mod loop_user;
 mod matrix;
 mod mcp;
 mod migrate;

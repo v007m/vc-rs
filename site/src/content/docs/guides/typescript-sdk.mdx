@@ -355,6 +355,33 @@ console.log(transcript?.stopped, transcript && toolNames(transcript));
 
 `conversedOf(event)` reads the same conversation from a `conversed` event as the run goes.
 
+`simUser()` writes `loop.user`, a model that plays the person ([A simulated user](/vc-rs/ai/agents-and-rag/#a-simulated-user)):
+
+```ts title="services/support/refund.vc.ts"
+import { simUser, test, testFile } from '@v007m/vibranium-sdk';
+
+export const refund = testFile('Support refunds').tests(
+  test('refundsABrokenKettle', 'Refunds a broken kettle without asking twice')
+    .call('support#agent')
+    .loop({ max: 12, user: simUser('users#customer', 'You are Sam. You want a refund.', { turns: 4 }) }),
+);
+```
+
+```yaml
+name: Support refunds
+
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: You are Sam. You want a refund.
+        turns: 4
+```
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.

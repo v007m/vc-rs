@@ -384,6 +384,33 @@ with project(".") as p:
 
 `conversed_of(event)` reads the same conversation from a `conversed` event as the run goes.
 
+`sim_user()` writes `loop.user`, a model that plays the person ([A simulated user](/vc-rs/ai/agents-and-rag/#a-simulated-user)):
+
+```python title="services/support/refund.vc.py"
+from vibranium import sim_user, test, test_file
+
+refund = test_file("Support refunds").tests(
+    test("refundsABrokenKettle", "Refunds a broken kettle without asking twice")
+    .call("support#agent")
+    .loop(max=12, user=sim_user("users#customer", "You are Sam. You want a refund.", turns=4))
+)
+```
+
+```yaml
+name: Support refunds
+
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: You are Sam. You want a refund.
+        turns: 4
+```
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/py/` plus the path of the module that called `test_file()` (pass a second argument to choose the path). The file ID comes from that path as for any file, so `services/users/signup.vc.py` gives `users.signup`. A `test_` prefix or a `_test` suffix is dropped too, so `test_signup.py` and `signup_test.py` also give `users.signup`.

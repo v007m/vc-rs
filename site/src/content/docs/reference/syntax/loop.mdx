@@ -20,6 +20,10 @@ sidebar: { order: 251, badge: { text: 'test + step', variant: 'note' } }
 | --- | --- | --- | --- | --- |
 | `loop.max` | whole number, 1 to 100 | `10` | no | The most calls to the model in this conversation, the first included. Outside the range is [V2302](/vc-rs/reference/diagnostics/v2302/). |
 | `loop.until` | checks | none | no | The same checks as [`expect`](/vc-rs/reference/syntax/expect/), judged after each model turn against that turn's answer. When they hold, the loop stops without running that turn's tools. `scores` here is [V2213](/vc-rs/reference/diagnostics/v2213/): a conversation's scores are judged once, in the call's `expect`. |
+| `loop.user.api` | literal api reference | none | with `user` | The api that plays the user: an api with an [`ai` block](/vc-rs/reference/syntax/ai/) whose format reads text, a request that reads `prompt`, and no `expect`, `save`, `cleanup`, `poll`, `stream` or `cache` ([V2219](/vc-rs/reference/diagnostics/v2219/)). A step that calls it is [V2221](/vc-rs/reference/diagnostics/v2221/). |
+| `loop.user.scenario` | text | none | with `user` | Who the user is and what they want, rendered in the call's scope. |
+| `loop.user.turns` | whole number, 1 to 50 | `5` | no | The most messages the user writes. A `max` of `turns` or less cannot hold them all ([V4027](/vc-rs/reference/diagnostics/v4027/)). |
+| `loop.user.stop` | text | `###STOP###` | no | The word the user writes when it is done; empty is [V2302](/vc-rs/reference/diagnostics/v2302/). |
 
 `loop: {}` talks with the default `max`. `loop` can be written on a step, an action or a test with `call`. It needs `tools` to answer the model, and an api with an [`ai` block](/vc-rs/reference/syntax/ai/) whose format can converse: `openai-chat`, `openai-responses`, `anthropic` or `gemini`.
 
@@ -103,11 +107,28 @@ A passed test shows only its loop line: the turns, the tools called (each named 
 | `usage`, `cost` | The sum over the turns; `cost` is null when any turn's is |
 | `contexts` | Every turn's |
 | `messages` | The whole conversation, the model's last turn included, in the provider's shape |
-| `turns[i]` | Each turn's `text`, `toolCalls`, `finishReason`, `model`, `usage`, `cost` and `timing` (`total`, `firstToken`, in ms) |
-| `loop.stopped` | `answered`, `until`, `max` or `error` |
+| `turns[i]` | Each turn's `text`, `toolCalls`, `finishReason`, `model`, `usage`, `cost` and `timing` (`total`, `firstToken`, in ms), and `user`: the simulated user's reply to it (`text`, `usage`, `cost`) |
+| `loop.stopped` | `answered`, `until`, `max` or `error`; with a simulated user, `user` (it wrote its stop word) or `turns` (the model answered its last message) |
+| `loop.user` | With a simulated user: its `turns` (replies written), `usage` and `cost`, apart from the model's |
 | `loop.elapsed` | The conversation's wall time, in ms |
 
 Inside `until`, `${response.ai…}` is that turn's own answer. On a call without `loop`, `expect.ai.loop` or `expect.ai.turns` is [V2213](/vc-rs/reference/diagnostics/v2213/).
+
+## A simulated user
+
+With `user`, a second model plays the person. The call's own request is the first message. After each answer that calls no tool, vc asks the user api for the next message and sends it on, until the user writes `stop` or the model has answered its `turns`-th message; neither fails the step. The user's calls draw on `ai.budget.users` ([`ai`](/vc-rs/reference/config/ai/)): the conversation books its `turns` before it starts and gives back the rest when it ends, and a booking that does not fit fails the step with [V5156](/vc-rs/reference/diagnostics/v5156/). An empty or failed reply is V5156 too. `vc load` runs no simulated users ([V2213](/vc-rs/reference/diagnostics/v2213/)). [Agents and RAG](/vc-rs/ai/agents-and-rag/#a-simulated-user) has a whole example and its transcript.
+
+```yaml title="services/support/refund.test.yaml"
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    loop:
+      max: 12
+      user: {api: users#customer, scenario: "You are Sam. You want a refund, not a replacement.", turns: 4}
+    expect:
+      ai: {loop.stopped: user}
+```
 
 ## How it behaves
 
