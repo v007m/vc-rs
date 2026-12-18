@@ -21,7 +21,12 @@
   }: { session: RunSession; history: TestHistoryPort; onrun: () => void } = $props();
 
   const uid = $props.id();
-  const tests = $derived(session.view.finished.map(testDetail));
+  const tests = $derived(
+    session.view.finished.map((test, at) => ({
+      ...testDetail(test),
+      conversations: session.view.talks[at] ?? [],
+    })),
+  );
 </script>
 
 {#if session.view.phase === 'idle'}

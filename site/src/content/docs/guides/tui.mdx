@@ -75,11 +75,12 @@ Runs tests and shows results as they arrive.
 | `R` | Rerun the last run's failures |
 | `f` | Show only failed and blocked tests (press again to show all) |
 | `x` | Stop the run. Press `x` again to skip cleanups |
+| `Enter` | Show each tool row of a conversation whole (press again to cut them to one line) |
 
 The screen has three panes:
 
 - **Tests**: the files with their counts, and each test with its status mark. A test that took more than one attempt shows `×3` and so on.
-- **Test detail**: the selected test's ID, its `path:line`, why it failed or was skipped, and each check with its line, plus `expected …, got …` for a check that failed. A test with a `summary` (every `matrix` test has one) adds its summary once all its instances have run: each matrix cell in turn, a row per statistic with its gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`), and why it failed. The status line counts failed summaries (`1 summary failed`).
+- **Test detail**: the selected test's ID, its `path:line`, why it failed or was skipped, and each check with its line, plus `expected …, got …` for a check that failed. A test with a `summary` (every `matrix` test has one) adds its summary once all its instances have run: each matrix cell in turn, a row per statistic with its gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`), and why it failed. The status line counts failed summaries (`1 summary failed`). A step with a tool [`loop`](/vc-rs/ai/llm-apis/) adds a **Conversation** section: its loop line, the stop word coloured (green for `answered`, `until` and `user`, red for `max` and `error`), and its rows as `vc run` prints them under a failed test, each tool's result cut to one line until you press `Enter`.
 - **Requests**: the latest requests as `METHOD path  status  time  action`. 2xx and 3xx are green; other codes are red.
 
 | Mark | Meaning |

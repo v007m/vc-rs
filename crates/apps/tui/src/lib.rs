@@ -55,6 +55,7 @@ mod tabs;
 mod terminal;
 mod text_area;
 mod theme;
+mod transcript_view;
 mod view;
 
 pub use app::{Tui, TuiOptions};

@@ -1,5 +1,6 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
 import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
+import { usdText } from '#lib/results/transcript.ts';
 import {
   modelOf,
   verdict,
@@ -55,9 +56,7 @@ export type Judges = Readonly<{
 export function judgesLine(judges: Judges): string {
   const parts = [`${judges.calls} call${judges.calls === 1 ? '' : 's'}`, `${judges.cached} cached`];
   if (judges.cost !== null) {
-    parts.push(
-      judges.cost > 0 && judges.cost < 0.00005 ? '<$0.0001' : `$${judges.cost.toFixed(4)}`,
-    );
+    parts.push(usdText(judges.cost));
   }
   if (judges.unknown > 0) parts.push(`${judges.unknown} unknown`);
   if (judges.refused > 0) parts.push(`${judges.refused} refused`);
@@ -117,7 +116,13 @@ export type TestData = Readonly<{
   message: string | null;
   checks: readonly CheckData[];
   exchanges: readonly ExchangeData[];
+  /** Its looped calls' conversations (D1383); absent in a report written before them. */
+  conversations?: readonly ConversationData[];
 }>;
+
+/** A looped call's conversation as the report keeps it: its step, the console's loop line and
+ * the transcript, masked and with its texts kept as bodies are. */
+export type ConversationData = Readonly<{ action: string; headline: string; transcript: unknown }>;
 
 const known = new Set<string>(statuses);
 

@@ -60,6 +60,33 @@ const tests = {
         truncated: true,
       },
     ],
+    conversations: [
+      {
+        action: 'chat',
+        headline: '1 turn · 1 tool call (lookupOrder) · max · 812ms',
+        transcript: {
+          stopped: 'max',
+          elapsedMs: 812,
+          opening: 'Where is <b>4411</b>?',
+          turns: [
+            {
+              text: '',
+              finishReason: 'tool_calls',
+              elapsedMs: 812,
+              usage: { inputTokens: 210, outputTokens: 18 },
+              cost: 0.0004,
+              tools: [
+                { name: 'lookupOrder', args: { orderId: '4411' }, result: { status: 'ok' }, error: null, kind: 'result' },
+              ],
+              user: null,
+            },
+          ],
+          usage: {},
+          cost: 0.0004,
+          user: null,
+        },
+      },
+    ],
   },
 };
 
@@ -174,5 +201,21 @@ describe('Report', () => {
   it('shows no summaries when the run had none', async () => {
     await rendered();
     expect(screen.queryByRole('region', { name: 'Summaries' })).toBeNull();
+  });
+
+  it('shows a looped call\'s conversation with its stop, its chips and its tool call folded', async () => {
+    const { user } = await rendered();
+    const failed = screen.getAllByRole('option').find((option) => option.textContent?.includes('Rejects'));
+    if (failed === undefined) throw new Error('no failed test listed');
+    await user.click(failed);
+    const detail = await screen.findByRole('region', { name: /^Rejects <img/ });
+    const talk = within(detail).getByRole('region', { name: 'chat' });
+    expect(within(talk).getByText('1 turn · 1 tool call (lookupOrder)')).toBeTruthy();
+    expect(within(talk).getByText('max').className).toContain('vc-fail');
+    expect(within(talk).getByText('Where is <b>4411</b>?')).toBeTruthy();
+    expect(talk.querySelector('b')).toBeNull();
+    for (const chip of ['812ms', '210/18 tok', '$0.0004']) expect(within(talk).getByText(chip)).toBeTruthy();
+    await user.click(within(talk).getByText('lookupOrder'));
+    expect(within(talk).getByText(/"orderId": "4411"/)).toBeTruthy();
   });
 });

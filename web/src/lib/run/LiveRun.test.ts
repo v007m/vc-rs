@@ -69,3 +69,35 @@ it('shows each summary as a table of its cells beside the run, and a failed one 
   expect(within(section).getByRole('note').textContent).toContain('V5150');
   expect(screen.getByText('1 summary failed')).toBeTruthy();
 });
+
+it("shows a finished test's looped call under a Conversation tab", async () => {
+  const looped = events(
+    { case: 'runStarted', value: { files: 1, instances: 1 } },
+    {
+      case: 'conversed',
+      value: {
+        action: { label: 'chat' },
+        owner: { kind: { case: 'instance', value: 0 } },
+        transcript: { stopped: 'answered', elapsedMs: 900n, opening: 'where is 4411', usage: '{}' },
+      },
+    },
+    {
+      case: 'testFinished',
+      value: { test: { id: 'a#talks', label: 'a#talks', status: TestStatus.PASSED }, instance: 0 },
+    },
+  );
+  const session = new RunSession(
+    fakeEngine({
+      async *run() {
+        for (const event of looped) yield { event };
+      },
+    }),
+  );
+  render(LiveRun, { session, history: noRunsSeams.tests, onrun: () => {} });
+  await session.start({});
+  const tab = await screen.findByRole('tab', { name: /Conversation/ });
+  tab.click();
+  const talk = await screen.findByRole('region', { name: 'chat' });
+  expect(within(talk).getByText('answered')).toBeTruthy();
+  expect(within(talk).getByText('where is 4411')).toBeTruthy();
+});

@@ -90,4 +90,32 @@ describe('run model', () => {
     expect(view.events.at(-1)?.message).toBe('summary failed');
     expect(startingRun().summaries).toEqual([]);
   });
+
+  it("keeps each instance's conversations, the last of each action, until the test finishes", () => {
+    const talk = (instance: number, label: string, stopped: string) => ({
+      case: 'conversed' as const,
+      value: {
+        action: { label },
+        owner: { kind: { case: 'instance' as const, value: instance } },
+        transcript: { stopped, elapsedMs: 5n, usage: '{}' },
+      },
+    });
+    const view = play(
+      startingRun(),
+      talk(2, 'chat', 'max'),
+      talk(2, 'chat', 'answered'),
+      talk(2, 'other', 'until'),
+      talk(3, 'chat', 'error'),
+      finished('users.crud#lists', 2),
+      finished('users.crud#skipped', undefined),
+    );
+    expect(view.talks.map((talks) => talks.map((t) => [t.action, t.stopped]))).toEqual([
+      [
+        ['chat', 'answered'],
+        ['other', 'until'],
+      ],
+      [],
+    ]);
+    expect([...view.talking.keys()]).toEqual([3]);
+  });
 });

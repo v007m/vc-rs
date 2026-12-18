@@ -6,6 +6,7 @@
   import SummaryTable from '#lib/results/SummaryTable.svelte';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
+  import Transcript from '#lib/results/Transcript.svelte';
   import { counts, judgesLine, summariesOf, teardownLine } from './data.ts';
   import type { Report } from './report.svelte.ts';
 
@@ -95,7 +96,7 @@
       </p>
     </section>
     {#if report.opened}
-      {@const { row, test, checks, exchanges } = report.opened}
+      {@const { row, test, checks, exchanges, conversations } = report.opened}
       <section class="card detail" aria-labelledby="{uid}-test">
         <h2 class="h2" id="{uid}-test">{row.label}</h2>
         <p class="muted mono">{row.key} · {row.status} · {ms(row.ms)} ms</p>
@@ -111,6 +112,10 @@
         {#if exchanges.length}
           <h3>Exchanges</h3>
           {#each exchanges as exchange, i (i)}<ExchangeView {exchange} />{/each}
+        {/if}
+        {#if conversations.length}
+          <h3>Conversation</h3>
+          {#each conversations as conversation, i (i)}<Transcript {conversation} />{/each}
         {/if}
       </section>
     {:else}

@@ -4,8 +4,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use vc_engine::{
-    CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, SummaryGrid, SummaryResult,
-    SummaryStatus, TestResult, TestStatus, Totals, summary_grid,
+    ActionId, CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, SummaryGrid, SummaryResult,
+    SummaryStatus, TestResult, TestStatus, Totals, Transcript, summary_grid,
 };
 
 use crate::theme::{clean, first_line};
@@ -71,7 +71,20 @@ pub struct Finished {
     pub reason: Option<String>,
     /// Its checks, in the order they ran.
     pub checks: Vec<CheckLine>,
+    /// Its looped calls' conversations, in the order they ended (D1368).
+    pub conversations: Vec<ConversationLine>,
 }
+
+/// A looped call's conversation, masked by the run (D1368).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConversationLine {
+    /// The step: its `id`, else `call <api>`.
+    pub action: String,
+    pub transcript: Transcript,
+}
+
+/// What a test instance's last attempt left: its checks and its conversations.
+type Left = (Vec<CheckLine>, Vec<ConversationLine>);
 
 /// The finished tests of one file, in the order they finished.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -146,6 +159,7 @@ pub struct RunModel {
 struct Attempts {
     first: HashMap<OwnerKey, u32>,
     checks: HashMap<OwnerKey, Vec<CheckLine>>,
+    conversations: HashMap<OwnerKey, Vec<ConversationLine>>,
 }
 
 impl Attempts {
@@ -153,6 +167,7 @@ impl Attempts {
     fn started(&mut self, owner: OwnerKey, index: u32) {
         if matches!(owner, OwnerKey::Instance(_)) && *self.first.entry(owner).or_insert(index) == index {
             self.checks.remove(&owner);
+            self.conversations.remove(&owner);
         }
     }
 
@@ -163,10 +178,17 @@ impl Attempts {
         }
     }
 
-    /// The checks of the instance's last attempt, which is over.
-    fn take(&mut self, owner: OwnerKey) -> Vec<CheckLine> {
+    /// A looped call's conversation in `owner`'s frame.
+    fn converse(&mut self, owner: OwnerKey, line: ConversationLine) {
+        if matches!(owner, OwnerKey::Instance(_)) {
+            self.conversations.entry(owner).or_default().push(line);
+        }
+    }
+
+    /// The checks and conversations of the instance's last attempt, which is over.
+    fn take(&mut self, owner: OwnerKey) -> Left {
         self.first.remove(&owner);
-        self.checks.remove(&owner).unwrap_or_default()
+        (self.checks.remove(&owner).unwrap_or_default(), self.conversations.remove(&owner).unwrap_or_default())
     }
 }
 
@@ -227,6 +249,7 @@ impl RunModel {
                     self.requests.pop_front();
                 }
             }
+            Event::Conversed { action, owner, transcript } => self.converse(*action, *owner, transcript),
             Event::TestFinished { result } => self.finish(result),
             Event::SummaryFinished { summary } => self.summarise(summary),
             _ => {}
@@ -249,11 +272,17 @@ impl RunModel {
         self.summaries.push(SummaryLine { test, status: summary.status, grid, message });
     }
 
+    fn converse(&mut self, action: ActionId, owner: OwnerKey, transcript: &Transcript) {
+        let Some(names) = self.names.as_ref() else { return };
+        let line = ConversationLine { action: names.action(action), transcript: transcript.clone() };
+        self.checks.converse(owner, line);
+    }
+
     fn finish(&mut self, result: &TestResult) {
         let Some(names) = self.names.as_ref() else { return };
-        let checks = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
+        let left = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
         let file = names.file_of(result.test);
-        let finished = finished(names, result, checks);
+        let finished = finished(names, result, left);
         self.totals.add(result.status);
         if result.status == TestStatus::Skipped && result.instance.is_some() {
             self.skipped_planned += 1;
@@ -266,14 +295,14 @@ impl RunModel {
     }
 }
 
-fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finished {
+fn finished(names: &Names, result: &TestResult, (checks, conversations): Left) -> Finished {
     let test = names.test(result.test).to_owned();
     let instance = names.instance(result);
     let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
     let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
-    Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks }
+    Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks, conversations }
 }
 
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {

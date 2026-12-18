@@ -8,6 +8,7 @@ import {
   type Test,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import type { Counts, Status } from '#lib/results/status.ts';
+import type { Conversation } from '#lib/results/transcript.ts';
 import type { CheckLine, ExchangeLine, TestRow } from '#lib/results/types.ts';
 
 /** How a stored run ended; `unfinished` while it is going or when it never finished. */
@@ -40,6 +41,8 @@ export type TestDetail = Readonly<{
   reason?: string;
   checks: readonly CheckLine[];
   exchanges: readonly ExchangeLine[];
+  /** Its looped calls' conversations (D1368); a stored run's are not on the wire yet (D1382). */
+  conversations?: readonly Conversation[];
 }>;
 
 export type StoredRun = Readonly<{ run: RunLine; tests: readonly TestDetail[] }>;

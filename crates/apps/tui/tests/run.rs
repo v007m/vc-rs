@@ -275,3 +275,48 @@ fn summary(failed: &vc_engine::TestResult) -> vc_engine::SummaryResult {
         scope: vc_engine::SummaryScope::default(),
     }
 }
+
+/// The feed with `transcript` before each test instance that ran an action finishes, in the
+/// frame of the instance's first action.
+fn conversed(items: Vec<RunFeed>, transcript: &vc_engine::Transcript) -> Vec<RunFeed> {
+    let mut started = std::collections::HashMap::new();
+    let mut out = Vec::new();
+    for item in items {
+        if let RunFeed::Event(Sequenced { event: Event::ActionStarted { action, owner }, .. }) = &item {
+            started.entry(*owner).or_insert(*action);
+        }
+        if let RunFeed::Event(Sequenced { event: Event::TestFinished { result }, seq }) = &item {
+            let owner = result.instance.map(OwnerKey::Instance);
+            if let Some((owner, action)) = owner.and_then(|owner| Some((owner, *started.get(&owner)?))) {
+                let event = Event::Conversed { action, owner, transcript: Box::new(transcript.clone()) };
+                out.push(RunFeed::Event(Sequenced { seq: *seq, event }));
+            }
+        }
+        out.push(item);
+    }
+    out
+}
+
+#[tokio::test]
+async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_its_tool_rows() {
+    let transcript = serde_json::from_value(serde_json::json!({
+        "stopped": "answered", "elapsedMs": 900, "opening": "where is 4411",
+        "turns": [{"exchange": 0, "text": "", "finishReason": "tool_calls", "model": null, "elapsedMs": 400,
+                   "firstTokenMs": null, "usage": {}, "cost": null, "user": null,
+                   "tools": [{"id": "c1", "name": "lookup", "args": {}, "result": "shipped", "error": null,
+                              "kind": "result", "exchange": null}]}],
+        "usage": {}, "cost": null, "user": null,
+    }))
+    .unwrap();
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    for item in conversed(feed_of(&engine().unwrap(), ask).await.unwrap(), &transcript) {
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down]);
+    let shown = screen(&tui, SIZE);
+    assert!(shown.contains("Conversation · "), "{shown}");
+    assert!(shown.contains("1 turn · 1 tool call (lookup) · answered · 900ms"), "{shown}");
+    assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
+    assert_eq!(press(&mut tui, &[KeyCode::Enter]), None);
+}

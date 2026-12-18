@@ -62,6 +62,7 @@ pub use vc_engine::SourceFileId
 pub use vc_engine::SourceFiles
 pub use vc_engine::SourcePath
 pub use vc_engine::SourceSpan
+pub use vc_engine::Speaker
 pub use vc_engine::Stat
 pub use vc_engine::Stopped
 pub use vc_engine::Summary
@@ -80,6 +81,8 @@ pub use vc_engine::ToolKind
 pub use vc_engine::ToolRecord
 pub use vc_engine::Totals
 pub use vc_engine::Transcript
+pub use vc_engine::TranscriptRow
+pub use vc_engine::TranscriptRows
 pub use vc_engine::TranscriptTurn
 pub use vc_engine::UserLine
 pub use vc_engine::UserSpend

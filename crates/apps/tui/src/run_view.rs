@@ -11,6 +11,7 @@ use crate::run_model::{CheckLine, FileGroup, Finished, Phase, RequestLine, RunMo
 use crate::run_screen::RunScreen;
 use crate::summary_view::summary_lines;
 use crate::theme::{self, clean};
+use crate::transcript_view::conversation_lines;
 
 /// The height of the Requests pane, borders included.
 const REQUESTS_HEIGHT: u16 = 8;
@@ -24,7 +25,7 @@ pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     draw_tests(screen, frame, tests);
     let selected = screen.selected();
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
-    frame.render_widget(detail_pane(selected, summary), detail);
+    frame.render_widget(detail_pane(selected, summary, screen.tools_open()), detail);
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
 }
 
@@ -176,9 +177,9 @@ fn test_row(test: &Finished) -> Line<'static> {
     Line::from(spans)
 }
 
-/// The chosen test: its ID, where it is written, why it ended so, its checks, and its test's
-/// summary once it has one.
-fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>) -> Paragraph<'static> {
+/// The chosen test: its ID, where it is written, why it ended so, its checks, its looped calls'
+/// conversations (each tool row whole when `open`), and its test's summary once it has one.
+fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, open: bool) -> Paragraph<'static> {
     let Some(test) = test else {
         return Paragraph::new(Span::styled("Choose a test with ↑↓.", theme::DIM)).block(theme::pane("Test"));
     };
@@ -191,6 +192,10 @@ fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>) -> Paragr
         lines.push(Line::default());
     }
     lines.extend(test.checks.iter().flat_map(check_lines));
+    for conversation in &test.conversations {
+        lines.push(Line::default());
+        lines.extend(conversation_lines(conversation, open));
+    }
     if let Some(summary) = summary {
         lines.push(Line::default());
         lines.extend(summary_lines(summary));
