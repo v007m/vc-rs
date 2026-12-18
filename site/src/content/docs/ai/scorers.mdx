@@ -111,7 +111,7 @@ Similarity on words rewards the same words, not the same meaning: "Refunds take 
 ## Tool calls
 
 - **`toolCalls`** compares one turn's calls with `expected`, a list of tool names or `{name, args}` maps, as the Berkeley Function Calling Leaderboard does: each argument lists the values it accepts, and `""` among them lets it be left out. It scores 1 when each expected call is met and, unless `allowExtra`, nothing else was called. `order: strict` keeps the written order; `expected: []` passes only when no tool is called.
-- **`trajectory`** compares the sequence of calls: the same calls in the same order (`strict`), in order with others between (`inOrder`), in any order (`unordered`), only expected ones (`subset`), all expected ones (`superset`), or the share of them (`precision`, `recall`).
+- **`trajectory`** compares the sequence of calls (over a [`loop`](/vc-rs/reference/syntax/loop/), every call of the conversation): the same calls in the same order (`strict`), in order with others between (`inOrder`), in any order (`unordered`), only expected ones (`subset`), all expected ones (`superset`), or the share of them (`precision`, `recall`).
 
 ```yaml title="services/assistant/planner.api.yaml"
 baseUrl: https://llm.acme.test
@@ -271,7 +271,7 @@ A run with a judge or embedding score adds `judges: 3 calls · 1 cached · $0.00
 
 ## What is not here yet
 
-Your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/). Scores over a whole run, such as a pass rate with a confidence interval or pass@k, and a judge's agreement with your own labels are a test's [`summary`](/vc-rs/reference/syntax/summary/): see [Statistics for evals](/vc-rs/ai/statistics/).
+Your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/). For agents, the state they leave and grounding a RAG answer, see [Agents and RAG](/vc-rs/ai/agents-and-rag/). Scores over a whole run, such as a pass rate with a confidence interval or pass@k, and a judge's agreement with your own labels are a test's [`summary`](/vc-rs/reference/syntax/summary/): see [Statistics for evals](/vc-rs/ai/statistics/).
 
 ## Sources
 

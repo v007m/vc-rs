@@ -50,8 +50,9 @@ An api file lives at `services/<service>/<name>.api.yaml`. `apis` is a top-level
 | [`operationId`](/vc-rs/reference/syntax/operation-id/) | string | — | no | Links the api to an OpenAPI operation |
 | [`deprecated`](/vc-rs/reference/syntax/deprecated/) | boolean | `false` | no | Calls warn with V3203 |
 | `effect` | `read`, `change` or `delete` | from the method or protocol | no | What the call does to the service, for the [agent policy](/vc-rs/reference/config/agents/). It wins over the method |
+| [`tools`](/vc-rs/reference/syntax/tools/) | map of tool name to entry | the file's `tools` | no | How a looped call of this api answers each tool the model calls; a call's entries replace these by name |
 
-The file around `apis` can also set `name`, [`baseUrl`](/vc-rs/reference/syntax/base-url/), `auth`, `headers`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`source`](/vc-rs/reference/syntax/source/) and file-level request hooks. Those apply to every entry.
+The file around `apis` can also set `name`, [`baseUrl`](/vc-rs/reference/syntax/base-url/), `auth`, `headers`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`source`](/vc-rs/reference/syntax/source/), [`tools`](/vc-rs/reference/syntax/tools/) and file-level request hooks. Those apply to every entry.
 
 ## Examples
 

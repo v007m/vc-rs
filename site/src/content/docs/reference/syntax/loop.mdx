@@ -1,0 +1,151 @@
+---
+title: "`loop`"
+description: "Talk with a model in turns: vc answers each tool it calls from tools and sends the conversation again, until it answers, until holds or max calls were made."
+sidebar: { order: 251, badge: { text: 'test + step', variant: 'note' } }
+---
+
+`loop` turns one call to a model into a conversation. vc sends the request, answers each tool the model calls from [`tools`](/vc-rs/reference/syntax/tools/), appends the model's turn and the tool results to the request, and sends it again. It stops when the model answers without calling a tool, when `until` holds, or after `max` calls to the model. The call's `expect` and `scores` are then judged once, over the whole conversation.
+
+```yaml
+    loop:
+      max: 6
+      until:
+        ai:
+          'toolCalls[*].name': {$some: {$eq: cancelOrder}}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `loop.max` | whole number, 1 to 100 | `10` | no | The most calls to the model in this conversation, the first included. Outside the range is [V2302](/vc-rs/reference/diagnostics/v2302/). |
+| `loop.until` | checks | none | no | The same checks as [`expect`](/vc-rs/reference/syntax/expect/), judged after each model turn against that turn's answer. When they hold, the loop stops without running that turn's tools. `scores` here is [V2213](/vc-rs/reference/diagnostics/v2213/): a conversation's scores are judged once, in the call's `expect`. |
+
+`loop: {}` talks with the default `max`. `loop` can be written on a step, an action or a test with `call`. It needs `tools` to answer the model, and an api with an [`ai` block](/vc-rs/reference/syntax/ai/) whose format can converse: `openai-chat`, `openai-responses`, `anthropic` or `gemini`.
+
+## Example
+
+`support#agent` offers the model two tools. The request's own `tools` tells the model what it may call; the test's `tools` key says what vc answers when it does.
+
+```yaml title="services/support/support.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: agent
+    method: POST
+    path: /v1/chat/completions
+    vars: {ask: Where is order 4411?}
+    body:
+      model: gpt-4.1-mini
+      messages: [{role: user, content: "${var.ask}"}]
+      tools:
+        - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
+        - {type: function, function: {name: searchPolicy, parameters: {type: object}}}
+```
+
+```yaml title="services/support/track.test.yaml"
+tests:
+  - id: answersFromTheOrder
+    name: Answers where an order is from its tools
+    call: support#agent
+    loop: {max: 4}
+    tools:
+      lookupOrder: {result: {orderId: "4411", status: processing}}
+      searchPolicy: Orders ship within 2 working days.
+    expect:
+      ai:
+        loop.stopped: answered
+        'toolCalls[*].name': [lookupOrder, searchPolicy]
+  - id: answersWithinTwoTurns
+    name: Answers within two model calls
+    call: support#agent
+    loop: {max: 2}
+    tools:
+      lookupOrder: {result: {orderId: "4411", status: processing}}
+      searchPolicy: Orders ship within 2 working days.
+```
+
+Against a model that looks the order up, then the policy, then answers, the first test passes in three turns. The second stops at `max: 2` with the model still calling a tool, so it fails with [V5153](/vc-rs/reference/diagnostics/v5153/), and the console prints its transcript:
+
+```console
+$ vc run support.track
+plan  2 tests in 1 file · profile dev
+
+✕ support.track#answersWithinTwoTurns — Answers within two model calls    3ms
+  call support#agent  2 turns · 2 tool calls (lookupOrder, searchPolicy) · max · 2ms · <$0.0001
+       user       Where is order 4411?
+     1 assistant  → lookupOrder {"q":"Where is order 4411?"}                1ms · 4/4 tok · <$0.0001
+       tool       lookupOrder ← {"orderId":"4411","status":"processing"}    result
+     2 assistant  → searchPolicy {"q":"Where is order 4411?"}               0ms · 5/4 tok · <$0.0001
+       tool       searchPolicy ✕ not run: the conversation stopped (max)    result
+  error[V5153]: expect.ai.loop.stopped
+    --> services/support/track.test.yaml:16:11
+     |
+  16 |     loop: {max: 2}
+     |           ^^^^^^^^ the loop stopped at `max: 2` with the model still calling tools (searchPolicy)
+✓ support.track#answersFromTheOrder — Answers where an order is from its tools    4ms
+  call support#agent  3 turns · 2 tool calls (lookupOrder, searchPolicy) · answered · 3ms · <$0.0001
+
+1 passed · 1 failed                                          5ms · profile dev
+```
+
+A passed test shows only its loop line: the turns, the tools called (each named once), why the loop stopped, its time and its cost. A failed one adds the transcript: the opening message, each model turn with its time, tokens and cost, and each tool's result or error with the kind of entry that answered it.
+
+## What a looped call gives
+
+`response` is the last turn's, but `response.ai` covers the whole conversation:
+
+| `response.ai` | In a conversation |
+| --- | --- |
+| `text`, `finishReason`, `model` | The last answer's |
+| `toolCalls` | Every call of every turn, each with `name`, `args`, `turn`, `result` and `error`. A call the loop stopped before running has the error `not run: the conversation stopped (<why>)` |
+| `usage`, `cost` | The sum over the turns; `cost` is null when any turn's is |
+| `contexts` | Every turn's |
+| `messages` | The whole conversation, the model's last turn included, in the provider's shape |
+| `turns[i]` | Each turn's `text`, `toolCalls`, `finishReason`, `model`, `usage`, `cost` and `timing` (`total`, `firstToken`, in ms) |
+| `loop.stopped` | `answered`, `until`, `max` or `error` |
+| `loop.elapsed` | The conversation's wall time, in ms |
+
+Inside `until`, `${response.ai…}` is that turn's own answer. On a call without `loop`, `expect.ai.loop` or `expect.ai.turns` is [V2213](/vc-rs/reference/diagnostics/v2213/).
+
+## How it behaves
+
+- **Each send is a whole call.** Every turn goes through the api's auth, hooks, `retry` and `timeout`. Nothing is re-rendered: each request is the one before with the model's turn and the tool results appended, in the format's own shape.
+- **`max` fails the step.** At `max` with the model still calling tools, a default check `expect.ai.loop.stopped: {$ne: max}` fails with [V5153](/vc-rs/reference/diagnostics/v5153/), naming the tools. Your own check on `loop.stopped`, such as `{$in: [answered, max]}`, replaces it, so a test can measure how often a model finishes without failing on it.
+- **A failed turn stops the loop.** A status outside 2xx, an answer the format cannot read or a failed stream check stops the loop with `error`, and the call's checks report why.
+- **The model's mistakes do not fail the step.** A tool no entry answers, arguments that are not a JSON object, or a missing `${tool.args.…}` give the model an error result and warn [V5154](/vc-rs/reference/diagnostics/v5154/); the model can correct itself. More than 32 calls in a turn, 256 in the conversation, or a next request over 8 MiB fail the step with [V5156](/vc-rs/reference/diagnostics/v5156/).
+- **Retries start over.** A test's [`retry`](/vc-rs/reference/syntax/retry/) runs the whole conversation again; it does not resume it. Under `repeat` or `forEach`, each iteration has its own conversation.
+- **Reports.** Each looped call is reported as one conversation: a `conversed` line in `--reporter json`, `extra.conversations` in CTRF, `vc.loop.*` properties and the transcript in JUnit, and the test's pane in the HTML report and the web UI. Its texts follow [`history.bodies`](/vc-rs/reference/config/history/), as bodies do: under `none` the turns, names, counts, timing and cost stay and the texts go.
+- **Summaries and load.** Each model turn is one `ai` call in a test's [`summary`](/vc-rs/reference/syntax/summary/) and in a `vc load` report, under the looped api.
+
+## Common errors
+
+`loop` on an api without an `ai` block, or one whose format cannot converse, is [V2224](/vc-rs/reference/diagnostics/v2224/):
+
+```yaml wrong V2224 title="services/support/plain.test.yaml"
+tests:
+  - id: asksPlainly
+    call: support#plain
+    loop: {max: 4}
+    tools:
+      lookupOrder: shipped
+```
+
+```yaml wrong V2224 title="services/support/support.api.yaml"
+baseUrl: https://support.acme.test
+apis:
+  - id: plain
+    method: POST
+    path: /ask
+    body: {question: Where is my order?}
+```
+
+`loop` beside [`poll`](/vc-rs/reference/syntax/poll/) is [V2214](/vc-rs/reference/diagnostics/v2214/), with a fix that removes `poll`. `loop` beside [`cache`](/vc-rs/reference/syntax/cache/) is V2224, with a fix that removes `cache`. Beside a test's `steps`, write `loop` on the step that talks instead ([V2211](/vc-rs/reference/diagnostics/v2211/)).
+
+## Related
+
+- [`tools`](/vc-rs/reference/syntax/tools/): how vc answers each tool the model calls
+- [Agents and RAG](/vc-rs/ai/agents-and-rag/): trajectories, final state, injection and grounding
+- [LLM apis](/vc-rs/ai/llm-apis/): `response.ai` and the provider shapes
+- [`expect`](/vc-rs/reference/syntax/expect/), [`retry`](/vc-rs/reference/syntax/retry/), [`summary`](/vc-rs/reference/syntax/summary/)

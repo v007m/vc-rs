@@ -218,6 +218,17 @@ steps:
         text: {$contains: "4411"}
 ```
 
+In a [`loop`](/vc-rs/reference/syntax/loop/), vc carries the conversation on itself: it appends the model's turn as above, then the tool results in the format's own shape. A text result is sent as it is, any other value as compact JSON, and an error as `{"error": "…"}`:
+
+| Format | Tool results |
+| --- | --- |
+| `openai-chat` | One `{role: tool, tool_call_id, content}` message per call |
+| `openai-responses` | One `{type: function_call_output, call_id, output}` item per call |
+| `anthropic` | One user message of `{type: tool_result, tool_use_id, content}` blocks, `is_error: true` on an error |
+| `gemini` | One user turn of `{functionResponse: {name, id, response}}` parts: an object result as it is, any other under `result`, an error under `error` |
+
+A call the provider sent without an ID gets `vc_<turn>_<n>`. See [`tools`](/vc-rs/reference/syntax/tools/) for how each result is made.
+
 Anthropic counts cached input apart from `input_tokens`, and Gemini counts reasoning apart from output; vc adds them in, so `inputTokens` and `outputTokens` mean the same for every format.
 
 A server that copies one of these shapes, as Ollama, vLLM and most gateways copy Chat Completions, is read with that format. Anything else is read with `format: custom` and its `paths`.

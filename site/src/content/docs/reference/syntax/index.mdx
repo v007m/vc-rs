@@ -260,6 +260,7 @@ Each entry in `apis`:
 | `sse` | Stream settings of an `sse` api: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `exchange` | What a stream call sends and waits for, on an `sse`, `websocket` or streaming `grpc` api | [type](/vc-rs/reference/syntax/type/) |
 | `ai` | Read the response as a model's answer, into `response.ai` | [ai](/vc-rs/reference/syntax/ai/) |
+| `tools` | How a looped call answers each tool the model calls; also on the api file | [tools](/vc-rs/reference/syntax/tools/) |
 | `expect` | Checks every caller inherits | [expect](/vc-rs/reference/syntax/expect/) |
 | `save` | Values to keep from the response | [save](/vc-rs/reference/syntax/save/) |
 | `saveOn` | Save only on some statuses | [saveOn](/vc-rs/reference/syntax/save-on/) |
@@ -302,6 +303,7 @@ Each entry in `tests`:
 | `matrix` | One run per combination of a few values, such as models | [matrix](/vc-rs/reference/syntax/matrix/) |
 | `summary` | Statistics over every run of the test, with gates | [summary](/vc-rs/reference/syntax/summary/) |
 | `poll` | Call until a check passes | [poll](/vc-rs/reference/syntax/poll/) |
+| `loop`, `tools` | Talk with a model in turns, answering the tools it calls | [loop](/vc-rs/reference/syntax/loop/), [tools](/vc-rs/reference/syntax/tools/) |
 | `retry` | Retry the whole test | [retry](/vc-rs/reference/syntax/retry/) |
 | `skip` | Skip, with a reason and an end date | [skip](/vc-rs/reference/syntax/skip/) |
 | `allowFailure` | Fail without failing the run, with a reason and an end date | [allowFailure](/vc-rs/reference/syntax/allow-failure/) |
@@ -325,6 +327,7 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `repeat` | Run several times | [repeat](/vc-rs/reference/syntax/repeat/) |
 | `parallel` | Run loop iterations at once | [parallel](/vc-rs/reference/syntax/parallel/) |
 | `poll`, `retry` | Wait for a state, or retry on failure | [poll](/vc-rs/reference/syntax/poll/), [retry](/vc-rs/reference/syntax/retry/) |
+| `loop`, `tools` | Talk with a model in turns, answering the tools it calls | [loop](/vc-rs/reference/syntax/loop/), [tools](/vc-rs/reference/syntax/tools/) |
 | `cache` | Reuse the result across runs | [cache](/vc-rs/reference/syntax/cache/) |
 | `cleanup: false` | Skip the api's cleanup for this call | [cleanup: false](/vc-rs/reference/syntax/cleanup-false/) |
 | `saves` | Declare the values a `script` or reused test saves | [saves](/vc-rs/reference/syntax/saves/) |
