@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vc_model::{
-    ActionId, ActionOutcome, CheckResult, CleanupRecord, Event, FileId, InstanceId, OwnerKey, TestResult, Transcript,
+    ActionId, ActionOutcome, AskedNote, CheckResult, CleanupRecord, Event, FileId, InstanceId, OwnerKey, TestResult,
+    Transcript,
 };
 
 use crate::Stopwatch;
@@ -67,6 +68,8 @@ pub struct Collector {
     pub cleanups: Vec<CleanupRecord>,
     /// Cleanups a third Ctrl-C abandoned, with the frame that registered them.
     pub abandoned: Vec<(OwnerKey, ActionId)>,
+    /// What the calls' asking pipes got (D1468), in the order their exchanges came.
+    pub asked: Vec<AskedNote>,
 }
 
 impl Collector {
@@ -82,6 +85,7 @@ impl Collector {
             lifecycle: Vec::new(),
             cleanups: Vec::new(),
             abandoned: Vec::new(),
+            asked: Vec::new(),
         }
     }
 
@@ -102,6 +106,7 @@ impl Collector {
                 self.abandoned.extend(cleanups.iter().map(|action| (*owner, *action)));
             }
             Event::TestFinished { result } => self.finish_test(result),
+            Event::Exchanged { asked, .. } => self.asked.extend(asked.iter().cloned()),
             _ => {}
         }
     }

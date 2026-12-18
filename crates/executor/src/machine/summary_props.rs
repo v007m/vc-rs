@@ -88,7 +88,7 @@ impl Driver {
 
     fn answer(&mut self, command: &RunCommand) -> Option<RunInput> {
         match command {
-            RunCommand::RunAction(_) => Some(RunInput::ActionDone(ActionReport::passed())),
+            RunCommand::RunAction(_) => Some(RunInput::ActionDone(Box::new(ActionReport::passed()))),
             RunCommand::RunCleanup(_) => Some(RunInput::CleanupDone),
             RunCommand::Report(_) => Some(RunInput::Reported),
             RunCommand::Reduce(_) if self.defer => {

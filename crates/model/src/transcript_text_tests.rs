@@ -97,3 +97,10 @@ fn durations_and_costs_read_as_people_say_them() {
         ("$0.0213".to_owned(), "<$0.0001".to_owned(), "$0.0000".to_owned())
     );
 }
+
+#[test]
+fn picodollars_read_as_exact_usd() {
+    assert_eq!(super::picodollars_usd(15_000_000).to_bits(), 1.5e-5_f64.to_bits());
+    assert_eq!(super::picodollars_usd(2_000_000_000_000).to_bits(), 2.0_f64.to_bits());
+    assert_eq!(super::picodollars_usd(0).to_bits(), 0.0_f64.to_bits());
+}

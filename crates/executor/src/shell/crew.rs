@@ -106,11 +106,12 @@ impl Crew {
         (ran, kept)
     }
 
-    /// Publishes what `report` holds for the action: its exchanges, a looped call's conversation
-    /// (D1368), its checks and warnings.
+    /// Publishes what `report` holds for the action: its exchanges, the first with what its
+    /// asking pipes got (D1468), a looped call's conversation (D1368), its checks and warnings.
     async fn publish_report(&self, (action, owner): (ActionId, OwnerKey), report: &ActionReport) {
-        for exchange in &report.exchanges {
-            self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()) }).await;
+        for (at, exchange) in report.exchanges.iter().enumerate() {
+            let asked = if at == 0 { report.asked.clone() } else { Vec::new() };
+            self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()), asked }).await;
         }
         for transcript in report.looped.iter().flat_map(|looped| looped.transcripts()) {
             let transcript = Box::new(transcript.clone());

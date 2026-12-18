@@ -12,7 +12,7 @@ fn with_exchanges(events: Vec<Event>) -> Vec<Event> {
     for event in events {
         if let Event::ActionFinished { action, owner, .. } = &event {
             let exchange = Box::new(testing::exchange("{\"email\":\"x\"}", "{\"id\":1}"));
-            out.push(Event::Exchanged { action: *action, owner: *owner, exchange });
+            out.push(Event::Exchanged { action: *action, owner: *owner, exchange, asked: Vec::new() });
         }
         out.push(event);
     }

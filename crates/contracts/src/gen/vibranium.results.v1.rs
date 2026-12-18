@@ -114,6 +114,34 @@ pub struct Exchange {
     pub connection_reused: bool,
     #[prost(enumeration="Protocol", tag="14")]
     pub protocol: i32,
+    /// What the call's asking pipes got (D1468), on its first exchange only.
+    #[prost(message, repeated, tag="15")]
+    pub asked: ::prost::alloc::vec::Vec<Asked>,
+}
+/// One answer an asking pipe got for a call (D1468).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Asked {
+    /// The pipe: `paraphrase`.
+    #[prost(string, tag="1")]
+    pub pipe: ::prost::alloc::string::String,
+    /// The rewriter api's full ID.
+    #[prost(string, tag="2")]
+    pub api: ::prost::alloc::string::String,
+    /// The model that wrote it; masked as a text.
+    #[prost(string, optional, tag="3")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    /// The rewrite picked, from 1.
+    #[prost(uint32, tag="4")]
+    pub variant: u32,
+    /// It came from the cache or another call of the run, at no cost.
+    #[prost(bool, tag="5")]
+    pub cached: bool,
+    /// What its call cost, in USD; absent when cached or unpriced.
+    #[prost(double, optional, tag="6")]
+    pub cost: ::core::option::Option<f64>,
+    /// The first 12 hex digits of the BLAKE3 hash of the rewrites.
+    #[prost(string, tag="7")]
+    pub rewrites_hash: ::prost::alloc::string::String,
 }
 /// A check and how it went.
 #[derive(Clone, PartialEq, ::prost::Message)]

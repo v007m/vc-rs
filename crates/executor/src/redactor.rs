@@ -162,10 +162,7 @@ impl Redactor {
                 Event::ActionFinished { action, owner, outcome: outcome_masked(&masking, outcome).await }
             }
             Event::TestFinished { result } => Event::TestFinished { result: tested(&masking, result).await },
-            Event::Exchanged { action, owner, exchange } => {
-                let exchange = Box::new(crate::exchange_mask::exchange(&masking, *exchange).await);
-                Event::Exchanged { action, owner, exchange }
-            }
+            exchanged @ Event::Exchanged { .. } => exchanged_masked(&masking, exchanged).await,
             Event::Warned { action, owner, warning } => {
                 Event::Warned { action, owner, warning: failed(&masking, warning).await }
             }
@@ -271,6 +268,17 @@ fn unplaced(path: &[Segment], value: Value) -> Value {
 /// anywhere inside it: the error may quote that value, or a list or map holding it.
 fn hidden_error(touched: bool, error: String) -> String {
     if touched { MASKED.to_owned() } else { error }
+}
+
+/// An `Exchanged` event masked: the exchange whole, and each asking pipe's model as a text,
+/// since a rewriter can be made to name a secret (D1468).
+async fn exchanged_masked(masking: &Masking<'_>, event: Event) -> Event {
+    let Event::Exchanged { action, owner, exchange, mut asked } = event else { return event };
+    let exchange = Box::new(crate::exchange_mask::exchange(masking, *exchange).await);
+    for note in &mut asked {
+        note.model = text_of(masking, note.model.take()).await;
+    }
+    Event::Exchanged { action, owner, exchange, asked }
 }
 
 async fn text_of(masking: &Masking<'_>, text: Option<String>) -> Option<String> {

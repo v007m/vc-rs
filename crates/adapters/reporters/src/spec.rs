@@ -13,6 +13,7 @@ use crate::blocks::FileBlocks;
 use crate::collect::{Collector, TestRecord};
 use crate::judges::JudgeTally;
 use crate::loop_view::{self, Part};
+use crate::paraphrases::ParaphraseTally;
 use crate::plugin_scores::PluginTally;
 use crate::teardown::Teardown;
 use crate::{Color, Destination, ReporterContext, failure, score_view, summary_block, text};
@@ -167,6 +168,9 @@ impl SpecReporter {
         }
         if let Some(plugins) = PluginTally::of_collected(&self.collector).line() {
             let _ = writeln!(out, "{plugins}");
+        }
+        if let Some(paraphrases) = ParaphraseTally::of_collected(&self.collector).line() {
+            let _ = writeln!(out, "{paraphrases}");
         }
         let setup = self.teardown.setup_failed(&self.collector.lifecycle);
         if !setup.is_empty() {

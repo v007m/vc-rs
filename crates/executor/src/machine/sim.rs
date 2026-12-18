@@ -85,7 +85,7 @@ pub fn drive_instance(workflow: InstanceWorkflow, first: InstanceInput, respond:
         let Some(command) = pending.pop_front() else { break };
         log.push(command.clone());
         let input = match command {
-            InstanceCommand::RunAction(action) => InstanceInput::ActionDone(respond(action)),
+            InstanceCommand::RunAction(action) => InstanceInput::ActionDone(Box::new(respond(action))),
             InstanceCommand::RunCleanup(_) => InstanceInput::CleanupDone,
             InstanceCommand::Wait(_) => InstanceInput::RetryDue,
             InstanceCommand::Abandon(_) | InstanceCommand::Finish(_) => continue,
@@ -190,7 +190,7 @@ pub fn drive_run(run: RunOrchestrator, respond: Respond, files: &[Totals]) -> Ve
         let Some(command) = pending.pop_front() else { break };
         log.push(command.clone());
         let inputs = match command {
-            RunCommand::RunAction(action) => vec![RunInput::ActionDone(respond(action))],
+            RunCommand::RunAction(action) => vec![RunInput::ActionDone(Box::new(respond(action)))],
             RunCommand::RunCleanup(_) => vec![RunInput::CleanupDone],
             RunCommand::StartFiles(_) => files.iter().map(|&totals| RunInput::FileDone(totals.into())).collect(),
             RunCommand::Report(_) => vec![RunInput::Reported],

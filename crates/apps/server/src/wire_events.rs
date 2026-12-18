@@ -93,8 +93,10 @@ fn kind(names: &Names, event: Event) -> Kind {
         Event::ActionFinished { action, owner, outcome } => {
             Kind::ActionFinished(finished(names, scope(names, action, owner), outcome.failure()))
         }
-        Event::Exchanged { action, owner, exchange } => {
-            Kind::Exchanged(exchanged(scope(names, action, owner), wire_results::exchange(names, action, &exchange)))
+        Event::Exchanged { action, owner, exchange, asked } => {
+            let sent = wire_results::exchange(names, action, &exchange);
+            let sent = results::Exchange { asked: asked.iter().map(Into::into).collect(), ..sent };
+            Kind::Exchanged(exchanged(scope(names, action, owner), sent))
         }
         Event::CheckEvaluated { action, owner, check } => {
             Kind::CheckEvaluated(evaluated(scope(names, action, owner), wire_results::check(names, &check)))

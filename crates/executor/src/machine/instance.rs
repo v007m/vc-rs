@@ -57,7 +57,7 @@ pub enum InstanceInput {
     /// A shared action it needs failed: it is blocked without running (D122).
     Block(Failure),
     /// The action in flight finished.
-    ActionDone(ActionReport),
+    ActionDone(Box<ActionReport>),
     /// The action in flight was cut off by cancellation, with no result but the cleanups its
     /// finished parts registered.
     ActionCut(Vec<PendingCleanup>),
@@ -166,7 +166,7 @@ impl InstanceWorkflow {
             (Pending, InstanceInput::Cancelled | InstanceInput::Abort | InstanceInput::ActionAborted(_)) => {
                 self.finish_cancelled(out);
             }
-            (Before(_) | Body(_) | After(_), InstanceInput::ActionDone(report)) => self.action_done(report, out),
+            (Before(_) | Body(_) | After(_), InstanceInput::ActionDone(report)) => self.action_done(*report, out),
             (Before(_) | Body(_) | After(_), InstanceInput::ActionCut(kept)) => {
                 self.cleanups.extend(kept);
                 self.cut(out);

@@ -179,6 +179,13 @@ pub fn usd_text(cost: f64) -> String {
     if cost > 0.0 && cost < 0.000_05 { "<$0.0001".to_owned() } else { format!("${cost:.4}") }
 }
 
+/// `picodollars` in USD, read from its exact decimal: `1.5e-5` for `15_000_000`.
+#[must_use]
+pub fn picodollars_usd(picodollars: u64) -> f64 {
+    const PER_USD: u64 = 1_000_000_000_000;
+    format!("{}.{:012}", picodollars / PER_USD, picodollars % PER_USD).parse().unwrap_or(0.0)
+}
+
 #[cfg(test)]
 #[path = "transcript_text_tests.rs"]
 mod tests;

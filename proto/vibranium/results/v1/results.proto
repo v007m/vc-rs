@@ -132,6 +132,26 @@ message Exchange {
   uint64 wire_size = 12;
   bool connection_reused = 13;
   Protocol protocol = 14;
+  // What the call's asking pipes got (D1468), on its first exchange only.
+  repeated Asked asked = 15;
+}
+
+// One answer an asking pipe got for a call (D1468).
+message Asked {
+  // The pipe: `paraphrase`.
+  string pipe = 1;
+  // The rewriter api's full ID.
+  string api = 2;
+  // The model that wrote it; masked as a text.
+  optional string model = 3;
+  // The rewrite picked, from 1.
+  uint32 variant = 4;
+  // It came from the cache or another call of the run, at no cost.
+  bool cached = 5;
+  // What its call cost, in USD; absent when cached or unpriced.
+  optional double cost = 6;
+  // The first 12 hex digits of the BLAKE3 hash of the rewrites.
+  string rewrites_hash = 7;
 }
 
 // A check and how it went.

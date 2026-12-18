@@ -37,6 +37,7 @@ mod loop_view;
 #[cfg(test)]
 mod names_tests;
 mod noop;
+mod paraphrases;
 mod plugin;
 mod plugin_scores;
 mod record;

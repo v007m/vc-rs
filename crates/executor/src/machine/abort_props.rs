@@ -166,7 +166,7 @@ impl Frame for RunOrchestrator {
     }
 
     fn acted(report: ActionReport) -> RunInput {
-        RunInput::ActionDone(report)
+        RunInput::ActionDone(Box::new(report))
     }
 
     fn cleaned(stopped: bool) -> RunInput {

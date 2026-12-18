@@ -104,6 +104,20 @@ impl From<vc_model::Totals> for wire::Totals {
     }
 }
 
+impl From<&vc_model::AskedNote> for wire::Asked {
+    fn from(note: &vc_model::AskedNote) -> Self {
+        Self {
+            pipe: note.pipe.clone(),
+            api: note.api.clone(),
+            model: note.model.clone(),
+            variant: note.variant,
+            cached: note.cached,
+            cost: note.cost.map(vc_model::picodollars_usd),
+            rewrites_hash: note.rewrites_hash.clone(),
+        }
+    }
+}
+
 impl From<vc_model::Timing> for wire::Timing {
     fn from(timing: vc_model::Timing) -> Self {
         Self {

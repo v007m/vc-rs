@@ -2,6 +2,204 @@
 // jscpd:ignore-start
 
 // @generated
+impl serde::Serialize for Asked {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.pipe.is_empty() {
+            len += 1;
+        }
+        if !self.api.is_empty() {
+            len += 1;
+        }
+        if self.model.is_some() {
+            len += 1;
+        }
+        if self.variant != 0 {
+            len += 1;
+        }
+        if self.cached {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        if !self.rewrites_hash.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Asked", len)?;
+        if !self.pipe.is_empty() {
+            struct_ser.serialize_field("pipe", &self.pipe)?;
+        }
+        if !self.api.is_empty() {
+            struct_ser.serialize_field("api", &self.api)?;
+        }
+        if let Some(v) = self.model.as_ref() {
+            struct_ser.serialize_field("model", v)?;
+        }
+        if self.variant != 0 {
+            struct_ser.serialize_field("variant", &self.variant)?;
+        }
+        if self.cached {
+            struct_ser.serialize_field("cached", &self.cached)?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        if !self.rewrites_hash.is_empty() {
+            struct_ser.serialize_field("rewritesHash", &self.rewrites_hash)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Asked {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "pipe",
+            "api",
+            "model",
+            "variant",
+            "cached",
+            "cost",
+            "rewrites_hash",
+            "rewritesHash",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Pipe,
+            Api,
+            Model,
+            Variant,
+            Cached,
+            Cost,
+            RewritesHash,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "pipe" => Ok(GeneratedField::Pipe),
+                            "api" => Ok(GeneratedField::Api),
+                            "model" => Ok(GeneratedField::Model),
+                            "variant" => Ok(GeneratedField::Variant),
+                            "cached" => Ok(GeneratedField::Cached),
+                            "cost" => Ok(GeneratedField::Cost),
+                            "rewritesHash" | "rewrites_hash" => Ok(GeneratedField::RewritesHash),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Asked;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.Asked")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Asked, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut pipe__ = None;
+                let mut api__ = None;
+                let mut model__ = None;
+                let mut variant__ = None;
+                let mut cached__ = None;
+                let mut cost__ = None;
+                let mut rewrites_hash__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Pipe => {
+                            if pipe__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pipe"));
+                            }
+                            pipe__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Api => {
+                            if api__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("api"));
+                            }
+                            api__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Model => {
+                            if model__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("model"));
+                            }
+                            model__ = map_.next_value()?;
+                        }
+                        GeneratedField::Variant => {
+                            if variant__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("variant"));
+                            }
+                            variant__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Cached => {
+                            if cached__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cached"));
+                            }
+                            cached__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::RewritesHash => {
+                            if rewrites_hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("rewritesHash"));
+                            }
+                            rewrites_hash__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(Asked {
+                    pipe: pipe__.unwrap_or_default(),
+                    api: api__.unwrap_or_default(),
+                    model: model__,
+                    variant: variant__.unwrap_or_default(),
+                    cached: cached__.unwrap_or_default(),
+                    cost: cost__,
+                    rewrites_hash: rewrites_hash__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.Asked", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for CallSummary {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -890,6 +1088,9 @@ impl serde::Serialize for Exchange {
         if self.protocol != 0 {
             len += 1;
         }
+        if !self.asked.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Exchange", len)?;
         if !self.action.is_empty() {
             struct_ser.serialize_field("action", &self.action)?;
@@ -941,6 +1142,9 @@ impl serde::Serialize for Exchange {
                 .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.protocol)))?;
             struct_ser.serialize_field("protocol", &v)?;
         }
+        if !self.asked.is_empty() {
+            struct_ser.serialize_field("asked", &self.asked)?;
+        }
         struct_ser.end()
     }
 }
@@ -972,6 +1176,7 @@ impl<'de> serde::Deserialize<'de> for Exchange {
             "connection_reused",
             "connectionReused",
             "protocol",
+            "asked",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -990,6 +1195,7 @@ impl<'de> serde::Deserialize<'de> for Exchange {
             WireSize,
             ConnectionReused,
             Protocol,
+            Asked,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -1025,6 +1231,7 @@ impl<'de> serde::Deserialize<'de> for Exchange {
                             "wireSize" | "wire_size" => Ok(GeneratedField::WireSize),
                             "connectionReused" | "connection_reused" => Ok(GeneratedField::ConnectionReused),
                             "protocol" => Ok(GeneratedField::Protocol),
+                            "asked" => Ok(GeneratedField::Asked),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -1058,6 +1265,7 @@ impl<'de> serde::Deserialize<'de> for Exchange {
                 let mut wire_size__ = None;
                 let mut connection_reused__ = None;
                 let mut protocol__ = None;
+                let mut asked__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Action => {
@@ -1152,6 +1360,12 @@ impl<'de> serde::Deserialize<'de> for Exchange {
                             }
                             protocol__ = Some(map_.next_value::<Protocol>()? as i32);
                         }
+                        GeneratedField::Asked => {
+                            if asked__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("asked"));
+                            }
+                            asked__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(Exchange {
@@ -1169,6 +1383,7 @@ impl<'de> serde::Deserialize<'de> for Exchange {
                     wire_size: wire_size__.unwrap_or_default(),
                     connection_reused: connection_reused__.unwrap_or_default(),
                     protocol: protocol__.unwrap_or_default(),
+                    asked: asked__.unwrap_or_default(),
                 })
             }
         }

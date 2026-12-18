@@ -105,7 +105,7 @@ impl Recorder {
     /// Files an exchange or a conversation under its action; whether `event` was one.
     fn file(&mut self, event: &Event) -> bool {
         match event {
-            Event::Exchanged { action, owner, exchange } => {
+            Event::Exchanged { action, owner, exchange, .. } => {
                 let view = exchange::view(exchange, self.keeping.max_body);
                 let view = ExchangeView { action: self.names.action(*action), api: self.names.api_of(*action), ..view };
                 self.exchanges.add((*owner, *action), view);

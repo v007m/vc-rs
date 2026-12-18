@@ -17,7 +17,8 @@ use std::sync::Arc;
 
 use vc_interfaces::RunningProcess;
 use vc_model::{
-    ActionId, ActionOutcome, ApiId, CheckResult, Event, Exchange, Failure, Needs, OwnerKey, PlannedAction, Transcript,
+    ActionId, ActionOutcome, ApiId, AskedNote, CheckResult, Event, Exchange, Failure, Needs, OwnerKey, PlannedAction,
+    Transcript,
 };
 
 use crate::AiStats;
@@ -127,6 +128,8 @@ pub struct ActionReport {
     pub attempts: u32,
     /// A looped call's notes and conversation (D1363, D1368); `None` for any other action.
     pub looped: Option<Box<LoopReport>>,
+    /// What its asking pipes got (D1468), published on its first exchange.
+    pub asked: Vec<AskedNote>,
 }
 
 /// What a looped call's report adds.
@@ -202,6 +205,7 @@ impl ActionReport {
             retried: None,
             attempts: 1,
             looped: None,
+            asked: Vec::new(),
         }
     }
 

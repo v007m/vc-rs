@@ -38,6 +38,7 @@ pub fn exchange(names: &Names, action: ActionId, exchange: &Exchange) -> results
         wire_size: response.wire_size,
         connection_reused: exchange.connection.reused,
         protocol: results::Protocol::from(exchange.connection.protocol).into(),
+        asked: Vec::new(),
     }
 }
 

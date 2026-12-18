@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use vc_diagnostics::Code;
-use vc_model::Failure;
+use vc_model::{AskedNote, Failure};
 use vc_template::Ask;
 
 use super::{CallExecutor, Nested, called};
@@ -20,6 +20,8 @@ use crate::{ActionRequest, Render, Saved};
 pub(in crate::action) struct Rewritten {
     answers: AskMemo,
     fakes: Saved,
+    /// What reports keep of each answer (D1468).
+    pub(in crate::action) notes: Vec<AskedNote>,
 }
 
 impl Rewritten {
@@ -45,9 +47,9 @@ impl CallExecutor {
         }
         let nested = Nested::new(Arc::clone(&request.cx), self.clone(), request.action);
         let mut fakes = Saved::new();
-        let answers =
+        let (answers, notes) =
             ask::rounds(&nested, |memo| self.collect(request, memo, &mut fakes)).await.map_err(|why| unmade(&why))?;
-        Ok(Rewritten { answers, fakes })
+        Ok(Rewritten { answers, fakes, notes })
     }
 
     /// What rendering `request`'s call with `memo`, which collects, asks that has no answer; the

@@ -4,7 +4,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use vc_interfaces::{CacheStoreError, VerdictKey, VerdictStore};
-use vc_model::{ActionId, ActionOutcome, AiFormatName, AiSpec, BodySpec, Method, OwnerKey, PoolBudget, TemplateValue};
+use vc_model::{
+    ActionId, ActionOutcome, AiFormatName, AiSpec, AskedNote, BodySpec, Method, OwnerKey, PoolBudget, TemplateValue,
+};
 use vc_testkit::{FakeTransport, MemoryVerdictStore, Recorded, RecordingTransport};
 
 use crate::ask::{Desk, REWRITE_OPENING};
@@ -217,4 +219,28 @@ async fn partial_rewrites_are_never_kept() {
     let (report, _) = run(asking(&vars, true), &[short, json!({})], Some(pooled(10).with_verdicts(store))).await;
     assert!(report.outcome.failure().is_none(), "{:?}", report.outcome);
     assert!(kept.try_recv().is_err(), "nothing kept");
+}
+
+/// D1468: the report notes each answer: pipe, api, model, variant, whether cached, and a hash of
+/// the rewrites that matches across runs.
+#[tokio::test]
+async fn the_report_notes_each_rewrite_and_a_cached_one_keeps_its_hash() {
+    let store: Arc<dyn VerdictStore> = Arc::new(MemoryVerdictStore::new());
+    let vars = [("greeting", "${var.name | paraphrase('users#n1', 2)}"), ("name", "Hello there")];
+    let scoring = || pooled(10).with_verdicts(Arc::clone(&store));
+    let (first, _) = run(asking(&vars, true), &[rewrote("Hi"), json!({})], Some(scoring())).await;
+    let texts: Vec<String> = (1..=5).map(|n| format!("Hi {n}")).collect();
+    let hash = blake3::hash(serde_json::to_string(&texts).unwrap().as_bytes()).to_hex()[..12].to_owned();
+    let note = AskedNote {
+        pipe: "paraphrase".to_owned(),
+        api: "users#n1".to_owned(),
+        model: Some("m-2".to_owned()),
+        variant: 2,
+        cached: false,
+        cost: None,
+        rewrites_hash: hash,
+    };
+    assert_eq!(first.asked, std::slice::from_ref(&note));
+    let (second, _) = run(asking(&vars, true), &[json!({})], Some(scoring())).await;
+    assert_eq!(second.asked, [AskedNote { cached: true, ..note }]);
 }

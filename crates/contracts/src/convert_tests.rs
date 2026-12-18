@@ -114,3 +114,20 @@ fn the_sdk_messages_round_trip_in_binary() {
     again(&ReleaseRequest { program: "p1".to_owned() });
     again(&RunRequest { program: "p2".to_owned(), ..RunRequest::default() });
 }
+
+#[test]
+fn an_asked_note_takes_its_cost_in_usd() {
+    let note = vc_model::AskedNote {
+        pipe: "paraphrase".to_owned(),
+        api: "rewriters#mini".to_owned(),
+        model: Some("rewriter-model".to_owned()),
+        variant: 2,
+        cached: false,
+        cost: Some(15_000_000),
+        rewrites_hash: "0123456789ab".to_owned(),
+    };
+    let asked = wire::Asked::from(&note);
+    assert_eq!((asked.variant, asked.cost, asked.rewrites_hash.as_str()), (2, Some(1.5e-5), "0123456789ab"));
+    let cached = wire::Asked::from(&vc_model::AskedNote { cached: true, cost: None, model: None, ..note });
+    assert_eq!((cached.cached, cached.cost, cached.model), (true, None, None));
+}

@@ -120,7 +120,8 @@ impl CallExecutor {
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
         self.reflected(request).await?;
-        let rewritten = self.rewritten(request).await?;
+        let mut rewritten = self.rewritten(request).await?;
+        let notes = std::mem::take(&mut rewritten.notes);
         let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request, rewritten)?;
         let asked = Asked { action: (request.action, action), api };
         let answer = self.answer((&trip, &mut render), (call, asked, request)).await?;
@@ -141,7 +142,16 @@ impl CallExecutor {
         let Kept { exchanges, looped, mut cleanups } = kept;
         cleanups.extend(report.cleanups);
         let fakes = render.into_memo();
-        Ok(ActionReport { response: Some(response), fakes, exchanges, warnings, looped, cleanups, ..report })
+        Ok(ActionReport {
+            response: Some(response),
+            fakes,
+            exchanges,
+            warnings,
+            looped,
+            cleanups,
+            asked: notes,
+            ..report
+        })
     }
 
     /// What the call asked by `asked` answers: every turn of its `loop` (D1349), its stream, its

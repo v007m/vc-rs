@@ -18,6 +18,7 @@ mod ai_budget;
 mod ai_price;
 mod alerts;
 mod api;
+mod asked;
 mod body_file;
 mod builder;
 mod callback;
@@ -81,6 +82,7 @@ pub use api::{
     Api, ApiGroup, ApiSource, BodySpec, ExchangeItem, ExchangeKind, GraphqlBody, JsonrpcBody, PartSpec, PluginBody,
     StreamSettings,
 };
+pub use asked::AskedNote;
 pub use body_file::{FILE_KEY, MULTIPART, basename, file_parts, file_path, is_multipart, part_pointer};
 pub use builder::ProgramBuilder;
 pub use callback::{CALLBACK_ELSEWHERE, CALLBACK_PREFIX, CALLBACK_WAIT, is_callback_id};
@@ -150,6 +152,8 @@ pub use template::{
 pub use test::{Action, ActionKind, InlineRequest, Test, TestBody, TestFile};
 pub use tls::{ClientCert, ClientMaterial, TlsClient, TlsConfig, inline_pem};
 pub use transcript::{ToolRecord, Transcript, TranscriptTurn, UserLine, UserSpend};
-pub use transcript_text::{SHOWN_TURNS, Speaker, TEXT_CHARS, TranscriptRow, TranscriptRows, duration_text, usd_text};
+pub use transcript_text::{
+    SHOWN_TURNS, Speaker, TEXT_CHARS, TranscriptRow, TranscriptRows, duration_text, picodollars_usd, usd_text,
+};
 pub use units::{Duration, Size};
 pub use verbs::{is_third_person, third_person};

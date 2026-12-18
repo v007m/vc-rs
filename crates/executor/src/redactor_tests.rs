@@ -229,7 +229,7 @@ async fn masks_an_exchange_url_headers_and_both_bodies() {
     let uri = "https://api.test/k/s3cr3t-key?pw=p%40ss%20word";
     let sent = exchange(uri, r#"{"password":"pw-1","ssn":"123-45-6789"}"#);
     let Event::Exchanged { exchange: masked, .. } =
-        redactor.event(Event::Exchanged { action, owner, exchange: Box::new(sent) }).await
+        redactor.event(Event::Exchanged { action, owner, exchange: Box::new(sent), asked: Vec::new() }).await
     else {
         panic!("not an exchange")
     };
@@ -266,7 +266,7 @@ async fn an_exchange_and_a_check_masked_alone_are_masked_as_their_events_are() {
     let redactor = configured();
     let (action, owner) = (ActionId::new(0), OwnerKey::Run);
     let sent = exchange("https://api.test/k/s3cr3t-key", r#"{"password":"pw-1","ssn":"123-45-6789"}"#);
-    let event = Event::Exchanged { action, owner, exchange: Box::new(sent.clone()) };
+    let event = Event::Exchanged { action, owner, exchange: Box::new(sent.clone()), asked: Vec::new() };
     let Event::Exchanged { exchange: as_event, .. } = redactor.event(event).await else { panic!("not an exchange") };
     assert_eq!(redactor.exchange(sent).await, *as_event);
     let event = Event::CheckEvaluated { action, owner, check: Box::new(leaky_check()) };
@@ -365,4 +365,25 @@ async fn only_a_match_check_reads_the_body_and_a_shown_field_in_a_list_keeps_its
     let header = CheckResult { kind: CheckKind::Header, ..matched(vec![key("password")], json!("ada")) };
     let header = redactor.checked(header).await;
     assert_eq!((header.expected, header.actual), (json!("x"), Some(json!("ada"))), "a header is not a body field");
+}
+
+/// D1468: a rewriter's model is masked as a text, since a rewriter can be made to name a secret.
+#[tokio::test]
+async fn an_asked_notes_model_is_masked() {
+    let redactor = Redactor::new(&[]);
+    redactor.hide_values(["tok-model-7710"]);
+    let note = vc_model::AskedNote {
+        pipe: "paraphrase".to_owned(),
+        api: "rewriters#mini".to_owned(),
+        model: Some("m tok-model-7710".to_owned()),
+        variant: 1,
+        cached: false,
+        cost: Some(5),
+        rewrites_hash: "0123456789ab".to_owned(),
+    };
+    let sent = Box::new(exchange("https://api.test/a", "{}"));
+    let event = Event::Exchanged { action: ActionId::new(0), owner: OwnerKey::Run, exchange: sent, asked: vec![note] };
+    let Event::Exchanged { asked, .. } = redactor.event(event).await else { panic!("not an exchange") };
+    assert_eq!(asked[0].model.as_deref(), Some(format!("m {MASKED}").as_str()));
+    assert_eq!((asked[0].variant, asked[0].cost), (1, Some(5)));
 }

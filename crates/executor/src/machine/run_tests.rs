@@ -84,7 +84,7 @@ fn a_failed_setup_fails_the_run_even_when_no_test_was_blocked() {
     assert_eq!(finish(&log), RunSummary { status: RunStatus::Failed, totals: passed(1) });
     let end = FileEnd { setup_failures: 1, ..FileEnd::from(passed(1)) };
     let (run, _) = running().transition(RunInput::FileDone(end));
-    let (run, _) = run.transition(RunInput::ActionDone(ActionReport::passed()));
+    let (run, _) = run.transition(RunInput::ActionDone(Box::new(ActionReport::passed())));
     let (_, commands) = run.transition(RunInput::CleanupDone);
     let finished = Event::RunFinished { status: RunStatus::Failed, totals: passed(1) };
     assert!(matches!(&commands[..], [RunCommand::Emit(event), RunCommand::Report(_)] if *event == finished));
@@ -133,7 +133,7 @@ fn a_skipped_test_of_a_running_file_is_left_to_the_file() {
 /// A started run with one file, past `beforeRun` (which registered cleanup 100).
 fn running() -> RunOrchestrator {
     let (run, _) = RunOrchestrator::new(plan(&[(1, &[])], 1, &[2]), false).transition(RunInput::Start);
-    let (run, commands) = run.transition(RunInput::ActionDone(sim::passing_with(&[100])));
+    let (run, commands) = run.transition(RunInput::ActionDone(Box::new(sim::passing_with(&[100]))));
     assert!(matches!(&commands[..], [RunCommand::StartFiles(_)]));
     run
 }
@@ -172,7 +172,7 @@ fn the_second_interrupt_skips_the_grace_and_the_third_aborts() {
 /// interrupts.
 fn cleaning_up() -> RunOrchestrator {
     let (run, _) = RunOrchestrator::new(plan(&[(1, &[])], 1, &[]), false).transition(RunInput::Start);
-    let (run, _) = run.transition(RunInput::ActionDone(sim::passing_with(&[100, 101])));
+    let (run, _) = run.transition(RunInput::ActionDone(Box::new(sim::passing_with(&[100, 101]))));
     let (run, commands) = run.transition(RunInput::FileDone(FileEnd::default()));
     assert_eq!(commands, [RunCommand::RunCleanup(PendingCleanup::new(sim::act(101)))]);
     let (run, _) = run.transition(RunInput::Interrupt);
@@ -198,7 +198,7 @@ fn an_abort_mid_cleanup_lists_the_stopped_cleanup_first_and_a_finished_one_not_a
 fn an_interrupt_during_before_run_starts_the_files_so_they_report_skips() {
     let (run, _) = RunOrchestrator::new(plan(&[(1, &[]), (2, &[])], 1, &[]), false).transition(RunInput::Start);
     let (run, _) = run.transition(RunInput::Interrupt);
-    let (run, commands) = run.transition(RunInput::ActionDone(ActionReport::passed()));
+    let (run, commands) = run.transition(RunInput::ActionDone(Box::new(ActionReport::passed())));
     assert!(matches!(&commands[..], [RunCommand::StartFiles(_)]));
     let (cut, commands) = run.transition(RunInput::ActionCut(Vec::new()));
     assert!(commands.is_empty() && cut.phase() == RunPhase::Running);
@@ -240,7 +240,7 @@ fn an_abort_outside_the_files_finishes_at_once() {
     assert_eq!(run.phase(), RunPhase::Finished(RunStatus::Cancelled));
     assert!(matches!(commands.last(), Some(RunCommand::Finish(_))));
     let (reporting, _) = running().transition(RunInput::FileDone(FileEnd::default()));
-    let (reporting, _) = reporting.transition(RunInput::ActionDone(ActionReport::passed()));
+    let (reporting, _) = reporting.transition(RunInput::ActionDone(Box::new(ActionReport::passed())));
     let (reporting, _) = reporting.transition(RunInput::CleanupDone);
     assert_eq!(reporting.phase(), RunPhase::Reporting);
     let (done, _) = (0..3).fold((reporting, Vec::new()), |(run, _), _| run.transition(RunInput::Interrupt));
@@ -257,7 +257,7 @@ fn an_empty_plan_reports_and_finishes() {
 fn inputs_out_of_place_are_ignored() {
     let planned = RunOrchestrator::new(plan(&[], 1, &[]), false);
     for input in [
-        RunInput::ActionDone(ActionReport::passed()),
+        RunInput::ActionDone(Box::new(ActionReport::passed())),
         RunInput::CleanupDone,
         RunInput::Reported,
         RunInput::FileDone(FileEnd::default()),
@@ -280,7 +280,7 @@ fn a_failed_teardown_fails_the_run_and_keeps_the_totals() {
     assert_eq!(finish(&log), RunSummary { status: RunStatus::Failed, totals: passed(1) });
     let end = FileEnd { teardown_failures: 1, ..FileEnd::from(passed(1)) };
     let (run, _) = running().transition(RunInput::FileDone(end));
-    let (run, _) = run.transition(RunInput::ActionDone(ActionReport::passed()));
+    let (run, _) = run.transition(RunInput::ActionDone(Box::new(ActionReport::passed())));
     let (_, commands) = run.transition(RunInput::CleanupDone);
     let finished = Event::RunFinished { status: RunStatus::Failed, totals: passed(1) };
     assert!(matches!(&commands[..], [RunCommand::Emit(event), RunCommand::Report(_)] if *event == finished));
@@ -315,7 +315,7 @@ fn a_cut_after_run_action_of_a_run_not_cancelled_fails_the_run() {
 fn a_cancelled_run_stays_cancelled_whatever_its_teardown_did() {
     let (cancelled, commands) = in_after_run().transition(RunInput::Interrupt);
     assert_eq!(commands, [RunCommand::Cancel]);
-    let (run, _) = cancelled.clone().transition(RunInput::ActionDone(sim::fail(2)));
+    let (run, _) = cancelled.clone().transition(RunInput::ActionDone(Box::new(sim::fail(2))));
     let (_, commands) = run.transition(RunInput::CleanupDone);
     let finished = Event::RunFinished { status: RunStatus::Cancelled, totals: passed(1) };
     assert!(matches!(&commands[..], [RunCommand::Emit(event), RunCommand::Report(_)] if *event == finished));

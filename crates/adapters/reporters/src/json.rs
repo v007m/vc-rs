@@ -8,6 +8,7 @@ use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, SummaryStatus, Test
 use crate::collect::Collector;
 use crate::failure::BLOCKED;
 use crate::judges::JudgeTally;
+use crate::paraphrases::{self, ParaphraseTally};
 use crate::plugin_scores::PluginTally;
 use crate::summary_view::{self, SummaryView};
 use crate::teardown::Teardown;
@@ -49,6 +50,7 @@ impl JsonReporter {
         let totals = [
             ("judges", JudgeTally::of_collected(&self.collector).to_json()),
             ("pluginScores", PluginTally::of_collected(&self.collector).to_json()),
+            ("paraphrases", ParaphraseTally::of_collected(&self.collector).to_json()),
             ("byTag", (!run.by_tag.is_empty()).then(|| json!(run.by_tag))),
         ];
         if let Some(more) = more.as_object_mut() {
@@ -104,7 +106,13 @@ impl JsonReporter {
                 let (status, failure) = encode::outcome(names, outcome);
                 ("actionFinished", action, owner, json!({"status": status, "failure": failure}))
             }
-            Event::Exchanged { action, owner, exchange } => ("exchanged", action, owner, encode::exchange(exchange)),
+            Event::Exchanged { action, owner, exchange, asked } => {
+                let mut fields = encode::exchange(exchange);
+                if !asked.is_empty() {
+                    fields["asked"] = paraphrases::asked_json(asked);
+                }
+                ("exchanged", action, owner, fields)
+            }
             Event::Conversed { action, owner, transcript } => {
                 let transcript = serde_json::to_value(transcript).unwrap_or_default();
                 ("conversed", action, owner, json!({"transcript": transcript}))

@@ -181,7 +181,7 @@ impl InstanceShell {
                 self.record(action, &report);
                 self.sample(action, &report, sent);
                 self.frame.absorb(&self.crew.cx.program, action, &report);
-                InstanceInput::ActionDone(report)
+                InstanceInput::ActionDone(Box::new(report))
             }
             Ran::Cut => InstanceInput::ActionCut(kept),
             Ran::Aborted => return vec![InstanceInput::ActionAborted(kept)],

@@ -32,7 +32,7 @@ pub enum RunInput {
     /// Start the run.
     Start,
     /// The lifecycle action in flight finished.
-    ActionDone(ActionReport),
+    ActionDone(Box<ActionReport>),
     /// The lifecycle action in flight was cut off by cancellation, with the cleanups its
     /// finished parts registered.
     ActionCut(Vec<PendingCleanup>),
@@ -155,7 +155,7 @@ impl RunOrchestrator {
         match (self.phase, input) {
             (Finished(_), _) => {}
             (Planned, RunInput::Start) => self.start(out),
-            (BeforeRun(_) | AfterRun(_), RunInput::ActionDone(report)) => self.action_done(report, out),
+            (BeforeRun(_) | AfterRun(_), RunInput::ActionDone(report)) => self.action_done(*report, out),
             (BeforeRun(_) | AfterRun(_), RunInput::ActionCut(kept)) => self.action_cut(kept, out),
             (Running, RunInput::FileDone(end)) => self.file_done(end, out),
             (CleaningUp, RunInput::CleanupDone) => self.cleaned(false, out),

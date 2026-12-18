@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crate::{
-    ActionId, ActionOutcome, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus, SummaryResult,
-    TestResult, Totals, Transcript,
+    ActionId, ActionOutcome, AskedNote, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus,
+    SummaryResult, TestResult, Totals, Transcript,
 };
 
 /// Everything observable about a run, in the order it happened (D103).
@@ -59,6 +59,8 @@ pub enum Event {
         owner: OwnerKey,
         /// The request as sent and the response as received, with timings.
         exchange: Box<Exchange>,
+        /// What the call's asking pipes got (D1468), on its first exchange only; masked.
+        asked: Vec<AskedNote>,
     },
     /// A looped call's conversation ended (D1368): published after its exchanges and before its
     /// checks; the redactor has masked its texts, arguments and results.

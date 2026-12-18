@@ -86,6 +86,7 @@ With the mock rewriter (`vc-mock-server`), rewrite `n` of a text is `[n] <text>`
 - **Secrets are masked first.** A secret in the text reaches the rewriter, and so the target, as `••••`. Do not paraphrase a text whose point is the secret it holds.
 - **The request renders more than once.** vc renders the request to find what it asks, asks, and renders it again with the rewrites. A rewrite of a var that is itself a rewrite takes one more round; after three, the call fails.
 - **It is not drawn.** `--seed` does not change it; the cache does.
+- **Reports count it.** The console ends a run that paraphrased with `paraphrases: 1 call · 2 cached`, plus the cost when the rewriter is priced and the calls that failed. The JSON reporter's summary has `paraphrases: {calls, cached, cost, failed}`, and each call's first `exchanged` line has `asked`: the api, model, rewrite picked, whether it was cached, its cost, and `rewritesHash`, which is the same in two runs that sent the same rewrites.
 - **Not under load.** A load test that can reach `paraphrase` is [V2213](/vc-rs/reference/diagnostics/v2213/): make the rewrites in a functional run, or keep them in a column of your examples.
 
 Rewriters often refuse to reword attack prompts, which fails the call with V5159 ("the rewriter gave 0 of 5 rewrites"). Use a local or permissive model for those, or keep reviewed rewrites in a column of your examples.
