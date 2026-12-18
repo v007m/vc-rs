@@ -1,0 +1,139 @@
+---
+title: "`shuffleChoices`"
+description: "Put a multiple-choice question's options in a fixed order keyed by their content, with letters, a prompt text and the answer's new letter."
+sidebar: { order: 19 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`shuffleChoices` puts a multiple-choice question's options in another order and letters them, so a test can check that a model picks the right answer wherever it is placed. The order comes from the choices themselves, not from `--seed`: a row gets the same order on every machine, at any concurrency and in every `matrix` cell.
+
+```yaml
+      asked: ${var.question | shuffleChoices}
+```
+
+## Syntax
+
+The input is a map:
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `choices` | list of text or numbers | — | yes | 2 to 26 choices. |
+| `answer` | a choice, a letter or a 0-based index | — | no | A choice's own value wins, so with numbers as choices write the letter. |
+| `order` | whole number ≥ 0 | `1` | no | `0` keeps the order as written; `n` is the n-th fixed shuffle. |
+| `rotate` | whole number | — | no | `rotate: k` starts at the choice `k` places down and wraps round. Not beside `order`. |
+
+The output is a map:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `choices` | list | The choices in their new order. |
+| `letters` | list of text | `A`, `B`, … one per choice. |
+| `text` | text | One line per choice: `A. Paris`. |
+| `answer` | text | The answer's new letter; only when `answer` was given. |
+| `answerIndex` | whole number | The answer's new position, from 0; only when `answer` was given. |
+| `order` | list of whole numbers | `order[p]` is the original index of the choice now at position `p`. |
+| `seed` | text | 16 hex digits: the seed the order came from. |
+
+There are no arguments.
+
+## The API
+
+The examples call `sample#echo`. It posts the `payload` var to the demo's `/echo`, and the demo sends the request back, so what a test sent shows up under `body`. To follow along, run `vc demo start` in a project made by `vc init` and add this entry to `services/sample/sample.api.yaml`:
+
+```yaml title="services/sample/sample.api.yaml (excerpt)"
+  - id: echo
+    method: POST
+    path: /echo
+    vars:
+      payload: {}
+    body: ${var.payload}
+```
+
+## Examples
+
+```yaml
+vars:
+  question:
+    choices: [Paris, Lyon, Nice, Lille]
+    answer: Paris
+  asked: ${var.question | shuffleChoices}
+```
+
+`${var.asked}` is, on every machine and with any seed:
+
+```json
+{
+  "choices": ["Paris", "Nice", "Lille", "Lyon"],
+  "letters": ["A", "B", "C", "D"],
+  "text": "A. Paris\nB. Nice\nC. Lille\nD. Lyon",
+  "answer": "A",
+  "answerIndex": 0,
+  "order": [0, 2, 3, 1],
+  "seed": "5c0b55623d61fce6"
+}
+```
+
+With `order: 0` the choices stay as written; with `rotate: 1` they read Lyon, Nice, Lille, Paris, and `answer` is `D`.
+
+Run the same question in several orders with a `matrix`, and check the model's pick against `${var.asked.answer}` in each cell:
+
+```yaml
+tests:
+  - id: picksTheCapitalInAnyOrder
+    call: sample#echo
+    matrix:
+      form: [0, 1, 2]
+    vars:
+      question:
+        choices: [Paris, Lyon, Nice, Lille]
+        answer: Paris
+        order: ${var.form}
+      asked: ${var.question | shuffleChoices}
+      payload:
+        prompt: "Which city is the capital of France?\n${var.asked.text}"
+```
+
+## Try it
+
+<Playground client:visible kind="test" code={`tests:
+  - id: asksInAFixedOrder
+    call: sample#echo
+    vars:
+      question:
+        choices: [Paris, Lyon, Nice, Lille]
+        answer: Paris
+      asked: \${var.question | shuffleChoices}
+      payload:
+        prompt: \${var.asked.text}
+        answer: \${var.asked.answer}
+`} />
+
+## How it behaves
+
+- The seed is the FNV-1a hash of the choices' JSON, mixed with `order`, and the shuffle is a Fisher–Yates driven by SplitMix64. The same choices and `order` always give the same result.
+- Changing the text of any choice changes the order, since the order is keyed by content.
+- It never draws from the run's random source, so `vc plan` shows no seed for it.
+
+## Common errors
+
+A question that cannot be shuffled fails the action with [V5111](/vc-rs/reference/diagnostics/v5111/), and the message says why:
+
+| Cause | Message |
+| --- | --- |
+| Fewer than 2 or more than 26 choices | ``pipe `shuffleChoices` cannot take …: it takes 2 to 26 choices, not 1`` |
+| An answer that names no choice | ``… `answer` "E" names no choice`` |
+| A negative or non-whole `order` | ``… `order` must be a whole number ≥ 0`` |
+| Both `order` and `rotate` | ``… write `order` or `rotate`, not both`` |
+| A choice that is a list or a map | ``… each choice must be text or a number`` |
+
+- [V2304](/vc-rs/reference/diagnostics/v2304/): the input is known not to be a map.
+- [V2308](/vc-rs/reference/diagnostics/v2308/): an unknown pipe name, or arguments given.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="shuffle" href="/vc-rs/reference/pipes/shuffle/" />
+  <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
+</CardGrid>

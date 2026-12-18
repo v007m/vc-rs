@@ -1,4 +1,4 @@
-"""Actions: the entries of a lifecycle block or of `steps` (`call`, `test`, `function`, `command`)."""
+"""Actions: the entries of a lifecycle block or of `steps` (`call`, `test`, `script`, `command`)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from vibranium._site import capture_site
 class Action(RunnableNode):
     """One entry of a lifecycle block or of `steps`."""
 
-    _LEAD = ("id", "call", "test", "function", "command")
+    _LEAD = ("id", "call", "test", "script", "command")
 
     def id(self, action_id: str) -> Self:
         """The action's ID, to read what it saved (`${var.<id>.…}`) or its response (`${step.<id>.…}`)."""
@@ -32,7 +32,7 @@ class Action(RunnableNode):
         return self._with("parallel", count)
 
     def saves(self, *names: str) -> Self:
-        """The names a `function:` or `test:` action saves, for `vc check`."""
+        """The names a `script:` or `test:` action saves, for `vc check`."""
         return self._with("saves", list(names), "append")
 
     def cleanup(self, enabled: bool) -> Self:
@@ -50,7 +50,7 @@ class CallAction(Action):
 
 
 class OtherAction(Action):
-    """A `test:`, `function:` or `command:` action."""
+    """A `test:`, `script:` or `command:` action."""
 
 
 A = TypeVar("A", bound=Action)
@@ -78,9 +78,29 @@ def fn(
     ref: str | InlineFunction, values: ValueMap | None = None, /, **more: Valueish
 ) -> OtherAction:
     """Runs a hook, `fn('hooks/seed.ts#seedProducts')`, or a Python function (tier 3, D340)."""
-    return _start(OtherAction, "function", hook_ref(ref), merged(values, more))
+    return _start(OtherAction, "script", hook_ref(ref), merged(values, more))
 
 
-def command(text: str) -> OtherAction:
-    """Runs a shell command in the project root."""
-    return _start(OtherAction, "command", text)
+def command(
+    line: str | list[Valueish],
+    *,
+    dir: Valueish = UNSET,
+    env: ValueMap | None = None,
+    background: ValueMap | None = None,
+) -> OtherAction:
+    """Runs a command: a shell line, `command('make seed')`, or a program and its arguments with
+    no shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
+    variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exit_code()`,
+    `stdout()` and `stderr()`. With `background={'ready': {'port': 8080}, 'within': '30s'}` it
+    keeps running after the step, which waits until one `ready` of `port`, `url` or `log` holds;
+    the owner's cleanup stops it."""
+    if isinstance(line, str) and dir is UNSET and env is None and background is None:
+        return _start(OtherAction, "command", line)
+    lead: dict[str, Valueish] = {"run": line} if isinstance(line, str) else {"args": line}
+    step = {
+        **lead,
+        "dir": dir,
+        "env": UNSET if env is None else env,
+        "background": UNSET if background is None else background,
+    }
+    return _start(OtherAction, "command", step)

@@ -17,4 +17,7 @@ pub enum ModelError {
     /// An api of a type the compiler has no rules for; every type has them, so a bug (D342).
     #[error("no compile rules for {} api", .0.named())]
     NoProtocolRules(crate::Protocol),
+    /// A price table that is not in the vendored file's shape (D1176).
+    #[error("the price table does not read: {0}")]
+    BadPriceTable(String),
 }

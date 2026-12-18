@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vc_interfaces::{ConfigEntry, ConfigSource, ConfigSourceError};
-use vc_model::{Program, Retry};
+use vc_model::{AiBudget, Program, Retry};
 
 use super::{Named, Settings};
 use crate::EngineError;
@@ -116,6 +116,33 @@ fn applied_settings_replace_the_configs_defaults_field_by_field() {
 }
 
 #[test]
+fn set_ai_budget_calls_and_cost_replace_the_configs_budget() {
+    let set = layer("--set", &[("ai.budget.calls", "20"), ("ai.budget.cost", "0.5")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    assert_eq!((settings.budget_calls, settings.budget_cost), (Some(20), Some(500_000_000_000)));
+    let mut program = Arc::new(Program::default());
+    settings.apply(&mut program);
+    assert_eq!(program.config.ai_budget, AiBudget { cost: Some(500_000_000_000), calls: 20, ..AiBudget::default() });
+    let calls_only = Settings { budget_calls: Some(3), ..Settings::default() };
+    let mut written = Program::default();
+    written.config.ai_budget.cost = Some(7);
+    let mut written = Arc::new(written);
+    calls_only.apply(&mut written);
+    assert_eq!(written.config.ai_budget, AiBudget { cost: Some(7), calls: 3, ..AiBudget::default() });
+    for (key, value) in [
+        ("ai.budget.calls", "-1"),
+        ("ai.budget.cost", "lots"),
+        ("ai.budget.users.calls", "x"),
+        ("ai.budget.users.cost", "-"),
+        ("ai.budget.paraphrase.calls", "1.5"),
+        ("ai.budget.paraphrase.cost", "free"),
+    ] {
+        let error = Settings::resolve(&[&layer("--set", &[(key, value)])], &[]).unwrap_err();
+        assert!(error.to_string().contains(key), "{error}");
+    }
+}
+
+#[test]
 fn a_layer_that_cannot_be_read_stops_the_run() {
     let error = Settings::resolve(&[&Broken, &layer("--set", &[])], &[]).unwrap_err();
     assert_eq!(error.to_string(), ".env: `oops` is not key=value");
@@ -142,4 +169,29 @@ fn old_key_defaults_retry_attempts_is_read_with_notice() {
     assert_eq!(Settings::applied(&entries).unwrap().retry_max, Some(4));
     assert_eq!(super::renamed_key("defaults.retry.attempts"), "defaults.retry.max");
     assert_eq!(super::renamed_key("defaults.retry"), "defaults.retry", "a shorter spelling is no old key");
+}
+
+#[test]
+fn set_ai_budget_paraphrase_replaces_the_rewriters_pool_only() {
+    let set = layer("--set", &[("ai.budget.paraphrase.calls", "12"), ("ai.budget.paraphrase.cost", "0.25")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    let mut program = Arc::new(Program::default());
+    settings.apply(&mut program);
+    let budget = program.config.ai_budget;
+    assert_eq!(budget.paraphrase, vc_model::PoolBudget { cost: Some(250_000_000_000), calls: 12 });
+    assert_eq!((budget.users.calls, budget.calls), (2000, 1000), "the other pools are apart");
+    let env = layer("environment", &[("ai.budget.paraphrase.calls", "3")]);
+    assert_eq!(Settings::resolve(&[&env], &[]).unwrap().paraphrase_calls, Some(3));
+    assert_eq!(super::vc_spelling("ai.budget.paraphrase.calls"), "VC_AI_BUDGET_PARAPHRASE_CALLS");
+}
+
+#[test]
+fn set_ai_budget_users_replaces_the_simulated_users_pool_only() {
+    let set = layer("--set", &[("ai.budget.users.calls", "40"), ("ai.budget.users.cost", "1.5")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    let mut program = Arc::new(Program::default());
+    settings.apply(&mut program);
+    let budget = program.config.ai_budget;
+    assert_eq!(budget.users, vc_model::PoolBudget { cost: Some(1_500_000_000_000), calls: 40 });
+    assert_eq!((budget.calls, budget.cost), (1000, None), "the judges' pool is apart");
 }

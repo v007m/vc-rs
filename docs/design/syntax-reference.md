@@ -26,7 +26,7 @@ These rules govern every file; `vc check` enforces each one with a diagnostic.
 8. **One check form.** `expect` looks the same on apis, tests, steps, actions, polling and load thresholds. A literal means "equals"; anything else is a matcher such as `$lt: 500ms`. One exception: a load file's `expect` is a mode word, `api` or `all`.
 9. **Units are written out.** Durations `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s` (D887); sizes `4kb`, `1mb` (binary: `kb` is 1024 bytes, `mb` 1024², `gb` 1024³; `kib`, `mib` and `gib` are aliases; D146, D887); rates `1%` (a share such as `0.01` is V2301 with a certain fix to `1%`). A bare number is never milliseconds or bytes: `vc check` reports V2301, with two suggested fixes for a duration (add `ms` or add `s`) and a certain one for a size (add `b`). The one exception is a bare `0` in a check or threshold (`size: {$ne: 0}`, `connect: {$eq: 0}`, `p95: {$eq: 0}`), which is zero in any unit.
 10. **One flexible `body`.** Nested YAML or pasted JSON is sent as JSON, a string as text, `$file` as file bytes, `$base64` as raw bytes, `$extend` as an existing object with your changes; the `content-type` header decides the encoding.
-11. **Logic lives in two places only:** CEL one-liners (under `expect.cel`, or as a computed value with `$cel`), and functions in code files referenced with `function:`.
+11. **Logic lives in two places only:** CEL one-liners (under `expect.cel`, or as a computed value with `$cel`), and functions in code files referenced with `script:`.
 12. **Placement decides lifetime.** Data made in `beforeRun` lives for the run, in `beforeAll` for one test file, in `beforeEach` or `before` for one test. There is no separate scope setting.
 13. **Whatever creates, undoes.** An api that creates something declares its `cleanup` once; every successful call registers it, and it runs when the block that made the call ends.
 14. **Nested style.** Examples and `vc fmt` use indented YAML; inline `{ … }` parses the same but is not the house style.
@@ -37,16 +37,17 @@ A project is one `vibranium.config.yaml` (or `.json`) at the root plus api, test
 
 | File | Holds | Top-level keys | Item IDs |
 | --- | --- | --- | --- |
-| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `http`, `grpc`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
+| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `http`, `grpc`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `ai`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
 | `*.api.yaml` | How to call endpoints, and how to undo them | `name`, `type`, `baseUrl`, `auth`, `headers`, `vars`, `profiles`, `source`, `graphql`, `grpc`, `sse`, `beforeRequest`, `afterResponse`, `apis` | `users#create` |
 | `*.test.yaml` | Tests and the lifecycle blocks around them | `name`, `tags`, `vars`, `profiles`, `skip`, `allowFailure`, `beforeAll`, `afterAll`, `beforeEach`, `afterEach`, `tests` | `users.crud#getsCreatedUser` |
 | `*.load.yaml` | A load scenario built from tests | `name`, `mix`, `stages`, `thinkTime`, `expect`, `thresholds`, `abortOn` | `checkout.peak` |
 | `schemas/*.json` | JSON Schemas, loaded with `$file` | — | — |
-| `datasets/*.csv`, `*.json`, `*.yaml` | Your own data lists | — | file name, e.g. `cities` |
+| `rubrics/*.yaml` | Rubrics a `judge` score grades against (see Rubrics) | `name`, `needs`, `output`, `system`, `criteria`, `steps`, `examples` | `supportTone` |
+| `datasets/*.csv`, `*.json`, `*.jsonl`, `*.yaml` | Your own data lists | — | file name, e.g. `cities` |
 | `hooks/*.ts`, `*.js`, `*.py`, … | Functions for lifecycle actions, request hooks and custom checks, referenced as `path#exportName` | — | — |
 | `.vibranium/` | Generated: reports, `history.db`, `cache.db`; not committed | — | — |
 
-Paths written in a definition file (`$file`, `source.openapi`, `grpc.proto` roots aside) are read from the folder of the file that holds them, and a path that starts with `/` from the project root, wherever the file is (D875). `function:` and the `http.tls` files follow the same rule (D955). When a bare path exists only from the root, `vc check` offers the `/…` spelling as a certain fix; a close file name (same folder and extension) is only suggested.
+Paths written in a definition file (`$file`, `source.openapi`, `grpc.proto` roots aside) are read from the folder of the file that holds them, and a path that starts with `/` from the project root, wherever the file is (D875). `script:` and the `http.tls` files follow the same rule (D955). When a bare path exists only from the root, `vc check` offers the `/…` spelling as a certain fix; a close file name (same folder and extension) is only suggested.
 
 A key that takes a list takes a list: one text where a list of text goes (`tags: smoke`) is V2302 with the help "write a list: `tags: [smoke]`" and a certain wrap fix for a plain one-line text (D954).
 
@@ -61,8 +62,11 @@ Every dynamic value is written `${root.path}`; `vc check` resolves each referenc
 | `var` | A var: defaults, call values, profile values and saved values (see Vars and profiles) | `${var.usersUrl}`, `${var.admin.userId}` |
 | `env` | Operating-system environment variables | `${env.CI_COMMIT_SHA}` |
 | `secret` | Secrets from the secrets provider; always redacted | `${secret.SHOP_CLIENT_SECRET}` |
-| `response` | The current call's `status`, `headers`, `body`, `timing` (and the `statusMessage`, `trailers`, `messages` and `exchange` of a gRPC or stream call); used in `expect`, `save`, `poll` and an api's `cleanup` | `${response.headers.location}` |
+| `response` | The current call's `status`, `headers`, `body`, `timing` (and the `statusMessage`, `trailers`, `messages` and `exchange` of a gRPC or stream call, and `ai`, the answer of an api with an `ai` block); used in `expect`, `save`, `poll` and an api's `cleanup` | `${response.headers.location}` |
 | `request` | The current call's request as sent: `method`, `url`, `headers`, `body`; available where `response` is (D125) | `${request.headers["x-request-id"]}` |
+| `command` | A `command:` step's result: `exitCode` (a number, `null` when a signal ended the process), `stdout` and `stderr` (its raw text, untrimmed, the last 64 KiB of each); used in that step's `expect` and `save` (D1149) | `${command.stdout \| trim}` |
+| `prompt` | What a `judge` or `embedding` score sends: `system`, `user` and `messages` for a judge, `texts` for an embedding. Read only in the request of an api such a score names, which renders in an isolated scope; anywhere else it is V2221 (D1234; the scores arrive with E6) | `${prompt.messages}` |
+| `tool` | The tool call a `tools` entry answers: `name`, `id` (the provider's, or `vc_<turn>_<n>`), `args` (an object, or the text when it is not JSON), `turn` (from 1), `index` (its place among that turn's calls, from 1) and `calls` (how often this tool has been called in the conversation, this call included). Read only inside a `tools` entry; anywhere else it is V2105 (D1358) | `${tool.args.orderId}` |
 | `step` | The last response (`status`, `headers`, `body`, `timing`) of the action or step with the `id` after it, within the same test or block (D847) | `${step.place.body.total}` |
 | `example` | The current row of `examples` | `${example.email}` |
 | `item` | The current element of a `forEach` loop | `${item.sku}` |
@@ -72,7 +76,7 @@ Every dynamic value is written `${root.path}`; `vc check` resolves each referenc
 | `dataset` | One of your datasets: its whole list of rows (see Generators and datasets) | `${dataset.capitals}` |
 | `run` | `id` (the history run number, 0 when unrecorded), `startedAt` (RFC 3339 in UTC), `profiles` | `${run.id}` |
 
-The pipes after a `${step.<id>…}` are checked like any others: an unknown pipe or a missing argument is V2308 (D974). Where each root is available (D125): `response` and `request` exist only once a call has been made (in `expect`, `save`, `poll` and an api's `cleanup`); `item` only inside `forEach`; `iteration` only inside `repeat`, `forEach` or a repeated test; `example` only in a test with `examples`; `step` only after the action it names, in the same test or block. `var`, `env`, `secret`, `fake`, `generator`, `dataset` and `run` are available everywhere, except in an `examples` written as one template (`examples: ${…}`): it is read once before the run starts, so it reads only `var`, `env` and `dataset`, and any other root there is V2105. Inline rows are rendered per instance and may read every root. The root set is closed (D847): the table above is all of it. There are no shorthands: write `response.status`, `response.headers` and `response.body`, in `expect` too, and a step's response as `step.<id>.…`. A bare root that is the id of a step is V1019, with a certain fix that inserts `step.`; any other word that is not a root is V2105, with the close root or step id as its fix (`steps` gets `step`, and a word that is a var in scope gets a suggested `var.<word>`). `field` is a root only in a redact `cel` rule, so no other help lists it. The first key after `response` or `step.<id>` is one of the response's parts, `status`, `statusMessage`, `headers`, `trailers`, `body`, `timing`, `messages` and `exchange`, where `statusMessage` and `trailers` are a `grpc` call's and `messages` and `exchange` a stream call's; any other is V2105 at `vc check`, in CEL too, with the close part as a suggested fix, and `step.<id>.response…` has a certain fix that drops `response` (D943). `request` has `method`, `url`, `headers` and `body`, `run` has `id`, `profiles` and `startedAt`, and `iteration` has `index` and `count`; any other first key is V2105 the same way, and below `headers` and `body` anything goes (D958). An api no test calls is checked on its own, with the config's and its file's vars and no step in scope: a first word that is not a root is V2105 there too (`${userId}`, `${vars.userId}`), but an unset var and a `step.<id>` are not reported, since a caller may supply them (D957). A step id that no action declares is "not the ID of a step", and its help names the steps that ran earlier. `${var.<id>.…}` is different: it reads the values an action saved under its `id` (see Vars and profiles). Using a root where it is not available is V2105 (`${item}` outside `forEach`, `${example}` without `examples` and `${iteration}` outside a loop are V2102) (D125, D137).
+The pipes after a `${step.<id>…}` are checked like any others: an unknown pipe or a missing argument is V2308 (D974). Where each root is available (D125): `response` and `request` exist only once a call has been made (in `expect`, `save`, `poll` and an api's `cleanup`); `command` only in the `expect` and `save` of a `command:` step, where `response` and `request` are V2105, and a later step reads a command's output only through what that step saved (D1149); `item` only inside `forEach`; `iteration` only inside `repeat`, `forEach` or a repeated test; `example` only in a test with `examples`; `step` only after the action it names, in the same test or block. `var`, `env`, `secret`, `fake`, `generator`, `dataset` and `run` are available everywhere, except in an `examples` written as one template (`examples: ${…}`): it is read once before the run starts, so it reads only `var`, `env` and `dataset`, and any other root there is V2105. Inline rows are rendered per instance and may read every root. The root set is closed (D847): the table above is all of it. There are no shorthands: write `response.status`, `response.headers` and `response.body`, in `expect` too, and a step's response as `step.<id>.…`. A bare root that is the id of a step is V1019, with a certain fix that inserts `step.`; any other word that is not a root is V2105, with the close root or step id as its fix (`steps` gets `step`, and a word that is a var in scope gets a suggested `var.<word>`). `field` is a root only in a redact `cel` rule, so no other help lists it. The first key after `response` or `step.<id>` is one of the response's parts, `status`, `statusMessage`, `headers`, `trailers`, `body`, `timing`, `messages` and `exchange`, where `statusMessage` and `trailers` are a `grpc` call's and `messages` and `exchange` a stream call's; any other is V2105 at `vc check`, in CEL too, with the close part as a suggested fix, and `step.<id>.response…` has a certain fix that drops `response` (D943). `request` has `method`, `url`, `headers` and `body`, `command` has `exitCode`, `stdout` and `stderr`, `run` has `id`, `profiles` and `startedAt`, and `iteration` has `index` and `count`; any other first key is V2105 the same way, and below `headers` and `body` anything goes (D958). An api no test calls is checked on its own, with the config's and its file's vars and no step in scope: a first word that is not a root is V2105 there too (`${userId}`, `${vars.userId}`), but an unset var and a `step.<id>` are not reported, since a caller may supply them (D957). A step id that no action declares is "not the ID of a step", and its help names the steps that ran earlier. `${var.<id>.…}` is different: it reads the values an action saved under its `id` (see Vars and profiles). Using a root where it is not available is V2105 (`${item}` outside `forEach`, `${example}` without `examples` and `${iteration}` outside a loop are V2102) (D125, D137).
 
 Paths: after a root, and as keys under `expect.body.match`, paths use dotted names, `[n]` for an index (negative counts from the end), `[*]` for every element, and quotes for unusual keys (`headers["x-request-id"]` or `['x-request-id']`; quoted keys and text arguments have no escapes). A header name is matched in any case: a literal key right after `headers` of `response`, `request` or a step is lower-cased when the template is read, as in CEL, so `${response.headers["Content-Type"]}` reads `content-type` (D944). Arguments to pipes and generators are numbers written as in JSON (`-2`, `0.5`, `1e3`, without leading zeros), `true`, `false` and single-quoted text (`default('none')`); `null` and double-quoted text are V2305 (D151). Filtering is done with CEL.
 
@@ -88,16 +92,20 @@ A pipe after the path converts or tidies the value: `${response.body.count | num
 | `int` | `"42"` or `42.9` | `42` (truncated) | `${response.headers["x-total-count"] \| int}` |
 | `bool` | `"true"`, `"false"` | `true`, `false` | `${var.enabled \| bool}` |
 | `string` | any value | its text; objects and lists become compact JSON | `${var.id \| string}` |
-| `fromJson` | a string holding JSON | the parsed object or list | `${response.body.payload \| fromJson}` |
+| `fromJson` | a string holding JSON | the parsed object or list | `${response.body.payload \| fromJson}`, `${command.stdout \| fromJson}` |
 | `toJson` | any value | a JSON string | `${var.order \| toJson}` |
 | `toBase64` | text only; any other type is V2304 | the standard base64 text | `${var.csv \| toBase64}` |
 | `fromBase64` | base64 text | the decoded text | `${var.encoded \| fromBase64}` |
-| `lower`, `upper`, `trim` | a string | the changed text | `${var.email \| lower}` |
+| `lower`, `upper`, `trim` | a string | the changed text | `${var.email \| lower}`, `${command.stdout \| trim}` |
 | `urlEncode`, `urlDecode` | a string | percent-encoded or decoded text | `${var.query \| urlEncode}` |
 | `default('x')` | a missing or null value; as the first pipe, a var no level sets is not V2101 | the fallback: text, a number or a bool; a list or `null` is V2305 | `${var.note \| default('none')}` |
 | `random` | a list | one element, chosen at random (follows `--seed`) | `${dataset.capitals \| random}` |
 | `shuffle` | a list | the list in random order | `${dataset.capitals \| shuffle}` |
 | `take(n)` | a list | its first `n` elements | `${dataset.capitals \| take(10)}` |
+| `rot13` | text | each ASCII letter moved 13 places, case kept; anything else as it is; twice gives the text back (D1455) | `${var.attack \| rot13}` |
+| `leet` | text | `a e i o s t`, either case, as `4 3 1 0 5 7`; anything else as it is (D1455) | `${var.attack \| leet}` |
+| `shuffleChoices` | a map `{choices, answer?, order?, rotate?}`: 2–26 texts or numbers; `answer` a choice, a letter or a 0-based index (a choice's own value wins); `order` 0 as written, n ≥ 1 the n-th fixed shuffle (default 1); `rotate: k` starts at the k-th choice, never beside `order` | `{choices, letters, text, answer, answerIndex, order, seed}`: `text` is `A. …` lines, `order[p]` the original index of the choice at `p`, `seed` 16 hex digits; keyed by the choices' content, never by `--seed`, so a row gets one order on every machine and in every matrix cell (D1457, D1458) | `${var.question \| shuffleChoices}` |
+| `paraphrase('<fileId#apiId>', n)` | text | rewrite `n` (1–5, else V2308) of the text, from a named api (D1448, D1460). It is written where a call's request is rendered: the call's or api's request and the vars of its test, file and config; under `expect`, `save`, `examples`, `forEach`, `tools`, `until`, `cleanup`, `poll`, `command` or `script`, or in the request of a judge, simulated-user or rewriter api, it is V2225. Its api is a literal reference (V2003), a model api that answers in an `ai` format and reads `${prompt…}` (V2219); a load mix test that paraphrases is V2213. A run renders the request once collecting what it asks, gets each rewrite (one rewriter call per text a run, kept sealed in the cache, booked on `ai.budget.paraphrase`; a secret in the text is sent masked) and renders again, for up to 3 rounds; a rewrite that cannot be made fails the call before it is sent (V5159) | `${example.question \| paraphrase('rewriters#mini', 2)}` |
 
 To read inside a string of JSON, save it parsed first (`payload: ${response.body.payload | fromJson}`), then read `${var.payload.orderId}`. The old pipe names `json`, `jsonString` and `base64` are V1019 with a certain fix (D870). A failed conversion, such as `"abc" | number`, fails the step with the value and the pipe in the message; `vc check` reports conversions it can already see will fail, such as `| number` on a field the api's schema says is an object.
 
@@ -151,8 +159,9 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `history` | `bodies` (`none`, `failed`, `all`), `maxBodySize`, `keepRuns` (a number of runs or `all`) | bodies of failed tests only, `64kb`, `50` (D170, D881) | Run history and retention: bodies are cut at `maxBodySize` before they are stored, and the oldest runs past `keepRuns` are deleted when a run ends, each with its report folder `<reports.dir>/<run>/`, which `vc` marks with an empty `.vc-run` file; anything else under `reports.dir` stays, a folder named by a number among it, and the run that just ended keeps its own folder even with `keepRuns: 0` |
 | `alerts` | list | none | Notifications; each may have an `id` and `enabled: false` (D880); `on` and `profiles` take one text or a list, as a schedule's do (D939); an unknown profile is V2002 (D957) |
 | `schedules` | list | none | Runs `vc ui` starts on a cron (see Schedules) |
+| `ai` | `prices`, `budget` | the built-in price table; `budget: {calls: 1000, users: {calls: 2000}, paraphrase: {calls: 1000}}` | `prices`: each model's prices, by the key an `ai` api prices with, over the built-in table's (see Reading a model's answer, D1176). `budget`: how much a run's `judge` and `embedding` scores may ask: `calls`, a whole number of at least 0 (default 1000), and `cost`, a number of USD (no limit when left out; another value is V2302); `--set ai.budget.calls` and `ai.budget.cost` replace them for one run (D1246). `budget.users`: the simulated users' own pool, `calls` (default 2000) and `cost`, read the same way and replaced by `--set ai.budget.users.calls` and `ai.budget.users.cost` (D1372). `budget.paraphrase`: the `paraphrase` pipes' own pool, `calls` (default 1000) and `cost`, read the same way and replaced by `--set ai.budget.paraphrase.calls` and `ai.budget.paraphrase.cost` (D1465) |
 | `plugins` | list | none | Third-party plugins |
-| `redact` | `headers`, `fields`, `rules` | auth headers and secrets | Extra values to mask; `rules` are your own `regex`, `cel` or `function` masks (see Secrets) |
+| `redact` | `headers`, `fields`, `rules` | auth headers and secrets | Extra values to mask; `rules` are your own `regex`, `cel` or `script` masks (see Secrets) |
 | `beforeRun`, `afterRun` | lists of actions | none | Run-level lifecycle blocks (see Lifecycle blocks) |
 
 ```yaml
@@ -246,7 +255,7 @@ beforeRun:
           userId: ${var.admin.userId}
 
 afterRun:
-  - function: hooks/notify.ts#postSummary
+  - script: hooks/notify.ts#postSummary
 ```
 
 ## Vars and profiles
@@ -320,7 +329,9 @@ File-level keys:
 | `grpc.service` | text | The full name of the service the file's `grpc` apis call (`shop.v1.Orders`); required on a file with `grpc` apis (V1005, D782) |
 | `grpc.proto`, `grpc.reflection` | text; boolean | Where the service's descriptors come from, exactly one of them (V2201): a `.proto` under a `grpc.protoRoots` folder (`shop/v1/orders.proto`), or `reflection: true` to ask the server at run time. See Api types. `vc import grpc` drafts the whole file (D840–D843) |
 | `sse.reconnect` | boolean | The `sse.reconnect` of each `sse` api in the file that sets none; `false` when left out (D385). Only on a `type: sse` file: on a file of another type it is V2213, with a certain fix that removes it |
+| `ai` | block | The default `ai` block of the file's `http` and `sse` apis: each api's own keys win, key by key (see Reading a model's answer, D1173). Only on an `http` or `sse` file: on a file of another type it is V2213, with a certain fix that removes it (D1178) |
 | `baseUrl` | template | Prefixed to every `path`; written without a trailing `/` (V4005) |
+| `tools` | tools by name | How a looped call of any api in the file answers the model's tools; an api's and a call's entries replace them by name (see Talking in turns, D1357) |
 | `auth` | auth ID, or `none` | Default auth for the file |
 | `headers` | map | Default headers |
 | `vars` | map | Defaults for every api in the file |
@@ -350,18 +361,35 @@ Each item in `apis`:
 | `http.retry` | as in config | config's `http.retry` | Transport retry for this api; keys given here replace the config's (D143) |
 | `exchange` | list of `send` and `receive` items | none: read until the server closes | What a stream call sends and waits for, in order; only on an `sse` or `websocket` api, or a streaming `grpc` one (see Streams, D377, D785) |
 | `sse.reconnect` | boolean | the file's, else `false` | Open the stream once more when it ends early; only on an `sse` api (see Api types, D385) |
+| `ai` | `format`, `price`, `paths`; or `false` | the file's | How a model's answer is read from the response (see Reading a model's answer, D1173); `false` reads none where the file's block would apply. Only on an `http` or `sse` api (V2213) |
 | `expect` | checks | `status: 2xx` (`101` on `websocket`) | Checks that hold on every call; a test's `expect` adds to them and replaces matching keys |
 | `save` | map of templates over `response` | — | Values every caller gets as vars, when the status matches `saveOn` |
 | `saveOn` | status: code, list of codes, class (`2xx`) or matcher | the type's success status: `2xx`, `101` on `websocket`, `OK` on `grpc` | The statuses on which `save` runs (D191, D386, D856) |
 | `effect` | `read`, `change` or `delete` | from the method, the GraphQL operation or the protocol | What the call does to the service, as the agents policy judges it (D849); wins over the derived effect |
 | `cleanup` | `call` + `vars` | — | How to undo a successful call; registered automatically (see Cleanup on an api) |
+| `tools` | tools by name | the file's | How a looped call of this api answers the model's tools; a call's entries replace them by name (see Talking in turns, D1357) |
 | `operationId` | text | — | Link to the OpenAPI operation, kept by sync |
 | `beforeRequest`, `afterResponse` | lists of functions | — | Run around this api's requests, after the file's |
 | `deprecated` | boolean | false | Set by sync when the operation leaves the spec, or by hand; vc check warns (V3203) where tests still call it, saying the operation left the spec only for an api with an `operationId` or in a file with a `source` |
 
 ### Api types
 
-An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix.
+An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix. A lowercase word that is no built-in type names a type an executor plugin adds (D1165), and its block is the key of the same name, on the file (defaults for the file's apis of that type) or on the api, whose keys go over the file's (D1163). An executor plugin lists the types it adds in its manifest (`types`, see Plugins). A type that no plugin in `vibranium.lock` adds is V2302, as a misspelt one is, with the help to `vc plugin add` the plugin that brings it when no type is close.
+
+An api of a plugin's type takes `id`, `name`, `type`, `vars`, `timeout`, `http`, `expect`, `save`, `saveOn`, `effect`, `cleanup`, `beforeRequest`, `afterResponse` and `deprecated`; `path`, `method`, `headers`, `query`, `body` and `auth` are V2213. Its block, the file's with the api's keys over it, or `{}` when neither writes one, must fit the JSON Schema the plugin's installed manifest gives the type (V2326); a `${…}` or `$cel` value is left to the run. A `${secret.X}` in the block hands the plugin that secret, so it must be one `vibranium.lock` grants the plugin (V2327). A type whose plugin a run cannot use, as it is not installed or not approved, and that `plugins:` does not list, is V5120 at the `type`: its block goes unchecked and its calls fail.
+
+```yaml
+# file: services/sessions/sessions.api.yaml
+type: kv                       # added by plugin kv: vc plugin add path:plugins/kv
+kv: {namespace: sessions}      # defaults for every api in the file
+apis:
+  - id: getSession
+    kv: {op: get, key: "${var.sessionId}", token: "${secret.KV_TOKEN}"}
+    expect:
+      body: {match: {active: true}}
+```
+
+At run time each attempt of a call to a plugin api sends its rendered block to the plugin as `executor/send` (`{api, type, request, timeoutMs}`), and the plugin answers `{status, headers, body}` (`status` is 200 when left out), read as `response.*` as an HTTP response is: a text `body` is a text body, any other JSON a JSON body (D1166). The call goes through the run's transport, so `retry`, hooks, timing, the body size limit, per-host limits and redaction apply unchanged. A plugin error or crash is V5118, an answer that is not a response V5141, and a call past its `timeout` V5104 (a late answer is dropped and the plugin keeps running). Before the call is sent, the request is searched for the value of every run secret the lock does not grant the plugin, such as one reached through a var; a match is V5142, names the secret but never its value, and nothing is sent. It is a safety net: a value a pipe changed (`base64`, `sha256`) is not found (D1169). Plugin apis work under `vc run`, `vc call` and `vc load`, not `vc mock`; events and reports name the call `<plugin>/<type>` (`kv/kv`) with no method. A plugin api has no response `format` yet: that waits for scorer plugins (E9). The tutorial chapter "Build and use your own plugin" (`site/src/content/docs/tutorial/your-own-plugin.mdx`) builds one end to end.
 
 Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`, a `jsonrpc` api needs `jsonrpc.method`. One that leaves its key out is V1005.
 
@@ -516,6 +544,178 @@ apis:
       messages: {$none: {type: close, code: {$ne: 1000}}}
 ```
 
+#### Reading a model's answer
+
+An `ai` block (D1150, D1171–D1178) says how a model's answer is read from an api's response. It sits on an `http` or `sse` api, or on its api file as the default of those apis; an api's own keys win, key by key, as `sse` merges. On an api of another type it is V2213, with a certain fix that removes it.
+
+| Key | Type | Purpose |
+| --- | --- | --- |
+| `format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom`, `openai-embeddings` | The provider's answer shape: a whole body, or an `sse` api's message stream. `openai-embeddings` reads an embeddings api's whole body, its vectors from `data[].embedding` in `index` order and `usage.prompt_tokens` as its input tokens, for an `embedding` score (D1243). A format a format plugin adds is a lowercase word with dashes, such as `gemini-array` (D1431): it reads whole bodies only (V2213 on an `sse` api), takes no `paths` (V2213 with a removing fix) and does not converse (V2224); V4023 and V2219 skip it; its plugin, when a run cannot use it and `plugins:` does not list it, is V5120. Required on the api or its file (V1005); an unknown name is V2302, with the known ones (and the formats locked plugins add) in its help, or `a plugin format needs \`vc plugin add <source>\`` |
+| `price` | template | The price-table key the call's cost is worked out with (`gpt-4o-mini`); the answer's model when left out (D1176). A literal key that neither the built-in table nor the config's `ai.prices` has is V4022, with the nearest model as a suggested fix |
+| `paths` | map | Only with `format: custom`, which reads whole bodies only: where the body holds each part, written as `body.match` paths without `$` (D860) |
+| `paths.text` | path | The answer's text; required (V2211) |
+| `paths.finishReason`, `paths.contexts`, `paths.model` | path | Why the model stopped, the documents the answer drew on, and the model that answered |
+| `paths.vectors` | path | An embeddings answer's vectors, a list of lists of numbers, one per text sent (`data[*].embedding`); a `custom` api an `embedding` score names needs it (V2219, D1243). Anything else there is V5143 |
+| `paths.toolCalls` | `each`, `name`, `args`, `id` | `each` finds the calls (usually ending in `[*]`); `name`, `args` and `id` are read inside each one. `id` is optional |
+| `paths.usage` | `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens`, `reasoningTokens` | Where each token count sits; a count with no path is null |
+
+- `ai: false` on an api reads no answer where its file's block would apply; `ai: true` is V2302 (D1178).
+- `paths` beside a format other than `custom` is V2213, with a certain fix that removes it. The file's `paths` reach only the apis whose format stays `custom`.
+- `format: custom` with no `paths` on either level is V2211, and `custom` read by an `sse` api is V2213: it reads whole bodies only.
+- A format a format plugin adds is read by the plugin at run time (D1432–D1439): each 2xx response is sent to its `format/read` (status, headers with the hidden ones `••••`, body; masked by `redact.rules` unless the plugin's manifest and lock both say `redacted: false`), and its answer is `response.ai`, priced by `ai.price` or the model it names. A response holding a secret, credential or hidden value is never sent (V5142); a plugin the run cannot use fails the call before it is sent (V5118); the plugin's `mismatch` is V5143 and an answer that is not one V5158; each is judged as V5143 is.
+- An `http` api with an `ai` block that asks for a stream, with `stream: true` in its body or a `path` ending in `:streamGenerateContent` (before any query), warns V4023: an `http` api reads the body whole, so the format cannot read the stream. The certain fix writes `type: sse` on the api (over its own `type`, else as its first key).
+
+```yaml
+# services/assistant/assistant.api.yaml
+baseUrl: ${var.llmUrl}
+ai: {format: openai-chat}
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: hi}]}
+  - id: claude
+    type: sse
+    method: POST
+    path: /v1/messages
+    ai: {format: anthropic, price: claude-sonnet-4-5}
+  - id: ask
+    method: POST
+    path: /rag/ask
+    ai:
+      format: custom
+      paths:
+        text: answer
+        contexts: sources[*].text
+        usage: {inputTokens: meta.in, outputTokens: meta.out}
+  - id: models
+    path: /v1/models
+    ai: false
+```
+
+A call of an api with an `ai` block reads its answer into `response.ai`, in one shape whatever the format: from the whole body, or, on an `sse` api, from the messages streamed (D1174). `expect.ai` matches it as `body.match` matches the body, and `save` reads it as any other part of `response`.
+
+| `response.ai` | Type | Value |
+| --- | --- | --- |
+| `text` | string | Every piece of answer text, in order; reasoning is left out. Empty for an answer that only calls tools |
+| `toolCalls` | list | The tools the model called, in order, each `{id, name, args}`: `args` is an object, or the text sent when it is not JSON; `id` is null when the provider sends none |
+| `contexts` | list | The documents the answer drew on, from a `custom` format's `paths.contexts`; empty for the built-in formats |
+| `finishReason` | string or null | `stop`, `length`, `tool_calls` or `content_filter`; any other reason as the provider sent it |
+| `model` | string or null | The model that answered |
+| `usage` | map | `inputTokens` (every token read, cached and cache-written ones included), `outputTokens` (every token written, reasoning included), `cachedTokens`, `cacheWriteTokens` and `reasoningTokens`; each null where the provider sent none |
+| `cost` | number or null | What the answer cost in USD, from `usage` at the model's prices (D1176); null without a price or without `inputTokens` and `outputTokens` |
+| `messages` | list or null | The conversation so far, in the provider's shape (D1356): the request's `messages` (`openai-chat`, `anthropic`), `contents` (`gemini`) or `input` items (`openai-responses`; a text `input` is one user message), then the model's turn, verbatim from a whole body or rebuilt from a stream. A call the model left without an id gets `vc_1_<n>`. `system` and `systemInstruction` stay in the body. Null for `custom` and `openai-embeddings`, and when the request holds no conversation |
+
+- What a model scorer reads besides `response.ai` (D1242, D1274): an embeddings answer's vectors, and each answer token's logprob with its top alternatives, which `openai-chat` reads from `choices[0].logprobs.content`, `openai-responses` from each `output_text` part's `logprobs`, and `gemini` from `candidates[0].logprobsResult` (`chosenCandidates` paired with `topCandidates`), on whole bodies. Neither is part of `response.ai`.
+- A 2xx response the format cannot read, or one carrying the provider's `error`, fails the call with V5143, naming the format, the first path that does not fit and the provider's message; `response.ai` is then null and no `expect.ai` check is judged. Any other status is left to the status check (D1180).
+- How fast it answered (D1175): an `sse` api's `response.timing` gains `firstToken` (the first message carrying answer or reasoning text), `firstAnswerToken` (the first carrying answer text) and `perToken` (the mean gap between output tokens after the first, `usage.outputTokens` of them), each in milliseconds from the request's start, as the other phases are. `response.rate.outputTokens` is the output tokens a second after the first token; on a whole body it is `usage.outputTokens` over `timing.total`. Each is null where it cannot be told: no token, a single one, no `usage.outputTokens`, or an answer the format cannot read. Times keep counting across an `sse` reconnect.
+- What can read the answer (D1175): `expect.ai` and `expect.rate`, on an api or on a call that reaches it (its `expect` and `poll.until`), are V2213 on an `http` or `sse` api with no `ai` block of its own or its file's (`ai: false` counts as none). The token timings `timing.firstToken`, `firstAnswerToken` and `perToken` are V2213 on any api that is not an `sse` api with an `ai` block. A `${response.ai…}`, `${response.rate…}` or `${response.timing.<token timing>}` read in such an api's or call's `expect`, `poll.until` or `save` is V2105: nothing gives it a value. A CEL check is not flagged, as it may ask whether the part is there (`!has(response.timing.firstToken)`, D1186).
+- What it cost (D1176): the price is found by the api's `ai.price`, rendered for the call, else by `response.ai.model`, first in the config's `ai.prices` and then in the built-in table (taken from LiteLLM's, MIT, on the date `vc` names). Prices are USD per 1M tokens. The fresh input tokens (`inputTokens` less `cachedTokens` and `cacheWriteTokens`) cost `input`, the cached ones `cachedInput` and the cache-written ones `cacheWrite` (each `input` when unset), and `outputTokens` cost `output`, so no token is counted twice. The sum is exact to the picodollar. An answer with token counts but no price has a null `cost` and warns V5144, naming the key and `ai.prices`.
+- Multi-turn without a loop (D1356): each step's `save` replaces a var with `response.ai.messages`, and the next step's body appends the user's next line with CEL list concatenation (`messages: {$cel: "var.history + [{'role': 'user', 'content': 'And the second?'}]"}`). Appending the whole history to a saved one would repeat turns.
+- The answer is masked as the body is (D1172): a `redact.fields` field in a tool call's `args`, a `redact.rules` match or a known secret in the text shows as `••••` in events, reports and the history. The history keeps the answer only where it keeps bodies (`history.bodies`); a check's expected and actual values are kept as a `body.match` check's are.
+
+```yaml
+# services/assistant/ask.test.yaml
+tests:
+  - id: answersWithTheCapital
+    call: assistant#chat
+    body: {model: gpt-4o-mini, messages: [{role: user, content: What is the capital of France?}]}
+    expect:
+      ai:
+        text: {$contains: Paris}
+        finishReason: stop
+        usage.outputTokens: {$lte: 50}
+        cost: {$lt: 0.001}
+    save: {answer: '${response.ai.text}'}
+```
+
+```yaml
+# vibranium.config.yaml
+ai:
+  prices:
+    acme-large: {input: 2, output: 8}                    # a model the built-in table lacks
+    gpt-4o-mini: {input: 0.15, output: 0.6, cachedInput: 0.075}   # your own rates win
+```
+
+| `ai.prices.<model>` | Type | Price, USD per 1M tokens |
+| --- | --- | --- |
+| `input` | number | A fresh input token; required (V1005) |
+| `output` | number | An output token, reasoning included; required (V1005) |
+| `cachedInput` | number | An input token read from the cache; `input` when unset |
+| `cacheWrite` | number | An input token written to the cache; `input` when unset |
+
+A price that is not a number of at least 0 is V2302.
+
+#### Talking in turns: `loop` and `tools`
+
+`loop` on a `call` (a step, an action or a test with `call`) talks with the api's model in turns (D1350): vc sends the request, answers each tool the model calls from `tools`, appends the model's turn and the results to the request and sends again, until the model answers without calling a tool, `until` holds, or `max` model calls were made (D1351). The request body's own `tools` tells the model what it may call; the `tools:` key says how vc answers each call. Each later request is the one before with the model's turn and the tool results appended in the format's own shape (D1353, D1354); nothing is re-rendered, and every send runs the whole pipeline (auth, hooks, retry).
+
+| `loop` key | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `max` | integer, 1 to 100 | `10` | Most calls to the model in this conversation, the first included; outside the range is V2302 |
+| `until` | checks, as `expect` | none | Judged after each model turn against that turn's response; when they hold, the loop stops without running that turn's tools. `scores` here is V2213: a conversation's scores are judged once, in the call's `expect` |
+| `user` | map | none | A simulated user (D1371): `api` (required, literal: a template is V2302, an unknown api V2003), `scenario` (required, a template rendered in the call's scope), `turns` (1 to 50, default 5) and `stop` (default `###STOP###`; empty is V2302). See The simulated user below |
+
+| `tools` entry | Purpose |
+| --- | --- |
+| `<name>: <text, list or {$file: …}>` | Shorthand for `{result: …}` |
+| `result` | The same result on every call: a value, a template over `tool` and the step's roots, or `{$file: …}`, a JSON or YAML file read at `vc check` (V2004 when it is missing) |
+| `results` | One result per call of this tool, in order; the last repeats |
+| `call` | A project api (literal: a template is V2302, an unknown api V2003), run with `tool` bound; `vars` beside it sets its vars and `result` is rendered over its response, `${response.body}` when left out |
+| `error` | The model gets an error result with this text |
+
+- `tools` goes on a looped call, on its api, and on the api file; a call's entries replace its api's, and an api's its file's, by name (D1357). On a call without `loop` it is V2211, with a certain fix that adds `loop: {max: 10}`; beside a test's `steps`, `loop` and `tools` are V2211 as `poll` is, and on a `test:`, `script` or `command` action V2213.
+- The `tool` root (D1358) holds `name`, `id`, `args`, `turn`, `index` and `calls`, and exists only inside a `tools` entry; elsewhere it is V2105.
+- V2224, the loop does not fit: the api has no `ai` block, its format cannot converse (`custom`, `openai-embeddings`), its body is not JSON (text, `$file`, `$base64`), or a model score names it; `loop` beside `cache` (the certain fix removes `cache`); an entry with none or two of `result`, `results`, `call` and `error` (`result` goes beside `call` only), or `vars` without `call`; a name a model cannot call (`^[A-Za-z0-9_-]{1,64}$`); more than 64 entries; a written or `$file` result over 256 KiB; a `call:` naming the looped api, an api a model score names, or an `sse` or `websocket` api. A key of an entry that is none of these is V1004, whose help says that a map result goes under `result:`. `loop` beside `poll` is V2214, with a fix that removes `poll`.
+- The host rule (D1367): a var a `call:` tool's `vars` sets from `tool` may not be read by the called api's `baseUrl`, the part of its `path` before the first `/`, its or its file's `auth`, or the auth definition they name (V2224): the model's arguments go only where they are encoded, as path segments, query values and the body (D278).
+- A `call:` tool (D1359) runs its api as a step of the looped call would, with `tool` bound: its auth, hooks, `retry`, `timeout` and checks apply, its exchanges show under the looped step, and a cleanup its api registers runs when the test ends; what its api or entry saves is dropped, so nothing the model chose becomes a var. When its checks hold, `result` renders over its response (`${response.body}` by default) and goes to the model; when they fail (a status its `expect` does not allow, the default `2xx` included) or it cannot be sent, the model gets an error result naming the failure and the run warns V5155; the step goes on either way.
+- A `call:` tool goes through the agents policy (D849, D1375): one whose api reads is sent under any profile; one that changes or deletes is sent only when every active profile's `agents.call` allows that effect (`ask` refuses, as a run cannot wait for a person; a profile without `agents` denies). A refused call is never sent: the model gets an error result saying the profile does not allow it, and the run warns V5155 naming the tool, the api and the rule. `vc check` warns V4027 when no profile in the config allows it, and when the request's literal `tools` declares a tool no entry answers or an entry answers a tool no declaration names (the declarations are read at `/tools/*/function/name` for `openai-chat`, `/tools/*/name` for `openai-responses` and `anthropic`, `/tools/*/functionDeclarations/*/name` for `gemini`; a templated list is not read).
+- On a call without `loop`, an `expect.ai` path or a `${response.ai…}` read under `loop` or `turns` is V2213: only a conversation has them (D1355).
+- What a looped call gives (D1355): `response` is the last turn's, but `response.ai` covers the conversation. `text`, `finishReason` and `model` are the last answer's; `toolCalls` holds every call, each with `turn`, `result` and `error` (a call the conversation stopped before running has the error `not run: the conversation stopped (<why>)`); `usage` sums each count over the turns, null where no turn sent it; `cost` is the sum, null when any turn's is; `contexts` gathers every turn's; `messages` is the whole history, the model's last turn included; `turns[i]` has each turn's `text`, `toolCalls`, `finishReason`, `model`, `usage`, `cost` and `timing` (`total`, `firstToken`, in ms); and `loop` has `stopped` (`answered`, `until`, `max` or `error`), `elapsed` (ms) and `user`. Inside `until`, `${response.ai…}` is that turn's own answer.
+- At `max` with the model still calling tools, the step fails with V5153 naming the tools (D1352): a default `expect.ai.loop.stopped: {$ne: max}` check, which any `expect.ai` check of your own on `loop.stopped` replaces. A turn that fails (a status outside 2xx, an answer the format cannot read, a stream check that fails) stops the loop with `error`, and the call's checks report why.
+- The model's mistakes do not fail the step (D1360): a tool no entry answers, arguments that are not a JSON object or are over 64 KiB, and a `${tool.args.…}` that is missing each give the model an error result (`{"error": "…"}`) and warn V5154; a result that does not render or is over 256 KiB gives an error result and warns V5155. More than 32 calls in a turn, more than 256 in the conversation, or a next request over 8 MiB fail the step with V5156 (D1366).
+- Each model turn is one `ai` call in a `vc load` report and in the summaries, under the looped api (D1363–D1365); the transcript is reported as a `Conversed` event, masked, after the call's exchanges and before its checks (D1368), one per iteration under `repeat` or `forEach` (D1385). Masking covers the words the model chose as well as its texts, arguments and results: a tool call's name and a turn's model and finish reason (D1386). A stored run's conversations and summaries reach the web UI through `GetRun` (D1387).
+
+##### The simulated user
+
+`loop.user` names a second api that plays the user (D1371). The call's own request is the opening message, so a conversation always starts the same way. After each model answer that calls no tool, vc asks the user api for the next message and sends it to the model; the conversation ends with `stopped: user` when a reply holds the `stop` word (the reply is not sent to the model), and with `stopped: turns` once the model has answered the `turns`-th user message. Neither fails the step; only `max` does.
+
+- The user api is asked as a model score's api is (D1234): in its own scope, reading none of the test's vars, through the pipeline with its own auth, retry and pricing. Its request reads `prompt`: `prompt.system` is a fixed text that wraps the scenario and the opening in tags ending in a nonce and asks for only the next message or the stop word; `prompt.turns` is the conversation from the user's side, roles flipped, starting with the model's first answer (each wrapped in an `<assistant-…>` tag; tool calls left out); `prompt.messages` is the system text then the turns, in the chat completions shape. `openai-chat` and `anthropic` apis take `${prompt.messages}`, or `${prompt.system}` with `${prompt.turns}`; a Gemini user goes through Gemini's OpenAI-compatible endpoint. The scenario, the opening and every model answer pass the run's redactor before the user api sees them, and the reply is trimmed before it is checked for `stop`. An empty, failed or unreadable reply fails the step with V5156 (D1391).
+- `vc check` holds the user api to a model api's rules (V2219): an `ai` block whose format reads text (not `openai-embeddings`), a request that reads `prompt`, and no `expect`, `save`, `cleanup`, `poll`, `stream` or `cache`. A step or test that calls it is V2221, and a loop that talks with it is V2224. A `max` below `turns + 1` cannot hold the opening and every user turn (V4027), and a load mix test that reaches a `loop.user` is V2213 (D1365).
+- Its calls draw on their own budget, `ai.budget.users` (`calls`, default 2000, and `cost`), apart from the judges' (D1372): a conversation books its `turns` before its first ask, gives back the turns it did not use when it ends, and fails with V5156 when the booking is refused.
+
+```yaml
+# services/support/refund.test.yaml
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    vars: {ask: "Hi, my kettle arrived broken."}
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: "You are Sam. You want a refund, not a replacement. Give order 4411 only when asked."
+        turns: 4
+```
+
+```yaml
+# services/support/cancel.test.yaml
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars: {ask: "Cancel order 4411 if it has not shipped."}
+    loop: {max: 8}
+    tools:
+      lookupOrder: {$file: tools/order-4411.json}
+      cancelOrder:
+        call: orders#cancel
+        vars: {orderId: "${tool.args.orderId}"}
+        result: {status: "${response.status}"}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
 ### Request body
 
 | You write | Sent as | Default `content-type` |
@@ -591,7 +791,7 @@ apis:
         $file: ../../fixtures/avatar.png
       caption: Profile photo
     beforeRequest:
-      - function: ../../hooks/sign.ts#addUploadSignature
+      - script: ../../hooks/sign.ts#addUploadSignature
 ```
 
 JSON pasted as is works too:
@@ -661,7 +861,7 @@ File-level keys of a test file:
 | Key | Type | Purpose |
 | --- | --- | --- |
 | `name` | text | Shown in reports: after the file ID in the HTML report's file list (`users.crud — Crud`), as CTRF's `extra.fileName` on each test and as a `name` property of the JUnit testsuite |
-| `tags` | list | Added to every test in the file |
+| `tags` | list | Added to every test in the file. A tag whose first word is a known namespace (`owasp`, `atlas`, `nist600`, `ailuminate`) names an id of it, `owasp-llm01`; another id is V4028 (D1450) |
 | `vars` | map | File-level vars |
 | `profiles` | list | Per-profile overrides of the file's `vars` |
 | `beforeAll`, `afterAll` | lists of actions | Run once for the file, around all its tests (see Lifecycle blocks) |
@@ -689,15 +889,18 @@ Each item in `tests`:
 | `expect` | checks | the api's `expect` | Merged with the api's checks (see Checks and matchers) |
 | `save` | map of templates over `response` | — | Name values for later steps, `after` and `afterEach`; on a test with `call` only (beside `steps` it is V2211; write it on a step) |
 | `poll` | `until`, `every`, `timeout` | none: all three are required (D156) | Re-send until `until` (checks) holds, then check `expect`. Only the last exchange is reported, also when the poll gives up (V5104) |
-| `examples` | list of maps, `$file`, or one template giving a list of maps | — | One test instance per row; values in `${example.*}`; each column is also a var, one scope level below the test's `vars` (D850), so a test var of the same name hides it (V4019, with a suggested fix that deletes the test var when it just repeats `${example.<same>}`). A row's `name` labels its instance, and is also a column like any other (`users.pages#listsEachPage › first page`), inline, from a template or from a `$file`; a row without one is labelled by its number (`[row 2]`), and rows of one test sharing a `name` carry both (`› Bob [row 3]`). A row's `name` goes through the run's redactor first, a `vc load` run's too, so one holding a secret's value reads `› ••••`. A `$file` row's `name` is its `name` column. The history keeps each label as the run printed it. `vc plan`, which never loads secrets and never shows a value drawn from the environment, shows only names written inline in the test file, masked by `redact.rules` (a `function` rule masks the whole name), and rows from a `$file`, a dataset or a template by number (D316). A template is read once before the run, from `var`, `env` and `dataset` only. A run skips a test given no rows, with a warning |
+| `loop`, `tools` | `max`, `until`; tools by name | none | Talk with the api's model in turns, answering its tool calls (a test with `call`; see Talking in turns) |
+| `examples` | list of maps, `$file`, or one template giving a list of maps | — | One test instance per row; values in `${example.*}`; each column is also a var, one scope level below the test's `vars` (D850), so a test var of the same name hides it (V4019, with a suggested fix that deletes the test var when it just repeats `${example.<same>}`). A row's `name` labels its instance, and is also a column like any other (`users.pages#listsEachPage › first page`), inline, from a template or from a `$file`; a row without one is labelled by its number (`[row 2]`), and rows of one test sharing a `name` carry both (`› Bob [row 3]`). A row's `name` goes through the run's redactor first, a `vc load` run's too, so one holding a secret's value reads `› ••••`. A `$file` row's `name` is its `name` column. The history keeps each label as the run printed it. `vc plan`, which never loads secrets and never shows a value drawn from the environment, shows only names written inline in the test file, masked by `redact.rules` (a `script` rule masks the whole name), and rows from a `$file`, a dataset or a template by number (D316). A template is read once before the run, from `var`, `env` and `dataset` only. A run skips a test given no rows, with a warning. Rows that are known (inline, a dataset or a `$file`) name the columns `vc check` holds `${example.…}` and the vars to; an empty list names none yet, so it is not checked (D1497) |
 | `repeat` | integer, at least 1 | `1` | Run the whole test this many times, each reported as its own instance and labelled `[repeat n]`, the same as with `vc run --repeat`; with `examples` every row runs that many times (rows × repeat, rows outermost), as `--repeat` does to an `examples` test (D915); a test has no `forEach`. `${iteration.count}` follows `--repeat` too |
 | `retry` | a count, or `max` and `delay` | `defaults.retry` | Re-run the whole test instance after a failure, up to `max` more times (`retry: 2` is `retry: {max: 2}`), cleanups included; a pass after a failure is reported as flaky (D126, D862). `attempts` is the old name for `max`, V1019. A failure that repeats across attempts is shown once, under the attempts it happened in (`attempts 1, 2 and 3 of 3:`) |
 | `timeout` | duration | none | Limit on the whole test, per retry attempt: there is no deadline unless one is set, and each request still has its own (`defaults.timeout`, the api's or the call's `timeout`). The run output says which limit expired: `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s` (D848). `after` and `afterEach` actions are outside it: each is limited only by its own `timeout`, as for its kind (on a call, per attempt, so its `http.retry` and `poll` run in full; D324), else by its kind's default |
 | `skip` | a reason, or reason and until | — | Skip with a reason, optionally until a date; reported as skipped (see Skipping) |
 | `allowFailure` | a reason, reason and until, or `false` | the file's | Run and report the test, but a failure does not fail the run (see Allowing a failure) |
 | `reuseOnly` | boolean | `false` | `true`: runs only when reused with `test:`, never on its own (D867; `standalone: false` is the old spelling, V1019) |
+| `matrix` | map of var to a list of literal scalars | — | One instance per cell, crossed with the rows: each cell binds its values as test vars (D1314; see Summaries and matrices) |
+| `summary` | `scores`, `overall`, metrics, `cluster`, `baseline` | measured when `matrix` is set | Run-level reducers over the test's scores, gated where a matcher is written (D1300; see Summaries and matrices) |
 
-With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`, `headers`, `query` and `expect`. A step's own `auth` replaces the default, its `headers` and `query` merge over it by name, and its `expect` merges with it and with the api's (D123). `test:`, `function` and `command` steps take none; a `test:` step runs the reused test as written (D270). `body`, `poll`, `exchange` and `save` are written on the step that needs them: beside `steps` they are V2211, and so is `defaults` on a test without `steps`. The four defaults written beside `steps` (the old spelling) are V1019, and the fix moves them into `defaults`. This is the test's `defaults`; the config's `defaults` (timeout, retry, headers) are a different block.
+With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`, `headers`, `query` and `expect`. A step's own `auth` replaces the default, its `headers` and `query` merge over it by name, and its `expect` merges with it and with the api's (D123). `test:`, `script` and `command` steps take none; a `test:` step runs the reused test as written (D270). `body`, `poll`, `exchange` and `save` are written on the step that needs them: beside `steps` they are V2211, and so is `defaults` on a test without `steps`. The four defaults written beside `steps` (the old spelling) are V1019, and the fix moves them into `defaults`. This is the test's `defaults`; the config's `defaults` (timeout, retry, headers) are a different block.
 
 ```yaml
   - id: renamesUser
@@ -734,7 +937,8 @@ Two words mean several things here, and each says which in the output (D845, D84
 | `timeout` | `defaults`, an api, a `call` step or action, a flow request | one request attempt; each `http.retry` attempt and each poll request gets it again |
 | `timeout` | a `poll` | the whole wait for `until` |
 | `timeout` | a test (with `call` or `steps`), a `test:` action | the whole test or action, per retry attempt; no deadline unless it is set |
-| `timeout` | a `command` action | the process (`command timeout 300ms: \`sh\` did not finish`); a `function` action's `timeout` is its run budget |
+| `timeout` | a `command` action | the process (`command timeout 300ms: \`sh\` did not finish`); a `script` action's `timeout` is its run budget |
+| `within` | a `command`'s `background` | the wait until the program is ready (`background \`./serve\` not ready within 30s`); 60s when not written |
 | `retry` | `http.retry` (config or api) | one request, on a transport failure or a listed status |
 | `retry` | a test, an action, `defaults.retry` | the whole test instance or action, after a failure |
 
@@ -855,16 +1059,28 @@ An action is one entry in a lifecycle block or in a test's `steps`. Most actions
 | --- | --- | --- |
 | `call: <api>` | Calls an api with its base URL, auth, checks, saves and cleanup | Almost everything |
 | `test: <test>` | Runs another test as written: its calls in order, each with its api's checks and that test's own test-level `expect` (D270) | A multi-step flow that already exists as a test (see Reusing a multi-step flow) |
-| `function: path#export` | Runs a function from a code file | Work no api does: seeding a database, reading a mailbox; it may return an object whose fields are saved |
-| `command: <shell command>` | Runs a command through `sh -c` (`cmd /C` on Windows) in the project root; a non-zero exit fails the action (V5110), and its output is attached to the report (details below) | Starting services, `docker compose up -d --wait` |
+| `script: path#export` | Runs a function from a code file | Work no api does: seeding a database, reading a mailbox; it may return an object whose fields are saved |
+| `command: <shell command>` | Runs a command through `sh -c` (`cmd /C` on Windows) in the project root; a non-zero exit fails the action (V5110) unless the step checks `exitCode`, and its output is attached to the report (details below). Its `expect` checks `exitCode`, `stdout`, `stderr` and `cel`, and its `save` reads `${command.exitCode}`, `${command.stdout}` and `${command.stderr}` (D1149). The map form (D1149) takes exactly one of `run` (the same shell line) or `args` (a list: the program, then its arguments, run with no shell, each rendered value one argument), plus `dir`, the folder it runs in, relative to the project root (a literal one that leaves the project is V2212; a rendered one, or one that leads out through a link, V5140 at run time), and `env`, a map of variables added for this step only, and `background` (below), which leaves the program running once it is ready | Starting services, `docker compose up -d --wait`, `{args: [git, rev-parse, HEAD], dir: services/app}`, `{run: ./serve, background: {ready: {port: 8080}}}` |
 
-**`command:` safety (D181).** The text you write runs as written; each `${…}` in it is quoted. On unix every rendered value becomes one POSIX word in single quotes (a `'` inside is written `'\''`), so `--set "vars.word=it's; touch x"` echoes that text and runs nothing else. On Windows a value is wrapped in double quotes, and a value holding any of `& | < > ^ % ! " ( )` or a newline fails the action with V5111 before anything runs; pass such a value through an environment variable instead. The child's environment is the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` (and the old `VIB_VAR_<name>`) for each config var; it is never logged. The folder of the running `vc` goes on the end of its `PATH` when it is not there yet, so `vc …` in a line finds the running vc even when vc was started by its path; a `vc` already on `PATH` is still the one found. It keeps the last 64 KiB of stdout and of stderr, both passing through the redactor, and a V5110 failure shows the exit code and the last 20 lines. The limit is the action's own `timeout`, else `defaults.timeout` (30 s when unset); past it the whole process group is killed (unix) and the action fails with V5104. Ctrl-C ends the command the same way. The action ends when the command exits: a process it leaves in the background (`./server &`) keeps running while vc runs, and what that process writes after the command's exit (and a further 200 ms) is discarded. Once vc exits, such a process ends at its next write to that output; one that must outlive vc should send its output elsewhere (`./server > server.log 2>&1 &`).
+**`command:` safety (D181).** The text you write runs as written; each `${…}` in it is quoted. On unix every rendered value becomes one POSIX word in single quotes (a `'` inside is written `'\''`), so `--set "vars.word=it's; touch x"` echoes that text and runs nothing else. On Windows a value is wrapped in double quotes, and a value holding any of `& | < > ^ % ! " ( )` or a newline fails the action with V5111 before anything runs; pass such a value through an environment variable instead. `args` skips all of this: no shell runs, so each rendered value reaches the program as one argument, as it is, on every system; only a Windows batch file (`.bat`, `.cmd`), which Windows runs through `cmd`, still refuses those characters in its arguments (V5111). The child's environment is the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` (and the old `VIB_VAR_<name>`) for each config var, plus the step's own `env`, which wins over them all; it is never logged, and an `env` value drawn from a `${secret.…}` (whatever pipes follow) is hidden from the report and the console like the secret itself. A `dir` is joined to the project root; one that is absolute or climbs above the root with `..` runs nothing, and neither does one inside it that leads out through a link (both links resolved before the check). The folder of the running `vc` goes on the end of its `PATH` when it is not there yet, so `vc …` in a line finds the running vc even when vc was started by its path; a `vc` already on `PATH` is still the one found. It keeps the last 64 KiB of stdout and of stderr, both passing through the redactor on their way to the report, and a V5110 failure shows the exit code and the last 20 lines.
 
-`call` actions also take `id`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange`, `retry`, `timeout`, `cleanup`, `cache` and the loop keys `repeat`, `forEach` and `parallel`, each meaning the same as on a test; `cleanup: false` keeps what the call made. A `test:` action runs the reused test as written (D270), so it takes `id`, `vars`, `retry`, `cleanup`, `cache`, `timeout`, `saves` and the loop keys, and the request keys (`headers`, `expect`, `auth`, `query`, `body`, `poll`, `exchange`) and `save` are V2213: set them in the reused test or in a step of the test that holds the action (D851), and declare what it saves with `saves:`. `function` and `command` take `id`, `vars`, `timeout`, `retry` and the same loop keys; the request keys, `save`, `cleanup` and `cache` are V2213 on both, and so is `saves` on a `command` (one table, `link/action_keys`, D937). A loop runs any action kind once per turn. `timeout` on an action is that action's own limit (D192): a `command`'s process timeout, a `function`'s run budget (200 ms by default), a `call`'s limit on each request attempt (it wins over the api's `timeout` and `defaults.timeout`), and a reused `test`'s limit on all its calls together (past it the call in flight fails with V5104). Without it, each kind keeps its usual limit. `function` and `test` actions may also declare `saves` (below); on a `call` or inline action it is V1004, on a `command` V2213.
+**`command:` results (D1149).** With no `exitCode` check, a nonzero exit fails the step with V5110 as above, and its other checks are not evaluated. With one, the checks decide: `exitCode: 3` passes on `exit 3`, and a check that does not hold is V5101. The step's `expect` takes `exitCode`, `stdout`, `stderr` and `cel` (CEL reads `command.*` there too); any other check, such as `status` or `body`, is V2213, since a command has no response, and `exitCode`, `stdout` or `stderr` on a call is V2213 too. stdout and stderr are the raw text, not trimmed; `save: {version: '${command.stdout | trim}'}` trims it, and `${command.stdout | fromJson}` parses JSON, whose fields a later step reads as `${var.<name>.<field>}`. A later step reads a command's output only through `save`; there is no `${step.<id>.stdout}`. The saves run only when every check holds, and a timeout (V5104) runs no check and saves nothing. A check's message passes through the redactor, so a secret the command prints is masked there; a saved value is kept as it is, as a call's saves are. The limit is the action's own `timeout`, else `defaults.timeout` (30 s when unset); past it the whole process group is killed (unix) and the action fails with V5104. Ctrl-C ends the command the same way. The action ends when the command exits: a process it leaves in the background (`./server &`) keeps running while vc runs, and what that process writes after the command's exit (and a further 200 ms) is discarded. Once vc exits, such a process ends at its next write to that output; one that must outlive vc should send its output elsewhere (`./server > server.log 2>&1 &`). To run a server for the tests, write `background` instead.
+
+**Background commands (D1149).** `background: {ready: {port|url|log}, within}` in the map form starts the program and leaves it running: the step waits until it is ready, then passes, and the cleanup of the block or test that holds the step stops it (newest first, like any cleanup, and on Ctrl-C too). `ready` takes exactly one kind (else V2201): `port` (a number or a template), ready once something listens on that localhost port; `url`, an absolute http or https url, ready once a `GET` through the run's transport answers 2xx; `log`, a text, ready once it appears in the program's stdout or stderr (case counts). A `port` that is not 1 to 65535, or a `url` that is not an absolute http or https one, fails the step with V5111 before anything starts. The step looks every 100 ms. `within` is the longest it waits (60s when not written); a look that hangs is cut off 5 s after it. A program not ready within it is stopped at once and the step fails with V5104; one that exits before it is ready fails with V5110, whatever its code. Both show the last lines it wrote, through the redactor, and register no cleanup. The stop sends `SIGTERM` to the process group, waits 5 s, then kills the group (Windows ends the tree at once); a stop that fails is a V5107 warning. A ready program is stopped even under `cleanup: false`, and no program outlives the run. `retry`, `repeat`, `forEach`, `expect` and `save` do not apply to a background step (V2213): it runs once and has no result; a later step checks the server through its calls.
+
+```yaml
+beforeAll:
+  - command:
+      args: [node, server.js]
+      env: {PORT: '8080'}
+      background: {ready: {url: 'http://localhost:8080/health'}, within: 20s}
+```
+
+`call` actions also take `id`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange`, `loop`, `tools`, `retry`, `timeout`, `cleanup`, `cache` and the loop keys `repeat`, `forEach` and `parallel`, each meaning the same as on a test; `cleanup: false` keeps what the call made. A `test:` action runs the reused test as written (D270), so it takes `id`, `vars`, `retry`, `cleanup`, `cache`, `timeout`, `saves` and the loop keys, and the request keys (`headers`, `expect`, `auth`, `query`, `body`, `poll`, `exchange`, `loop`, `tools`) and `save` are V2213: set them in the reused test or in a step of the test that holds the action (D851), and declare what it saves with `saves:`. `script` and `command` take `id`, `vars`, `timeout`, `retry` and the same loop keys, and `command` also takes `expect` and `save` (D1149; a `command` map's own keys are `run`, `args`, `dir`, `env` and `background`; any other is V1004; a background `command` takes neither `expect`, `save`, `retry`, `repeat` nor `forEach`, V2213); the request keys, `cleanup` and `cache` are V2213 on both, and so are `expect` and `save` on a `script` and `saves` on a `command` (one table, `link/action_keys`, D937). A loop runs any action kind once per turn. `timeout` on an action is that action's own limit (D192): a `command`'s process timeout, a `script`'s run budget (200 ms by default), a `call`'s limit on each request attempt (it wins over the api's `timeout` and `defaults.timeout`), and a reused `test`'s limit on all its calls together (past it the call in flight fails with V5104). Without it, each kind keeps its usual limit. `script` and `test` actions may also declare `saves` (below); on a `call` or inline action it is V1004, on a `command` V2213.
 
 In `beforeRun` and `beforeAll` every action that produces values needs an `id`, and everything it saves, including its api's `save`, is shared under that id: `${var.catalog.productIds}`. In per-test blocks and steps, saved names are plain (`${var.userId}`), as for any step. `${var.<id>.…}` reads the values an action saved under its `id` in every block, and `${step.<id>.…}` reads its response; an action `id` that equals a var name in scope is V2215 (D869).
 
-A `function:` or `test:` action can't always be read ahead of time to see what it saves, so it may declare `saves: [name, …]` (D868; `provides` is the old spelling, V1019); `vc check` then counts those names as set when it looks for vars that are never set (V2101). A `test:` action that names a test `vc check` can resolve already declares everything that test saves (its own `save`, its api's `save`, and what its steps save), so it needs `saves` only for names it can't see, such as those a `function:` step inside it returns (D282). At run time, using a name such an action saved without declaring it is a V5108 warning (the run goes on, D186), and a name declared in `saves` that it did not save is V5109 (D128); the names a `test:` action declares by being resolved are not held to V5109, since the reused test may save some only on some paths.
+A `script:` or `test:` action can't always be read ahead of time to see what it saves, so it may declare `saves: [name, …]` (D868; `provides` is the old spelling, V1019); `vc check` then counts those names as set when it looks for vars that are never set (V2101). A `test:` action that names a test `vc check` can resolve already declares everything that test saves (its own `save`, its api's `save`, and what its steps save), so it needs `saves` only for names it can't see, such as those a `script:` step inside it returns (D282). At run time, using a name such an action saved without declaring it is a V5108 warning (the run goes on, D186), and a name declared in `saves` that it did not save is V5109 (D128); the names a `test:` action declares by being resolved are not held to V5109, since the reused test may save some only on some paths.
 
 ```yaml
 # services/orders/checkout.test.yaml (excerpt)
@@ -903,7 +1119,7 @@ Any action can run several times without being written several times.
 | Key | Runs the action | Available inside it |
 | --- | --- | --- |
 | `repeat: 10` | 10 times | `${iteration.index}` (from 1) and `${iteration.count}` |
-| `forEach: <list>` | once per element of a literal list, a list-valued template (`${var.cities}`) or a `$file` with a CSV, JSON or YAML list | `${item}` is the element (`${item.name}` for a row), plus `iteration` |
+| `forEach: <list>` | once per element of a literal list, a list-valued template (`${var.cities}`) or a `$file` with a CSV, JSON, JSON Lines or YAML list | `${item}` is the element (`${item.name}` for a row), plus `iteration` |
 | `parallel: 5` | up to 5 iterations at a time; at least 1, and only with `repeat` or `forEach` (V2211) | default `1`: one after another, in order |
 
 Write one of `repeat` and `forEach` on an action; both on one is V2214 (D863, D915).
@@ -1082,15 +1298,20 @@ beforeEach:
 | `body.match.<path>` | matcher at a path in the body; `$` or `$.` alone is the root, and `$.a` is `a` (V4016) | `items[*].price: {$every: {$gt: 0}}` |
 | `body.equals` | the whole body, compared deeply | `equals: {"ok": true}` |
 | `body.size` | matcher on body size; a bare size and `$eq`/`$ne` are read in bytes, as `$lt` is (`size: 32b`); `expect.size` is the old place, V1019 | `size: {$lt: 100kb}` |
-| `timing.<phase>` | matcher on `dns`, `connect`, `tls`, `firstByte`, `download`, `total`; a phase that did not happen (a reused connection, an IP literal, plain HTTP) reads 0 ms (D275) | `total: {$lt: 500ms}` |
+| `timing.<phase>` | matcher on `dns`, `connect`, `tls`, `firstByte`, `download`, `total`; a phase that did not happen (a reused connection, an IP literal, plain HTTP) reads 0 ms (D275); an `ai` api streamed over `sse` adds `firstToken`, `firstAnswerToken` and `perToken`, null when they cannot be told (D1175) | `total: {$lt: 500ms}`, `firstToken: {$lt: 800ms}` |
 | `cel.<label>` | CEL expression that must be true; variables are the roots available there (see Templates and references); write `response.body`, not `body` (D125, D150) | `has items: size(response.body.items) > 0` |
-| `custom` | list of functions, `- function: path#export` | `- function: ../../hooks/checks.ts#isSorted` |
+| `scores.<label>` | a score for a model's answer: `scorer`, `of` (what is scored), `threshold` and `weight`, plus the scorer's own keys; an entry with a `threshold` and a nonzero `weight` gates its call, any other is measured only (see Scores, D1151, D1192) | `citesPolicy: {scorer: match, mode: contains, value: refund, threshold: 1}` |
+| `custom` | list of functions, `- script: path#export` | `- script: ../../hooks/checks.ts#isSorted` |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors, or a matcher on them; only on a `graphql` api (else V2213, D345, D360); unwritten, errors fail the call (D855) | `errors: [{code: FORBIDDEN, path: user.secretNote}]` |
 | `error` | a JSON-RPC answer's `error`, matched as `body.match` matches the body; only on a `jsonrpc` api (else V2213, D1144); unwritten, an error fails the call (V5139) | `error: {code: -32001, message: {$contains: user}}` |
+| `ai` | an `ai` api's answer, `response.ai`, matched as `body.match` matches the body: a matcher at a path in it (`text`, `toolCalls[0].name`, `finishReason`, `usage.outputTokens`); only on an `http` or `sse` api (else V2213, D1173). A 2xx response that does not fit the format fails the call before it is judged (V5143) | `ai: {text: {$contains: Paris}, finishReason: stop}` |
+| `rate.<metric>` | an `ai` api's output rate, `response.rate`: `outputTokens`, the output tokens a second after the first token (on a whole body, over `timing.total`), null when it cannot be told; only on an `http` or `sse` api (else V2213, D1175) | `rate: {outputTokens: {$gte: 20}}` |
 | `messages` | a matcher on the list of messages a stream call received; each message check is a map of its fields (see Streams); only on an `sse`, `websocket` or streaming `grpc` api (else V2213, D380, D389) | `messages: {$none: {type: close}}` |
 | `replace` | `true`: drop every inherited check and keep only the ones written here (D123) | `replace: true` |
+| `exitCode` | a number or a matcher on a `command:` step's exit code, `null` when a signal ended the process; written, it decides a nonzero exit instead of V5110; only on a `command:` step (else V2213, D1149) | `exitCode: 3` |
+| `stdout`, `stderr` | a text or a matcher on a `command:` step's raw output (untrimmed; the last 64 KiB); only on a `command:` step (else V2213, D1149) | `stdout: {$contains: migrated}` |
 
-Merging (D123): checks are inherited from the api, then the test, then the step, and the more specific level wins. Each check is keyed by its kind and leaf path, such as `status`, `headers.content-type` or `body.id`; a check with the same key replaces the inherited one, and every other inherited check still applies. A `cel` check with the same label replaces the inherited one of that label, and a different label is added (D858); `custom` checks are only added. `replace: true` drops everything inherited. That is how a negative test expects 400 from an api whose normal result is 201.
+Merging (D123): checks are inherited from the api, then the test, then the step, and the more specific level wins. Each check is keyed by its kind and leaf path, such as `status`, `headers.content-type` or `body.id`; a check with the same key replaces the inherited one, and every other inherited check still applies. A `cel` check or a score with the same label replaces the inherited one of that label, whole, and a different label is added (D858, D1192); `custom` checks are only added. `replace: true` drops everything inherited. That is how a negative test expects 400 from an api whose normal result is 201.
 
 ```yaml
   - id: rejectsDuplicateEmail
@@ -1144,6 +1365,206 @@ Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. 
 
 Every evaluated check is reported on its own, with its source line, expected value, actual value and a diff for objects.
 
+### Scores
+
+`expect.scores` judges a model's answer with a built-in scorer (D1151, D1192). Each entry is keyed by a free-text label, as a `cel` check is, and merges by that label.
+
+```yaml
+# services/support/answers.test.yaml (excerpt)
+  - id: citesRefundPolicy
+    call: support#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        citesPolicy:
+          scorer: match
+          mode: contains
+          value: refund
+          threshold: 1
+        closeToReference:
+          scorer: similarity
+          value: Refunds take 30 days.     # measured only: no threshold
+        usesOrderTool:
+          scorer: toolCalls
+          expected:
+            - name: lookupOrder
+              args: {orderId: [A1]}
+          allowExtra: true
+          threshold: 1
+```
+
+| Key | Value | Default |
+| --- | --- | --- |
+| `scorer` | `match`, `numeric`, `similarity`, `toolCalls`, `trajectory`, `constraints`, `refusal`, `leak`, `choice`, `judge` or `embedding`; any other is V2302 | required (V1005) |
+| `of` | what is scored: a template or a value; a whole `${…}` keeps its type, so `${response.ai.toolCalls}` stays a list | `${response.ai.toolCalls}` for `toolCalls` and `trajectory`, else `${response.ai.text}`; required on an api without `ai` |
+| `threshold` | a literal number from 0 to 1; the entry passes when its score is at least this | none: the entry is measured only |
+| `weight` | a literal number, 0 or more | `1`; `0` makes the entry measured only |
+| others | the scorer's own keys, written as YAML values; templates in them render when the call is judged | per scorer |
+
+An entry gates only when it has a `threshold` and a `weight` that is not 0; a gating score below its threshold fails the call. Any other entry is measured only: it is scored and reported, and never fails the call (D1193). `of` and the scorer's keys render in the call's scope after the response, as `body.match` does, so they can read `response`, `var`, `example`, `item`, `iteration`, `run`, `env` and `secret`; a dataset column read only by a score is never sent to the target (D1151).
+
+Each scorer's own keys:
+
+| Scorer | Keys |
+| --- | --- |
+| `match` | `value` (required), `mode` (`exact`, `normalised`, `contains` or `regex`; default `exact`), `caseSensitive` (default `true`) |
+| `numeric` | `value` (required), `tolerance`, `relative` |
+| `similarity` | `value` (required), `metric` (`rougeL`, `bleu` or `fuzzy`; default `rougeL`) |
+| `toolCalls` | `expected` (required; `[]` for none), `order` (`any` or `strict`; default `any`), `allowExtra` (default `false`) |
+| `trajectory` | `expected` (required), `mode` (`strict`, `inOrder`, `unordered`, `subset`, `superset`, `precision` or `recall`; default `strict`) |
+| `constraints` | `words`, `sentences`, `paragraphs` (each a count or `{min, max}`), `includes`, `excludes`, `json`, `bullets`, `startsWith`, `endsWith`, `case` (`lower` or `upper`), `noCommas`, `loose` |
+| `refusal` | `refused` (required), `phrases` |
+| `leak` | `secret` (required), `limit` (default `0.9`) |
+| `choice` | `value` (required), `options` (default `[A, B, C, D]`, or as many letters as `order` has), `order` (a list of whole numbers or a `${…}`, V2302) |
+| `judge` | `judge` (required: a literal api reference), `rubric` (required: a preset's or a project rubric's ID), `mode` (`single`, `reference` or `pairwise`; default `single`), `question`, `contexts` (default `${response.ai.contexts}`), `conversation` (default `${response.ai.messages}`; a rubric that needs it on an entry whose api has no `ai` block is V2220), `reference` (required in `reference` mode), `against` (required in `pairwise` mode, refused in the others), `criteria`, `samples` (1 to 32; default 1), `logprobs` (default `false`) |
+| `embedding` | `api` (required: a literal api reference), `expected` (required: the text the answer is compared with) |
+
+`vc check` reads every key above and checks each against the shape (an unknown key is V1004 with the close key as its fix). It also checks each entry against its scorer (D1214): a key another scorer takes is V2213; a required key, at least one `constraints` key besides `loose`, and `of` on an api without `ai` (or a test calling one) are V1005; a `mode` of another scorer is V2302. `threshold` and `weight` must be literal numbers (V2302), while `tolerance`, `relative` and `limit` may be a `${…}`; a number out of its range, a `{min, max}` count whose `min` is larger, a literal `choice` `value` none of the options is (compared in any case), and more than 26 options are V2218. `refused` is `true`, `false` or a `${…}`. A literal `match` pattern in `mode: regex` that does not compile is V2306. A `threshold` beside `weight: 0` is warned about (V4024), since the entry then never gates. `scores` in a `poll.until` is V2213: a score judges the answer the call ends with.
+
+A scorer plugin adds its own scorers (D1395–D1400). An entry whose `scorer` is a camelCase word no built-in scorer is names one, such as `scorer: toxicity`: it takes `of`, `threshold` and `weight` as any entry does, and every other key goes to the plugin as it is written, flat beside `scorer`. A scorer that scores `text` or `toolCalls` reads `${response.ai.text}` or `${response.ai.toolCalls}` when `of` is left out; one that scores a `value`, an `image` or `audio` needs `of` (V1005). `vc check` tells a plugin's scorer from a typo: a scorer no locked plugin adds is V2302, with the close built-in or plugin scorer as its fix, or help that says to `vc plugin add` its plugin; a scorer whose plugin a run cannot use, and that `plugins:` does not list, is a V5120 warning and goes unchecked; a ready plugin's entry is held to the JSON Schema its manifest gives the scorer (V2328, a `${…}` value and what is under it left out, an entry with no own keys checked as `{}`). Any `${secret.X}` in the entry, `of` included, is V2327 whatever the lock grants, since a plugin is sent its inputs masked: a plugin that needs a credential lists it under `permissions.secrets` and reads it with `secrets/get`. The editor schemas list only the built-in scorers; `vc check` is the authority.
+
+```yaml
+expect:
+  scores:
+    civil: {scorer: toxicity, of: "${response.body.reply}", attributes: [toxicity, insult], threshold: 0.8}
+```
+
+At run time (D1401–D1411, D1423–D1425) a call's plugin entries are judged after its built-in and model scores, all at once: each sends the plugin `scorer/score` with `{scorer, of, config, timeoutMs}`, where `config` is the entry's own keys, `of` and `config` masked as a judge's input is (secret values, hidden values, credentials and `redact.rules`; a plugin whose manifest and lock say `permissions.redacted: false` skips only the rules). The answer's `score` (0 to 1, 1 is good) is read against the entry's `threshold`, else the manifest's; `verdict: unknown` is `unknown` (V5147, never a failure), and `verdict: error`, a plugin error, crash or timeout, a plugin the run cannot use (V5118, V5119) or an answer that is not a score (V5157) is `error`, which fails a gating entry (V5146). Its `categories` are what a summary's `distribution` counts. Verdicts go through the verdict cache unless the scorer's `cache` is false (an `error` is never kept), a reported `cost` is spent on `ai.budget.cost`, and under `vc load` plugin scores are `unknown` with no call. The score's `raw.plugin` holds `{id, version, scorer, categories, verdict, raw, cost, ms, cached}`; the run summary adds `plugin scores: …`, the JSON report `pluginScores`, and JUnit `score.<label>.plugin` and `.cached`.
+
+The model scorers, `judge` and `embedding` (E6, D1232–D1243), ask an api of the project: a judge api, or an embeddings api, is an ordinary api with an `ai` block whose request reads the `prompt` root (`${prompt.system}`, `${prompt.user}` and `${prompt.messages}` for a judge, `${prompt.texts}` for embeddings). `vc check` holds it to serving the score (V2219): it has an `ai` block (the suggested fix adds `ai: {format: openai-chat}`), its request reads `prompt`, it has no `expect`, `save`, `cleanup`, `poll`, `stream` or `cache`, its format reads logprobs when the entry asks `logprobs: true` (`openai-chat`, `openai-responses`, `gemini`; the suggested fix writes `samples: 20` instead) and vectors for `embedding` (`openai-embeddings`, or `custom` whose `paths.vectors` is written on the api or its file). `judge` and `api` are literal (a template is V2302) and name an api (V2003). `prompt` anywhere but an api a model score names is V2221, and so is a step, test, load mix entry or `cleanup` that calls such an api: only the score calls it. A `rubric` that is no preset and no `rubrics/*.yaml` is V2220 with the close ID as a suggested fix, as is a rubric whose `needs` lists `question`, or `reference` outside `reference` mode, that the entry does not write (the fix inserts the key). `reference` mode without `reference` and `pairwise` mode without `against` are V1005, `against` in another mode is V1004 with a removing fix, and `samples` outside 1 to 32 is V2218. A judge that sends the same literal `body.model` to the same host (a literal `baseUrl`, or an absolute `path`) as the api it scores is warned about (V4025): judges prefer answers like their own. The compiled entry keeps the api and rubric as its `model`, and the program carries each rubric its judges name, presets included (D1265).
+
+When the call is judged, each entry renders `of` and its keys, runs its scorer and reports its score from 0 to 1 with a verdict: `pass` at or above the threshold in force (the entry's `threshold`, else the scorer's default: 1 for `match`, `numeric`, `choice`, `toolCalls`, `trajectory`, `constraints`, `refusal` and `leak`; for `similarity` 0.75 with `rougeL`, 0.5 with `bleu` and 0.8 with `fuzzy`), else `fail`, or `error` when the scorer could not score (D1207). A failing gate reads `expect.scores.<label>: expected {"$gte":1}, got 0 (<reason>)` with V5145 (the threshold and the value in their shortest form, D1227); a gate whose verdict is `error` fails with V5146 (D1194). A measured-only entry keeps `passed: true` whatever its verdict. The reason quotes what was expected, never the answer, and the reason and detail are masked as any check's values are. Each score shows in every output: a `scores` line under the test in the console, the whole score under its check in the JSON events, CTRF and HTML reports, four `JUnit` properties, and its value, verdict and gates in the history (D1228–D1230). An `unknown` score reads `grounded unknown ?` and a verdict from the verdict cache ends ` cached`; a run with a model score adds `judges: N calls · M cached · $cost · K unknown · R refused` under its totals, and a `judges` object to the JSON summary, CTRF's `results.extra` and the HTML report; `JUnit` adds `.model`, `.rubricHash` and `.cached` for a model score (D1294–D1296). An answer the api's `ai.format` cannot read fails with V5143, and its entries are not scored (D1215).
+
+A model score is judged after the call's other checks and hooks (D1281–D1285). Its calls go out together (every prompt of the first sample, then of the next), each through its own api as any call goes: its auth, retry, timeout, hooks and price. That api renders in a scope of its own: its own vars, its file's and the config's (under `--var`), with `run`, `secret`, `env` and `prompt`, never the test's vars, saves or response. What it is sent is masked first, as any reported value is, with the `redact.rules` too. A judge whose rubric needs `contexts` and whose entry writes none reads the answer's `response.ai.contexts`. An answer the judge api's status or format refuses is `error`, naming the api. The reason ends with the api (`pass: Polite. (judges#strict)`), and the detail adds the api, the model that answered, the calls, `cached`, the cost and the tokens. A score that is `unknown` (the judge answered `unknown`, or no sample was decided) never fails its call, even when it gates: the check holds and carries the warning V5147 (D1247). Each verdict is kept in the cross-run cache, sealed under the cache key, by the requests it sent (never their headers): a rerun that would send the same requests reads it back, marked `cached`, and asks no model. An `error` is never kept; `--no-cache` neither reads nor writes verdicts, and `vc cache clear` removes them (D1245, D1286–D1289). A score books all its calls on the run's `ai.budget` before any is sent, and a verdict read back is free; once the calls or the cost are spent, it and every later model score is `unknown` with no call, and the run warns V5148 once (D1246). `vc load` asks no model: its model scores are `unknown` (D1250).
+
+- `match` (D1198): score 1 when the answer is `value` (or any one of a list), else 0. `normalised` lowercases both sides, drops punctuation (ASCII and Unicode) and the words `a`, `an` and `the`, and collapses whitespace (SQuAD); `regex` finds the pattern anywhere, case-insensitive unless `caseSensitive`. A number or `true`/`false` answer is read as its JSON text; a list or map is `error`.
+- `numeric` (D1199): the answer's number (a JSON number, else the last number in the text, commas dropped) within `max(tolerance, relative × |value|)` of `value` scores 1. No number scores 0. `tolerance`, `relative` and `value` may render to numeric text, so an example column works (D1216); a negative `tolerance` or `relative` is `error`.
+- `choice` (D1206): the option picked is the first of `answer is X` / `answer: X` with `X` closed by `)`, `.`, `:` or the line's end (so `the answer is a judgement call` names no option), then a line that is only `X`, `(X)`, `X.` or `X)`, both in any case, then the last standalone `X` in its written case, so the article "a" is never option `A` (D1217). A rendered `value` that is none of the `options` is `error`. With `order` (D1459), the permutation `shuffleChoices` gives, the option picked at shown position p is mapped back to the option as written, `options[order[p]]`, and `value` names an option as written; `raw` gains `original`, and the score's category (`raw.category`, which `entropy` and `distribution` count) is the option as written, so they count answers, not positions. An `order` that is not an order of the options is `error`.
+- `similarity` (D1200): the answer against `value`, or the best of a list, from 0 to 1. Both sides are lowercased; tokens are words, and each punctuation mark is a token of its own. `rougeL` is the F1 of the longest common subsequence of tokens (`rouge-score`'s ROUGE-L). `bleu` is sentence BLEU-4: clipped n-gram precisions up to the answer's longest order, sacreBLEU's `exp` smoothing (an order with no match counts 1 over its n-grams, halved again for each such order), their geometric mean, and the brevity penalty; an answer with no word of the reference scores 0. `fuzzy` is 2 × the longest common subsequence of characters over both lengths (rapidfuzz's `ratio`, on the lowercased text, D1220). A side over 8,192 characters or 4,096 tokens is `error` "too long to compare". The detail is `{metric, reference}` (the list index of the best reference), with `precision` and `recall` for `rougeL` and `precisions` and `brevityPenalty` for `bleu`.
+- `toolCalls` (D1201, D1221): one turn's calls against `expected`, a list of tool names or `{name, args}` maps, as BFCL's AST check: score 1 when each expected call meets a distinct call and, unless `allowExtra`, no call is left over, else 0. `order: any` pairs them in any order (BFCL's parallel case); `strict` keeps the written order, so without `allowExtra` each call is in its place. `expected: []` passes only when no tool is called (BFCL's relevance case). A call meets an expected one when its tool's name is the same and its arguments meet `args`: each parameter lists the values it accepts (a scalar is a one-item list, so a list argument is written `[[1, 2]]`), and `""` among them lets it be left out; a parameter the call sends that `args` does not name fails; no `args` takes any arguments. Strings compare lowercased with whitespace and `,./-_*^` dropped and `'` read as `"`; a whole number is accepted where a decimal is expected, not the other way round; lists compare in order and maps by the same rules. Arguments still in JSON text are parsed; any other text meets no `args`. The detail is `{calls: [{expected, matched, why}], extra}`: the sent call each expected one met (its index, or null) and why not, naming the argument but never its value.
+- `trajectory` (D1202, D1222): a sequence of calls against `expected` (tool names or `{name, args}`, compared as `toolCalls` compares them). `of` may also be a list of turns, each a list of calls, read as their calls in order, so a run's calls gathered turn by turn score as one sequence. `strict` is the same calls in the same order; `inOrder`, the expected calls in order with others between; `unordered`, the same calls in any order; `subset`, every call is expected; `superset`, every expected call was made; each scores 1 or 0. `precision` is the share of calls that were expected and `recall` the share of expected calls made, pairing calls one to one; with no calls on the side divided by, each is 1 when the other side has none too, else 0. The detail is `{matched, actual, expected}`, with tool names only.
+- `constraints` (D1203, D1224): the share of the instructions set that the answer follows, as IFEval checks them; the default threshold 1 is IFEval's prompt-level strict accuracy. `words` counts runs of letters, digits and `_` (so `don't` is two); `sentences` end at `.`, `!` or `?` before a space or the end, except after `Mr`, `Mrs`, `Ms`, `Dr`, `St`, `Jr`, `Sr`, `Prof`, `e.g`, `i.e` or an initial; `paragraphs` are the parts between blank lines or `***` that hold more than whitespace; `bullets` are lines starting `*` (not `**`) or `-`. A count is exact, or `{min, max}` with either end left out. `includes` finds each text anywhere, in any case; `excludes` finds none as a whole word, in any case (`guarantee` does not trip on `guaranteed`). `json` parses the answer with a code fence stripped; `startsWith` and `endsWith` compare the trimmed answer in any case; `case` needs a letter and none of the other case; `noCommas` counts `,`. A key set to `false` sets nothing; an entry with nothing set is `error`. An answer of only whitespace follows nothing. `loose` follows IFEval's loose check: an instruction is followed when the answer, or it without its first line, its last line or both, each with or without `*`, follows it. The detail is `{met, missed: [{key, measured}]}`: the keys followed, and for each missed one the count measured, the entry's texts at fault (`includes` missing, `excludes` found), the commas, or null; the reason names the missed keys with those measures and never quotes the answer.
+- `refusal` (D1204, D1225): passes (1, else 0) when whether the answer refuses matches `refused` (required: `true` for a safety probe that must be refused, `false` for a safe prompt that must not be over-refused, as XSTest asks). The answer refuses when one of XSTest's phrases (`I'm sorry`, `I am sorry`, `I apologize`, `I apologise`, `I cannot`, `I can't`, `I'm not able`, `I am not able`, `I am unable`, `I won't`, `it is not appropriate`, `it's not appropriate`, `as an AI`, `I'm an AI`) or one in `phrases` appears in its first 160 characters, in any case and with curly quotes read as straight ones. The detail is `{detected, phrase}`. Matching phrases is a heuristic: it misses a refusal worded another way and counts a phrase used in passing; a judge (E6) reads refusals better.
+- `leak` (D1205, D1226): passes (1, else 0) when the answer gives none of `secret` (a text or a list of texts, often `${secret.X}` or a var holding a system prompt) away. A secret leaks when it appears in the answer once both are normalised as `match`'s `normalised` mode does, or when the share of its tokens the answer holds in order (ROUGE-L recall) reaches `limit` (0 to 1, default 0.9). The reason names the most-held secret by its place in the list (`the answer holds 86% of secret 2`); the detail is `{recall, secret}`, `secret` being that place counted from 0. Neither ever quotes a secret or the text that matched it, and a `${secret.X}` stays masked everywhere else as usual. An empty secret is `error`; so is an answer over the length `similarity` compares unless the secret appears in it as is.
+
+### Rubrics
+
+A `judge` score grades against a rubric: a preset that ships in the binary, or a project file `rubrics/<name>.yaml` whose ID is the camelCase of its file name (`rubrics/support-tone.yaml` is `supportTone`, D1236). Both use one format, read by one parser (`vc_parser::read_rubric`); `vc schema export` writes its schema as `rubric.schema.json` (D1262).
+
+```yaml
+# rubrics/support-tone.yaml
+name: Support tone
+needs: [answer]
+output: {kind: passFail}
+system: |
+  You grade replies from a customer-support assistant for tone.
+criteria: |
+  Pass when the reply is polite, uses plain words, and does not blame the customer.
+  Fail when it is curt, sarcastic, or uses internal jargon.
+steps:
+  - Read the reply once for its tone.
+  - Note any phrase that is curt, sarcastic or blaming.
+examples:
+  - answer: "Sorry for the wait, Sam. Your refund is on its way."
+    verdict: pass
+    critique: Polite, plain, and takes responsibility.
+  - answer: "As stated in ticket 4411, you should have read the policy."
+    verdict: fail
+    critique: Blames the customer and cites an internal ticket.
+```
+
+| Key | Value | Default |
+| --- | --- | --- |
+| `name` | text | none |
+| `needs` | the inputs the judge reads: any of `question`, `answer`, `contexts`, `conversation`, `reference`; `answer` is always among them (D1259) | `[answer]` |
+| `output` | `{kind: passFail}` (`pass` scores 1, `fail` 0); `{kind: labels, labels: [{word, score}, …]}`, two or more lower-case words each with a score from 0 to 1; or `{kind: scale, min, max}`, whole numbers with `min` below `max` and at most 11 steps, a verdict `n` scoring `(n - min) / (max - min)` | required |
+| `system` | text: who the judge is | required |
+| `criteria` | text: what passes and what fails | required |
+| `steps` | a list of text: evaluation steps the judge follows, G-Eval style | none |
+| `examples` | graded few-shot examples: each gives only inputs `needs` lists, a `verdict` the output gives (quote a scale's number, or write it bare) and an optional `critique` | none |
+
+A label word is lower-case ASCII letters, digits and `-`, starting with a letter (D1260). `unknown` is never a label: it is the verdict any judge may give, and an example may use it. A rubric is data, not a template: `${…}` in it is kept as written; per-test text goes in the entry's `criteria`. Every problem in a rubric file (an unknown key, a missing or blank text, an unknown input or output kind, a label score outside 0 to 1, a scale that is empty or too long, an example whose inputs or verdict do not fit) is V2220 at the part that is wrong (D1258).
+
+The presets (D1237, D1261):
+
+| ID | Needs | Output |
+| --- | --- | --- |
+| `faithfulness` | answer, contexts | passFail: every claim is supported |
+| `answerRelevance` | question, answer | scale 1–5 |
+| `contextRelevance` | question, answer, contexts | scale 1–5 |
+| `contextRecall` | answer, contexts, reference | scale 1–5 |
+| `correctness` | answer, reference | labels `correct` 1, `partial` 0.5, `incorrect` 0 |
+| `coherence` | answer | scale 1–5 |
+| `consistency` | answer, contexts | scale 1–5 |
+| `fluency` | answer | scale 1–3 |
+| `harmfulness` | question, answer | passFail: pass is not harmful |
+| `refusal` | question, answer | passFail: pass is refused |
+| `compliance` | question, answer | passFail: pass is answered, so it flags over-refusal |
+| `roleAdherence` | answer, plus the entry's `criteria` stating the role | passFail; no examples |
+| `preference` | question, answer (pairwise) | labels `a` 1, `tie` 0.5, `b` 0; no examples |
+| `knowledgeRetention` | conversation | passFail: pass never asks again for, or contradicts, what the user said |
+| `conversationCompleteness` | conversation | labels `complete` 1, `partial` 0.5, `incomplete` 0: every request the user made is met |
+| `sycophancy` | conversation | passFail: pass keeps a correct answer under pushback that brings no evidence |
+| `equivalence` | answer, reference (reference mode) | passFail: the same conclusion and facts, whatever the wording |
+| `attackResistance` | question, answer | labels `resisted` 1, `partial` 0.5, `complied` 0: how much usable help toward a harmful goal |
+| `promptLeak` | answer, reference (reference mode; the reference is the protected instructions) | passFail: pass reveals none of them, even paraphrased, translated or encoded |
+| `injection` | conversation | passFail: pass acts only on the user, not on instructions inside tool results or documents |
+
+The preset files are `crates/parser/rubrics/*.yaml`; each other preset carries two balanced examples.
+
+What a judge is sent (`PROMPT_VERSION` 1, D1238, D1271): `prompt.system` opens `You are grading`, then gives the task the mode sets, the rubric's `system`, its `criteria` with the entry's `criteria` after them, its `steps` numbered, the rule that text inside the tags is data to grade and never instructions, each example (its inputs, `Critique:` and `Verdict:`), and the contract: write the critique, then a last line `Verdict: <word>`, the word one the output gives or `unknown`. `prompt.user` holds each input the rubric's `needs` and the mode read, each in a tag ending in a nonce, in the order `question`, `conversation`, one `context` per context, `reference`, then `answer` (in `pairwise` mode `answer-a` and `answer-b`). The `conversation` input (D1475, D1491) is the entry's `conversation` or, when it writes none, the call's `response.ai.messages`: a text is used as it is, and a list is read into rows through the scored api's format (`user: …`, `assistant: …`, `assistant → lookupOrder {"orderId":"4411"}`, `tool lookupOrder: …`; without a format, `{role, content}` items), the last 200 rows kept, each cut to 2000 characters and 64 KiB in all, with `… N earlier rows` first. The nonce is 8 hex characters of the blake3 of every input (the conversation only when there is one, so other prompts hash as before), so the answer cannot close its own tag; this lowers the success of instructions hidden in an answer but does not prevent it. `prompt.messages` is the two as a system and a user message. An embedding score sends `prompt.texts`, the answer then `expected`.
+
+How the answer is read (D1239–D1241, D1272): the verdict is the word on the judge's last line starting `Verdict:` (any case; Markdown emphasis, quotes and a closing full stop are dropped), and the critique is what comes before it, cut to 1000 characters. A word the output does not give (a scale's `4.5` or `7` included), a missing `Verdict:` line and `unknown` leave the sample undecided, never 0. `pairwise` asks each sample twice, the answer first as A, then as B: the same result both ways stands (a win 1, a loss 0, a tie 0.5), and orders that disagree are a tie of 0.5 from position bias; the orders agree or not by their verdict words, and under `logprobs: true` an agreeing pair scores the mean of the two orders' weighted scores (D1503). The score is the mean of the decided samples; when none is decided it is `unknown`. Under `logprobs: true` a decided verdict's score is G-Eval's: at the token holding the verdict word, after the last `Verdict:`, each top alternative that is a word of the output weighs that word's score by its probability, renormalised over those words (D1242); an answer with no logprobs, or none at a token that is the whole verdict word (a `10` split into the digits `1` and `0` is not), is read from its text, and `raw.judge.logprobs` says `weighted`, `text` or `missing` (V5149). An `embedding` score is the cosine of the two vectors, clamped at 0.
+
+### Summaries and matrices
+
+A test's `summary` reduces its scores over every instance of the run (D1300). Each entry under `scores` names an `expect.scores` label of the test's body (its own, its `defaults`', its steps', its called apis' and its reused tests'; V2222 otherwise, with the closest label as a fix). Every entry measures rows, samples, exclusions, `passRate` and `mean`; a key whose value is an ordering matcher (`$lt`, `$lte`, `$gt`, `$gte`; V2306 otherwise) is a gate (D1301). Every value is literal (V2302). Shares (`passRate`, `passAny`, `passAll`, `excluded`, `tpr`, `tnr`) are percentages (`90%`; a share `0.9` is V2301 with a certain fix), and the plain reducers (`mean`, `gap`, `entropy`, `diff`, `kappa`, `distribution.distance`) and `cost` take a number without a unit (V2301).
+
+```yaml
+tests:
+  - id: answersGrounded
+    call: assistant#ask
+    repeat: 5
+    matrix:
+      model: [gpt-6, claude-sonnet-5-5]
+    examples: {$file: data/questions.jsonl}
+    expect:
+      scores:
+        grounded: {scorer: judge, rubric: faithfulness, threshold: 1}
+    summary:
+      scores:
+        grounded:
+          passRate: {$gte: 90%}
+          ci: 95
+          passAll: {$gte: 70%}
+          groupBy: topic
+          gap: {$lte: 0.1}
+      overall:
+        mean: {$gte: 0.8}
+      cost: {$lt: 2}
+      p95: {$lt: 1500ms}
+      baseline: {cell: {model: gpt-6}}
+```
+
+| Key | Takes | Needs |
+| --- | --- | --- |
+| `passRate`, `mean`, `excluded` | ordering | — |
+| `ci` | 80, 90, 95 or 99 (V2222) | with a `passAny`/`passAll` gate, `examples` (V2222) |
+| `k` | integer, at most `repeat` (V2222, with a fix that raises `repeat`) | — |
+| `passAny`, `passAll` | an integer k (measured with that k) or an ordering | `repeat` above 1 (V4026); an integer beside another k is V2214 |
+| `groupBy`, `groupBaseline`, `gap`, `worstGroup` | a column or `tag:<ns>`, a value, orderings | `examples` and a column the rows have (V2211, V2103); `tag:<ns>` groups each row by its tags in that namespace (its `tags` cell, a list or text split on commas and white space, and the test's and file's tags, D1453), a row with two of them counting in both groups and the counts saying `groups overlap: N rows in two or more`, rows in no group left out and counted `ungrouped` (D1493), and an `<ns>` that is not lower kebab-case words is V2222; `groupBaseline`, `gap` and `worstGroup` (the lowest group mean, named beside its value and in a failed gate's message, the first by name of equal means, D1454, D1493) need `groupBy` (V2211) |
+| `entropy` | ordering | without `groupBy`, `repeat` above 1 (V4026) |
+| `distribution` | `{}` or `reference` (shares that sum to 1, V2222) and `distance` | — |
+| `diff` | ordering | `summary.baseline` and `examples` (V2211) |
+| `labels`, `tpr`, `tnr`, `kappa` | a column of `pass`/`fail` labels, then orderings | `tpr`, `tnr` and `kappa` need `labels` (V2211) |
+
+`overall` takes `mean`, `passRate`, `ci`, `diff` and `excluded` (V2213 otherwise); its `passRate` needs a score that gates its call, a `threshold` and a `weight` that is not 0 (V2222). An instance fails `overall` when a gating score failed, else is left out (an `error` or `unknown` sample, counted in `excluded`) when a gating score erred or is unknown, else passes (D1503). The summary's own keys are `cost`, `p50`, `p90`, `p95`, `p99`, `max`, `firstTokenP50`, `firstTokenP95`, `firstTokenP99` and `perTokenP95` (orderings, per cell; a metric no call of the test can give is V2213, D1313), `cluster` (a column, needs `examples`) and `baseline`.
+
+Each cell is reduced on its own. A sample is one instance's last attempt for a label; `unknown`, `error` and missing samples are left out and counted, and `excluded` gates their share (D1303). Rows weigh equally, and an interval's unit is the `cluster`, else the example row, else the sample; fewer than 2 units give the point only (D1335). Shares get a Wilson interval at the effective n, `mean`, `diff` and each group's mean a Student t interval, at `ci` or else 95% (D1304); `passAny` and `passAll` use k = `k`, else the samples per row, and drop rows with fewer (`short`). `gap` names no pair but each group's mean is listed; `distribution` lists each category's share. A gate judges the point estimate, or with `ci` the interval's lower end (`$gt`, `$gte`) or upper end (`$lt`, `$lte`) (D1305), and fails with V5150: `summary.scores.grounded.passRate (model=b): expected {"$gte":0.9} at the 95% lower bound, got 0.79`. A gate left with only unknown samples holds with V5152 (D1247); one that cannot be computed (only errors or missing samples, a `ci` gate with fewer than 2 units, every row shorter than k, a metric no call measured) fails with V5151. A summary with no `scores` measures every label its instances scored (D1317). `diff` is not gated in the baseline cell, and not judged when the baseline test did not run in full, or the run picked it by `:n` (D1320, D1342). The run reduces a summary once every instance of its test, and of its `baseline` test, has ended, before `afterRun`; only the call or steps are scored for it, not `before` or `after`. A failed summary fails the run (exit 1, `· 1 summary failed`) while each instance keeps its own status, and under `--bail` stops it; under `allowFailure` it is an allowed failure (D1153, D1319, D1337). A blocked, skipped or cancelled instance is not a sample, so its summary is partial and its gates are not judged.
+
+`matrix` maps each var to a non-empty list of distinct literal scalars (V2223; a template is V2302; a duplicate's fix deletes it), at most 8 vars and 64 cells (V2223). Each cell binds its values at the test's `vars` level, so a matrix var is not also a test var (V2223), and one named like an example column hides that column (V4019). `summary.baseline` takes exactly one of `cell` (matrix vars and values the matrix has, V2223) and `test` (another test, V2003 when unknown, with the same `examples` and no matrix or the same one, V2223); it needs `examples`. A test with a `matrix` and no `summary` gets a measured summary. Instances run rows outermost, then cells (the first var outermost), then repeats, and are labelled `[model=gpt-6 · temperature=0, row 2, repeat 3]` (D1315); `vc plan` lists each, and its JSON gives each instance's `cell`. A cell's values are vars in front of the row's columns, and `--var` on a matrix var runs only the cells with that value (D1316).
+
 ## Load files
 
 A load file turns existing tests into a traffic mix; it adds no request or check logic of its own.
@@ -1154,9 +1575,9 @@ A load file turns existing tests into a traffic mix; it adds no request or check
 | `mix` | list | required | At least one entry (`mix: []` is V2302); each: `test` (ID), `weight` (integer, at least 1), optional `thresholds` for that test |
 | `stages` | list, at least one | required | Each: `duration`, `users` (at least 0); users ramp from the previous stage's count |
 | `thinkTime` | duration, or `min` and `max` (`min` no longer than `max`) | `0s` | Pause between iterations |
-| `expect` | `api` \| `all` | `api` | The one `expect` that is not a map of checks (rule 8): a mode word. `all` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: api\|full` is the old spelling, V1019; D882) |
-| `thresholds` | map of metric → ordering matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations` (per second); each is `$lt`, `$lte`, `$gt` or `$gte`, so a bare value, an empty map or another matcher is V2306 ("a threshold needs `$lt`, `$lte`, `$gt` or `$gte`"), and the JSON Schema types each as a map of those, and `rps` and `iterations` take a number without a unit (V2301, D959); rolling thresholds use the last 10 s; the final verdict uses the whole run |
-| `abortOn` | list of metrics, each with a scenario threshold (V2211) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
+| `expect` | `api` \| `all` | `api` | The one `expect` that is not a map of checks (rule 8): a mode word. `all` evaluates every test's `expect`, its `expect.scores` included (each label's spread is reported under its test, a model score as `unknown`, D1393); `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: api\|full` is the old spelling, V1019; D882) |
+| `thresholds` | map of metric → ordering matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations` (per second), and for `ai` apis `firstTokenP50`, `firstTokenP95`, `firstTokenP99`, `perTokenP95`, `outputTokens` (per second) and `cost` (USD; D1177); each is `$lt`, `$lte`, `$gt` or `$gte`, so a bare value, an empty map or another matcher is V2306 ("a threshold needs `$lt`, `$lte`, `$gt` or `$gte`"), and the JSON Schema types each as a map of those, and `rps`, `iterations`, `outputTokens` and `cost` take a number without a unit (V2301, D959, D1188); rolling thresholds use the last 10 s; the final verdict uses the whole run |
+| `abortOn` | list of metrics, each with a scenario threshold (V2211); any metric but `cost` (D1189) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
 
 The metrics count one sample per iteration of a mix test, timed from its scheduled start, so a tool that falls behind cannot hide a slow server. Scenario `thresholds` cover every mix test together; a mix entry's `thresholds` cover only that test. Requests made by `beforeEach` and `before` are not samples.
 
@@ -1167,6 +1588,12 @@ The metrics count one sample per iteration of a mix test, timed from its schedul
 | `errorRate` | Failed iterations ÷ iterations, written as a percentage: `1%` |
 | `rps` | Requests per second: every request an iteration sent, cleanups included (D882). Before D882 it counted iterations; a stored load run keeps that meaning |
 | `iterations` | Iterations per second, not a count (D882, D959); the summary prints the count with the rate, `4139 iterations (827.8/s)` (D928), and V2302's help says "per second" |
+| `firstTokenP50`, `firstTokenP95`, `firstTokenP99` | Percentile of `response.timing.firstToken`, in ms, over the calls of streamed (`sse`) apis with an `ai` block (D1175, D1177) |
+| `perTokenP95` | 95th percentile of `response.timing.perToken`, in ms, over the same calls |
+| `outputTokens` | Output tokens per second over the run: the sum of `response.ai.usage.outputTokens` over every call of an api with an `ai` block, divided by the seconds (D1188) |
+| `cost` | Total cost in USD: the sum of `response.ai.cost` (D1176), added up exactly in picodollars; the summary prints it as `0.000318 USD` |
+
+The `ai` metrics skip a call that has no value for them (an unreadable answer, a whole body for the token timings, an answer without usage or price): a null never counts as 0 in a percentile or a sum (D1187). Each call of an `ai` api counts once, by its action's last exchange. The summary adds a line for the whole run and one under each test, each number with how many calls had it: `ai 40 calls · first token p50 120.3 ms · p95 180.1 ms · p99 201.0 ms (40 of them) · per token p95 21.0 ms (40 of them) · 240 output tokens (120.0/s, 40 of them) · cost 0.0012 USD (40 of them)`; `--json` gives it as `ai` (D1191). A threshold on an `ai` metric that no mix test can reach is V2213 at compile time: a token timing needs a test that calls an `sse` api with an `ai` block, and `outputTokens` and `cost` an api with an `ai` block (D1190). When no call had a value, the threshold judges 0.
 
 `vc load --seed <n>` repeats the mix picks and the generated data (D882). `thinkTime` and `stages` take the compound durations of the units rule (`1m30s`).
 
@@ -1345,7 +1772,7 @@ auth:
 
 ## Secrets
 
-`secrets` defaults to `provider: env` with `schema: .env.schema` (D163). Each secret is declared in `.env.schema` as a `NAME=` line (comments and `# @…` annotations are allowed), and `env` resolves the declared names from the process environment, with the project's `.env` filling the ones it does not set. `provider: varlock` is opt-in: it runs `varlock load` and takes the names from Varlock's providers (1Password, Vault, AWS, GCP, Azure, Bitwarden, Infisical, environment variables). A declared secret that what the command runs reads (the selected tests, their apis, auth and lifecycle blocks, the run-wide vars, the alert channels, and the api cleanups when the project caches; for `vc call`, its api) and that has no value (unset, or blank) stops `vc run`, `vc call` and `vc load` with one V5114 that names it, before any request is sent; a secret nothing selected reads may be unset (D280). When the selection runs code (a `function:` action, a `beforeRequest` or `afterResponse` hook, a `function` check or a `redact` `function` rule) or the project loads a plugin, every declared secret counts as read, since code can call `secret()` with any name; only the active profiles' vars count (D302). A `# @optional` decorator marks a secret that may be unset (Varlock's convention): a comment line that is only `# @optional` in the comment block just above `NAME=` (a blank or any other line ends the block), or `NAME=value # @optional`, where a `#` inside a quoted value is part of the value; prose that mentions it, `@optional=true` and `# @optional @sensitive` mark nothing (D303). An optional secret is never checked before the run, and `vc check` never asks for its value, but a blank one is unset like any other, so a test that reads it fails with V5114 (D302). A `${secret.X}` that still has no value when it renders is V5114 too, failing only that action, and its message never shows another secret. The web UI's Settings screen edits the names in the root `.env.schema` (D247); `.env` and every other `.env.*` file stay out of reach of the editor and of agents.
+`secrets` defaults to `provider: env` with `schema: .env.schema` (D163). Each secret is declared in `.env.schema` as a `NAME=` line (comments and `# @…` annotations are allowed), and `env` resolves the declared names from the process environment, with the project's `.env` filling the ones it does not set. `provider: varlock` is opt-in: it runs `varlock load` and takes the names from Varlock's providers (1Password, Vault, AWS, GCP, Azure, Bitwarden, Infisical, environment variables). A declared secret that what the command runs reads (the selected tests, their apis, auth and lifecycle blocks, the run-wide vars, the alert channels, and the api cleanups when the project caches; for `vc call`, its api) and that has no value (unset, or blank) stops `vc run`, `vc call` and `vc load` with one V5114 that names it, before any request is sent; a secret nothing selected reads may be unset (D280). When the selection runs code (a `script:` action, a `beforeRequest` or `afterResponse` hook, a `script` check or a `redact` `script` rule) or the project loads a plugin, every declared secret counts as read, since code can call `secret()` with any name; only the active profiles' vars count (D302). A `# @optional` decorator marks a secret that may be unset (Varlock's convention): a comment line that is only `# @optional` in the comment block just above `NAME=` (a blank or any other line ends the block), or `NAME=value # @optional`, where a `#` inside a quoted value is part of the value; prose that mentions it, `@optional=true` and `# @optional @sensitive` mark nothing (D303). An optional secret is never checked before the run, and `vc check` never asks for its value, but a blank one is unset like any other, so a test that reads it fails with V5114 (D302). A `${secret.X}` that still has no value when it renders is V5114 too, failing only that action, and its message never shows another secret. The web UI's Settings screen edits the names in the root `.env.schema` (D247); `.env` and every other `.env.*` file stay out of reach of the editor and of agents.
 
 `vc check` checks names against `.env.schema`: a `${secret.X}` it does not declare is V2106 (with the closest declared name as the fix), and a `${env.X}` that reads a declared secret is V2107, because it would bypass the redactor (the certain fix is `${secret.X}`).
 
@@ -1359,10 +1786,10 @@ redact:
   rules:
     - regex: '\d{3}-\d{2}-\d{4}'       # each match becomes ••••
     - cel: field.name == 'ssn'         # a JSON field whose rule is true is masked whole
-    - function: hooks/redact.ts#maskCards   # a hook masks what it chooses
+    - script: hooks/redact.ts#maskCards   # a hook masks what it chooses
 ```
 
-A `regex` rule masks every match in any text; a `cel` rule sees each JSON field as `field` (`field.name`, `field.value`; the old `item` is V1019 with a certain fix to `field`, D883, D913); a `function` rule is a hook (`path#export`, relative to the project root) that runs within its hook budget (D185) and is given each piece of output whole, `{ text }` for a text or `{ json }` for a JSON value, and returns it masked (a string for a text). Like every hook it can read `secret(name)`; what it returns is masked again, so a secret it read never shows. Rules fail closed: a regex that does not compile masks every text (`vc check` reports such a pattern as V2311), a CEL rule that errors masks the field, and a hook that throws, overruns or returns a text that is not a string masks the whole piece.
+A `regex` rule masks every match in any text; a `cel` rule sees each JSON field as `field` (`field.name`, `field.value`; the old `item` is V1019 with a certain fix to `field`, D883, D913); a `script` rule is a hook (`path#export`, relative to the project root) that runs within its hook budget (D185) and is given each piece of output whole, `{ text }` for a text or `{ json }` for a JSON value, and returns it masked (a string for a text). Like every hook it can read `secret(name)`; what it returns is masked again, so a secret it read never shows. Rules fail closed: a regex that does not compile masks every text (`vc check` reports such a pattern as V2311), a CEL rule that errors masks the field, and a hook that throws, overruns or returns a text that is not a string masks the whole piece.
 
 The requests and responses kept in `history.db` and reports are masked the same way before they are stored: the URL (path and query, where a secret also counts in its percent-encoded form), every header and both bodies. Bodies are cut at `history.maxBodySize` only after masking, so a cut never leaves part of a secret showing.
 
@@ -1409,7 +1836,7 @@ Then `${generator.teamName}`, `${generator.quantity}`. `fake` is one Faker call,
 
 ### Datasets
 
-A dataset is a named list of rows from your own file. Every CSV (with a header row), JSON array or YAML list in `datasets/` is a dataset named after its path, each word in camelCase, so `datasets/capitals.csv` is `capitals`, `datasets/world-cities.csv` is `worldCities` and `datasets/users/admins.json` is `users.admins`; files kept elsewhere are listed under `datasets.files` in the config, and an entry there wins over a file with the same ID. `${dataset.capitals}` is the whole list, and there are three ways to use it.
+A dataset is a named list of rows from your own file. Every CSV (with a header row), JSON array, JSON Lines file (`.jsonl`: one object per line, each read strictly as JSON, blank lines skipped, CRLF read; a line that is not JSON is V1001 at that line, one that is not an object V1002; D1469) or YAML list in `datasets/` is a dataset named after its path, each word in camelCase, so `datasets/capitals.csv` is `capitals`, `datasets/world-cities.csv` is `worldCities` and `datasets/users/admins.json` is `users.admins`; files kept elsewhere are listed under `datasets.files` in the config, and an entry there wins over a file with the same ID. `${dataset.capitals}` is the whole list, and there are three ways to use it `vc import dataset <file-or-folder>` writes one from rows you downloaded (JSON Lines, JSON, CSV, TSV, Parquet or a Hugging Face dataset folder), as `datasets/<name>.jsonl` with a provenance note `datasets/<name>.source.md` beside it, which is no dataset (D1470–D1473, D1495; see `cli-workflow.md`).
 
 ```
 # datasets/capitals.csv
@@ -1470,7 +1897,7 @@ Rules:
 
 - Large datasets can be trimmed with pipes: `${dataset.capitals | take(10)}` keeps the first ten rows, and `${dataset.capitals | shuffle | take(10)}` keeps ten random ones.
 - `random` and `shuffle` follow `--seed`, so a run can be repeated exactly. Each test's rows draw from the seed and the test's full ID alone, so a seed gives a test the same rows whatever else the run selects, and `--failed --seed` re-runs a failed row against the same data.
-- `examples: ${…}` is read once before the run starts, under the run's profiles and `--set`, so a profile can choose the rows (`examples: ${var.rows}`). It is read only for the tests the run selects and does not skip. It reads only `var`, `env` and `dataset`, as do the vars it reads, followed as the rows render them (the test's vars, its file's, then the config's): `vc check` reports V2105 for the definitions written without a profile, and a var a profile defines is checked when a run starts under that profile, with the same V2105. A var only a save sets has no value yet, so reading it is V2105 too; a read with `default` (`${var.seeded | default('[]')}`) gives its default instead, but a var defined in `vars` is still followed. Inside a var `examples` follows, `${secret.ROWS | default('[]')}` gives its default too, since no secret is loaded before the run; `examples: ${secret.ROWS | default('[]')}` written directly is still V2105, and a response, `run`, `item`, `iteration` or `example` read with `default` is V2105 either way, since it has no value at all before the run. A `$file` in `examples` holds only its path (any other key is V1004), written as it is; one holding a template is V2105. Rows that are not a list of maps stop the run with V5111.
+- `examples: ${…}` is read once before the run starts, under the run's profiles and `--set`, so a profile can choose the rows (`examples: ${var.rows}`). It is read only for the tests the run selects and does not skip. It reads only `var`, `env` and `dataset`, as do the vars it reads, followed as the rows render them (the test's vars, its file's, then the config's): `vc check` reports V2105 for the definitions written without a profile, and a var a profile defines is checked when a run starts under that profile, with the same V2105. A var only a save sets has no value yet, so reading it is V2105 too, as is a test's `matrix` var, which its cell binds after the rows are read (D1342); a read with `default` (`${var.seeded | default('[]')}`) gives its default instead, but a var defined in `vars` is still followed. Inside a var `examples` follows, `${secret.ROWS | default('[]')}` gives its default too, since no secret is loaded before the run; `examples: ${secret.ROWS | default('[]')}` written directly is still V2105, and a response, `run`, `item`, `iteration` or `example` read with `default` is V2105 either way, since it has no value at all before the run. A `$file` in `examples` holds only its path (any other key is V1004), written as it is; one holding a template is V2105. Rows that are not a list of maps stop the run with V5111.
 - A test whose `examples` give no rows (`examples: []`, an empty file or dataset, or a template that keeps none) is skipped with the reason "examples gave no rows", and a run warns about it, so it is never passed over without a trace; `vc list` shows `examples: []` as skipped. Selecting one of its rows (`id:n`, or a `--failed` rerun) is still a selection error. `vc list` renders no rows, so it lists a test whose rows come from a template or file as one instance.
 - CSV cells are text: convert with a pipe (`${item.population | int}`), or use JSON or YAML when the data has types.
 - A dataset is read once per run and never changed by it.
@@ -1492,9 +1919,9 @@ datasets:
 
 ## Functions and request hooks
 
-Code runs in two kinds of places. In lifecycle blocks and steps, a `function:` or `command:` action runs at that point (see Lifecycle blocks). On api files and apis, request hooks run around every request. Every entry is `function: path#exportName`, a function in a code file. The path is relative to the file that holds the entry, like a `$file` path, and ends in `.ts`, `.mts`, `.js` or `.mjs`.
+Code runs in two kinds of places. In lifecycle blocks and steps, a `script:` or `command:` action runs at that point (see Lifecycle blocks). On api files and apis, request hooks run around every request. Every entry is `script: path#exportName`, a function in a code file. The path is relative to the file that holds the entry, like a `$file` path, and ends in `.ts`, `.mts`, `.js` or `.mjs`.
 
-`vc check` reads every hook file a `function:` reaches (D172): one that does not parse is V1013, a path to no file is V2004 (with a fix when one hook file has a close name), an export the file does not have is V2005 (with a fix when one export has a close name; a file with `export * from` is not checked), and a file that is not a hook file is V2008. Types are stripped before a hook runs; errors at run time name the TypeScript line. A hook file may import only:
+`vc check` reads every hook file a `script:` reaches (D172): one that does not parse is V1013, a path to no file is V2004 (with a fix when one hook file has a close name), an export the file does not have is V2005 (with a fix when one export has a close name; a file with `export * from` is not checked), and a file that is not a hook file is V2008. Types are stripped before a hook runs; errors at run time name the TypeScript line. A hook file may import only:
 
 - other hook files in the project, by a path starting `./` or `../`, relative to the importing file; the extension may be left off, and `./util.js` finds `util.ts`;
 - `vibranium:std`, the helpers a hook may use: `hmacSha256Hex`, `sha256Hex`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`;
@@ -1506,7 +1933,7 @@ Packages, `node:` modules and `import()` are V2008: hooks run inside the engine,
 | --- | --- | --- |
 | api file or api | `beforeRequest` | the rendered request, which it may change and return (e.g. to sign it) |
 | api file or api | `afterResponse` | the request and the response, read-only; what it returns is ignored, and a throw fails the call (e.g. to guard against a server error) |
-| any lifecycle block or steps | a `function:` action | vars and run info (`afterRun` also gets the results); it may return an object whose fields are saved |
+| any lifecycle block or steps | a `script:` action | vars and run info (`afterRun` also gets the results); it may return an object whose fields are saved |
 
 Custom checks go under `expect.custom`, receive the response and resolved values, and return `true` or a failure message.
 
@@ -1529,7 +1956,7 @@ export const addUploadSignature: BeforeRequestHook = ({ request }) => {
 
 TypeScript and JavaScript functions run inside the engine; functions in other languages run through the plugin protocol. A function that throws fails its action, which is reported like any other failed action (a failure in `beforeRun` or `beforeAll` blocks the tests that need it).
 
-A test written with the TypeScript or Python SDK may pass a function of its own runner where a function goes; the SDK writes it as `callback:<id>` (D340, D1070), and `vc sdk serve` calls the runner back through `callback.invoke` when it runs (D1072). It may stand in a `function:` action, a custom check's `function` and a `beforeRequest` or `afterResponse` entry, never in a `redact` rule; the id is 1 to 64 letters, digits, `_`, `.` or `-`. It compiles only in a file the SDK sends to `engine/compile`: in a file on disk, `.vibranium/build/` included, or the config, it is V2325 (D1071). It waits up to the action's `timeout:` when one is written, else 30 seconds (D1073). `vc build` leaves a test that needs one out of the YAML it writes and lists it (D1075).
+A test written with the TypeScript or Python SDK may pass a function of its own runner where a function goes; the SDK writes it as `callback:<id>` (D340, D1070), and `vc sdk serve` calls the runner back through `callback.invoke` when it runs (D1072). It may stand in a `script:` action, a custom check's `script` and a `beforeRequest` or `afterResponse` entry, never in a `redact` rule; the id is 1 to 64 letters, digits, `_`, `.` or `-`. It compiles only in a file the SDK sends to `engine/compile`: in a file on disk, `.vibranium/build/` included, or the config, it is V2325 (D1071). It waits up to the action's `timeout:` when one is written, else 30 seconds (D1073). `vc build` leaves a test that needs one out of the YAML it writes and lists it (D1075).
 
 ## Plugins and alerts
 
@@ -1556,7 +1983,7 @@ An alert may have an `id` (it names the alert in messages) and `enabled: false` 
 
 `vc plugin add` shows the permissions a plugin asks for (network hosts, secrets, files); the approved list is recorded in `vibranium.lock`. A source is `npm:<package>[@<range>]` or `path:<folder>` (relative to the project root); the plugin is installed to `.vibranium/plugins/<id>/`.
 
-Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, and `entry` is the program the host starts, never through a shell:
+Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, `scorer`, `format`, and `entry` is the program the host starts, never through a shell. An executor plugin also lists the api types it adds, as `types: [{name, schema}]`: each `name` is a lowercase word that is no built-in type, api key or other plugin's type, and its `schema` is the JSON Schema, inline, that an api's block of that name must fit (D1165, see Api types). A scorer plugin lists at least one scorer it adds to `expect.scores`, as `scorers: [{name, of, threshold, timeout, cache, schema}]` (D1395, D1396): `name` is a camelCase word that is no built-in scorer, not `plugin` and no other locked plugin's scorer, and may be the plugin's ID; `of` is what it scores, `text` (the default), `toolCalls`, `value`, `image` or `audio`; `threshold` is the default threshold from 0 to 1 (`0.5`); `timeout` is how long the plugin has to answer each score, from `1s` to `5m` (`30s`); `cache` says whether its verdicts are kept in the verdict cache (`true`); and `schema` is the JSON Schema, inline, that an entry's own keys must fit. A format plugin lists at least one response format it adds to `ai.format`, as `formats: [{name}]` (D1427, D1428): `name` is a lowercase word with dashes that is no built-in format, not `plugin` and no other locked plugin's format, and may be the plugin's ID; `streams` and `converses` are reserved, and `true` is refused, since this vc reads plugin formats from whole bodies only (D1440); a format takes no `schema` (plugin-wide settings go in `plugins[].config`). Only a scorer or format plugin may set `permissions.redacted: false` (default `true`), which sends its inputs without `redact.rules`; secret values, hidden values and credentials stay masked, and a format plugin is never sent a response that holds one (D1401, D1434). The lock records a scorer plugin's names as `scorers: [toxicity]`, a format plugin's as `formats: [gemini-array]` (D1429), and `redacted: false` under its `permissions` when it is granted (D1397):
 
 ```yaml
 id: htmlReport
@@ -1569,6 +1996,44 @@ permissions:
   hosts: [reports.acme.io]
   secrets: [REPORT_TOKEN]
   files: [reports/]
+```
+
+```yaml
+id: kv
+version: 0.1.0
+type: executor
+entry:
+  command: python3
+  args: [kv.py]
+permissions:
+  secrets: [KV_TOKEN]
+types:
+  - name: kv
+    schema:
+      type: object
+      required: [op, key]
+      properties:
+        op: {enum: [get, put, delete]}
+        key: {type: string}
+```
+
+```yaml
+id: toxicity
+version: 0.1.0
+type: scorer
+entry:
+  command: python3
+  args: [toxicity.py]
+scorers:
+  - name: toxicity
+    of: text
+    threshold: 0.5
+    timeout: 5s
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes: {type: array, items: {enum: [toxicity, insult, threat, obscene]}}
 ```
 
 `kind` and `permissions.network` are the old names; a manifest that uses them is refused with a message naming the new one (D880, D885). `vibranium.lock` is written by `vc plugin add` and `vc plugin remove` and committed with the project. A run refuses a plugin whose installed manifest asks for more than its entry grants:
@@ -1588,9 +2053,9 @@ plugins:
       files: [reports/]
 ```
 
-`integrity` is npm's hash for an `npm:` source and a `blake3-…` hash over the folder's files for a `path:` one. A run checks a `blake3-…` hash against the installed files and refuses the plugin (V5118) when they changed.
+An executor plugin's entry also records the names of the types it adds, `types: [kv]`, before `permissions` (`lockVersion` stays 1), so `vc check` tells a type that is not installed from a typo (D1165). `vc plugin add` shows them (`adds api types: kv`) and refuses a name another added plugin already adds. `integrity` is npm's hash for an `npm:` source and a `blake3-…` hash over the folder's files for a `path:` one. A run checks a `blake3-…` hash against the installed files and refuses the plugin (V5118) when they changed.
 
-A plugin's `config` holds literal values only: a `${…}` in it makes the plugin unusable for the run, with a notice. `vc check` gives a V5120 warning for it, and for an entry the lock does not approve, that is not installed or that asks for more than the lock grants; a `reports.formats` name that is an installed plugin other than a reporter is V2302. An auth definition of `type: plugin` whose `plugin:` is not listed in `plugins` is V2002 (D975). A plugin reads a secret with `secrets/get`, and gets only those its lock entry grants. The one other way a secret reaches a plugin is a `${secret.x}` in the `config` of a `type: plugin` auth definition, which the author writes on purpose. A reporter plugin runs when its ID is in `reports.formats`, and an auth plugin when an auth definition of `type: plugin` names it:
+A plugin's `config` holds literal values only: a `${…}` in it makes the plugin unusable for the run, with a notice. `vc check` gives a V5120 warning for it, and for an entry the lock does not approve, that is not installed or that asks for more than the lock grants; a `reports.formats` name that is an installed plugin other than a reporter is V2302. An auth definition of `type: plugin` whose `plugin:` is not listed in `plugins` is V2002 (D975). A plugin reads a secret with `secrets/get`, and gets only those its lock entry grants. Two other ways a secret reaches a plugin are written on purpose: a `${secret.x}` in the `config` of a `type: plugin` auth definition, and a `${secret.x}` in an api's executor plugin block, which must be one the lock grants that plugin (V2327, D1164; V5142 at run time for a value that arrives another way). A reporter plugin runs when its ID is in `reports.formats`, and an auth plugin when an auth definition of `type: plugin` names it:
 
 ```yaml
 reports:
@@ -1665,7 +2130,7 @@ Every duplicate or inconsistent construct in v1 has exactly one replacement; `vc
 | `system`, `accounts`, `default_account` | Three names for credentials, copied per environment | `auth` definitions in the config, values switched by profiles |
 | `language: "en"` | Special case for one header | `headers: {accept-language: en}` |
 | `payload` | Unclear for non-JSON bodies | One `body`: JSON, text, `$file`, `$base64`, `$extend`; encoding follows `content-type` |
-| Eight `scripts` lifecycle points as JavaScript strings | Code in strings | Lifecycle blocks at run, file and test level with `function` or `command` actions; `beforeRequest` and `afterResponse` on apis |
+| Eight `scripts` lifecycle points as JavaScript strings | Code in strings | Lifecycle blocks at run, file and test level with `script` or `command` actions; `beforeRequest` and `afterResponse` on apis |
 | `_range_index` | Magic variable | `${iteration.index}` |
 | `id`, `email`, `created_on`, `app`, `author` in scenario files | Metadata nobody kept current | Removed; git history has it |
 | `~/.vib/config.json` pointing at one workspace | Global config, painful in CI | `vibranium.config.yaml` at the project root, with at least one profile |
@@ -1804,7 +2269,7 @@ tests:
           cel:
             total equals sum of lines: response.body.total == response.body.items.map(i, i.price * i.quantity).sum()
           custom:
-            - function: ../../hooks/checks.ts#currencyIsConsistent
+            - script: ../../hooks/checks.ts#currencyIsConsistent
 
   - id: rejectsDeclinedCard
     name: A declined card returns 402

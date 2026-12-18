@@ -116,3 +116,10 @@ pub fn csv_syntax(at: SourceSpan, message: &str) -> Diagnostic {
         .label("here")
         .help("a CSV dataset is a header row of column names, then one line per row with as many cells")
 }
+
+/// A line of a JSON Lines dataset that holds a value other than an object.
+pub fn jsonl_row(at: SourceSpan, line: u32) -> Diagnostic {
+    Diagnostic::new(Code::V1002, at, format!("line {line} is not a JSON object"))
+        .label("a row is an object")
+        .help(r#"write each row of a JSON Lines dataset as one object on its own line: `{"city": "Oslo"}`"#)
+}

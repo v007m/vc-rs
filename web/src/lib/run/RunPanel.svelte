@@ -3,6 +3,7 @@
   import EventLog from './EventLog.svelte';
   import PlanTable from './PlanTable.svelte';
   import RunProgress from '#lib/results/RunProgress.svelte';
+  import { summariesFailedLine } from '#lib/results/summary.ts';
   import StopControls from './StopControls.svelte';
   import type { RunPhase } from './model.ts';
   import type { RunSession } from './session.svelte.ts';
@@ -29,6 +30,7 @@
   let started = $derived(
     view.startedMs === undefined ? undefined : new Date(Number(view.startedMs)),
   );
+  let summariesFailed = $derived(summariesFailedLine(view.summariesFailed));
   let copied = $state(false);
 
   async function copy(path: string): Promise<void> {
@@ -54,6 +56,7 @@
       </span>
     {/if}
     {#if view.error}<span class="st-secondary">{view.error}</span>{/if}
+    {#if summariesFailed}<span class="st-badge vc-fail">{summariesFailed}</span>{/if}
     <span class="vc-grow"></span>
     {#if session.running}
       <StopControls {session} />

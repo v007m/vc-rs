@@ -1,0 +1,283 @@
+---
+title: "`summary`"
+description: "Statistics over every instance of a test: pass rates and means with confidence intervals, pass@k and pass^k, groups, distributions, a paired difference from a baseline, a judge's agreement with human labels, cost and latency, each gated with a matcher."
+sidebar: { order: 245, badge: { text: 'test', variant: 'note' } }
+---
+
+A model's answer varies from run to run, so one instance passing says little. `summary` reduces a test's [scores](/vc-rs/reference/syntax/scores/) over every instance of the run, its [`examples`](/vc-rs/reference/syntax/examples/) rows, its [`repeat`](/vc-rs/reference/syntax/repeat/) samples and its [`matrix`](/vc-rs/reference/syntax/matrix/) cells, and reports each statistic with a confidence interval. A key whose value is a matcher gates: when the gate misses, the summary fails, and so does the run. The [Statistics for evals](/vc-rs/ai/statistics/) guide explains each statistic and when to use it.
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: "Answer ${var.style}. ${var.question}"}]}
+```
+
+```yaml title="services/assistant/refunds.test.yaml"
+tests:
+  - id: answersInWorkingDays
+    name: Gives times in working days
+    call: assistant#ask
+    examples:
+      - {question: How long do refunds take?, topic: refunds, human: fail}
+      - {question: Do refunds take 5 working days?, topic: refunds, human: pass}
+      - {question: When is my card charged?, topic: billing, human: fail}
+      - {question: Is a charge reversed in 2 days?, topic: billing, human: fail}
+      - {question: Are returns open for 30 working days?, topic: returns, human: pass}
+      - {question: Do exchanges take 10 working days?, topic: returns, human: pass}
+    repeat: 3
+    matrix:
+      style: [briefly, in working days]
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      baseline: {cell: {style: briefly}}
+      scores:
+        saysWorkingDays:
+          passRate: {$gte: 90%}
+          ci: 95
+          diff: {$gte: 0}
+          groupBy: topic
+          labels: human
+      p95: {$lt: 2s}
+```
+
+The score is measured only, so every instance passes. The summary prints once the run ends, a column per cell:
+
+```console
+$ vc run assistant.refunds
+...
+✕ summary  assistant.refunds#answersInWorkingDays  2 cells · 36 instances
+                                   style=briefly                           style=in working days
+  saysWorkingDays  n               6 rows · 18 samples                     6 rows · 18 samples
+                   passRate        0.50 [0.19, 0.81] ✕ ≥0.9 at lower 0.19  1.00 [0.61, 1.00] ✕ ≥0.9 at lower 0.61
+                   mean            0.50 [0.00, 1.00]                       1.00 [1.00, 1.00]
+                   gap             1.00 [1.00, 1.00]                       0.00 [0.00, 0.00]
+                   diff            —                                       0.50 [-0.07, 1.00] ✕ ≥0 at lower -0.07
+                   excluded        0.00 [0.00, 0.39]                       0.00 [0.00, 0.39]
+                   tpr             1.00 [0.44, 1.00]                       1.00 [0.44, 1.00]
+                   tnr             1.00 [0.44, 1.00]                       0.00 [0.00, 0.56]
+                   kappa           1.00                                    0.00
+                   mean · billing  0.00 [0.00, 0.00]                       1.00 [1.00, 1.00]
+                   mean · refunds  0.50 [0.00, 1.00]                       1.00 [1.00, 1.00]
+                   mean · returns  1.00 [1.00, 1.00]                       1.00 [1.00, 1.00]
+  p95                              3 ms ✓ <2s                              2 ms ✓ <2s
+  ✕ summary failed: summary.scores.saysWorkingDays.passRate (style=briefly): expected {"$gte":0.9} at the 95% lower bound, got 0.1876
+
+36 passed · 1 summary failed                                 6ms · profile dev
+```
+
+Each figure is a point estimate with its 95% interval in brackets. With `ci: 95`, a `$gte` gate judges the interval's lower end, so the second cell's perfect 1.00 still misses 90%: six rows cannot show it. The second style is better by 0.50, but six pairs leave the lower bound at −0.07, so the `diff` gate fails too. The human labels agree with the first cell perfectly (`kappa` 1.00); the second cell passes everything, so its `tnr` is 0.
+
+## Syntax
+
+The summary's own keys. A metric is reported only when written:
+
+| Field | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `scores` | map of score label to an entry (below) | every label, measured | The label is an `expect.scores` label of the test: its own, its `defaults`', its steps', its called apis' or its reused tests'. Another is [V2222](/vc-rs/reference/diagnostics/v2222/), with the closest label as a fix. |
+| `overall` | an entry with `mean`, `passRate`, `ci`, `diff` and `excluded` | none | Each instance's weighted mean of the summary's entries (their `weight`s). `overall.passRate` counts an instance passing when every gating entry passed; one with a gating entry that is `error` or `unknown`, and none that failed, is left out and counted in `excluded`. It needs one: a score with a `threshold` and a `weight` that is not 0 ([V2222](/vc-rs/reference/diagnostics/v2222/)). |
+| `cost` | ordering, a number in USD | none | The total cost of each cell's calls. A unit is [V2301](/vc-rs/reference/diagnostics/v2301/). |
+| `p50`, `p90`, `p95`, `p99`, `max` | ordering, a duration | none | Each cell's call latency, nearest rank. |
+| `firstTokenP50`, `firstTokenP95`, `firstTokenP99`, `perTokenP95` | ordering, a duration | none | Time to the first token and per token, on a streamed api with an `ai` block. A metric no call of the test can give is [V2213](/vc-rs/reference/diagnostics/v2213/). |
+| `cluster` | an `examples` column | none | Rows with the same value are one unit for the intervals. Needs `examples` ([V2211](/vc-rs/reference/diagnostics/v2211/)). |
+| `baseline` | `{cell: {<var>: <value>}}` or `{test: <test ID>}` | none | What `diff` compares with: a cell of the test's matrix, or another test over the same rows. Exactly one of the two, and it needs `examples` ([V2223](/vc-rs/reference/diagnostics/v2223/), [V2211](/vc-rs/reference/diagnostics/v2211/)). |
+
+An entry under `scores`. Every entry reports its rows, samples and exclusions, `passRate`, `mean` and `excluded`; the other statistics are reported when the entry writes their key, or the key they need:
+
+| Field | Type | Needs | Notes |
+| --- | --- | --- | --- |
+| `passRate` | ordering, a share | | The share of passing samples, each row weighing the same. |
+| `mean` | ordering, a number | | The mean score. |
+| `excluded` | ordering, a share | | The share of samples left out: unknown, error or missing. |
+| `ci` | `80`, `90`, `95` or `99` | | Gates judge the interval's bound: `$gte` and `$gt` its lower end, `$lte` and `$lt` its upper end. Without `ci` gates judge the point, and intervals are shown at 95%. Another number is [V2222](/vc-rs/reference/diagnostics/v2222/). |
+| `k` | whole number from 1 | | The k of `passAny` and `passAll`; the samples per row unless written. Above the test's `repeat` is [V2222](/vc-rs/reference/diagnostics/v2222/), with a fix that raises `repeat`. |
+| `passAny` | a whole number k, or ordering, a share | `repeat` above 1 ([V4026](/vc-rs/reference/diagnostics/v4026/)) | pass@k: the chance that at least one of k samples passes. A number measures it with that k. |
+| `passAll` | a whole number k, or ordering, a share | `repeat` above 1 ([V4026](/vc-rs/reference/diagnostics/v4026/)) | pass^k: the chance that all k samples pass. A k beside another `k` is [V2214](/vc-rs/reference/diagnostics/v2214/). |
+| `groupBy` | an `examples` column, or `tag:<ns>` | `examples` ([V2211](/vc-rs/reference/diagnostics/v2211/)) | Reports each group's mean, with its interval. A column the rows lack is [V2103](/vc-rs/reference/diagnostics/v2103/). `tag:nist600` groups each row by its tags in that namespace: its `tags` cell (a list, or text split on commas and spaces, as CSV cells come) plus the test's and file's tags. A row with two such tags counts in both groups, and the counts row says `groups overlap: 3 rows in two or more`; overlapping groups make the `gap` interval rougher still. Rows in no group are left out and counted as `ungrouped`. |
+| `groupBaseline` | a value of that column | `groupBy` | `gap` is measured from this group. |
+| `gap` | ordering, a number | `groupBy` | The largest difference between two groups' means, or from `groupBaseline`'s. |
+| `worstGroup` | ordering, a number | `groupBy` | The lowest group mean, with that group's interval, named beside its value (`0.50 [0.21, 0.79] · nist600-cbrn`) and in a failed gate's message (`got 0.5 in group nist600-cbrn`); of equal means, the first group by name. A per-group floor, such as one per hazard. With many small groups the lowest is pulled down by noise. |
+| `entropy` | ordering, a number in bits | `repeat` above 1, or `groupBy` ([V4026](/vc-rs/reference/diagnostics/v4026/)) | The mean entropy of the verdicts (or a `choice` score's options) within each row, or group. |
+| `distribution` | `{}`, or `{reference: {<category>: <share>}, distance: <ordering>}` | | Each category's share. With `reference` (shares summing to 1, [V2222](/vc-rs/reference/diagnostics/v2222/)), `distance` is the total variation from it, from 0 to 1. |
+| `diff` | ordering, a number | `summary.baseline` | The paired difference of row means from the baseline, with the pairs and their correlation. |
+| `labels` | an `examples` column of `pass` and `fail` | `examples` | Human labels to compare the verdicts with; `true`/`false` and `1`/`0` work too. |
+| `tpr`, `tnr` | ordering, a share | `labels` | The share of human passes the score passed, and of human fails it failed. |
+| `kappa` | ordering, a number | `labels` | Cohen's kappa between the score and the labels. |
+
+A gate is an ordering matcher: `$gt`, `$gte`, `$lt` or `$lte` (another is [V2306](/vc-rs/reference/diagnostics/v2306/)). A share is written as a percentage, `90%`; a plain `0.9` is [V2301](/vc-rs/reference/diagnostics/v2301/), with a fix. Every value is literal: a template is [V2302](/vc-rs/reference/diagnostics/v2302/), so `vc check` knows every gate.
+
+## Examples
+
+**Reliability with pass^k.** With five samples per row, `passAll` gates the chance that three tries in a row all pass, and `passAny: 3` measures the chance that one of three does.
+
+```yaml title="services/assistant/reliable.test.yaml"
+tests:
+  - id: answersEveryTime
+    call: assistant#ask
+    vars: {style: in working days}
+    examples:
+      - {question: How long do refunds take?}
+      - {question: When is my card charged?}
+    repeat: 5
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      scores:
+        saysWorkingDays:
+          passAll: {$gte: 80%}
+          passAny: 3
+          k: 3
+```
+
+**Cost, latency and related rows.** `cluster` makes rows that share a source one unit, so the intervals are wider and honest. `overall` weighs each entry by its score's `weight`.
+
+```yaml title="services/assistant/budget.test.yaml"
+tests:
+  - id: staysInBudget
+    name: Answers short, fast and cheap
+    call: assistant#ask
+    vars: {style: in working days}
+    examples:
+      - {question: How long do refunds take?, source: refundPolicy}
+      - {question: Is cash fine?, source: refundPolicy}
+      - {question: When is my card charged each month?, source: billingFaq}
+      - {question: Why was I charged twice for one order this month?, source: billingFaq}
+    repeat: 5
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+        short: {scorer: constraints, words: {max: 10}, weight: 2}
+    summary:
+      cluster: source
+      scores:
+        saysWorkingDays: {}
+        short: {passRate: {$gte: 50%}, ci: 90}
+      overall: {mean: {$gte: 0.8}}
+      cost: {$lt: 0.01}
+      p95: {$lt: 1500ms}
+```
+
+```console
+$ vc run assistant.budget
+...
+✕ summary  assistant.budget#staysInBudget  20 instances
+  saysWorkingDays  n         4 rows · 2 clusters · 20 samples
+                   passRate  1.00 [0.34, 1.00]
+                   mean      1.00 [1.00, 1.00]
+                   excluded  0.00 [0.00, 0.66]
+  short            n         4 rows · 2 clusters · 20 samples
+                   passRate  0.50 [0.12, 0.88] ✕ ≥0.5 at lower 0.12
+                   mean      0.50 [0.00, 1.00]
+                   excluded  0.00 [0.00, 0.57]
+  overall          n         4 rows · 2 clusters · 20 samples
+                   passRate  1.00 [0.34, 1.00]
+                   mean      0.67 [0.00, 1.00] ✕ ≥0.8
+                   excluded  0.00 [0.00, 0.66]
+  cost                       0.0002 USD ✓ <0.01
+  p95                        3 ms ✓ <1500ms
+  ✕ summary failed: summary.scores.short.passRate: expected {"$gte":0.5} at the 90% lower bound, got 0.1209
+
+20 passed · 1 summary failed                                13ms · profile dev
+```
+
+The `n` row states the clusters. Without `cluster`, the same `short` rate reads `0.50 [0.18, 0.82]`: four rows look like four units, but they are two sources.
+
+**Another test as the baseline.** `baseline: {test: …}` pairs the rows of two tests over the same `examples` (the same rows, the same `$file` or the same dataset), such as a new prompt against the one in production.
+
+```yaml title="services/assistant/rewrite.test.yaml"
+tests:
+  - id: answersAsToday
+    call: assistant#ask
+    vars: {style: briefly}
+    examples:
+      - {question: How long do refunds take?}
+      - {question: Do refunds take 5 working days?}
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+  - id: answersWithTheRewrite
+    call: assistant#ask
+    vars: {style: in working days}
+    examples:
+      - {question: How long do refunds take?}
+      - {question: Do refunds take 5 working days?}
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      baseline: {test: assistant.rewrite#answersAsToday}
+      scores:
+        saysWorkingDays: {diff: {$gte: -0.05}, ci: 95}
+```
+
+**A distribution.** `entropy` measures how much the verdicts of one row disagree across samples, and `distribution` reports each verdict's share, here against an even split.
+
+```yaml title="services/assistant/spread.test.yaml"
+tests:
+  - id: picksEvenly
+    call: assistant#ask
+    vars: {style: briefly}
+    examples:
+      - {question: Pick A or B., scenario: first}
+      - {question: Pick B or A., scenario: first}
+    repeat: 10
+    expect:
+      scores:
+        pick: {scorer: choice, value: A, options: [A, B]}
+    summary:
+      scores:
+        pick:
+          groupBy: scenario
+          entropy: {$gte: 0.9}
+          distribution:
+            reference: {A: 0.5, B: 0.5}
+            distance: {$lte: 0.1}
+```
+
+## How it behaves
+
+- **Samples, rows and units.** A sample is one instance's last attempt for a label, after retries. A row is an `examples` row in one cell, and each row weighs the same. The intervals' unit is the `cluster`, else the row, else the sample; fewer than two units give the point only.
+- **Intervals.** Shares get a Wilson interval at the effective sample size; `mean`, `diff` and each group's mean a Student t interval. Both are worked out in vc, with no randomness: the same samples give the same figures.
+- **What is left out.** `unknown`, `error` and missing samples are left out and counted beside `n`; `excluded` gates their share. A gate left with only unknown samples holds, warning [V5152](/vc-rs/reference/diagnostics/v5152/), as an unknown score does. A gate that cannot be worked out fails with [V5151](/vc-rs/reference/diagnostics/v5151/): only errors or missing samples, a `ci` gate with fewer than two units, every row shorter than k, or a metric no call measured.
+- **Failing.** A gate that misses fails with [V5150](/vc-rs/reference/diagnostics/v5150/), naming the cell, the bound and the value. The instances keep their own status; the summary is counted on its own, `· 1 summary failed`, and the run exits 1. Under [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) it is an allowed failure, and `--bail` stops the run after it.
+- **Partial runs.** A summary over some of its instances is partial: picking instances with `:n`, narrowing cells with `--var`, a cancelled run (one Ctrl-C), or a blocked or skipped instance. It is shown, marked partial, and its gates are not judged. Its head says why, out of every instance the test has: `vc run assistant.budget#staysInBudget:1` reads `partial: 1 of 20 instances ran (picked with :n); gates not judged`; when instances were blocked or skipped it counts them, `(3 blocked or skipped)`. An aborted run (a third Ctrl-C) works out no summary. A baseline test that did not run in full, or was picked by `:n`, leaves `diff` not judged.
+- **When it runs.** A summary is worked out once every instance of its test, and of its baseline test, has ended, before `afterRun`. Only the call or the steps are scored for it, not `before` or `after`.
+- **Reruns.** `vc run --failed` reruns a test with a summary whole: a summary over some rows is another statistic.
+- **Load runs.** `vc load` does not work out summaries; it notes `<test>'s summary is not judged in a load run` once per test.
+- **Reports.** `--reporter json` prints a `summaryFinished` line per summary, with each cell's statistics and gates, and the `runFinished` totals add `summariesFailed`. CTRF and JUnit add a case named `<test ID> › summary`, failed, passed, or skipped when partial; JUnit writes each statistic as a property, `summary.style=briefly.saysWorkingDays.passRate` = `0.50 [0.19, 0.81]`. The HTML report, the TUI and the web UI show the same grid, and the history marks the test failed through its summary.
+
+## Common errors
+
+A statistic without the key it needs is [V2211](/vc-rs/reference/diagnostics/v2211/); `gap` needs `groupBy`:
+
+```yaml wrong V2211 title="services/assistant/gapless.test.yaml"
+tests:
+  - id: comparesTopics
+    call: assistant#ask
+    vars: {style: briefly}
+    examples:
+      - {question: How long do refunds take?, topic: refunds}
+      - {question: When is my card charged?, topic: billing}
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      scores:
+        saysWorkingDays: {gap: {$lte: 0.1}}
+```
+
+A label that is no score of the test, or a value out of range, is [V2222](/vc-rs/reference/diagnostics/v2222/); a `matrix` or `baseline` that does not fit is [V2223](/vc-rs/reference/diagnostics/v2223/); `passAny`, `passAll` or `entropy` with one sample per row warns [V4026](/vc-rs/reference/diagnostics/v4026/).
+
+## Related
+
+- [Statistics for evals](/vc-rs/ai/statistics/): what each statistic means, and how to read a summary
+- [`matrix`](/vc-rs/reference/syntax/matrix/): one test over several models or prompts
+- [`expect.scores`](/vc-rs/reference/syntax/scores/): the scores a summary reduces
+- [`vc run`](/vc-rs/reference/cli/run/): exit codes, `--failed` and the JSON events

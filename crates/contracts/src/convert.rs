@@ -45,6 +45,38 @@ impl From<vc_model::CheckKind> for wire::CheckKind {
             vc_model::CheckKind::StatusMessage => Self::StatusMessage,
             vc_model::CheckKind::Trailer => Self::Trailer,
             vc_model::CheckKind::Error => Self::Error,
+            vc_model::CheckKind::ExitCode => Self::ExitCode,
+            vc_model::CheckKind::Stdout => Self::Stdout,
+            vc_model::CheckKind::Stderr => Self::Stderr,
+            vc_model::CheckKind::Ai => Self::Ai,
+            vc_model::CheckKind::Rate => Self::Rate,
+            vc_model::CheckKind::Score => Self::Score,
+        }
+    }
+}
+
+impl From<vc_model::Verdict> for wire::ScoreVerdict {
+    fn from(verdict: vc_model::Verdict) -> Self {
+        match verdict {
+            vc_model::Verdict::Pass => Self::Pass,
+            vc_model::Verdict::Fail => Self::Fail,
+            vc_model::Verdict::Unknown => Self::Unknown,
+            vc_model::Verdict::Error => Self::Error,
+        }
+    }
+}
+
+impl From<&vc_model::Score> for wire::Score {
+    fn from(score: &vc_model::Score) -> Self {
+        Self {
+            scorer: score.scorer.clone(),
+            value: score.value.as_ref().and_then(serde_json::Number::as_f64),
+            verdict: wire::ScoreVerdict::from(score.verdict).into(),
+            reason: score.reason.clone(),
+            raw: score.raw.to_string(),
+            threshold: score.threshold.as_ref().and_then(serde_json::Number::as_f64),
+            weight: score.weight.as_f64().unwrap_or(1.0),
+            gates: score.gates,
         }
     }
 }
@@ -67,6 +99,21 @@ impl From<vc_model::Totals> for wire::Totals {
             flaky: count(totals.flaky),
             skipped: count(totals.skipped),
             allowed_failures: count(totals.allowed_failures),
+            summaries_failed: count(totals.summaries_failed),
+        }
+    }
+}
+
+impl From<&vc_model::AskedNote> for wire::Asked {
+    fn from(note: &vc_model::AskedNote) -> Self {
+        Self {
+            pipe: note.pipe.clone(),
+            api: note.api.clone(),
+            model: note.model.clone(),
+            variant: note.variant,
+            cached: note.cached,
+            cost: note.cost.map(vc_model::picodollars_usd),
+            rewrites_hash: note.rewrites_hash.clone(),
         }
     }
 }

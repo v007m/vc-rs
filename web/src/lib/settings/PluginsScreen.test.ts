@@ -164,6 +164,67 @@ describe('PluginsScreen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('shows the scorers a scorer plugin adds and redacted: false as asked and granted', async () => {
+    const guard: Listing = {
+      id: 'guard',
+      source: 'path:plugins/guard',
+      manifest: {
+        id: 'guard',
+        version: '0.1.0',
+        kind: 'scorer',
+        scorers: ['toxicity', 'pii'],
+        permissions: { redacted: false },
+      },
+      granted: { redacted: false },
+      state: 'ready',
+      detail: 'ready',
+    };
+    const plain: Listing = {
+      ...guard,
+      id: 'plain',
+      source: 'path:plugins/plain',
+      manifest: {
+        id: 'plain',
+        version: '0.1.0',
+        kind: 'scorer',
+        scorers: ['tone'],
+        permissions: {},
+      },
+      granted: {},
+    };
+    await rendered([guard, plain]);
+    const row = screen.getByRole('row', { name: /guard/ });
+    expect(row.textContent).toContain('0.1.0 · scorer · scorers: toxicity, pii');
+    const shown = within(row).getAllByText('inputs without redact.rules (redacted: false)');
+    expect(shown).toHaveLength(2);
+    const redacted = screen.getByRole('row', { name: /plain/ });
+    expect(redacted.textContent).not.toContain('redacted: false');
+  });
+
+  it('shows the formats a format plugin adds and redacted: false as asked and granted', async () => {
+    const reader: Listing = {
+      id: 'geminiArray',
+      source: 'path:plugins/geminiArray',
+      manifest: {
+        id: 'geminiArray',
+        version: '0.1.0',
+        kind: 'format',
+        formats: ['gemini-array'],
+        permissions: { redacted: false },
+      },
+      granted: { redacted: false },
+      state: 'ready',
+      detail: 'ready',
+    };
+    await rendered([reader]);
+    const row = screen.getByRole('row', { name: /geminiArray/ });
+    expect(row.textContent).toContain('0.1.0 · format · formats: gemini-array');
+    expect(row.textContent).not.toContain('scorers:');
+    expect(within(row).getAllByText('inputs without redact.rules (redacted: false)')).toHaveLength(
+      2,
+    );
+  });
+
   it('floats an empty state with a way to add the first plugin', async () => {
     const { user } = await rendered([]);
     expect(screen.getByText('No plugins yet')).toBeTruthy();

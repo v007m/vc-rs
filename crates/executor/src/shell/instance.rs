@@ -10,8 +10,9 @@ use vc_model::{ActionId, ApiId, Event, Exchange, Failure, OwnerKey, TestResult, 
 use super::crew::{Crew, Deadline, Job};
 use super::run::Inbound;
 use crate::cancel::{CancelTree, Ran};
+use crate::summary::{Collector, InstanceEnd};
 use crate::{
-    ActionReport, Frame, InstanceCommand, InstanceInput, InstanceScript, InstanceWorkflow, IterationCall,
+    ActionReport, AiStats, Frame, InstanceCommand, InstanceInput, InstanceScript, InstanceWorkflow, IterationCall,
     IterationFailure, IterationReport, Launch, RunInput, Verdict, called,
 };
 
@@ -36,13 +37,16 @@ pub async fn instance(crew: Crew, ticket: Ticket) -> TestStatus {
 }
 
 /// Runs one instance as a load iteration: as [`instance`] does, but with no limit on the
-/// instances at once, and its verdict and requests come back as a report, not as an event.
+/// instances at once, and its verdict, requests and score samples come back as a report, not as
+/// an event.
 pub async fn iteration(crew: Crew, ticket: Ticket) -> IterationReport {
     let mut shell = InstanceShell::new(crew, ticket);
+    shell.collector.get_or_insert_with(Collector::default);
     let verdict = shell.drive().await;
     let passed = verdict.as_ref().is_some_and(|verdict| verdict.status == TestStatus::Passed);
     let failure = verdict.and_then(|verdict| verdict.failure).map(|failure| shell.blame(failure));
-    IterationReport { passed, calls: shell.calls, failure }
+    let scores = shell.collector.as_ref().map(|collector| collector.samples().labels).unwrap_or_default();
+    IterationReport { passed, calls: shell.calls, failure, scores }
 }
 
 /// The calls an attempt's first failure sent, as a span of the instance's calls, and the last
@@ -70,12 +74,15 @@ struct InstanceShell {
     earlier_failing: Option<Failing>,
     /// When the instance got its turn, which its result's duration runs from.
     started: Instant,
+    /// The attempt's score and call samples, when its test is summarised (D1318).
+    collector: Option<Collector>,
 }
 
 impl InstanceShell {
     fn new(crew: Crew, ticket: Ticket) -> Self {
         let script = crew.scripts.get(&ticket.launch.instance.test).cloned().unwrap_or_default();
         let frame = Frame { instance: Some(Arc::new(ticket.launch.instance.clone())), ..ticket.frame.clone() };
+        let collector = script.sampled.then(Collector::default);
         let mut shell = Self {
             crew,
             ticket,
@@ -86,6 +93,7 @@ impl InstanceShell {
             failing: None,
             earlier_failing: None,
             started: Instant::now(),
+            collector,
         };
         shell.start_attempt();
         shell
@@ -111,6 +119,9 @@ impl InstanceShell {
     /// attempt is retried, so the calls its failure sent move to `earlier_failing`.
     fn start_attempt(&mut self) {
         self.earlier_failing = self.failing.take();
+        if let Some(collector) = &mut self.collector {
+            collector.clear();
+        }
         let test = self.crew.cx.program.tests.get(&self.ticket.launch.instance.test);
         self.deadline = test.and_then(|test| test.timeout).map(|timeout| Deadline::attempt(timeout.get()));
     }
@@ -142,7 +153,7 @@ impl InstanceShell {
         match command {
             InstanceCommand::RunAction(action) => inputs.extend(self.act(action).await),
             InstanceCommand::RunCleanup(cleanup) => {
-                inputs.push_back(self.clean(self.job(cleanup.action).cleaning(&cleanup.vars)).await);
+                inputs.push_back(self.clean(self.job(cleanup.action).cleaning(&cleanup)).await);
             }
             InstanceCommand::Wait(delay) => {
                 self.frame.restart();
@@ -166,9 +177,11 @@ impl InstanceShell {
         let result = match ran {
             Ran::Done(report) => {
                 self.note_failing(&report);
+                let sent = self.calls.len();
                 self.record(action, &report);
+                self.sample(action, &report, sent);
                 self.frame.absorb(&self.crew.cx.program, action, &report);
-                InstanceInput::ActionDone(report)
+                InstanceInput::ActionDone(Box::new(report))
             }
             Ran::Cut => InstanceInput::ActionCut(kept),
             Ran::Aborted => return vec![InstanceInput::ActionAborted(kept)],
@@ -188,15 +201,28 @@ impl InstanceShell {
         }
     }
 
-    /// Notes each request `action` sent, with the api it called.
+    /// Notes each request `action` sent, with the api it called; the last one carries the `ai`
+    /// numbers of the response it reports. A looped call's notes say each exchange's own api and
+    /// numbers instead, so every model turn counts as one `ai` call (D1363).
     fn record(&mut self, action: ActionId, report: &ActionReport) {
+        if let Some(looped) = &report.looped {
+            let noted = report.exchanges.iter().zip(&looped.notes);
+            self.calls.extend(noted.map(|(exchange, note)| called_as(exchange, (note.api, note.ai))));
+            return;
+        }
         let api = self.api(action);
-        let calls = report.exchanges.iter().map(|exchange| IterationCall {
-            api,
-            status: Some(exchange.response.status.as_u16()),
-            elapsed: exchange.timing.total,
-        });
-        self.calls.extend(calls);
+        let last = report.exchanges.len().checked_sub(1);
+        let ai = report.response.as_deref().and_then(AiStats::of);
+        let calls = report.exchanges.iter().enumerate();
+        self.calls.extend(calls.map(|(at, exchange)| called_as(exchange, (api, ai.filter(|_| Some(at) == last)))));
+    }
+
+    /// Keeps a body action's scores, and the calls from `sent` on, for its test's summary.
+    fn sample(&mut self, action: ActionId, report: &ActionReport, sent: usize) {
+        let body = self.script.body.contains(&action);
+        if let Some(collector) = self.collector.as_mut().filter(|_| body) {
+            collector.hear(&report.checks, self.calls.get(sent..).unwrap_or_default());
+        }
     }
 
     /// Keeps which calls a failed `report` sent and its last exchange, if it is the attempt's
@@ -247,9 +273,16 @@ impl InstanceShell {
         let (test, duration) = (instance.test, self.started.elapsed());
         let result = TestResult { test, instance: Some(instance.id), status, attempts, failure, reason, duration };
         self.crew.bus.publish(Event::TestFinished { result }).await;
+        let samples = self.collector.as_ref().map(Collector::samples).unwrap_or_default();
+        let end = Box::new(InstanceEnd::new(instance, status, samples));
         let (carried_out, done) = oneshot::channel();
-        self.crew.run.send(Inbound { input: RunInput::Tested(status), carried_out: Some(carried_out) }).ok();
+        self.crew.run.send(Inbound { input: RunInput::Tested(end), carried_out: Some(carried_out) }).ok();
         done.await.ok();
         status
     }
+}
+
+/// The call `exchange` made to `api`, with its `ai` numbers.
+const fn called_as(exchange: &Exchange, (api, ai): (Option<ApiId>, Option<AiStats>)) -> IterationCall {
+    IterationCall { api, status: Some(exchange.response.status.as_u16()), elapsed: exchange.timing.total, ai }
 }

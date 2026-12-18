@@ -8,7 +8,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class RunEvent(_message.Message):
-    __slots__ = ("seq", "run_started", "file_started", "file_finished", "action_started", "action_finished", "exchanged", "check_evaluated", "warned", "cleanup_finished", "cleanups_abandoned", "test_finished", "run_finished", "load_tick", "missed", "report", "run_planned")
+    __slots__ = ("seq", "run_started", "file_started", "file_finished", "action_started", "action_finished", "exchanged", "check_evaluated", "warned", "cleanup_finished", "cleanups_abandoned", "test_finished", "run_finished", "load_tick", "missed", "report", "run_planned", "summary_finished", "conversed")
     SEQ_FIELD_NUMBER: _ClassVar[int]
     RUN_STARTED_FIELD_NUMBER: _ClassVar[int]
     FILE_STARTED_FIELD_NUMBER: _ClassVar[int]
@@ -26,6 +26,8 @@ class RunEvent(_message.Message):
     MISSED_FIELD_NUMBER: _ClassVar[int]
     REPORT_FIELD_NUMBER: _ClassVar[int]
     RUN_PLANNED_FIELD_NUMBER: _ClassVar[int]
+    SUMMARY_FINISHED_FIELD_NUMBER: _ClassVar[int]
+    CONVERSED_FIELD_NUMBER: _ClassVar[int]
     seq: int
     run_started: RunStarted
     file_started: FileStarted
@@ -43,7 +45,9 @@ class RunEvent(_message.Message):
     missed: Missed
     report: RunReport
     run_planned: RunPlanned
-    def __init__(self, seq: _Optional[int] = ..., run_started: _Optional[_Union[RunStarted, _Mapping]] = ..., file_started: _Optional[_Union[FileStarted, _Mapping]] = ..., file_finished: _Optional[_Union[FileFinished, _Mapping]] = ..., action_started: _Optional[_Union[ActionStarted, _Mapping]] = ..., action_finished: _Optional[_Union[ActionFinished, _Mapping]] = ..., exchanged: _Optional[_Union[Exchanged, _Mapping]] = ..., check_evaluated: _Optional[_Union[CheckEvaluated, _Mapping]] = ..., warned: _Optional[_Union[Warned, _Mapping]] = ..., cleanup_finished: _Optional[_Union[CleanupFinished, _Mapping]] = ..., cleanups_abandoned: _Optional[_Union[CleanupsAbandoned, _Mapping]] = ..., test_finished: _Optional[_Union[TestFinished, _Mapping]] = ..., run_finished: _Optional[_Union[RunFinished, _Mapping]] = ..., load_tick: _Optional[_Union[LoadTick, _Mapping]] = ..., missed: _Optional[_Union[Missed, _Mapping]] = ..., report: _Optional[_Union[RunReport, _Mapping]] = ..., run_planned: _Optional[_Union[RunPlanned, _Mapping]] = ...) -> None: ...
+    summary_finished: SummaryFinished
+    conversed: Conversed
+    def __init__(self, seq: _Optional[int] = ..., run_started: _Optional[_Union[RunStarted, _Mapping]] = ..., file_started: _Optional[_Union[FileStarted, _Mapping]] = ..., file_finished: _Optional[_Union[FileFinished, _Mapping]] = ..., action_started: _Optional[_Union[ActionStarted, _Mapping]] = ..., action_finished: _Optional[_Union[ActionFinished, _Mapping]] = ..., exchanged: _Optional[_Union[Exchanged, _Mapping]] = ..., check_evaluated: _Optional[_Union[CheckEvaluated, _Mapping]] = ..., warned: _Optional[_Union[Warned, _Mapping]] = ..., cleanup_finished: _Optional[_Union[CleanupFinished, _Mapping]] = ..., cleanups_abandoned: _Optional[_Union[CleanupsAbandoned, _Mapping]] = ..., test_finished: _Optional[_Union[TestFinished, _Mapping]] = ..., run_finished: _Optional[_Union[RunFinished, _Mapping]] = ..., load_tick: _Optional[_Union[LoadTick, _Mapping]] = ..., missed: _Optional[_Union[Missed, _Mapping]] = ..., report: _Optional[_Union[RunReport, _Mapping]] = ..., run_planned: _Optional[_Union[RunPlanned, _Mapping]] = ..., summary_finished: _Optional[_Union[SummaryFinished, _Mapping]] = ..., conversed: _Optional[_Union[Conversed, _Mapping]] = ...) -> None: ...
 
 class ActionRef(_message.Message):
     __slots__ = ("index", "label", "api", "method", "path")
@@ -94,18 +98,20 @@ class RunPlanned(_message.Message):
     def __init__(self, instances: _Optional[_Iterable[_Union[PlannedInstance, _Mapping]]] = ...) -> None: ...
 
 class PlannedInstance(_message.Message):
-    __slots__ = ("instance", "test", "label", "example_row", "repeat_index")
+    __slots__ = ("instance", "test", "label", "example_row", "repeat_index", "cell")
     INSTANCE_FIELD_NUMBER: _ClassVar[int]
     TEST_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     EXAMPLE_ROW_FIELD_NUMBER: _ClassVar[int]
     REPEAT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    CELL_FIELD_NUMBER: _ClassVar[int]
     instance: int
     test: str
     label: str
     example_row: int
     repeat_index: int
-    def __init__(self, instance: _Optional[int] = ..., test: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ...) -> None: ...
+    cell: int
+    def __init__(self, instance: _Optional[int] = ..., test: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ..., cell: _Optional[int] = ...) -> None: ...
 
 class FileStarted(_message.Message):
     __slots__ = ("file",)
@@ -148,6 +154,16 @@ class Exchanged(_message.Message):
     owner: Owner
     exchange: _results_pb2.Exchange
     def __init__(self, action: _Optional[_Union[ActionRef, _Mapping]] = ..., owner: _Optional[_Union[Owner, _Mapping]] = ..., exchange: _Optional[_Union[_results_pb2.Exchange, _Mapping]] = ...) -> None: ...
+
+class Conversed(_message.Message):
+    __slots__ = ("action", "owner", "transcript")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    TRANSCRIPT_FIELD_NUMBER: _ClassVar[int]
+    action: ActionRef
+    owner: Owner
+    transcript: _results_pb2.Transcript
+    def __init__(self, action: _Optional[_Union[ActionRef, _Mapping]] = ..., owner: _Optional[_Union[Owner, _Mapping]] = ..., transcript: _Optional[_Union[_results_pb2.Transcript, _Mapping]] = ...) -> None: ...
 
 class CheckEvaluated(_message.Message):
     __slots__ = ("action", "owner", "check")
@@ -194,6 +210,12 @@ class TestFinished(_message.Message):
     test: _results_pb2.Test
     instance: int
     def __init__(self, test: _Optional[_Union[_results_pb2.Test, _Mapping]] = ..., instance: _Optional[int] = ...) -> None: ...
+
+class SummaryFinished(_message.Message):
+    __slots__ = ("summary",)
+    SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    summary: _results_pb2.Summary
+    def __init__(self, summary: _Optional[_Union[_results_pb2.Summary, _Mapping]] = ...) -> None: ...
 
 class RunFinished(_message.Message):
     __slots__ = ("status", "totals")
@@ -246,15 +268,19 @@ class Missed(_message.Message):
     def __init__(self, count: _Optional[int] = ...) -> None: ...
 
 class RunReport(_message.Message):
-    __slots__ = ("exit", "seed", "notices", "run", "html_report")
+    __slots__ = ("exit", "seed", "notices", "run", "html_report", "summaries", "by_tag")
     EXIT_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
     NOTICES_FIELD_NUMBER: _ClassVar[int]
     RUN_FIELD_NUMBER: _ClassVar[int]
     HTML_REPORT_FIELD_NUMBER: _ClassVar[int]
+    SUMMARIES_FIELD_NUMBER: _ClassVar[int]
+    BY_TAG_FIELD_NUMBER: _ClassVar[int]
     exit: int
     seed: int
     notices: _containers.RepeatedScalarFieldContainer[str]
     run: int
     html_report: str
-    def __init__(self, exit: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., run: _Optional[int] = ..., html_report: _Optional[str] = ...) -> None: ...
+    summaries: _containers.RepeatedCompositeFieldContainer[_results_pb2.Summary]
+    by_tag: _containers.RepeatedCompositeFieldContainer[_results_pb2.TagRollup]
+    def __init__(self, exit: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., run: _Optional[int] = ..., html_report: _Optional[str] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ..., by_tag: _Optional[_Iterable[_Union[_results_pb2.TagRollup, _Mapping]]] = ...) -> None: ...

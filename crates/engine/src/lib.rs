@@ -45,6 +45,7 @@ mod body_files;
 mod body_shape;
 mod build_map;
 mod builder;
+mod by_tag;
 mod cache;
 mod call;
 mod call_draft;
@@ -90,6 +91,7 @@ mod fix_settle;
 mod format;
 mod history;
 mod import;
+mod import_dataset;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;
@@ -102,11 +104,14 @@ mod list;
 mod list_detail;
 mod live_call;
 mod load;
+mod load_ai;
 mod load_findings;
 mod load_gauges;
 mod load_limit;
 mod load_live;
 mod load_report;
+mod load_scores;
+mod load_test_report;
 mod load_warnings;
 mod migrate;
 mod mock;
@@ -127,11 +132,20 @@ mod notify;
 mod paths;
 mod plan;
 mod plugin_client;
+mod plugin_format_hosts;
+mod plugin_formats;
 mod plugin_hosts;
 mod plugin_intact;
 mod plugin_lock;
+mod plugin_lock_view;
 mod plugin_manifest;
+mod plugin_manifest_formats;
+mod plugin_manifest_scorers;
+mod plugin_manifest_types;
+mod plugin_scorers;
+mod plugin_scoring;
 mod plugin_state;
+mod plugin_types;
 mod plugins;
 mod policy;
 mod ports;
@@ -167,6 +181,8 @@ mod snapshot_guard;
 mod spec_headers;
 mod staged;
 mod stored;
+mod stored_parts;
+mod suite;
 mod sync;
 mod sync_apply;
 mod sync_plan;
@@ -174,6 +190,7 @@ mod sync_rules;
 mod sync_snapshot;
 mod test_auth;
 mod test_history;
+mod tool_policy;
 mod uncovering;
 mod uncovering_items;
 mod user;
@@ -192,7 +209,7 @@ pub use alert_samples::AlertSent;
 pub use approvals::{APPROVAL_WAIT, Admission, AgentOutcome};
 pub use body_shape::{Retyped, ShapeChange};
 pub use builder::EngineBuilder;
-pub use cache::CacheReport;
+pub use cache::{CacheCleared, CacheReport};
 pub use call_draft::{CallDraft, WrittenNode};
 pub use call_report::{CallReport, SavedValue};
 pub use callbacks::{CallbackAnswer, CallbackCall, CallbackError, CallbackInbox, Callbacks};
@@ -222,7 +239,10 @@ pub use interrupt::{Interrupter, Interrupts, interrupts};
 pub use list::{ListReport, Listed};
 pub use list_detail::{ApiCall, action_call};
 pub use live_call::{LiveEvent, LiveIo, LiveSend};
-pub use load_report::{ErrorKind, LoadBreach, LoadEnding, LoadReport, LoadRequest, LoadTestReport, LoadWatch};
+pub use load_ai::LoadAi;
+pub use load_report::{ErrorKind, LoadBreach, LoadEnding, LoadReport, LoadRequest, LoadWatch};
+pub use load_scores::LoadScore;
+pub use load_test_report::LoadTestReport;
 pub use mock::{MOCK_PORT, MockHit, MockRequest, MockRoute, MockServer};
 pub use paths::under;
 pub use plan::PlanReport;
@@ -245,6 +265,8 @@ pub use sdk_generate::{GeneratedCode, SdkGenerateRequest, SdkLang};
 pub use settings::setting_keys;
 pub use skip::SkipRequest;
 pub use stored::{HistoryReport, ReportFiles, ReportRequest, StoredRun, instance_label, started};
+pub use stored_parts::{StoredConversation, StoredFailure, StoredSummary};
+pub use suite::NewSuite;
 pub use sync::{SyncMode, SyncReport, SyncRequest};
 pub use sync_plan::SyncSide;
 pub use test_auth::{AuthTested, TestAuthRequest};
@@ -255,13 +277,16 @@ pub use vc_diagnostics::{
     coded_line,
 };
 pub use vc_interfaces::{
-    AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, Decided, ExchangeRow,
-    LoggedAction, PluginKind, PluginManifest, PluginPermissions, PluginStderr, RunFilter, RunId, RunRow, RunStart,
-    TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
+    AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, DatasetOptions, Decided,
+    ExchangeRow, LoggedAction, PluginKind, PluginManifest, PluginPermissions, PluginStderr, RunFilter, RunId, RunRow,
+    RunStart, ScoreRow, TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
 };
 pub use vc_model::{
-    ActionId, Bodies, CheckKind, CheckResult, CleanupRecord, Effect, Event, Exchange, Failure, FileKind, HostStats,
-    InstanceId, Location, Method, Names, Origin, OwnerKey, Planned, RunStatus, ScheduleRunner, Sequenced, SourceFileId,
-    SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_detail, check_label, check_parts,
-    cut_body,
+    ActionId, Bodies, CellSummary, CheckKind, CheckResult, CleanupRecord, Effect, EntrySummary, Event, Exchange,
+    Failure, FileKind, Gate, GateVerdict, GridRow, HostStats, InstanceId, Judged, Location, Method, MetricSummary,
+    Names, Origin, OwnerKey, Planned, Reducer, RunStatus, SampleCounts, ScheduleRunner, Score, Sequenced, SourceFileId,
+    SourceFiles, SourcePath, SourceSpan, Speaker, Stat, Stopped, SummaryGrid, SummaryMetric, SummaryPart,
+    SummaryResult, SummaryScope, SummaryStatus, TagRollup, TagRow, TestResult, TestStatus, ToolKind, ToolRecord,
+    Totals, Transcript, TranscriptRow, TranscriptRows, TranscriptTurn, UserLine, UserSpend, check_detail, check_label,
+    check_parts, cut_body, summary_grid,
 };

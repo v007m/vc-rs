@@ -135,7 +135,7 @@ fn a_bad_source_or_manifest_is_refused_with_why() {
     let (reason, _) = refusal(&engine.plugin_fetch("path:plugin").unwrap_err());
     assert_eq!(
         reason,
-        "the vibranium.plugin.yaml of `path:plugin`: its type `pager` is none of reporter, auth, importer, executor"
+        "the vibranium.plugin.yaml of `path:plugin`: its type `pager` is none of reporter, auth, importer, executor, scorer, format"
     );
     assert!(fs::read_dir(dir.path().join(".vibranium/plugins/.staged")).unwrap().next().is_none());
     let (reason, help) = refusal(&engine.plugin_fetch("path:nowhere").unwrap_err());

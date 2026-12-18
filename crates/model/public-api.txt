@@ -24,9 +24,9 @@ impl<'de> serde_core::de::Deserialize<'de> for vc_model::Access
 pub fn vc_model::Access::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::ActionKind
 pub vc_model::ActionKind::Call(vc_model::ApiId)
-pub vc_model::ActionKind::Command(vc_model::Template)
-pub vc_model::ActionKind::Function(vc_model::HookRef)
+pub vc_model::ActionKind::Command(alloc::boxed::Box<vc_model::CommandStep>)
 pub vc_model::ActionKind::Inline(alloc::boxed::Box<vc_model::InlineRequest>)
+pub vc_model::ActionKind::Script(vc_model::HookRef)
 pub vc_model::ActionKind::Test(vc_model::TestId)
 impl core::clone::Clone for vc_model::ActionKind
 pub fn vc_model::ActionKind::clone(&self) -> Self
@@ -57,6 +57,41 @@ impl serde_core::ser::Serialize for vc_model::ActionOutcome
 pub fn vc_model::ActionOutcome::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ActionOutcome
 pub fn vc_model::ActionOutcome::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::AiFormatName
+pub vc_model::AiFormatName::Anthropic
+pub vc_model::AiFormatName::Custom
+pub vc_model::AiFormatName::Gemini
+pub vc_model::AiFormatName::OpenaiChat
+pub vc_model::AiFormatName::OpenaiEmbeddings
+pub vc_model::AiFormatName::OpenaiResponses
+pub vc_model::AiFormatName::Plugin
+impl vc_model::AiFormatName
+pub const vc_model::AiFormatName::ALL: [Self; 6]
+pub fn vc_model::AiFormatName::converses(self) -> bool
+pub fn vc_model::AiFormatName::declares(self) -> core::option::Option<&'static str>
+pub fn vc_model::AiFormatName::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::AiFormatName::key(self) -> &'static str
+pub fn vc_model::AiFormatName::reads_logprobs(self) -> bool
+pub fn vc_model::AiFormatName::reads_vectors(self) -> bool
+impl core::clone::Clone for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AiFormatName
+impl core::cmp::Ord for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::AiFormatName
+impl core::marker::StructuralPartialEq for vc_model::AiFormatName
+impl serde_core::ser::Serialize for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AiFormatName
+pub fn vc_model::AiFormatName::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::AlertTrigger
 pub vc_model::AlertTrigger::Blocked
 pub vc_model::AlertTrigger::Failure
@@ -105,6 +140,21 @@ impl serde_core::ser::Serialize for vc_model::AuthRef
 pub fn vc_model::AuthRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::AuthRef
 pub fn vc_model::AuthRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::Baseline
+pub vc_model::Baseline::Cell(indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>)
+pub vc_model::Baseline::Test(vc_model::TestId)
+impl core::clone::Clone for vc_model::Baseline
+pub fn vc_model::Baseline::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Baseline
+impl core::cmp::PartialEq for vc_model::Baseline
+pub fn vc_model::Baseline::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Baseline
+pub fn vc_model::Baseline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Baseline
+impl serde_core::ser::Serialize for vc_model::Baseline
+pub fn vc_model::Baseline::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Baseline
+pub fn vc_model::Baseline::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Bodies
 pub vc_model::Bodies::All
 pub vc_model::Bodies::Failures
@@ -141,6 +191,7 @@ pub vc_model::BodySpec::Json(vc_model::TemplateValue)
 pub vc_model::BodySpec::Jsonrpc(vc_model::JsonrpcBody)
 pub vc_model::BodySpec::Multipart(indexmap::map::IndexMap<alloc::string::String, vc_model::PartSpec>)
 pub vc_model::BodySpec::None
+pub vc_model::BodySpec::Plugin(vc_model::PluginBody)
 pub vc_model::BodySpec::Text(vc_model::Template)
 impl core::clone::Clone for vc_model::BodySpec
 pub fn vc_model::BodySpec::clone(&self) -> Self
@@ -157,22 +208,28 @@ pub fn vc_model::BodySpec::serialize<__S>(&self, __S) -> core::result::Result<<_
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::BodySpec
 pub fn vc_model::BodySpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::CheckKind
+pub vc_model::CheckKind::Ai
 pub vc_model::CheckKind::Cel
 pub vc_model::CheckKind::Custom
 pub vc_model::CheckKind::Equals
 pub vc_model::CheckKind::Error
 pub vc_model::CheckKind::Errors
+pub vc_model::CheckKind::ExitCode
 pub vc_model::CheckKind::Header
 pub vc_model::CheckKind::Match
 pub vc_model::CheckKind::Messages
+pub vc_model::CheckKind::Rate
 pub vc_model::CheckKind::Schema
+pub vc_model::CheckKind::Score
 pub vc_model::CheckKind::Size
 pub vc_model::CheckKind::Status
 pub vc_model::CheckKind::StatusMessage
+pub vc_model::CheckKind::Stderr
+pub vc_model::CheckKind::Stdout
 pub vc_model::CheckKind::Timing
 pub vc_model::CheckKind::Trailer
 impl vc_model::CheckKind
-pub const vc_model::CheckKind::ALL: [Self; 14]
+pub const vc_model::CheckKind::ALL: [Self; 20]
 pub fn vc_model::CheckKind::from_key(&str) -> core::option::Option<Self>
 pub const fn vc_model::CheckKind::key(self) -> &'static str
 pub fn vc_model::CheckKind::readout(self, &serde_json::value::Value) -> core::option::Option<alloc::string::String>
@@ -191,6 +248,30 @@ impl serde_core::ser::Serialize for vc_model::CheckKind
 pub fn vc_model::CheckKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::CheckKind
 pub fn vc_model::CheckKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::CiLevel
+pub vc_model::CiLevel::Ci80
+pub vc_model::CiLevel::Ci90
+pub vc_model::CiLevel::Ci95
+pub vc_model::CiLevel::Ci99
+impl vc_model::CiLevel
+pub const vc_model::CiLevel::ALL: [Self; 4]
+pub fn vc_model::CiLevel::from_percent(u32) -> core::option::Option<Self>
+pub const fn vc_model::CiLevel::percent(self) -> u32
+impl core::clone::Clone for vc_model::CiLevel
+pub fn vc_model::CiLevel::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::CiLevel
+impl core::cmp::PartialEq for vc_model::CiLevel
+pub fn vc_model::CiLevel::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::CiLevel
+pub fn vc_model::CiLevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::CiLevel
+pub fn vc_model::CiLevel::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::CiLevel
+impl core::marker::StructuralPartialEq for vc_model::CiLevel
+impl serde_core::ser::Serialize for vc_model::CiLevel
+pub fn vc_model::CiLevel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::CiLevel
+pub fn vc_model::CiLevel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::ClientCert
 pub vc_model::ClientCert::Named(vc_model::TlsClientId)
 pub vc_model::ClientCert::Off
@@ -226,6 +307,23 @@ impl serde_core::ser::Serialize for vc_model::ClientMaterial
 pub fn vc_model::ClientMaterial::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ClientMaterial
 pub fn vc_model::ClientMaterial::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::CommandLine
+pub vc_model::CommandLine::Argv(alloc::vec::Vec<vc_model::Template>)
+pub vc_model::CommandLine::Shell(vc_model::Template)
+impl core::clone::Clone for vc_model::CommandLine
+pub fn vc_model::CommandLine::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::CommandLine
+impl core::cmp::PartialEq for vc_model::CommandLine
+pub fn vc_model::CommandLine::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::CommandLine
+pub fn vc_model::CommandLine::default() -> Self
+impl core::fmt::Debug for vc_model::CommandLine
+pub fn vc_model::CommandLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::CommandLine
+impl serde_core::ser::Serialize for vc_model::CommandLine
+pub fn vc_model::CommandLine::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::CommandLine
+pub fn vc_model::CommandLine::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Effect
 pub vc_model::Effect::Change
 pub vc_model::Effect::Delete
@@ -272,8 +370,13 @@ pub vc_model::Event::CleanupFinished::cleanup: vc_model::CleanupRecord
 pub vc_model::Event::CleanupsAbandoned
 pub vc_model::Event::CleanupsAbandoned::cleanups: alloc::vec::Vec<vc_model::ActionId>
 pub vc_model::Event::CleanupsAbandoned::owner: vc_model::OwnerKey
+pub vc_model::Event::Conversed
+pub vc_model::Event::Conversed::action: vc_model::ActionId
+pub vc_model::Event::Conversed::owner: vc_model::OwnerKey
+pub vc_model::Event::Conversed::transcript: alloc::boxed::Box<vc_model::Transcript>
 pub vc_model::Event::Exchanged
 pub vc_model::Event::Exchanged::action: vc_model::ActionId
+pub vc_model::Event::Exchanged::asked: alloc::vec::Vec<vc_model::AskedNote>
 pub vc_model::Event::Exchanged::exchange: alloc::boxed::Box<vc_model::Exchange>
 pub vc_model::Event::Exchanged::owner: vc_model::OwnerKey
 pub vc_model::Event::FileFinished
@@ -298,6 +401,8 @@ pub vc_model::Event::RunFinished::totals: vc_model::Totals
 pub vc_model::Event::RunStarted
 pub vc_model::Event::RunStarted::files: usize
 pub vc_model::Event::RunStarted::instances: usize
+pub vc_model::Event::SummaryFinished
+pub vc_model::Event::SummaryFinished::summary: alloc::boxed::Box<vc_model::SummaryResult>
 pub vc_model::Event::TestFinished
 pub vc_model::Event::TestFinished::result: vc_model::TestResult
 pub vc_model::Event::Warned
@@ -386,6 +491,42 @@ impl serde_core::ser::Serialize for vc_model::FileKind
 pub fn vc_model::FileKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::FileKind
 pub fn vc_model::FileKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::GateUnit
+pub vc_model::GateUnit::Duration
+pub vc_model::GateUnit::Plain
+pub vc_model::GateUnit::Share
+impl core::clone::Clone for vc_model::GateUnit
+pub fn vc_model::GateUnit::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::GateUnit
+impl core::cmp::PartialEq for vc_model::GateUnit
+pub fn vc_model::GateUnit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::GateUnit
+pub fn vc_model::GateUnit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::GateUnit
+pub fn vc_model::GateUnit::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::GateUnit
+impl core::marker::StructuralPartialEq for vc_model::GateUnit
+pub enum vc_model::GateVerdict
+pub vc_model::GateVerdict::Error
+pub vc_model::GateVerdict::Fail
+pub vc_model::GateVerdict::NotJudged
+pub vc_model::GateVerdict::Pass
+pub vc_model::GateVerdict::Unknown
+impl core::clone::Clone for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::GateVerdict
+impl core::cmp::PartialEq for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::GateVerdict
+impl core::marker::StructuralPartialEq for vc_model::GateVerdict
+impl serde_core::ser::Serialize for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::GateVerdict
+pub fn vc_model::GateVerdict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 #[non_exhaustive] pub enum vc_model::HostPatternError
 pub vc_model::HostPatternError::NotHost
 pub vc_model::HostPatternError::NotOnlyHost
@@ -420,6 +561,50 @@ impl core::hash::Hash for vc_model::HttpVersion
 pub fn vc_model::HttpVersion::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for vc_model::HttpVersion
 impl core::marker::StructuralPartialEq for vc_model::HttpVersion
+pub enum vc_model::JudgeMode
+pub vc_model::JudgeMode::Pairwise
+pub vc_model::JudgeMode::Reference
+pub vc_model::JudgeMode::Single
+impl vc_model::JudgeMode
+pub const vc_model::JudgeMode::ALL: [Self; 3]
+pub fn vc_model::JudgeMode::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::JudgeMode::key(self) -> &'static str
+impl core::clone::Clone for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::JudgeMode
+impl core::cmp::PartialEq for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::default() -> Self
+impl core::fmt::Debug for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::JudgeMode
+impl core::marker::StructuralPartialEq for vc_model::JudgeMode
+impl serde_core::ser::Serialize for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::JudgeMode
+pub fn vc_model::JudgeMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::Judged
+pub vc_model::Judged::Lower
+pub vc_model::Judged::Point
+pub vc_model::Judged::Upper
+impl core::clone::Clone for vc_model::Judged
+pub fn vc_model::Judged::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Judged
+impl core::cmp::PartialEq for vc_model::Judged
+pub fn vc_model::Judged::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Judged
+pub fn vc_model::Judged::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::Judged
+pub fn vc_model::Judged::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::Judged
+impl core::marker::StructuralPartialEq for vc_model::Judged
+impl serde_core::ser::Serialize for vc_model::Judged
+pub fn vc_model::Judged::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Judged
+pub fn vc_model::Judged::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Keep
 pub vc_model::Keep::All
 pub vc_model::Keep::Runs(u32)
@@ -460,6 +645,7 @@ pub fn vc_model::Loop::deserialize<__D>(__D) -> core::result::Result<Self, <__D 
 pub enum vc_model::Matcher
 pub vc_model::Matcher::All(alloc::vec::Vec<vc_model::MatcherCall>)
 pub vc_model::Matcher::Equals(vc_model::TemplateValue)
+pub vc_model::Matcher::Score(alloc::boxed::Box<vc_model::ScoreSpec>)
 pub vc_model::Matcher::Status(alloc::vec::Vec<vc_model::StatusPattern>)
 pub vc_model::Matcher::StatusOf(vc_model::TemplateValue)
 impl core::clone::Clone for vc_model::Matcher
@@ -526,6 +712,7 @@ impl<'de> serde_core::de::Deserialize<'de> for vc_model::Method
 pub fn vc_model::Method::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 #[non_exhaustive] pub enum vc_model::ModelError
 pub vc_model::ModelError::ActionTableFull(usize)
+pub vc_model::ModelError::BadPriceTable(alloc::string::String)
 pub vc_model::ModelError::FileTableFull(usize)
 pub vc_model::ModelError::InvalidSourcePath(alloc::string::String)
 pub vc_model::ModelError::NoProtocolRules(vc_model::Protocol)
@@ -542,6 +729,7 @@ impl core::fmt::Display for vc_model::ModelError
 pub fn vc_model::ModelError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::ModelError
 pub enum vc_model::Namespace
+pub vc_model::Namespace::Command
 pub vc_model::Namespace::Dataset
 pub vc_model::Namespace::Env
 pub vc_model::Namespace::Example
@@ -550,11 +738,13 @@ pub vc_model::Namespace::Field
 pub vc_model::Namespace::Generator
 pub vc_model::Namespace::Item
 pub vc_model::Namespace::Iteration
+pub vc_model::Namespace::Prompt
 pub vc_model::Namespace::Request
 pub vc_model::Namespace::Response
 pub vc_model::Namespace::Run
 pub vc_model::Namespace::Secret
 pub vc_model::Namespace::Step(vc_model::Sym)
+pub vc_model::Namespace::Tool
 pub vc_model::Namespace::Var
 impl core::clone::Clone for vc_model::Namespace
 pub fn vc_model::Namespace::clone(&self) -> Self
@@ -662,15 +852,48 @@ impl serde_core::ser::Serialize for vc_model::PartSpec
 pub fn vc_model::PartSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::PartSpec
 pub fn vc_model::PartSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::PluginScorerOf
+pub vc_model::PluginScorerOf::Audio
+pub vc_model::PluginScorerOf::Image
+pub vc_model::PluginScorerOf::Text
+pub vc_model::PluginScorerOf::ToolCalls
+pub vc_model::PluginScorerOf::Value
+impl vc_model::PluginScorerOf
+pub const vc_model::PluginScorerOf::ALL: [Self; 5]
+pub const fn vc_model::PluginScorerOf::field(self) -> core::option::Option<&'static str>
+pub fn vc_model::PluginScorerOf::from_word(&str) -> core::option::Option<Self>
+pub const fn vc_model::PluginScorerOf::word(self) -> &'static str
+impl core::clone::Clone for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginScorerOf
+impl core::cmp::Ord for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::default() -> Self
+impl core::fmt::Debug for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::PluginScorerOf
+impl core::marker::StructuralPartialEq for vc_model::PluginScorerOf
+impl serde_core::ser::Serialize for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Protocol
 pub vc_model::Protocol::Graphql
 pub vc_model::Protocol::Grpc
 pub vc_model::Protocol::Http
 pub vc_model::Protocol::Jsonrpc
+pub vc_model::Protocol::Plugin
 pub vc_model::Protocol::Sse
 pub vc_model::Protocol::Websocket
 impl vc_model::Protocol
-pub const vc_model::Protocol::ALL: [Self; 6]
+pub const vc_model::Protocol::ALL: [Self; 7]
 pub fn vc_model::Protocol::from_key(&str) -> core::option::Option<Self>
 pub const fn vc_model::Protocol::key(self) -> &'static str
 pub const fn vc_model::Protocol::named(self) -> &'static str
@@ -712,10 +935,28 @@ impl core::fmt::Debug for vc_model::ProtocolKeys
 pub fn vc_model::ProtocolKeys::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for vc_model::ProtocolKeys
 impl core::marker::StructuralPartialEq for vc_model::ProtocolKeys
+pub enum vc_model::Ready
+pub vc_model::Ready::Log(vc_model::Template)
+pub vc_model::Ready::Port(vc_model::Template)
+pub vc_model::Ready::Url(vc_model::Template)
+impl vc_model::Ready
+pub const fn vc_model::Ready::template(&self) -> &vc_model::Template
+impl core::clone::Clone for vc_model::Ready
+pub fn vc_model::Ready::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Ready
+impl core::cmp::PartialEq for vc_model::Ready
+pub fn vc_model::Ready::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Ready
+pub fn vc_model::Ready::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Ready
+impl serde_core::ser::Serialize for vc_model::Ready
+pub fn vc_model::Ready::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Ready
+pub fn vc_model::Ready::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::RedactRule
 pub vc_model::RedactRule::Cel(vc_model::CelProgram)
-pub vc_model::RedactRule::Function(vc_model::HookRef)
 pub vc_model::RedactRule::Regex(alloc::string::String)
+pub vc_model::RedactRule::Script(vc_model::HookRef)
 impl core::clone::Clone for vc_model::RedactRule
 pub fn vc_model::RedactRule::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::RedactRule
@@ -728,6 +969,44 @@ impl serde_core::ser::Serialize for vc_model::RedactRule
 pub fn vc_model::RedactRule::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::RedactRule
 pub fn vc_model::RedactRule::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::Reducer
+pub vc_model::Reducer::Diff
+pub vc_model::Reducer::Distance
+pub vc_model::Reducer::Entropy
+pub vc_model::Reducer::Excluded
+pub vc_model::Reducer::Gap
+pub vc_model::Reducer::Kappa
+pub vc_model::Reducer::Mean
+pub vc_model::Reducer::PassAll
+pub vc_model::Reducer::PassAny
+pub vc_model::Reducer::PassRate
+pub vc_model::Reducer::Tnr
+pub vc_model::Reducer::Tpr
+pub vc_model::Reducer::WorstGroup
+impl vc_model::Reducer
+pub const vc_model::Reducer::ALL: [Self; 13]
+pub fn vc_model::Reducer::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::Reducer::key(self) -> &'static str
+pub const fn vc_model::Reducer::unit(self) -> vc_model::GateUnit
+impl core::clone::Clone for vc_model::Reducer
+pub fn vc_model::Reducer::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Reducer
+impl core::cmp::Ord for vc_model::Reducer
+pub fn vc_model::Reducer::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::Reducer
+pub fn vc_model::Reducer::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::Reducer
+pub fn vc_model::Reducer::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::Reducer
+pub fn vc_model::Reducer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::Reducer
+pub fn vc_model::Reducer::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::Reducer
+impl core::marker::StructuralPartialEq for vc_model::Reducer
+impl serde_core::ser::Serialize for vc_model::Reducer
+pub fn vc_model::Reducer::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Reducer
+pub fn vc_model::Reducer::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::RpcKind
 pub vc_model::RpcKind::Bidi
 pub vc_model::RpcKind::ClientStream
@@ -751,6 +1030,53 @@ impl serde_core::ser::Serialize for vc_model::RpcKind
 pub fn vc_model::RpcKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::RpcKind
 pub fn vc_model::RpcKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::RubricInput
+pub vc_model::RubricInput::Answer
+pub vc_model::RubricInput::Contexts
+pub vc_model::RubricInput::Conversation
+pub vc_model::RubricInput::Question
+pub vc_model::RubricInput::Reference
+impl vc_model::RubricInput
+pub const vc_model::RubricInput::ALL: [Self; 5]
+pub fn vc_model::RubricInput::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::RubricInput::key(self) -> &'static str
+impl core::clone::Clone for vc_model::RubricInput
+pub fn vc_model::RubricInput::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::RubricInput
+impl core::cmp::Ord for vc_model::RubricInput
+pub fn vc_model::RubricInput::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::RubricInput
+pub fn vc_model::RubricInput::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::RubricInput
+pub fn vc_model::RubricInput::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::RubricInput
+pub fn vc_model::RubricInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::RubricInput
+pub fn vc_model::RubricInput::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::RubricInput
+impl core::marker::StructuralPartialEq for vc_model::RubricInput
+impl serde_core::ser::Serialize for vc_model::RubricInput
+pub fn vc_model::RubricInput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::RubricInput
+pub fn vc_model::RubricInput::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::RubricOutput
+pub vc_model::RubricOutput::Labels
+pub vc_model::RubricOutput::Labels::labels: alloc::vec::Vec<vc_model::RubricLabel>
+pub vc_model::RubricOutput::PassFail
+pub vc_model::RubricOutput::Scale
+pub vc_model::RubricOutput::Scale::max: i64
+pub vc_model::RubricOutput::Scale::min: i64
+impl core::clone::Clone for vc_model::RubricOutput
+pub fn vc_model::RubricOutput::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_model::RubricOutput
+pub fn vc_model::RubricOutput::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::RubricOutput
+pub fn vc_model::RubricOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::RubricOutput
+impl serde_core::ser::Serialize for vc_model::RubricOutput
+pub fn vc_model::RubricOutput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::RubricOutput
+pub fn vc_model::RubricOutput::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::RunStatus
 pub vc_model::RunStatus::Cancelled
 pub vc_model::RunStatus::Failed
@@ -816,6 +1142,45 @@ impl serde_core::ser::Serialize for vc_model::ScheduleRunner
 pub fn vc_model::ScheduleRunner::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ScheduleRunner
 pub fn vc_model::ScheduleRunner::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::ScorerName
+pub vc_model::ScorerName::Choice
+pub vc_model::ScorerName::Constraints
+pub vc_model::ScorerName::Embedding
+pub vc_model::ScorerName::Judge
+pub vc_model::ScorerName::Leak
+pub vc_model::ScorerName::Match
+pub vc_model::ScorerName::Numeric
+pub vc_model::ScorerName::Plugin
+pub vc_model::ScorerName::Refusal
+pub vc_model::ScorerName::Similarity
+pub vc_model::ScorerName::ToolCalls
+pub vc_model::ScorerName::Trajectory
+impl vc_model::ScorerName
+pub const vc_model::ScorerName::ALL: [Self; 11]
+pub fn vc_model::ScorerName::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::ScorerName::is_model(self) -> bool
+pub const fn vc_model::ScorerName::key(self) -> &'static str
+pub const fn vc_model::ScorerName::keys(self) -> &'static vc_model::ScorerKeys
+pub const fn vc_model::ScorerName::settles_later(self) -> bool
+impl core::clone::Clone for vc_model::ScorerName
+pub fn vc_model::ScorerName::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ScorerName
+impl core::cmp::Ord for vc_model::ScorerName
+pub fn vc_model::ScorerName::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::ScorerName
+pub fn vc_model::ScorerName::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::ScorerName
+pub fn vc_model::ScorerName::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::ScorerName
+pub fn vc_model::ScorerName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::ScorerName
+pub fn vc_model::ScorerName::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::ScorerName
+impl core::marker::StructuralPartialEq for vc_model::ScorerName
+impl serde_core::ser::Serialize for vc_model::ScorerName
+pub fn vc_model::ScorerName::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ScorerName
+pub fn vc_model::ScorerName::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Segment
 pub vc_model::Segment::All
 pub vc_model::Segment::Index(i64)
@@ -832,6 +1197,21 @@ impl serde_core::ser::Serialize for vc_model::Segment
 pub fn vc_model::Segment::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Segment
 pub fn vc_model::Segment::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub enum vc_model::Speaker
+pub vc_model::Speaker::Assistant
+pub vc_model::Speaker::Tool
+pub vc_model::Speaker::User
+impl vc_model::Speaker
+pub const fn vc_model::Speaker::key(self) -> &'static str
+impl core::clone::Clone for vc_model::Speaker
+pub fn vc_model::Speaker::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Speaker
+impl core::cmp::PartialEq for vc_model::Speaker
+pub fn vc_model::Speaker::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Speaker
+pub fn vc_model::Speaker::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::Speaker
+impl core::marker::StructuralPartialEq for vc_model::Speaker
 pub enum vc_model::StatusPattern
 pub vc_model::StatusPattern::Class(u8)
 pub vc_model::StatusPattern::Code(u16)
@@ -857,6 +1237,100 @@ impl serde_core::ser::Serialize for vc_model::StatusPattern
 pub fn vc_model::StatusPattern::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::StatusPattern
 pub fn vc_model::StatusPattern::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::Stopped
+pub vc_model::Stopped::Answered
+pub vc_model::Stopped::Error
+pub vc_model::Stopped::Max
+pub vc_model::Stopped::Turns
+pub vc_model::Stopped::Until
+pub vc_model::Stopped::User
+impl vc_model::Stopped
+pub const vc_model::Stopped::ALL: [Self; 6]
+pub fn vc_model::Stopped::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::Stopped::key(self) -> &'static str
+impl core::clone::Clone for vc_model::Stopped
+pub fn vc_model::Stopped::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Stopped
+impl core::cmp::PartialEq for vc_model::Stopped
+pub fn vc_model::Stopped::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Stopped
+pub fn vc_model::Stopped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::Stopped
+pub fn vc_model::Stopped::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::Stopped
+impl core::marker::StructuralPartialEq for vc_model::Stopped
+impl serde_core::ser::Serialize for vc_model::Stopped
+pub fn vc_model::Stopped::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Stopped
+pub fn vc_model::Stopped::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::SummaryMetric
+pub vc_model::SummaryMetric::Cost
+pub vc_model::SummaryMetric::FirstTokenP50
+pub vc_model::SummaryMetric::FirstTokenP95
+pub vc_model::SummaryMetric::FirstTokenP99
+pub vc_model::SummaryMetric::Max
+pub vc_model::SummaryMetric::P50
+pub vc_model::SummaryMetric::P90
+pub vc_model::SummaryMetric::P95
+pub vc_model::SummaryMetric::P99
+pub vc_model::SummaryMetric::PerTokenP95
+impl vc_model::SummaryMetric
+pub const vc_model::SummaryMetric::ALL: [Self; 10]
+pub fn vc_model::SummaryMetric::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::SummaryMetric::key(self) -> &'static str
+pub const fn vc_model::SummaryMetric::unit(self) -> vc_model::GateUnit
+impl core::clone::Clone for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryMetric
+impl core::cmp::Ord for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::SummaryMetric
+impl core::marker::StructuralPartialEq for vc_model::SummaryMetric
+impl serde_core::ser::Serialize for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryMetric
+pub fn vc_model::SummaryMetric::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::SummaryStatus
+pub vc_model::SummaryStatus::AllowedFailure
+pub vc_model::SummaryStatus::Failed
+pub vc_model::SummaryStatus::Partial
+pub vc_model::SummaryStatus::Passed
+impl vc_model::SummaryStatus
+pub const fn vc_model::SummaryStatus::key(self) -> &'static str
+impl core::clone::Clone for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryStatus
+impl core::cmp::PartialEq for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::SummaryStatus
+impl core::marker::StructuralPartialEq for vc_model::SummaryStatus
+impl serde_core::ser::Serialize for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryStatus
+pub fn vc_model::SummaryStatus::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::TagIds
+pub vc_model::TagIds::Listed(&'static [(&'static str, &'static str)])
+pub vc_model::TagIds::Pattern
+pub vc_model::TagIds::Pattern::describe: &'static str
+pub vc_model::TagIds::Pattern::fits: fn(&str) -> bool
+pub vc_model::TagIds::Pattern::link: fn(&str) -> alloc::string::String
+impl core::clone::Clone for vc_model::TagIds
+pub fn vc_model::TagIds::clone(&self) -> Self
+impl core::fmt::Debug for vc_model::TagIds
+pub fn vc_model::TagIds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::TagIds
 pub enum vc_model::TemplateValue
 pub vc_model::TemplateValue::Bool(bool)
 pub vc_model::TemplateValue::Cel(vc_model::CelProgram)
@@ -925,7 +1399,78 @@ impl serde_core::ser::Serialize for vc_model::TestStatus
 pub fn vc_model::TestStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::TestStatus
 pub fn vc_model::TestStatus::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::ToolKind
+pub vc_model::ToolKind::Call
+pub vc_model::ToolKind::Error
+pub vc_model::ToolKind::Result
+pub vc_model::ToolKind::Results
+impl vc_model::ToolKind
+pub const vc_model::ToolKind::ALL: [Self; 4]
+pub fn vc_model::ToolKind::from_key(&str) -> core::option::Option<Self>
+pub const fn vc_model::ToolKind::key(self) -> &'static str
+impl core::clone::Clone for vc_model::ToolKind
+pub fn vc_model::ToolKind::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ToolKind
+impl core::cmp::Ord for vc_model::ToolKind
+pub fn vc_model::ToolKind::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::ToolKind
+pub fn vc_model::ToolKind::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::ToolKind
+pub fn vc_model::ToolKind::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::ToolKind
+pub fn vc_model::ToolKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::ToolKind
+pub fn vc_model::ToolKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::ToolKind
+impl core::marker::StructuralPartialEq for vc_model::ToolKind
+impl serde_core::ser::Serialize for vc_model::ToolKind
+pub fn vc_model::ToolKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ToolKind
+pub fn vc_model::ToolKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::ToolSource
+pub vc_model::ToolSource::Call(vc_model::ToolCall)
+pub vc_model::ToolSource::Error(vc_model::Template)
+pub vc_model::ToolSource::Result(vc_model::TemplateValue)
+pub vc_model::ToolSource::Results(alloc::vec::Vec<vc_model::TemplateValue>)
+impl vc_model::ToolSource
+pub const fn vc_model::ToolSource::kind(&self) -> vc_model::ToolKind
+impl core::clone::Clone for vc_model::ToolSource
+pub fn vc_model::ToolSource::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ToolSource
+impl core::cmp::PartialEq for vc_model::ToolSource
+pub fn vc_model::ToolSource::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ToolSource
+pub fn vc_model::ToolSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ToolSource
+impl serde_core::ser::Serialize for vc_model::ToolSource
+pub fn vc_model::ToolSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ToolSource
+pub fn vc_model::ToolSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::Verdict
+pub vc_model::Verdict::Error
+pub vc_model::Verdict::Fail
+pub vc_model::Verdict::Pass
+pub vc_model::Verdict::Unknown
+impl vc_model::Verdict
+pub const fn vc_model::Verdict::key(self) -> &'static str
+impl core::clone::Clone for vc_model::Verdict
+pub fn vc_model::Verdict::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Verdict
+impl core::cmp::PartialEq for vc_model::Verdict
+pub fn vc_model::Verdict::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Verdict
+pub fn vc_model::Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::Verdict
+pub fn vc_model::Verdict::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::Verdict
+impl core::marker::StructuralPartialEq for vc_model::Verdict
+impl serde_core::ser::Serialize for vc_model::Verdict
+pub fn vc_model::Verdict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Verdict
+pub fn vc_model::Verdict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Action
+pub vc_model::Action::agent_loop: core::option::Option<alloc::boxed::Box<vc_model::AgentLoop>>
+pub vc_model::Action::asks: bool
 pub vc_model::Action::auth: core::option::Option<vc_model::AuthRef>
 pub vc_model::Action::body: core::option::Option<vc_model::BodySpec>
 pub vc_model::Action::cache: core::option::Option<vc_model::CacheSpec>
@@ -985,6 +1530,24 @@ impl serde_core::ser::Serialize for vc_model::ActionId
 pub fn vc_model::ActionId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ActionId
 pub fn vc_model::ActionId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::AgentLoop
+pub vc_model::AgentLoop::max: u32
+pub vc_model::AgentLoop::span: vc_model::SourceSpan
+pub vc_model::AgentLoop::tools: indexmap::map::IndexMap<alloc::string::String, vc_model::Tool>
+pub vc_model::AgentLoop::until: core::option::Option<vc_model::Expect>
+pub vc_model::AgentLoop::user: core::option::Option<vc_model::SimUser>
+impl core::clone::Clone for vc_model::AgentLoop
+pub fn vc_model::AgentLoop::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AgentLoop
+impl core::cmp::PartialEq for vc_model::AgentLoop
+pub fn vc_model::AgentLoop::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::AgentLoop
+pub fn vc_model::AgentLoop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::AgentLoop
+impl serde_core::ser::Serialize for vc_model::AgentLoop
+pub fn vc_model::AgentLoop::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AgentLoop
+pub fn vc_model::AgentLoop::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::AgentPolicy
 pub vc_model::AgentPolicy::call: vc_model::CallAccess
 pub vc_model::AgentPolicy::run: vc_model::Access
@@ -1003,6 +1566,65 @@ impl serde_core::ser::Serialize for vc_model::AgentPolicy
 pub fn vc_model::AgentPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::AgentPolicy
 pub fn vc_model::AgentPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::AiBudget
+pub vc_model::AiBudget::calls: u32
+pub vc_model::AiBudget::cost: core::option::Option<u64>
+pub vc_model::AiBudget::paraphrase: vc_model::PoolBudget
+pub vc_model::AiBudget::users: vc_model::PoolBudget
+impl vc_model::AiBudget
+pub const vc_model::AiBudget::DEFAULT_CALLS: u32
+impl core::clone::Clone for vc_model::AiBudget
+pub fn vc_model::AiBudget::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AiBudget
+impl core::cmp::PartialEq for vc_model::AiBudget
+pub fn vc_model::AiBudget::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::AiBudget
+pub fn vc_model::AiBudget::default() -> Self
+impl core::fmt::Debug for vc_model::AiBudget
+pub fn vc_model::AiBudget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::AiBudget
+impl core::marker::StructuralPartialEq for vc_model::AiBudget
+impl serde_core::ser::Serialize for vc_model::AiBudget
+pub fn vc_model::AiBudget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AiBudget
+pub fn vc_model::AiBudget::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::AiPaths
+pub vc_model::AiPaths::contexts: core::option::Option<vc_model::Path>
+pub vc_model::AiPaths::finish_reason: core::option::Option<vc_model::Path>
+pub vc_model::AiPaths::model: core::option::Option<vc_model::Path>
+pub vc_model::AiPaths::text: vc_model::Path
+pub vc_model::AiPaths::tool_calls: core::option::Option<vc_model::ToolCallPaths>
+pub vc_model::AiPaths::usage: vc_model::UsagePaths
+pub vc_model::AiPaths::vectors: core::option::Option<vc_model::Path>
+impl core::clone::Clone for vc_model::AiPaths
+pub fn vc_model::AiPaths::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AiPaths
+impl core::cmp::PartialEq for vc_model::AiPaths
+pub fn vc_model::AiPaths::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::AiPaths
+pub fn vc_model::AiPaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::AiPaths
+impl serde_core::ser::Serialize for vc_model::AiPaths
+pub fn vc_model::AiPaths::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AiPaths
+pub fn vc_model::AiPaths::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::AiSpec
+pub vc_model::AiSpec::format: vc_model::AiFormatName
+pub vc_model::AiSpec::paths: core::option::Option<vc_model::AiPaths>
+pub vc_model::AiSpec::plugin: core::option::Option<vc_model::PluginFormatRef>
+pub vc_model::AiSpec::price: core::option::Option<vc_model::Template>
+impl core::clone::Clone for vc_model::AiSpec
+pub fn vc_model::AiSpec::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AiSpec
+impl core::cmp::PartialEq for vc_model::AiSpec
+pub fn vc_model::AiSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::AiSpec
+pub fn vc_model::AiSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::AiSpec
+impl serde_core::ser::Serialize for vc_model::AiSpec
+pub fn vc_model::AiSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AiSpec
+pub fn vc_model::AiSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Alert
 pub vc_model::Alert::enabled: bool
 pub vc_model::Alert::id: core::option::Option<alloc::string::String>
@@ -1069,6 +1691,7 @@ pub fn vc_model::AllowedKeys::fmt(&self, &mut core::fmt::Formatter<'_>) -> core:
 impl core::marker::Copy for vc_model::AllowedKeys
 impl core::marker::StructuralPartialEq for vc_model::AllowedKeys
 pub struct vc_model::Api
+pub vc_model::Api::ai: core::option::Option<vc_model::AiSpec>
 pub vc_model::Api::auth: vc_model::AuthRef
 pub vc_model::Api::body: vc_model::BodySpec
 pub vc_model::Api::cleanup: core::option::Option<vc_model::ActionId>
@@ -1171,6 +1794,26 @@ impl serde_core::ser::Serialize for vc_model::ApiSource
 pub fn vc_model::ApiSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ApiSource
 pub fn vc_model::ApiSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::AskedNote
+pub vc_model::AskedNote::api: alloc::string::String
+pub vc_model::AskedNote::cached: bool
+pub vc_model::AskedNote::cost: core::option::Option<u64>
+pub vc_model::AskedNote::model: core::option::Option<alloc::string::String>
+pub vc_model::AskedNote::pipe: alloc::string::String
+pub vc_model::AskedNote::rewrites_hash: alloc::string::String
+pub vc_model::AskedNote::variant: u32
+impl core::clone::Clone for vc_model::AskedNote
+pub fn vc_model::AskedNote::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::AskedNote
+impl core::cmp::PartialEq for vc_model::AskedNote
+pub fn vc_model::AskedNote::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::AskedNote
+pub fn vc_model::AskedNote::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::AskedNote
+impl serde_core::ser::Serialize for vc_model::AskedNote
+pub fn vc_model::AskedNote::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::AskedNote
+pub fn vc_model::AskedNote::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::AuthDef
 pub vc_model::AuthDef::client_cert: core::option::Option<vc_model::ClientCert>
 pub vc_model::AuthDef::expires_in: core::option::Option<vc_model::Template>
@@ -1219,6 +1862,21 @@ impl serde_core::ser::Serialize for vc_model::AuthId
 pub fn vc_model::AuthId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::AuthId
 pub fn vc_model::AuthId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Background
+pub vc_model::Background::ready: vc_model::Ready
+pub vc_model::Background::within: vc_model::Duration
+impl core::clone::Clone for vc_model::Background
+pub fn vc_model::Background::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Background
+impl core::cmp::PartialEq for vc_model::Background
+pub fn vc_model::Background::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Background
+pub fn vc_model::Background::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Background
+impl serde_core::ser::Serialize for vc_model::Background
+pub fn vc_model::Background::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Background
+pub fn vc_model::Background::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::CacheSpec
 pub vc_model::CacheSpec::check: core::option::Option<vc_model::ActionId>
 pub vc_model::CacheSpec::ttl: vc_model::Duration
@@ -1287,6 +1945,24 @@ impl serde_core::ser::Serialize for vc_model::CelSource
 pub fn vc_model::CelSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::CelSource
 pub fn vc_model::CelSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::CellSummary
+pub vc_model::CellSummary::cell: core::option::Option<u32>
+pub vc_model::CellSummary::entries: alloc::vec::Vec<vc_model::EntrySummary>
+pub vc_model::CellSummary::gates: alloc::vec::Vec<vc_model::Gate>
+pub vc_model::CellSummary::label: alloc::string::String
+pub vc_model::CellSummary::metrics: alloc::vec::Vec<vc_model::MetricSummary>
+impl core::clone::Clone for vc_model::CellSummary
+pub fn vc_model::CellSummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::CellSummary
+impl core::cmp::PartialEq for vc_model::CellSummary
+pub fn vc_model::CellSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::CellSummary
+pub fn vc_model::CellSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::CellSummary
+impl serde_core::ser::Serialize for vc_model::CellSummary
+pub fn vc_model::CellSummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::CellSummary
+pub fn vc_model::CellSummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Check
 pub vc_model::Check::kind: vc_model::CheckKind
 pub vc_model::Check::matcher: vc_model::Matcher
@@ -1314,6 +1990,7 @@ pub vc_model::CheckResult::expected: serde_json::value::Value
 pub vc_model::CheckResult::kind: vc_model::CheckKind
 pub vc_model::CheckResult::origin: vc_model::Origin
 pub vc_model::CheckResult::passed: bool
+pub vc_model::CheckResult::score: core::option::Option<vc_model::Score>
 pub vc_model::CheckResult::span: vc_model::SourceSpan
 pub vc_model::CheckResult::target: core::option::Option<vc_model::Path>
 impl core::clone::Clone for vc_model::CheckResult
@@ -1344,7 +2021,31 @@ impl serde_core::ser::Serialize for vc_model::CleanupRecord
 pub fn vc_model::CleanupRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::CleanupRecord
 pub fn vc_model::CleanupRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::CommandStep
+pub vc_model::CommandStep::background: core::option::Option<vc_model::Background>
+pub vc_model::CommandStep::dir: core::option::Option<vc_model::Template>
+pub vc_model::CommandStep::env: indexmap::map::IndexMap<alloc::string::String, vc_model::Template>
+pub vc_model::CommandStep::line: vc_model::CommandLine
+impl vc_model::CommandStep
+pub fn vc_model::CommandStep::shell(vc_model::Template) -> Self
+pub fn vc_model::CommandStep::templates(&self) -> impl core::iter::traits::iterator::Iterator<Item = &vc_model::Template>
+impl core::clone::Clone for vc_model::CommandStep
+pub fn vc_model::CommandStep::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::CommandStep
+impl core::cmp::PartialEq for vc_model::CommandStep
+pub fn vc_model::CommandStep::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::CommandStep
+pub fn vc_model::CommandStep::default() -> Self
+impl core::fmt::Debug for vc_model::CommandStep
+pub fn vc_model::CommandStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::CommandStep
+impl serde_core::ser::Serialize for vc_model::CommandStep
+pub fn vc_model::CommandStep::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::CommandStep
+pub fn vc_model::CommandStep::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Config
+pub vc_model::Config::ai_budget: vc_model::AiBudget
+pub vc_model::Config::ai_prices: alloc::collections::btree::map::BTreeMap<alloc::string::String, vc_model::Price>
 pub vc_model::Config::alerts: alloc::vec::Vec<vc_model::Alert>
 pub vc_model::Config::defaults: vc_model::Defaults
 pub vc_model::Config::history: vc_model::HistoryConfig
@@ -1525,6 +2226,22 @@ impl serde_core::ser::Serialize for vc_model::Defaults
 pub fn vc_model::Defaults::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Defaults
 pub fn vc_model::Defaults::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Distribution
+pub vc_model::Distribution::reference: indexmap::map::IndexMap<alloc::string::String, serde_json::number::Number>
+impl core::clone::Clone for vc_model::Distribution
+pub fn vc_model::Distribution::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Distribution
+impl core::cmp::PartialEq for vc_model::Distribution
+pub fn vc_model::Distribution::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::Distribution
+pub fn vc_model::Distribution::default() -> Self
+impl core::fmt::Debug for vc_model::Distribution
+pub fn vc_model::Distribution::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Distribution
+impl serde_core::ser::Serialize for vc_model::Distribution
+pub fn vc_model::Distribution::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Distribution
+pub fn vc_model::Distribution::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Duration(_)
 impl vc_model::Duration
 pub const fn vc_model::Duration::get(self) -> core::time::Duration
@@ -1552,6 +2269,26 @@ impl serde_core::ser::Serialize for vc_model::Duration
 pub fn vc_model::Duration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Duration
 pub fn vc_model::Duration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::EntrySummary
+pub vc_model::EntrySummary::counts: vc_model::SampleCounts
+pub vc_model::EntrySummary::groups: alloc::vec::Vec<vc_model::SummaryPart>
+pub vc_model::EntrySummary::label: alloc::string::String
+pub vc_model::EntrySummary::shares: alloc::vec::Vec<vc_model::SummaryPart>
+pub vc_model::EntrySummary::stats: alloc::vec::Vec<vc_model::Stat>
+impl vc_model::EntrySummary
+pub fn vc_model::EntrySummary::worst_group(&self) -> core::option::Option<&vc_model::SummaryPart>
+impl core::clone::Clone for vc_model::EntrySummary
+pub fn vc_model::EntrySummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::EntrySummary
+impl core::cmp::PartialEq for vc_model::EntrySummary
+pub fn vc_model::EntrySummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::EntrySummary
+pub fn vc_model::EntrySummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::EntrySummary
+impl serde_core::ser::Serialize for vc_model::EntrySummary
+pub fn vc_model::EntrySummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::EntrySummary
+pub fn vc_model::EntrySummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Exchange
 pub vc_model::Exchange::connection: vc_model::ConnectionInfo
 pub vc_model::Exchange::messages: alloc::vec::Vec<vc_model::StreamMessage>
@@ -1641,6 +2378,25 @@ impl serde_core::ser::Serialize for vc_model::FileId
 pub fn vc_model::FileId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::FileId
 pub fn vc_model::FileId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Gate
+pub vc_model::Gate::actual: core::option::Option<serde_json::number::Number>
+pub vc_model::Gate::code: core::option::Option<alloc::string::String>
+pub vc_model::Gate::expected: serde_json::value::Value
+pub vc_model::Gate::judged: vc_model::Judged
+pub vc_model::Gate::target: alloc::string::String
+pub vc_model::Gate::verdict: vc_model::GateVerdict
+impl core::clone::Clone for vc_model::Gate
+pub fn vc_model::Gate::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Gate
+impl core::cmp::PartialEq for vc_model::Gate
+pub fn vc_model::Gate::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Gate
+pub fn vc_model::Gate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Gate
+impl serde_core::ser::Serialize for vc_model::Gate
+pub fn vc_model::Gate::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Gate
+pub fn vc_model::Gate::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::GeneratorDef
 pub vc_model::GeneratorDef::args: alloc::vec::Vec<serde_json::value::Value>
 pub vc_model::GeneratorDef::fake: alloc::string::String
@@ -1673,6 +2429,20 @@ impl serde_core::ser::Serialize for vc_model::GraphqlBody
 pub fn vc_model::GraphqlBody::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::GraphqlBody
 pub fn vc_model::GraphqlBody::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::GridRow
+pub vc_model::GridRow::label: alloc::string::String
+pub vc_model::GridRow::measure: alloc::string::String
+pub vc_model::GridRow::values: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for vc_model::GridRow
+pub fn vc_model::GridRow::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::GridRow
+impl core::cmp::PartialEq for vc_model::GridRow
+pub fn vc_model::GridRow::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::GridRow
+pub fn vc_model::GridRow::default() -> Self
+impl core::fmt::Debug for vc_model::GridRow
+pub fn vc_model::GridRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::GridRow
 pub struct vc_model::GrpcCall
 pub vc_model::GrpcCall::kind: core::option::Option<vc_model::RpcKind>
 pub vc_model::GrpcCall::proto: core::option::Option<alloc::string::String>
@@ -1884,6 +2654,7 @@ pub fn vc_model::InlineRequest::serialize<__S>(&self, __S) -> core::result::Resu
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::InlineRequest
 pub fn vc_model::InlineRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Instance
+pub vc_model::Instance::cell: core::option::Option<u32>
 pub vc_model::Instance::example_row: core::option::Option<u32>
 pub vc_model::Instance::id: vc_model::InstanceId
 pub vc_model::Instance::needs: vc_model::Needs
@@ -2018,6 +2789,24 @@ impl serde_core::ser::Serialize for vc_model::Location
 pub fn vc_model::Location::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Location
 pub fn vc_model::Location::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::LoopLimits
+impl vc_model::LoopLimits
+pub const vc_model::LoopLimits::ARGS_BYTES: usize
+pub const vc_model::LoopLimits::BODY_BYTES: usize
+pub const vc_model::LoopLimits::CALLS_PER_LOOP: usize
+pub const vc_model::LoopLimits::CALLS_PER_TURN: usize
+pub const vc_model::LoopLimits::DEFAULT_MAX: u32
+pub const vc_model::LoopLimits::DEFAULT_STOP: &'static str
+pub const vc_model::LoopLimits::DEFAULT_USER_TURNS: u32
+pub const vc_model::LoopLimits::MAX_TURNS: u32
+pub const vc_model::LoopLimits::RESULT_BYTES: usize
+pub const vc_model::LoopLimits::TOOLS: usize
+pub const vc_model::LoopLimits::USER_TURNS: u32
+impl core::clone::Clone for vc_model::LoopLimits
+pub fn vc_model::LoopLimits::clone(&self) -> Self
+impl core::fmt::Debug for vc_model::LoopLimits
+pub fn vc_model::LoopLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::LoopLimits
 pub struct vc_model::MatcherCall
 pub vc_model::MatcherCall::arg: vc_model::MatcherArg
 pub vc_model::MatcherCall::name: alloc::string::String
@@ -2034,6 +2823,46 @@ impl serde_core::ser::Serialize for vc_model::MatcherCall
 pub fn vc_model::MatcherCall::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::MatcherCall
 pub fn vc_model::MatcherCall::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Matrix
+pub vc_model::Matrix::vars: indexmap::map::IndexMap<alloc::string::String, alloc::vec::Vec<serde_json::value::Value>>
+impl vc_model::Matrix
+pub fn vc_model::Matrix::cell(&self, u32) -> core::option::Option<serde_json::map::Map<alloc::string::String, serde_json::value::Value>>
+pub fn vc_model::Matrix::cells(&self) -> u32
+pub fn vc_model::Matrix::find(&self, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::option::Option<u32>
+pub fn vc_model::Matrix::label(&self, u32) -> core::option::Option<alloc::string::String>
+pub fn vc_model::Matrix::narrowed(&self, &str, &str) -> core::option::Option<alloc::vec::Vec<u32>>
+pub fn vc_model::Matrix::replaced(&self, u32, &indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>) -> core::option::Option<u32>
+impl core::clone::Clone for vc_model::Matrix
+pub fn vc_model::Matrix::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Matrix
+impl core::cmp::PartialEq for vc_model::Matrix
+pub fn vc_model::Matrix::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::Matrix
+pub fn vc_model::Matrix::default() -> Self
+impl core::fmt::Debug for vc_model::Matrix
+pub fn vc_model::Matrix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Matrix
+impl serde_core::ser::Serialize for vc_model::Matrix
+pub fn vc_model::Matrix::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Matrix
+pub fn vc_model::Matrix::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::MetricSummary
+pub vc_model::MetricSummary::calls: u32
+pub vc_model::MetricSummary::metric: vc_model::SummaryMetric
+pub vc_model::MetricSummary::of: u32
+pub vc_model::MetricSummary::value: core::option::Option<serde_json::number::Number>
+impl core::clone::Clone for vc_model::MetricSummary
+pub fn vc_model::MetricSummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::MetricSummary
+impl core::cmp::PartialEq for vc_model::MetricSummary
+pub fn vc_model::MetricSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::MetricSummary
+pub fn vc_model::MetricSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::MetricSummary
+impl serde_core::ser::Serialize for vc_model::MetricSummary
+pub fn vc_model::MetricSummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::MetricSummary
+pub fn vc_model::MetricSummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::MixEntry
 pub vc_model::MixEntry::test: vc_model::TestId
 pub vc_model::MixEntry::thresholds: indexmap::map::IndexMap<alloc::string::String, vc_model::Matcher>
@@ -2050,10 +2879,26 @@ impl serde_core::ser::Serialize for vc_model::MixEntry
 pub fn vc_model::MixEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::MixEntry
 pub fn vc_model::MixEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ModelRef
+pub vc_model::ModelRef::api: vc_model::ApiId
+pub vc_model::ModelRef::rubric: core::option::Option<vc_model::RubricId>
+impl core::clone::Clone for vc_model::ModelRef
+pub fn vc_model::ModelRef::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ModelRef
+impl core::cmp::PartialEq for vc_model::ModelRef
+pub fn vc_model::ModelRef::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ModelRef
+pub fn vc_model::ModelRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ModelRef
+impl serde_core::ser::Serialize for vc_model::ModelRef
+pub fn vc_model::ModelRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ModelRef
+pub fn vc_model::ModelRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Names
 impl vc_model::Names
 pub fn vc_model::Names::action(&self, vc_model::ActionId) -> alloc::string::String
 pub fn vc_model::Names::api_of(&self, vc_model::ActionId) -> core::option::Option<alloc::string::String>
+pub fn vc_model::Names::cell(&self, &vc_model::TestResult) -> core::option::Option<u32>
 pub fn vc_model::Names::file(&self, vc_model::FileId) -> &str
 pub fn vc_model::Names::file_name_of(&self, vc_model::TestId) -> core::option::Option<&str>
 pub fn vc_model::Names::file_of(&self, vc_model::TestId) -> alloc::string::String
@@ -2129,10 +2974,12 @@ pub struct vc_model::Plan
 pub vc_model::Plan::after_run: alloc::vec::Vec<vc_model::ActionId>
 pub vc_model::Plan::allowed_failures: alloc::collections::btree::map::BTreeMap<vc_model::TestId, vc_model::AllowFailure>
 pub vc_model::Plan::before_run: alloc::vec::Vec<vc_model::PlannedAction>
+pub vc_model::Plan::cell_names: alloc::collections::btree::map::BTreeMap<(vc_model::TestId, u32), alloc::string::String>
 pub vc_model::Plan::files: alloc::vec::Vec<vc_model::PlannedFile>
 pub vc_model::Plan::repeated: alloc::collections::btree::set::BTreeSet<vc_model::TestId>
 pub vc_model::Plan::row_names: alloc::collections::btree::map::BTreeMap<(vc_model::TestId, u32), alloc::string::String>
 pub vc_model::Plan::skipped: alloc::vec::Vec<vc_model::SkippedTest>
+pub vc_model::Plan::summaries: alloc::collections::btree::map::BTreeMap<vc_model::TestId, vc_model::PlannedSummary>
 impl vc_model::Plan
 pub fn vc_model::Plan::instance_count(&self) -> usize
 impl core::clone::Clone for vc_model::Plan
@@ -2146,6 +2993,7 @@ impl core::fmt::Debug for vc_model::Plan
 pub fn vc_model::Plan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::Plan
 pub struct vc_model::Planned
+pub vc_model::Planned::cell: core::option::Option<u32>
 pub vc_model::Planned::example_row: core::option::Option<u32>
 pub vc_model::Planned::instance: vc_model::InstanceId
 pub vc_model::Planned::repeat_index: u32
@@ -2184,6 +3032,53 @@ pub fn vc_model::PlannedFile::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_model::PlannedFile
 pub fn vc_model::PlannedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::PlannedFile
+pub struct vc_model::PlannedSummary
+pub vc_model::PlannedSummary::baseline: core::option::Option<vc_model::TestId>
+pub vc_model::PlannedSummary::scope: vc_model::SummaryScope
+impl core::clone::Clone for vc_model::PlannedSummary
+pub fn vc_model::PlannedSummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PlannedSummary
+impl core::cmp::PartialEq for vc_model::PlannedSummary
+pub fn vc_model::PlannedSummary::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::PlannedSummary
+pub fn vc_model::PlannedSummary::default() -> Self
+impl core::fmt::Debug for vc_model::PlannedSummary
+pub fn vc_model::PlannedSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::PlannedSummary
+impl core::marker::StructuralPartialEq for vc_model::PlannedSummary
+pub struct vc_model::PluginBody
+pub vc_model::PluginBody::block: vc_model::TemplateValue
+pub vc_model::PluginBody::plugin: alloc::string::String
+pub vc_model::PluginBody::type_name: alloc::string::String
+impl core::clone::Clone for vc_model::PluginBody
+pub fn vc_model::PluginBody::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginBody
+impl core::cmp::PartialEq for vc_model::PluginBody
+pub fn vc_model::PluginBody::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::PluginBody
+pub fn vc_model::PluginBody::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::PluginBody
+impl serde_core::ser::Serialize for vc_model::PluginBody
+pub fn vc_model::PluginBody::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginBody
+pub fn vc_model::PluginBody::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::PluginFormatRef
+pub vc_model::PluginFormatRef::name: alloc::string::String
+pub vc_model::PluginFormatRef::plugin: alloc::string::String
+impl core::clone::Clone for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginFormatRef
+impl core::cmp::PartialEq for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for vc_model::PluginFormatRef
+impl serde_core::ser::Serialize for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginFormatRef
+pub fn vc_model::PluginFormatRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::PluginRef
 pub vc_model::PluginRef::config: core::option::Option<vc_model::TemplateValue>
 pub vc_model::PluginRef::id: vc_model::Sym
@@ -2200,6 +3095,22 @@ impl serde_core::ser::Serialize for vc_model::PluginRef
 pub fn vc_model::PluginRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginRef
 pub fn vc_model::PluginRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::PluginScoreRef
+pub vc_model::PluginScoreRef::name: alloc::string::String
+pub vc_model::PluginScoreRef::of: vc_model::PluginScorerOf
+pub vc_model::PluginScoreRef::plugin: alloc::string::String
+impl core::clone::Clone for vc_model::PluginScoreRef
+pub fn vc_model::PluginScoreRef::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginScoreRef
+impl core::cmp::PartialEq for vc_model::PluginScoreRef
+pub fn vc_model::PluginScoreRef::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::PluginScoreRef
+pub fn vc_model::PluginScoreRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::PluginScoreRef
+impl serde_core::ser::Serialize for vc_model::PluginScoreRef
+pub fn vc_model::PluginScoreRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginScoreRef
+pub fn vc_model::PluginScoreRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Poll
 pub vc_model::Poll::every: vc_model::Duration
 pub vc_model::Poll::timeout: vc_model::Duration
@@ -2216,6 +3127,27 @@ impl serde_core::ser::Serialize for vc_model::Poll
 pub fn vc_model::Poll::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Poll
 pub fn vc_model::Poll::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::PoolBudget
+pub vc_model::PoolBudget::calls: u32
+pub vc_model::PoolBudget::cost: core::option::Option<u64>
+impl vc_model::PoolBudget
+pub const vc_model::PoolBudget::PARAPHRASE_CALLS: u32
+pub const vc_model::PoolBudget::USER_CALLS: u32
+pub const fn vc_model::PoolBudget::paraphrase() -> Self
+pub const fn vc_model::PoolBudget::users() -> Self
+impl core::clone::Clone for vc_model::PoolBudget
+pub fn vc_model::PoolBudget::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PoolBudget
+impl core::cmp::PartialEq for vc_model::PoolBudget
+pub fn vc_model::PoolBudget::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::PoolBudget
+pub fn vc_model::PoolBudget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::PoolBudget
+impl core::marker::StructuralPartialEq for vc_model::PoolBudget
+impl serde_core::ser::Serialize for vc_model::PoolBudget
+pub fn vc_model::PoolBudget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PoolBudget
+pub fn vc_model::PoolBudget::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Pos
 pub vc_model::Pos::column: u32
 pub vc_model::Pos::line: u32
@@ -2242,6 +3174,46 @@ impl serde_core::ser::Serialize for vc_model::Pos
 pub fn vc_model::Pos::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Pos
 pub fn vc_model::Pos::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Price
+pub vc_model::Price::cache_write: core::option::Option<u64>
+pub vc_model::Price::cached_input: core::option::Option<u64>
+pub vc_model::Price::input: u64
+pub vc_model::Price::output: u64
+impl vc_model::Price
+pub const vc_model::Price::KEYS: [&'static str; 4]
+impl core::clone::Clone for vc_model::Price
+pub fn vc_model::Price::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Price
+impl core::cmp::PartialEq for vc_model::Price
+pub fn vc_model::Price::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::Price
+pub fn vc_model::Price::default() -> Self
+impl core::fmt::Debug for vc_model::Price
+pub fn vc_model::Price::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::Price
+impl core::marker::StructuralPartialEq for vc_model::Price
+impl serde_core::ser::Serialize for vc_model::Price
+pub fn vc_model::Price::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Price
+pub fn vc_model::Price::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::PriceTable
+pub vc_model::PriceTable::models: alloc::collections::btree::map::BTreeMap<alloc::string::String, vc_model::Price>
+pub vc_model::PriceTable::snapshot: alloc::string::String
+pub vc_model::PriceTable::source: alloc::string::String
+impl vc_model::PriceTable
+pub fn vc_model::PriceTable::get(&self, &str) -> core::option::Option<&vc_model::Price>
+pub fn vc_model::PriceTable::parse(&str) -> core::result::Result<Self, vc_model::ModelError>
+pub fn vc_model::PriceTable::vendored() -> core::result::Result<Self, vc_model::ModelError>
+impl core::clone::Clone for vc_model::PriceTable
+pub fn vc_model::PriceTable::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PriceTable
+impl core::cmp::PartialEq for vc_model::PriceTable
+pub fn vc_model::PriceTable::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::PriceTable
+pub fn vc_model::PriceTable::default() -> Self
+impl core::fmt::Debug for vc_model::PriceTable
+pub fn vc_model::PriceTable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::PriceTable
 pub struct vc_model::Profile
 pub vc_model::Profile::agents: vc_model::AgentPolicy
 pub vc_model::Profile::default: bool
@@ -2296,6 +3268,7 @@ pub vc_model::Program::generators: indexmap::map::IndexMap<vc_model::Sym, vc_mod
 pub vc_model::Program::hooks: vc_model::HookModules
 pub vc_model::Program::loads: indexmap::map::IndexMap<vc_model::FileId, vc_model::LoadScenario>
 pub vc_model::Program::profiles: indexmap::map::IndexMap<vc_model::ProfileId, vc_model::Profile>
+pub vc_model::Program::rubrics: indexmap::map::IndexMap<vc_model::RubricId, vc_model::Rubric>
 pub vc_model::Program::run_blocks: vc_model::RunBlocks
 pub vc_model::Program::schemas: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 pub vc_model::Program::test_files: indexmap::map::IndexMap<vc_model::FileId, vc_model::TestFile>
@@ -2330,6 +3303,7 @@ pub fn vc_model::ProgramBuilder::load(&mut self, vc_model::LoadScenario)
 pub fn vc_model::ProgramBuilder::new(vc_model::StringTable, vc_model::SourceFiles) -> Self
 pub fn vc_model::ProgramBuilder::next_action(&self) -> core::result::Result<vc_model::ActionId, vc_model::ModelError>
 pub fn vc_model::ProgramBuilder::profile(&mut self, vc_model::Profile)
+pub fn vc_model::ProgramBuilder::rubric(&mut self, vc_model::Rubric)
 pub fn vc_model::ProgramBuilder::run_blocks(&mut self, vc_model::RunBlocks)
 pub fn vc_model::ProgramBuilder::schema(&mut self, alloc::string::String, serde_json::value::Value)
 pub fn vc_model::ProgramBuilder::test(&mut self, vc_model::Test)
@@ -2365,6 +3339,8 @@ pub vc_model::RenderedRequest::method: http::method::Method
 pub vc_model::RenderedRequest::uri: http::uri::Uri
 impl vc_model::RenderedRequest
 pub fn vc_model::RenderedRequest::new(http::method::Method, http::uri::Uri) -> Self
+pub fn vc_model::RenderedRequest::plugin_target(&self) -> core::option::Option<(&str, &str)>
+pub fn vc_model::RenderedRequest::shown(&self) -> (&str, alloc::string::String)
 impl core::clone::Clone for vc_model::RenderedRequest
 pub fn vc_model::RenderedRequest::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::RenderedRequest
@@ -2406,6 +3382,79 @@ impl serde_core::ser::Serialize for vc_model::Retry
 pub fn vc_model::Retry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Retry
 pub fn vc_model::Retry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Rubric
+pub vc_model::Rubric::criteria: alloc::string::String
+pub vc_model::Rubric::examples: alloc::vec::Vec<vc_model::RubricExample>
+pub vc_model::Rubric::id: vc_model::RubricId
+pub vc_model::Rubric::name: core::option::Option<alloc::string::String>
+pub vc_model::Rubric::needs: alloc::vec::Vec<vc_model::RubricInput>
+pub vc_model::Rubric::output: vc_model::RubricOutput
+pub vc_model::Rubric::preset: bool
+pub vc_model::Rubric::steps: alloc::vec::Vec<alloc::string::String>
+pub vc_model::Rubric::system: alloc::string::String
+impl core::clone::Clone for vc_model::Rubric
+pub fn vc_model::Rubric::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_model::Rubric
+pub fn vc_model::Rubric::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Rubric
+pub fn vc_model::Rubric::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Rubric
+impl serde_core::ser::Serialize for vc_model::Rubric
+pub fn vc_model::Rubric::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Rubric
+pub fn vc_model::Rubric::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::RubricExample
+pub vc_model::RubricExample::critique: core::option::Option<alloc::string::String>
+pub vc_model::RubricExample::inputs: alloc::collections::btree::map::BTreeMap<vc_model::RubricInput, alloc::string::String>
+pub vc_model::RubricExample::verdict: alloc::string::String
+impl core::clone::Clone for vc_model::RubricExample
+pub fn vc_model::RubricExample::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::RubricExample
+impl core::cmp::PartialEq for vc_model::RubricExample
+pub fn vc_model::RubricExample::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::RubricExample
+pub fn vc_model::RubricExample::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::RubricExample
+impl serde_core::ser::Serialize for vc_model::RubricExample
+pub fn vc_model::RubricExample::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::RubricExample
+pub fn vc_model::RubricExample::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::RubricId(_)
+impl vc_model::RubricId
+pub fn vc_model::RubricId::as_str(&self) -> &str
+pub fn vc_model::RubricId::new(&str) -> Self
+impl core::clone::Clone for vc_model::RubricId
+pub fn vc_model::RubricId::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::RubricId
+impl core::cmp::Ord for vc_model::RubricId
+pub fn vc_model::RubricId::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::RubricId
+pub fn vc_model::RubricId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::RubricId
+pub fn vc_model::RubricId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_model::RubricId
+pub fn vc_model::RubricId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::RubricId
+pub fn vc_model::RubricId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for vc_model::RubricId
+impl serde_core::ser::Serialize for vc_model::RubricId
+pub fn vc_model::RubricId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::RubricId
+pub fn vc_model::RubricId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::RubricLabel
+pub vc_model::RubricLabel::score: f64
+pub vc_model::RubricLabel::word: alloc::string::String
+impl core::clone::Clone for vc_model::RubricLabel
+pub fn vc_model::RubricLabel::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_model::RubricLabel
+pub fn vc_model::RubricLabel::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::RubricLabel
+pub fn vc_model::RubricLabel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::RubricLabel
+impl serde_core::ser::Serialize for vc_model::RubricLabel
+pub fn vc_model::RubricLabel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::RubricLabel
+pub fn vc_model::RubricLabel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::RunBlocks
 pub vc_model::RunBlocks::after_run: alloc::vec::Vec<vc_model::ActionId>
 pub vc_model::RunBlocks::before_run: alloc::vec::Vec<vc_model::ActionId>
@@ -2423,6 +3472,32 @@ impl serde_core::ser::Serialize for vc_model::RunBlocks
 pub fn vc_model::RunBlocks::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::RunBlocks
 pub fn vc_model::RunBlocks::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SampleCounts
+pub vc_model::SampleCounts::clusters: core::option::Option<u32>
+pub vc_model::SampleCounts::error: u32
+pub vc_model::SampleCounts::missing: u32
+pub vc_model::SampleCounts::overlapping: core::option::Option<u32>
+pub vc_model::SampleCounts::rows: u32
+pub vc_model::SampleCounts::samples: u32
+pub vc_model::SampleCounts::short: u32
+pub vc_model::SampleCounts::ungrouped: core::option::Option<u32>
+pub vc_model::SampleCounts::unknown: u32
+pub vc_model::SampleCounts::unlabelled: u32
+impl core::clone::Clone for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SampleCounts
+impl core::cmp::PartialEq for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::default() -> Self
+impl core::fmt::Debug for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::SampleCounts
+impl core::marker::StructuralPartialEq for vc_model::SampleCounts
+impl serde_core::ser::Serialize for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SampleCounts
+pub fn vc_model::SampleCounts::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::SaveSpec
 pub vc_model::SaveSpec::values: indexmap::map::IndexMap<vc_model::VarName, vc_model::TemplateValue>
 impl core::clone::Clone for vc_model::SaveSpec
@@ -2491,6 +3566,76 @@ pub fn vc_model::SchemaNames::default() -> Self
 impl core::fmt::Debug for vc_model::SchemaNames
 pub fn vc_model::SchemaNames::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::SchemaNames
+pub struct vc_model::Score
+pub vc_model::Score::gates: bool
+pub vc_model::Score::raw: serde_json::value::Value
+pub vc_model::Score::reason: alloc::string::String
+pub vc_model::Score::scorer: alloc::string::String
+pub vc_model::Score::threshold: core::option::Option<serde_json::number::Number>
+pub vc_model::Score::value: core::option::Option<serde_json::number::Number>
+pub vc_model::Score::verdict: vc_model::Verdict
+pub vc_model::Score::weight: serde_json::number::Number
+impl vc_model::Score
+pub fn vc_model::Score::by_model(&self) -> bool
+pub fn vc_model::Score::by_plugin(&self) -> bool
+pub fn vc_model::Score::cached(&serde_json::value::Value) -> bool
+pub fn vc_model::Score::category_pointer(&self) -> &'static str
+pub fn vc_model::Score::is_unknown(&self) -> bool
+pub fn vc_model::Score::rounded(core::option::Option<&serde_json::number::Number>) -> alloc::string::String
+pub fn vc_model::Score::shown(core::option::Option<&serde_json::number::Number>, vc_model::Verdict) -> alloc::string::String
+impl core::clone::Clone for vc_model::Score
+pub fn vc_model::Score::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Score
+impl core::cmp::PartialEq for vc_model::Score
+pub fn vc_model::Score::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Score
+pub fn vc_model::Score::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Score
+impl serde_core::ser::Serialize for vc_model::Score
+pub fn vc_model::Score::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Score
+pub fn vc_model::Score::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ScoreSpec
+pub vc_model::ScoreSpec::config: indexmap::map::IndexMap<alloc::string::String, vc_model::TemplateValue>
+pub vc_model::ScoreSpec::model: core::option::Option<vc_model::ModelRef>
+pub vc_model::ScoreSpec::of: vc_model::TemplateValue
+pub vc_model::ScoreSpec::plugin: core::option::Option<vc_model::PluginScoreRef>
+pub vc_model::ScoreSpec::scorer: vc_model::ScorerName
+pub vc_model::ScoreSpec::threshold: core::option::Option<serde_json::number::Number>
+pub vc_model::ScoreSpec::weight: serde_json::number::Number
+impl vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::gates(&self) -> bool
+pub fn vc_model::ScoreSpec::name(&self) -> &str
+pub fn vc_model::ScoreSpec::values(&self) -> impl core::iter::traits::iterator::Iterator<Item = &vc_model::TemplateValue>
+impl core::clone::Clone for vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ScoreSpec
+impl core::cmp::PartialEq for vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ScoreSpec
+impl serde_core::ser::Serialize for vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ScoreSpec
+pub fn vc_model::ScoreSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ScorerKeys
+pub vc_model::ScorerKeys::allowed: &'static [&'static str]
+pub vc_model::ScorerKeys::category: &'static str
+pub vc_model::ScorerKeys::model: bool
+pub vc_model::ScorerKeys::modes: &'static [&'static str]
+pub vc_model::ScorerKeys::of: core::option::Option<&'static str>
+pub vc_model::ScorerKeys::plugin: bool
+pub vc_model::ScorerKeys::required: &'static [&'static str]
+impl core::clone::Clone for vc_model::ScorerKeys
+pub fn vc_model::ScorerKeys::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ScorerKeys
+impl core::cmp::PartialEq for vc_model::ScorerKeys
+pub fn vc_model::ScorerKeys::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ScorerKeys
+pub fn vc_model::ScorerKeys::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::ScorerKeys
+impl core::marker::StructuralPartialEq for vc_model::ScorerKeys
 pub struct vc_model::SecretsConfig
 pub vc_model::SecretsConfig::declared: alloc::vec::Vec<alloc::string::String>
 pub vc_model::SecretsConfig::optional: alloc::vec::Vec<alloc::string::String>
@@ -2524,6 +3669,26 @@ pub fn vc_model::Sequenced::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_model::Sequenced
 pub fn vc_model::Sequenced::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::Sequenced
+pub struct vc_model::SimUser
+pub vc_model::SimUser::api: vc_model::ApiId
+pub vc_model::SimUser::scenario: vc_model::Template
+pub vc_model::SimUser::span: vc_model::SourceSpan
+pub vc_model::SimUser::stop: alloc::string::String
+pub vc_model::SimUser::turns: u32
+impl vc_model::SimUser
+pub fn vc_model::SimUser::stops(&self, &str) -> bool
+impl core::clone::Clone for vc_model::SimUser
+pub fn vc_model::SimUser::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SimUser
+impl core::cmp::PartialEq for vc_model::SimUser
+pub fn vc_model::SimUser::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::SimUser
+pub fn vc_model::SimUser::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SimUser
+impl serde_core::ser::Serialize for vc_model::SimUser
+pub fn vc_model::SimUser::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SimUser
+pub fn vc_model::SimUser::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Size(_)
 impl vc_model::Size
 pub const fn vc_model::Size::bytes(self) -> u64
@@ -2687,7 +3852,41 @@ impl serde_core::ser::Serialize for vc_model::SourceSpan
 pub fn vc_model::SourceSpan::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::SourceSpan
 pub fn vc_model::SourceSpan::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SplitMix
+impl vc_model::SplitMix
+pub fn vc_model::SplitMix::below(&mut self, usize) -> usize
+pub const fn vc_model::SplitMix::new(u64) -> Self
+pub const fn vc_model::SplitMix::next_u64(&mut self) -> u64
+impl core::clone::Clone for vc_model::SplitMix
+pub fn vc_model::SplitMix::clone(&self) -> Self
+impl core::fmt::Debug for vc_model::SplitMix
+pub fn vc_model::SplitMix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::SplitMix
+pub struct vc_model::Stat
+pub vc_model::Stat::df: core::option::Option<u32>
+pub vc_model::Stat::hi: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::k: core::option::Option<u32>
+pub vc_model::Stat::lo: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::n_eff: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::pairs: core::option::Option<u32>
+pub vc_model::Stat::r: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::reducer: vc_model::Reducer
+pub vc_model::Stat::se: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::value: core::option::Option<serde_json::number::Number>
+impl core::clone::Clone for vc_model::Stat
+pub fn vc_model::Stat::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Stat
+impl core::cmp::PartialEq for vc_model::Stat
+pub fn vc_model::Stat::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Stat
+pub fn vc_model::Stat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Stat
+impl serde_core::ser::Serialize for vc_model::Stat
+pub fn vc_model::Stat::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Stat
+pub fn vc_model::Stat::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::StreamMessage
+pub vc_model::StreamMessage::at: core::time::Duration
 pub vc_model::StreamMessage::fields: serde_json::map::Map<alloc::string::String, serde_json::value::Value>
 impl core::clone::Clone for vc_model::StreamMessage
 pub fn vc_model::StreamMessage::clone(&self) -> Self
@@ -2745,6 +3944,122 @@ impl serde_core::ser::Serialize for vc_model::StringTable
 pub fn vc_model::StringTable::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::StringTable
 pub fn vc_model::StringTable::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub struct vc_model::Summary
+pub vc_model::Summary::baseline: core::option::Option<vc_model::Baseline>
+pub vc_model::Summary::cluster: core::option::Option<alloc::string::String>
+pub vc_model::Summary::metrics: indexmap::map::IndexMap<vc_model::SummaryMetric, vc_model::Matcher>
+pub vc_model::Summary::overall: core::option::Option<vc_model::SummaryEntry>
+pub vc_model::Summary::scores: indexmap::map::IndexMap<alloc::string::String, vc_model::SummaryEntry>
+pub vc_model::Summary::span: vc_model::SourceSpan
+impl vc_model::Summary
+pub const fn vc_model::Summary::baseline_test(&self) -> core::option::Option<vc_model::TestId>
+pub fn vc_model::Summary::measured(vc_model::SourceSpan) -> Self
+impl core::clone::Clone for vc_model::Summary
+pub fn vc_model::Summary::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Summary
+impl core::cmp::PartialEq for vc_model::Summary
+pub fn vc_model::Summary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Summary
+pub fn vc_model::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Summary
+impl serde_core::ser::Serialize for vc_model::Summary
+pub fn vc_model::Summary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Summary
+pub fn vc_model::Summary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SummaryEntry
+pub vc_model::SummaryEntry::ci: core::option::Option<vc_model::CiLevel>
+pub vc_model::SummaryEntry::distribution: core::option::Option<vc_model::Distribution>
+pub vc_model::SummaryEntry::gates: indexmap::map::IndexMap<vc_model::Reducer, vc_model::Matcher>
+pub vc_model::SummaryEntry::group_baseline: core::option::Option<serde_json::value::Value>
+pub vc_model::SummaryEntry::group_by: core::option::Option<alloc::string::String>
+pub vc_model::SummaryEntry::k: core::option::Option<u32>
+pub vc_model::SummaryEntry::labels: core::option::Option<alloc::string::String>
+pub vc_model::SummaryEntry::measured: alloc::vec::Vec<vc_model::Reducer>
+pub vc_model::SummaryEntry::span: vc_model::SourceSpan
+impl vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::measured(vc_model::SourceSpan) -> Self
+impl core::clone::Clone for vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryEntry
+impl core::cmp::PartialEq for vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SummaryEntry
+impl serde_core::ser::Serialize for vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryEntry
+pub fn vc_model::SummaryEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::SummaryGrid
+pub vc_model::SummaryGrid::columns: alloc::vec::Vec<alloc::string::String>
+pub vc_model::SummaryGrid::head: alloc::string::String
+pub vc_model::SummaryGrid::rows: alloc::vec::Vec<vc_model::GridRow>
+impl core::clone::Clone for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryGrid
+impl core::cmp::PartialEq for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::default() -> Self
+impl core::fmt::Debug for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SummaryGrid
+pub struct vc_model::SummaryPart
+pub vc_model::SummaryPart::name: alloc::string::String
+pub vc_model::SummaryPart::stat: vc_model::Stat
+impl core::clone::Clone for vc_model::SummaryPart
+pub fn vc_model::SummaryPart::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryPart
+impl core::cmp::PartialEq for vc_model::SummaryPart
+pub fn vc_model::SummaryPart::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::SummaryPart
+pub fn vc_model::SummaryPart::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SummaryPart
+impl serde_core::ser::Serialize for vc_model::SummaryPart
+pub fn vc_model::SummaryPart::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryPart
+pub fn vc_model::SummaryPart::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SummaryResult
+pub vc_model::SummaryResult::cells: alloc::vec::Vec<vc_model::CellSummary>
+pub vc_model::SummaryResult::failure: core::option::Option<vc_model::Failure>
+pub vc_model::SummaryResult::planned: u32
+pub vc_model::SummaryResult::ran: u32
+pub vc_model::SummaryResult::scope: vc_model::SummaryScope
+pub vc_model::SummaryResult::status: vc_model::SummaryStatus
+pub vc_model::SummaryResult::test: vc_model::TestId
+impl core::clone::Clone for vc_model::SummaryResult
+pub fn vc_model::SummaryResult::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryResult
+impl core::cmp::PartialEq for vc_model::SummaryResult
+pub fn vc_model::SummaryResult::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::SummaryResult
+pub fn vc_model::SummaryResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SummaryResult
+impl serde_core::ser::Serialize for vc_model::SummaryResult
+pub fn vc_model::SummaryResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryResult
+pub fn vc_model::SummaryResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SummaryScope
+pub vc_model::SummaryScope::narrowed: bool
+pub vc_model::SummaryScope::picked: bool
+pub vc_model::SummaryScope::total: u32
+impl vc_model::SummaryScope
+pub const fn vc_model::SummaryScope::picks_some(self) -> bool
+impl core::clone::Clone for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryScope
+impl core::cmp::PartialEq for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::default() -> Self
+impl core::fmt::Debug for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::SummaryScope
+impl core::marker::StructuralPartialEq for vc_model::SummaryScope
+impl serde_core::ser::Serialize for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Sym(_)
 impl core::clone::Clone for vc_model::Sym
 pub fn vc_model::Sym::clone(&self) -> Self
@@ -2780,6 +4095,75 @@ impl serde_core::ser::Serialize for vc_model::Tag
 pub fn vc_model::Tag::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Tag
 pub fn vc_model::Tag::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::TagNamespace
+pub vc_model::TagNamespace::ids: vc_model::TagIds
+pub vc_model::TagNamespace::name: &'static str
+pub vc_model::TagNamespace::url: &'static str
+pub vc_model::TagNamespace::version: &'static str
+pub vc_model::TagNamespace::word: &'static str
+impl vc_model::TagNamespace
+pub fn vc_model::TagNamespace::knows(&self, &str) -> bool
+pub fn vc_model::TagNamespace::link(&self, &str) -> core::option::Option<alloc::string::String>
+pub fn vc_model::TagNamespace::title(&self, &str) -> core::option::Option<&'static str>
+impl core::clone::Clone for vc_model::TagNamespace
+pub fn vc_model::TagNamespace::clone(&self) -> Self
+impl core::fmt::Debug for vc_model::TagNamespace
+pub fn vc_model::TagNamespace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::TagNamespace
+pub struct vc_model::TagRollup
+pub vc_model::TagRollup::namespace: alloc::string::String
+pub vc_model::TagRollup::rows: alloc::vec::Vec<vc_model::TagRow>
+impl vc_model::TagRollup
+pub fn vc_model::TagRollup::lines(&self) -> alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for vc_model::TagRollup
+pub fn vc_model::TagRollup::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TagRollup
+impl core::cmp::PartialEq for vc_model::TagRollup
+pub fn vc_model::TagRollup::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::TagRollup
+pub fn vc_model::TagRollup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TagRollup
+impl serde_core::ser::Serialize for vc_model::TagRollup
+pub fn vc_model::TagRollup::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::TagRollup
+pub fn vc_model::TagRollup::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::TagRow
+pub vc_model::TagRow::tag: alloc::string::String
+pub vc_model::TagRow::tests: usize
+pub vc_model::TagRow::title: core::option::Option<alloc::string::String>
+pub vc_model::TagRow::totals: vc_model::Totals
+impl vc_model::TagRow
+pub const fn vc_model::TagRow::instances(&self) -> usize
+pub fn vc_model::TagRow::named(&self) -> alloc::string::String
+impl core::clone::Clone for vc_model::TagRow
+pub fn vc_model::TagRow::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TagRow
+impl core::cmp::PartialEq for vc_model::TagRow
+pub fn vc_model::TagRow::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::TagRow
+pub fn vc_model::TagRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TagRow
+impl serde_core::ser::Serialize for vc_model::TagRow
+pub fn vc_model::TagRow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::TagRow
+pub fn vc_model::TagRow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::TaggedRun
+impl vc_model::TaggedRun
+pub fn vc_model::TaggedRun::failed_summary(&mut self, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>)
+pub fn vc_model::TaggedRun::instance(&mut self, &str, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, vc_model::TestStatus)
+pub fn vc_model::TaggedRun::namespaces(&self, &[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
+pub fn vc_model::TaggedRun::of(&vc_model::Program, vc_model::RunOutcome<'_>) -> Self
+pub fn vc_model::TaggedRun::rollups(&self, &[alloc::string::String]) -> alloc::vec::Vec<vc_model::TagRollup>
+impl core::clone::Clone for vc_model::TaggedRun
+pub fn vc_model::TaggedRun::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TaggedRun
+impl core::cmp::PartialEq for vc_model::TaggedRun
+pub fn vc_model::TaggedRun::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::TaggedRun
+pub fn vc_model::TaggedRun::default() -> Self
+impl core::fmt::Debug for vc_model::TaggedRun
+pub fn vc_model::TaggedRun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TaggedRun
 pub struct vc_model::Template
 pub vc_model::Template::parts: alloc::vec::Vec<vc_model::Part>
 impl vc_model::Template
@@ -2810,12 +4194,14 @@ pub vc_model::Test::examples: core::option::Option<vc_model::Examples>
 pub vc_model::Test::expect: vc_model::Expect
 pub vc_model::Test::file: vc_model::FileId
 pub vc_model::Test::id: vc_model::TestId
+pub vc_model::Test::matrix: core::option::Option<vc_model::Matrix>
 pub vc_model::Test::name: core::option::Option<alloc::string::String>
 pub vc_model::Test::repeat: u32
 pub vc_model::Test::retry: core::option::Option<vc_model::Retry>
 pub vc_model::Test::skip: core::option::Option<vc_model::Skip>
 pub vc_model::Test::span: vc_model::SourceSpan
 pub vc_model::Test::standalone: bool
+pub vc_model::Test::summary: core::option::Option<alloc::boxed::Box<vc_model::Summary>>
 pub vc_model::Test::tags: alloc::vec::Vec<vc_model::Tag>
 pub vc_model::Test::timeout: core::option::Option<vc_model::Duration>
 pub vc_model::Test::vars: vc_model::VarDefs
@@ -2973,6 +4359,75 @@ impl serde_core::ser::Serialize for vc_model::TlsConfig
 pub fn vc_model::TlsConfig::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::TlsConfig
 pub fn vc_model::TlsConfig::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Tool
+pub vc_model::Tool::source: vc_model::ToolSource
+pub vc_model::Tool::span: vc_model::SourceSpan
+impl core::clone::Clone for vc_model::Tool
+pub fn vc_model::Tool::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Tool
+impl core::cmp::PartialEq for vc_model::Tool
+pub fn vc_model::Tool::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Tool
+pub fn vc_model::Tool::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Tool
+impl serde_core::ser::Serialize for vc_model::Tool
+pub fn vc_model::Tool::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Tool
+pub fn vc_model::Tool::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ToolCall
+pub vc_model::ToolCall::action: vc_model::ActionId
+pub vc_model::ToolCall::result: vc_model::TemplateValue
+impl core::clone::Clone for vc_model::ToolCall
+pub fn vc_model::ToolCall::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ToolCall
+impl core::cmp::PartialEq for vc_model::ToolCall
+pub fn vc_model::ToolCall::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ToolCall
+pub fn vc_model::ToolCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ToolCall
+impl serde_core::ser::Serialize for vc_model::ToolCall
+pub fn vc_model::ToolCall::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ToolCall
+pub fn vc_model::ToolCall::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ToolCallPaths
+pub vc_model::ToolCallPaths::args: vc_model::Path
+pub vc_model::ToolCallPaths::each: vc_model::Path
+pub vc_model::ToolCallPaths::id: core::option::Option<vc_model::Path>
+pub vc_model::ToolCallPaths::name: vc_model::Path
+impl core::clone::Clone for vc_model::ToolCallPaths
+pub fn vc_model::ToolCallPaths::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ToolCallPaths
+impl core::cmp::PartialEq for vc_model::ToolCallPaths
+pub fn vc_model::ToolCallPaths::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ToolCallPaths
+pub fn vc_model::ToolCallPaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ToolCallPaths
+impl serde_core::ser::Serialize for vc_model::ToolCallPaths
+pub fn vc_model::ToolCallPaths::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ToolCallPaths
+pub fn vc_model::ToolCallPaths::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::ToolRecord
+pub vc_model::ToolRecord::args: serde_json::value::Value
+pub vc_model::ToolRecord::error: core::option::Option<alloc::string::String>
+pub vc_model::ToolRecord::exchange: core::option::Option<u32>
+pub vc_model::ToolRecord::id: alloc::string::String
+pub vc_model::ToolRecord::kind: core::option::Option<vc_model::ToolKind>
+pub vc_model::ToolRecord::name: alloc::string::String
+pub vc_model::ToolRecord::result: serde_json::value::Value
+impl vc_model::ToolRecord
+pub fn vc_model::ToolRecord::to_json(&self, u32) -> serde_json::value::Value
+impl core::clone::Clone for vc_model::ToolRecord
+pub fn vc_model::ToolRecord::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::ToolRecord
+impl core::cmp::PartialEq for vc_model::ToolRecord
+pub fn vc_model::ToolRecord::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::ToolRecord
+pub fn vc_model::ToolRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::ToolRecord
+impl serde_core::ser::Serialize for vc_model::ToolRecord
+pub fn vc_model::ToolRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::ToolRecord
+pub fn vc_model::ToolRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Totals
 pub vc_model::Totals::allowed_failures: usize
 pub vc_model::Totals::blocked: usize
@@ -2980,6 +4435,7 @@ pub vc_model::Totals::failed: usize
 pub vc_model::Totals::flaky: usize
 pub vc_model::Totals::passed: usize
 pub vc_model::Totals::skipped: usize
+pub vc_model::Totals::summaries_failed: usize
 impl vc_model::Totals
 pub const fn vc_model::Totals::add(&mut self, vc_model::TestStatus)
 pub const fn vc_model::Totals::failures(&self) -> usize
@@ -3001,6 +4457,135 @@ impl serde_core::ser::Serialize for vc_model::Totals
 pub fn vc_model::Totals::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Totals
 pub fn vc_model::Totals::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Transcript
+pub vc_model::Transcript::cost: core::option::Option<serde_json::number::Number>
+pub vc_model::Transcript::elapsed_ms: u64
+pub vc_model::Transcript::opening: core::option::Option<alloc::string::String>
+pub vc_model::Transcript::stopped: vc_model::Stopped
+pub vc_model::Transcript::turns: alloc::vec::Vec<vc_model::TranscriptTurn>
+pub vc_model::Transcript::usage: serde_json::value::Value
+pub vc_model::Transcript::user: core::option::Option<vc_model::UserSpend>
+impl vc_model::Transcript
+pub fn vc_model::Transcript::headline(&self) -> alloc::string::String
+pub fn vc_model::Transcript::rows(&self) -> vc_model::TranscriptRows
+impl vc_model::Transcript
+pub fn vc_model::Transcript::to_ai_json(&self) -> serde_json::value::Value
+pub fn vc_model::Transcript::tool_calls(&self) -> usize
+pub fn vc_model::Transcript::without_texts(self) -> Self
+impl core::clone::Clone for vc_model::Transcript
+pub fn vc_model::Transcript::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Transcript
+impl core::cmp::PartialEq for vc_model::Transcript
+pub fn vc_model::Transcript::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::Transcript
+pub fn vc_model::Transcript::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::Transcript
+impl serde_core::ser::Serialize for vc_model::Transcript
+pub fn vc_model::Transcript::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Transcript
+pub fn vc_model::Transcript::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::TranscriptRow
+pub vc_model::TranscriptRow::failed: bool
+pub vc_model::TranscriptRow::meta: alloc::string::String
+pub vc_model::TranscriptRow::speaker: vc_model::Speaker
+pub vc_model::TranscriptRow::text: alloc::string::String
+pub vc_model::TranscriptRow::turn: core::option::Option<usize>
+impl core::clone::Clone for vc_model::TranscriptRow
+pub fn vc_model::TranscriptRow::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TranscriptRow
+impl core::cmp::PartialEq for vc_model::TranscriptRow
+pub fn vc_model::TranscriptRow::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::TranscriptRow
+pub fn vc_model::TranscriptRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TranscriptRow
+pub struct vc_model::TranscriptRows
+pub vc_model::TranscriptRows::more: usize
+pub vc_model::TranscriptRows::rows: alloc::vec::Vec<vc_model::TranscriptRow>
+impl core::clone::Clone for vc_model::TranscriptRows
+pub fn vc_model::TranscriptRows::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TranscriptRows
+impl core::cmp::PartialEq for vc_model::TranscriptRows
+pub fn vc_model::TranscriptRows::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::TranscriptRows
+pub fn vc_model::TranscriptRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TranscriptRows
+pub struct vc_model::TranscriptTurn
+pub vc_model::TranscriptTurn::cost: core::option::Option<serde_json::number::Number>
+pub vc_model::TranscriptTurn::elapsed_ms: u64
+pub vc_model::TranscriptTurn::exchange: u32
+pub vc_model::TranscriptTurn::finish_reason: core::option::Option<alloc::string::String>
+pub vc_model::TranscriptTurn::first_token_ms: core::option::Option<u64>
+pub vc_model::TranscriptTurn::model: core::option::Option<alloc::string::String>
+pub vc_model::TranscriptTurn::text: alloc::string::String
+pub vc_model::TranscriptTurn::tools: alloc::vec::Vec<vc_model::ToolRecord>
+pub vc_model::TranscriptTurn::usage: serde_json::value::Value
+pub vc_model::TranscriptTurn::user: core::option::Option<vc_model::UserLine>
+impl vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::to_json(&self) -> serde_json::value::Value
+impl core::clone::Clone for vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::TranscriptTurn
+impl core::cmp::PartialEq for vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::TranscriptTurn
+impl serde_core::ser::Serialize for vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::TranscriptTurn
+pub fn vc_model::TranscriptTurn::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::UsagePaths
+pub vc_model::UsagePaths::cache_write_tokens: core::option::Option<vc_model::Path>
+pub vc_model::UsagePaths::cached_tokens: core::option::Option<vc_model::Path>
+pub vc_model::UsagePaths::input_tokens: core::option::Option<vc_model::Path>
+pub vc_model::UsagePaths::output_tokens: core::option::Option<vc_model::Path>
+pub vc_model::UsagePaths::reasoning_tokens: core::option::Option<vc_model::Path>
+impl core::clone::Clone for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::UsagePaths
+impl core::cmp::PartialEq for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::default() -> Self
+impl core::fmt::Debug for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::UsagePaths
+impl serde_core::ser::Serialize for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::UsagePaths
+pub fn vc_model::UsagePaths::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::UserLine
+pub vc_model::UserLine::cost: core::option::Option<serde_json::number::Number>
+pub vc_model::UserLine::text: alloc::string::String
+pub vc_model::UserLine::usage: serde_json::value::Value
+impl core::clone::Clone for vc_model::UserLine
+pub fn vc_model::UserLine::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::UserLine
+impl core::cmp::PartialEq for vc_model::UserLine
+pub fn vc_model::UserLine::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::UserLine
+pub fn vc_model::UserLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::UserLine
+impl serde_core::ser::Serialize for vc_model::UserLine
+pub fn vc_model::UserLine::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::UserLine
+pub fn vc_model::UserLine::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::UserSpend
+pub vc_model::UserSpend::cost: core::option::Option<serde_json::number::Number>
+pub vc_model::UserSpend::turns: u32
+pub vc_model::UserSpend::usage: serde_json::value::Value
+impl core::clone::Clone for vc_model::UserSpend
+pub fn vc_model::UserSpend::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::UserSpend
+impl core::cmp::PartialEq for vc_model::UserSpend
+pub fn vc_model::UserSpend::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::UserSpend
+pub fn vc_model::UserSpend::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::UserSpend
+impl serde_core::ser::Serialize for vc_model::UserSpend
+pub fn vc_model::UserSpend::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::UserSpend
+pub fn vc_model::UserSpend::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::VarDefs
 pub vc_model::VarDefs::by_profile: indexmap::map::IndexMap<vc_model::ProfileId, indexmap::map::IndexMap<vc_model::VarName, vc_model::TemplateValue>>
 pub vc_model::VarDefs::values: indexmap::map::IndexMap<vc_model::VarName, vc_model::TemplateValue>
@@ -3053,41 +4638,67 @@ pub const vc_model::DEFAULT_MAX_BODY: vc_model::Size
 pub const vc_model::DEFAULT_SECRETS_PROVIDER: &str
 pub const vc_model::DEFAULT_SECRETS_SCHEMA: &str
 pub const vc_model::FILE_KEY: &str
+pub const vc_model::MATRIX_CELLS: usize
+pub const vc_model::MATRIX_VARS: usize
 pub const vc_model::MULTIPART: &str
+pub const vc_model::PLUGIN_SCHEME: &str
 pub const vc_model::PROFILE_VARIABLE: &str
-pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 6]
-pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 6]
+pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 7]
+pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 7]
+pub const vc_model::SHOWN_TURNS: usize
+pub const vc_model::SPLITMIX_GAMMA: u64
 pub const vc_model::STREAM_SHAPES: [(vc_model::Protocol, vc_model::StreamShape); 3]
+pub const vc_model::TAG_NAMESPACES: [vc_model::TagNamespace; 4]
+pub const vc_model::TEXT_CHARS: usize
 pub const vc_model::YML_NOT_READ: &str
 pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str]>
 pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
 pub fn vc_model::build_mirror(&str) -> core::option::Option<&str>
+pub fn vc_model::cell_tags(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn vc_model::check_detail(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label_of(vc_model::CheckKind, core::option::Option<&vc_model::Path>) -> alloc::string::String
 pub fn vc_model::check_parts(&vc_model::CheckResult) -> (&'static str, core::option::Option<alloc::string::String>)
 pub fn vc_model::credential(&str) -> bool
 pub fn vc_model::cut_body(&[u8], usize) -> (core::option::Option<alloc::string::String>, bool)
+pub fn vc_model::duration_text(core::time::Duration) -> alloc::string::String
+pub fn vc_model::escapes(&str) -> bool
 pub fn vc_model::file_parts(&vc_model::TemplateValue) -> alloc::vec::Vec<(alloc::string::String, &vc_model::Template)>
 pub fn vc_model::file_path(&serde_json::value::Value) -> core::option::Option<&str>
+pub fn vc_model::fnv1a(&str) -> u64
 pub fn vc_model::form_pairs<'p>(impl core::iter::traits::collect::IntoIterator<Item = (&'p str, &'p str)>) -> alloc::string::String
 pub fn vc_model::form_text(&str) -> alloc::string::String
 pub fn vc_model::grpc_code(&str) -> core::option::Option<u8>
 pub fn vc_model::grpc_code_name(u8) -> core::option::Option<&'static str>
 pub fn vc_model::hidden_part(&str) -> bool
 pub fn vc_model::import_paths(&str) -> alloc::vec::Vec<alloc::string::String>
+pub fn vc_model::in_namespace(&str, &str) -> bool
 pub fn vc_model::inline_pem(&str) -> bool
 pub fn vc_model::instance_marks(core::option::Option<u32>, core::option::Option<u32>) -> alloc::string::String
 pub fn vc_model::is_callback_id(&str) -> bool
 pub fn vc_model::is_multipart(&str) -> bool
 pub fn vc_model::is_third_person(&str) -> bool
+pub fn vc_model::is_tool_name(&str) -> bool
+pub fn vc_model::micros(&str) -> core::option::Option<u64>
+pub fn vc_model::namespace_of(&str) -> core::option::Option<(&'static vc_model::TagNamespace, &str)>
 pub fn vc_model::one_line(&str) -> alloc::borrow::Cow<'_, str>
 pub fn vc_model::part_pointer(&str, core::option::Option<usize>) -> alloc::string::String
+pub fn vc_model::partial_text((u32, u32, vc_model::SummaryScope)) -> alloc::string::String
+pub fn vc_model::picodollars_usd(u64) -> f64
 pub fn vc_model::printable(&str) -> alloc::borrow::Cow<'_, str>
 pub fn vc_model::resolve_path(&[&str], &str) -> core::option::Option<alloc::string::String>
+pub fn vc_model::scalar_text(&serde_json::value::Value) -> alloc::string::String
 pub fn vc_model::schema_names(&str) -> vc_model::SchemaNames
 pub fn vc_model::secret_name(&str) -> alloc::string::String
+pub const fn vc_model::splitmix_mix(u64) -> u64
+pub fn vc_model::stat_value(&vc_model::Stat) -> alloc::string::String
+pub fn vc_model::summary_grid(&[vc_model::CellSummary], vc_model::SummaryStatus, (u32, u32, vc_model::SummaryScope)) -> vc_model::SummaryGrid
+pub fn vc_model::tag_rollup(&vc_model::Program, vc_model::RunOutcome<'_>, &[alloc::string::String]) -> alloc::vec::Vec<vc_model::TagRollup>
+pub fn vc_model::tag_title(&str) -> core::option::Option<&'static str>
 pub fn vc_model::third_person(&str) -> alloc::string::String
+pub fn vc_model::titled(&str) -> alloc::string::String
+pub fn vc_model::usd_text(f64) -> alloc::string::String
 pub fn vc_model::wire_host(&http::uri::Uri) -> core::option::Option<alloc::string::String>
 pub fn vc_model::yml_renamed(&str) -> core::option::Option<alloc::string::String>
+pub type vc_model::RunOutcome<'a> = (&'a [vc_model::TestResult], &'a [vc_model::SummaryResult])

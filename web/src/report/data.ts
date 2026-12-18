@@ -1,5 +1,15 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
-import type { CheckLine, ExchangeLine, LazyBody, TestRow } from '#lib/results/types.ts';
+import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
+import type { TagRollup } from '#lib/results/tags.ts';
+import { usdText } from '#lib/results/transcript.ts';
+import {
+  modelOf,
+  verdict,
+  type CheckLine,
+  type ExchangeLine,
+  type LazyBody,
+  type TestRow,
+} from '#lib/results/types.ts';
 
 // The report's data files, as `vc-adapter-reporters` writes them (html_data.rs). They are
 // untrusted text: the report renders every value as text, never as markup.
@@ -13,14 +23,48 @@ export type Summary = Readonly<{
     profiles: readonly string[];
     seed: number | null;
   }>;
-  totals: Partial<Counts>;
+  totals: Partial<Counts> & { summariesFailed?: number };
   lifecycle: readonly Readonly<{ label: string; status: string; message: string | null }>[];
   /** The teardown blocks that failed (D304): `afterAll` with its file, or `afterRun`. */
   teardownFailures: readonly Readonly<{ block: string; file: string | null; message: string }>[];
   files: readonly string[];
   /** Tests per `tests/<shard>` file. */
   shardSize: number;
+  /** What the run's model scores asked and cost (D1294); null or absent when it had none. */
+  judges?: Judges | null;
+  /** Each summarised test's summary as the console's grid (D1326); absent before summaries. */
+  summaries?: readonly SummaryGrid[];
+  /** The run's rollup by tag (D1452); absent before the rollup was kept. */
+  byTag?: readonly TagRollup[];
 }>;
+
+/** The run's summaries, each status read as a known one. */
+export function summariesOf(summary: Summary): SummaryGrid[] {
+  return (summary.summaries ?? []).map((grid) => ({ ...grid, status: summaryStatus(grid.status) }));
+}
+
+/** The run's model score totals, as the JSON summary gives them. */
+export type Judges = Readonly<{
+  calls: number;
+  cached: number;
+  /** USD; null when no call was priced. */
+  cost: number | null;
+  unknown: number;
+  refused: number;
+  budgetSpent: boolean;
+}>;
+
+/** `judges: 48 calls · 12 cached · $0.0213 · 2 unknown · 1 refused`, as the console's summary
+ * shows it: the cost only when a call was priced, the last two only when not zero. */
+export function judgesLine(judges: Judges): string {
+  const parts = [`${judges.calls} call${judges.calls === 1 ? '' : 's'}`, `${judges.cached} cached`];
+  if (judges.cost !== null) {
+    parts.push(usdText(judges.cost));
+  }
+  if (judges.unknown > 0) parts.push(`${judges.unknown} unknown`);
+  if (judges.refused > 0) parts.push(`${judges.refused} refused`);
+  return `judges: ${parts.join(' · ')}`;
+}
 
 /** `[label, name, file index, status, ms, tags]`; the label is unique per test instance. */
 export type IndexRow = readonly [
@@ -38,6 +82,19 @@ type CheckData = Readonly<{
   expected: string;
   actual: string | null;
   location: string | null;
+  /** An `expect.scores` entry's score (D1208); absent on any other check. */
+  score?: ScoreData;
+}>;
+
+type ScoreData = Readonly<{
+  scorer: string;
+  value: number | null;
+  verdict: string;
+  threshold: number | null;
+  gates: boolean;
+  reason: string;
+  /** The scorer's detail as JSON text; null when it gave none. */
+  raw: string | null;
 }>;
 
 type ExchangeData = Readonly<{
@@ -62,7 +119,13 @@ export type TestData = Readonly<{
   message: string | null;
   checks: readonly CheckData[];
   exchanges: readonly ExchangeData[];
+  /** Its looped calls' conversations (D1383); absent in a report written before them. */
+  conversations?: readonly ConversationData[];
 }>;
+
+/** A looped call's conversation as the report keeps it: its step, the console's loop line and
+ * the transcript, masked and with its texts kept as bodies are. */
+export type ConversationData = Readonly<{ action: string; headline: string; transcript: unknown }>;
 
 const known = new Set<string>(statuses);
 
@@ -96,6 +159,13 @@ export function checkLine(check: CheckData): CheckLine {
     expected: check.expected,
     actual: check.actual ?? undefined,
     location: check.location ?? undefined,
+    score: check.score && {
+      value: check.score.value ?? undefined,
+      verdict: verdict(check.score.verdict),
+      gates: check.score.gates,
+      reason: check.score.reason || undefined,
+      ...modelOf(check.score.raw),
+    },
   };
 }
 

@@ -55,7 +55,7 @@ The IR is the single typed model every stage after parsing works on, so YAML, JS
 | `VarScope` | level (call, test saves, file saves, test file, run saves, api, api file, config), values, profile overrides | Resolved innermost first |
 | `Profile` | id, name, default, vars, agents policy | At least one; selected with `--profile`, several in order |
 | `AuthDef` | id, type, vars, settings; for `flow`: requests, apply, expiresIn, refreshBefore, refreshOn | Resolved once per run and set of vars |
-| `RequestHook` | point (`beforeRequest`, `afterResponse`), function reference | Api file and api level |
+| `RequestHook` | point (`beforeRequest`, `afterResponse`), `script:` reference | Api file and api level |
 | `LoadScenario` | id, mix (test, weight, thresholds), stages, think time, check mode, thresholds, abortOn | Load only |
 | `Template` | literal parts plus references, pipes and generator calls with literal arguments; or a CEL expression for `$cel` | Parsed once, rendered per execution |
 

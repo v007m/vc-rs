@@ -28,7 +28,7 @@ fn hooks(program: &Program) -> Result<(), BrowserError> {
     let paths: Vec<&str> = program.hooks.iter().map(|(path, _)| path).collect();
     let reason =
         format!("{}: the project runs hooks ({}), which the playground cannot run", Code::V5115, paths.join(", "));
-    Err(BrowserError::refused(reason, Some(format!("leave the `function:` entries out of the project, or {NATIVE}"))))
+    Err(BrowserError::refused(reason, Some(format!("leave the `script:` entries out of the project, or {NATIVE}"))))
 }
 
 fn secrets(program: &Program) -> Result<(), BrowserError> {

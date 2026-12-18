@@ -123,6 +123,6 @@ async fn the_plan_masks_a_written_name_by_the_rules_and_numbers_a_drawn_one() {
 
 #[tokio::test]
 async fn a_function_rule_the_plan_cannot_run_masks_the_whole_name() {
-    let shown = offline("[{function: 'hooks/redact.ts#mask'}]", NAMED).await;
+    let shown = offline("[{script: 'hooks/redact.ts#mask'}]", NAMED).await;
     assert_eq!(shown[0], "users.rows#rejectsBadEmail › ••••", "{shown:?}");
 }

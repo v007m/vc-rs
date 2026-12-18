@@ -1,10 +1,19 @@
 import {
   CheckKind,
+  ScoreVerdict,
   type Check,
   type Exchange,
   type Header,
+  type Score,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
-import type { CheckLine, ExchangeLine, LazyBody } from '#lib/results/types.ts';
+import {
+  modelOf,
+  type CheckLine,
+  type ExchangeLine,
+  type LazyBody,
+  type ScoreChip,
+  type Verdict,
+} from '#lib/results/types.ts';
 
 /** What each kind of check is called when it names no header or body path. */
 const kindLabel: Readonly<Record<CheckKind, string>> = {
@@ -23,6 +32,21 @@ const kindLabel: Readonly<Record<CheckKind, string>> = {
   [CheckKind.STATUS_MESSAGE]: 'status message',
   [CheckKind.TRAILER]: 'trailer',
   [CheckKind.ERROR]: 'error',
+  [CheckKind.EXIT_CODE]: 'exit code',
+  [CheckKind.STDOUT]: 'stdout',
+  [CheckKind.STDERR]: 'stderr',
+  [CheckKind.AI]: 'ai',
+  [CheckKind.RATE]: 'rate',
+  [CheckKind.SCORE]: 'scores',
+};
+
+/** Each wire verdict as the views write it; an unset one reads as an error. */
+const verdictOf: Readonly<Record<ScoreVerdict, Verdict>> = {
+  [ScoreVerdict.UNSPECIFIED]: 'error',
+  [ScoreVerdict.PASS]: 'pass',
+  [ScoreVerdict.FAIL]: 'fail',
+  [ScoreVerdict.UNKNOWN]: 'unknown',
+  [ScoreVerdict.ERROR]: 'error',
 };
 
 const decoder = new TextDecoder();
@@ -70,5 +94,18 @@ export function checkLine(check: Check): CheckLine {
     expected: check.expected,
     actual: check.actual ?? check.error,
     location: span?.file ? `${span.file}:${span.startLine}` : undefined,
+    score: check.score && scoreChip(check.score),
+  };
+}
+
+/** The wire score as its chip shows it, with a model score's detail from its `raw`; a stored
+ * score has no reason or detail (D1230). */
+function scoreChip(score: Score): ScoreChip {
+  return {
+    value: score.value,
+    verdict: verdictOf[score.verdict] ?? 'error',
+    gates: score.gates,
+    reason: score.reason || undefined,
+    ...modelOf(score.raw),
   };
 }

@@ -1,0 +1,121 @@
+---
+title: "V5149 — A judge asked for logprobs answered without them"
+description: "With logprobs: true a judge score weighs each verdict by the probability the judge gave it, which is steadier than one sampled word."
+sidebar:
+  label: "V5149 A judge asked for logprobs answered without them"
+  order: 5149
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5149` |
+| Category | V5xxx: Run time |
+| Severity | warning |
+| Certain fix | — (help: add `logprobs: true` and `top_logprobs` to the judge api's body) |
+
+With `logprobs: true` a `judge` score weighs each verdict by the probability the judge gave it, which is steadier than
+one sampled word. That needs the judge api to ask for them: an OpenAI chat body sets `logprobs: true` and
+`top_logprobs`. When the answer carries none, the score is read from the verdict in the text, as with `logprobs: false`,
+and this warning says so.
+
+## Wrong
+
+```yaml title="services/judges/judges.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: strict
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
+```
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: answersOnTopic
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        relevant:
+          scorer: judge
+          judge: judges#strict
+          rubric: answerRelevance
+          question: "${var.question}"
+          logprobs: true
+          threshold: 0.75
+```
+
+## Right
+
+```yaml title="services/judges/judges.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: strict
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini-2025-04-14, messages: "${prompt.messages}", logprobs: true, top_logprobs: 20}
+```
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: answersOnTopic
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        relevant:
+          scorer: judge
+          judge: judges#strict
+          rubric: answerRelevance
+          question: "${var.question}"
+          logprobs: true
+          threshold: 0.75
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5149
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

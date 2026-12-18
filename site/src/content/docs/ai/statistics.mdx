@@ -1,0 +1,329 @@
+---
+title: "Statistics for evals"
+description: "Reading a model's eval as an experiment: samples and rows, confidence intervals (Wilson, t and clustered), pass@k and pass^k, comparing models and prompts with a matrix and a paired difference, groups and bias gaps, distributions, a judge's agreement with human labels, cost and latency, and how vc reports and gates each."
+sidebar: { order: 5 }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A test of an ordinary api has one right answer, so one run settles it. A model's answer varies: ask twice and you may get two answers, one good and one not. So a single passing instance says little, and a pass rate over 20 questions is an estimate, not a fact. This page shows how vc's [`summary`](/vc-rs/reference/syntax/summary/) turns a run into estimates you can trust, with intervals that say how sure they are, and how to gate on them.
+
+## An eval is an experiment
+
+A summary rests on three counts, and each is a key you already know:
+
+| Part | What it is | In vc |
+| --- | --- | --- |
+| **Items** | The questions, each a row | [`examples`](/vc-rs/reference/syntax/examples/), or a dataset |
+| **Samples** | Answers to the same question | [`repeat`](/vc-rs/reference/syntax/repeat/), or `--repeat` for one run |
+| **Conditions** | What you compare: models, prompts, settings | [`matrix`](/vc-rs/reference/syntax/matrix/), each combination a cell |
+
+Resample rather than turn the temperature down. Temperature 0 is not deterministic on most servers, and it hides the spread you want to measure. Taking several answers per question and averaging them shrinks the noise within each question: two answers per question cut the variance of a pass/fail score by a third, four by half.
+
+Each row weighs the same, whatever its samples: vc averages a row's answers first, then the rows. Pooling every answer as if each were independent makes the interval too narrow.
+
+Here is one experiment, used through this page: six questions, three answers each, under two instructions.
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: "Answer ${var.style}. ${var.question}"}]}
+```
+
+```yaml title="services/assistant/refunds.test.yaml"
+tests:
+  - id: answersInWorkingDays
+    name: Gives times in working days
+    call: assistant#ask
+    examples:
+      - {question: How long do refunds take?, topic: refunds, human: fail}
+      - {question: Do refunds take 5 working days?, topic: refunds, human: pass}
+      - {question: When is my card charged?, topic: billing, human: fail}
+      - {question: Is a charge reversed in 2 days?, topic: billing, human: fail}
+      - {question: Are returns open for 30 working days?, topic: returns, human: pass}
+      - {question: Do exchanges take 10 working days?, topic: returns, human: pass}
+    repeat: 3
+    matrix:
+      style: [briefly, in working days]
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      baseline: {cell: {style: briefly}}
+      scores:
+        saysWorkingDays:
+          passRate: {$gte: 90%}
+          ci: 95
+          diff: {$gte: 0}
+          groupBy: topic
+          labels: human
+      p95: {$lt: 2s}
+```
+
+The score has no `threshold`, so it is measured only: no instance fails on it, and the summary decides. Once the run ends, vc prints the summary, a column per cell:
+
+```console
+$ vc run assistant.refunds
+...
+✕ summary  assistant.refunds#answersInWorkingDays  2 cells · 36 instances
+                                   style=briefly                           style=in working days
+  saysWorkingDays  n               6 rows · 18 samples                     6 rows · 18 samples
+                   passRate        0.50 [0.19, 0.81] ✕ ≥0.9 at lower 0.19  1.00 [0.61, 1.00] ✕ ≥0.9 at lower 0.61
+                   mean            0.50 [0.00, 1.00]                       1.00 [1.00, 1.00]
+                   gap             1.00 [1.00, 1.00]                       0.00 [0.00, 0.00]
+                   diff            —                                       0.50 [-0.07, 1.00] ✕ ≥0 at lower -0.07
+                   excluded        0.00 [0.00, 0.39]                       0.00 [0.00, 0.39]
+                   tpr             1.00 [0.44, 1.00]                       1.00 [0.44, 1.00]
+                   tnr             1.00 [0.44, 1.00]                       0.00 [0.00, 0.56]
+                   kappa           1.00                                    0.00
+                   mean · billing  0.00 [0.00, 0.00]                       1.00 [1.00, 1.00]
+                   mean · refunds  0.50 [0.00, 1.00]                       1.00 [1.00, 1.00]
+                   mean · returns  1.00 [1.00, 1.00]                       1.00 [1.00, 1.00]
+  p95                              3 ms ✓ <2s                              2 ms ✓ <2s
+  ✕ summary failed: summary.scores.saysWorkingDays.passRate (style=briefly): expected {"$gte":0.9} at the 95% lower bound, got 0.1876
+
+36 passed · 1 summary failed                                 6ms · profile dev
+```
+
+Every instance passed, and the run still failed: the summary's gates missed. The rest of this page reads that grid line by line.
+
+## Means, intervals and `ci`
+
+Each figure is a point estimate followed by its interval, `0.50 [0.19, 0.81]`: the pass rate is 0.50, and the true rate is between 0.19 and 0.81 with 95% confidence. The interval narrows as rows are added, roughly with the square root of their number, so four times the rows halve it.
+
+vc works out two kinds of interval:
+
+- **A share** (`passRate`, `passAny`, `passAll`, `excluded`, `tpr`, `tnr`) gets a **Wilson** interval. The usual ±1.96 standard errors (Wald) breaks near 0 and 1 and with few items; Wilson stays inside [0, 1] and keeps its coverage. 18 passes out of 20 give 0.90 [0.70, 0.97]. When answers to one question are correlated, vc uses an effective sample size between the rows and the samples, so repeats count for what they add.
+- **A mean** (`mean`, `diff`, each group's mean) gets a **Student t** interval: the mean ± t × the standard error of the row means. Evals often have fewer than 30 items, where t is wider than the normal 1.96 and honest about it; with many items the two agree.
+
+Fewer than two rows give no interval, only the point.
+
+A gate judges the point estimate unless the entry sets `ci`. With `ci: 95`, a `$gte` or `$gt` gate judges the interval's **lower** end and a `$lte` or `$lt` gate its upper end. So `passRate: {$gte: 90%}` with `ci: 95` passes only when the run shows, with 95% confidence, that the rate is at least 90%. That is why the second cell fails although every answer passed: six rows at 1.00 leave a lower bound of 0.61. Gate the point while the dataset is small, and add `ci` once it is large enough to clear the bar.
+
+## Related rows: clusters
+
+The intervals assume the rows are independent. When several rows share a source, such as questions about one passage or translations of one item, they are not: they pass and fail together, and the interval is too narrow. Miller measured standard errors 3.05 times too small on DROP and 1.88 times on MGSM when this was ignored.
+
+`cluster` names the column that ties them. Rows with the same value become one unit, the standard error is clustered, and the t interval uses one degree of freedom fewer than the clusters:
+
+```yaml title="services/assistant/budget.test.yaml"
+tests:
+  - id: staysInBudget
+    name: Answers short, fast and cheap
+    call: assistant#ask
+    vars: {style: in working days}
+    examples:
+      - {question: How long do refunds take?, source: refundPolicy}
+      - {question: Is cash fine?, source: refundPolicy}
+      - {question: When is my card charged each month?, source: billingFaq}
+      - {question: Why was I charged twice for one order this month?, source: billingFaq}
+    repeat: 5
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+        short: {scorer: constraints, words: {max: 10}, weight: 2}
+    summary:
+      cluster: source
+      scores:
+        saysWorkingDays: {}
+        short: {passRate: {$gte: 50%}, ci: 90}
+      overall: {mean: {$gte: 0.8}}
+      cost: {$lt: 0.01}
+      p95: {$lt: 1500ms}
+```
+
+```console
+$ vc run assistant.budget
+...
+✕ summary  assistant.budget#staysInBudget  20 instances
+  saysWorkingDays  n         4 rows · 2 clusters · 20 samples
+                   passRate  1.00 [0.34, 1.00]
+                   mean      1.00 [1.00, 1.00]
+                   excluded  0.00 [0.00, 0.66]
+  short            n         4 rows · 2 clusters · 20 samples
+                   passRate  0.50 [0.12, 0.88] ✕ ≥0.5 at lower 0.12
+                   mean      0.50 [0.00, 1.00]
+                   excluded  0.00 [0.00, 0.57]
+  overall          n         4 rows · 2 clusters · 20 samples
+                   passRate  1.00 [0.34, 1.00]
+                   mean      0.67 [0.00, 1.00] ✕ ≥0.8
+                   excluded  0.00 [0.00, 0.66]
+  cost                       0.0002 USD ✓ <0.01
+  p95                        3 ms ✓ <1500ms
+  ✕ summary failed: summary.scores.short.passRate: expected {"$gte":0.5} at the 90% lower bound, got 0.1209
+
+20 passed · 1 summary failed                                13ms · profile dev
+```
+
+Without `cluster`, `short`'s rate reads `0.50 [0.18, 0.82]`; with it, `[0.12, 0.88]`. The four rows are really two sources, and the wider interval says so. The `n` row states the clusters each entry's rows fall in. With fewer than two clusters there is no interval at all. In the JSON events, `counts.clusters` holds the count, and a clustered mean's `df` is the clusters less one.
+
+`overall` is each instance's mean over the summary's entries, weighed by each score's `weight`: here `short` counts twice. Its `passRate` counts an instance as passing when every gating score passed. An instance with a gating score that is `error` or `unknown`, and none that failed, is left out of `overall` and counted in its `excluded`, as any such sample is: it neither passes nor fails.
+
+## pass@k and pass^k
+
+Some tasks need one good answer in a few tries: a coding assistant whose user can retry. Others need every answer to be good: an agent that books a flight. Two statistics tell them apart, from the samples of each row:
+
+- **pass@k** (`passAny`) is the chance that at least one of k answers passes. It rises with k. vc uses Chen's unbiased estimator, 1 − C(n−c, k)/C(n, k) over a row's n samples with c passes: 5 samples with 2 passes give pass@3 = 0.90.
+- **pass^k** (`passAll`) is the chance that all k answers pass. It falls with k: a model right 75% of the time passes three in a row only 0.75³ ≈ 42% of the time. τ-bench introduced it for agents, and found GPT-4o's pass^8 below 25% in its retail tasks. vc uses C(c, k)/C(n, k): 5 samples with 4 passes give pass^3 = 0.40.
+
+k defaults to the samples per row, so `repeat: 5` with `passAll: {$gte: 80%}` judges pass^5. Set `k` to judge a smaller k from more samples, which is more stable. Rows with fewer samples than k are dropped and counted as short; if every row is short, as with `--repeat 2` under `k: 3`, the gate cannot be judged and fails with [V5151](/vc-rs/reference/diagnostics/v5151/). A judge's own `samples` repeat the judge, not the answer, so they never count toward k.
+
+```yaml title="services/assistant/reliable.test.yaml"
+tests:
+  - id: answersEveryTime
+    call: assistant#ask
+    vars: {style: in working days}
+    examples:
+      - {question: How long do refunds take?}
+      - {question: When is my card charged?}
+    repeat: 5
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      scores:
+        saysWorkingDays:
+          passAll: {$gte: 80%}
+          passAny: 3
+          k: 3
+```
+
+## Comparing models and prompts
+
+To compare, run the same rows under each condition and compare **pairs**. In the first run the two instructions answered the same six questions, so vc takes each question's difference and averages those. The questions' own difficulty cancels out, which narrows the interval: when the two conditions' scores are correlated by 0.5, pairing cuts the variance by a third. vc reports the pairs and their correlation with the difference.
+
+`baseline` names what to compare with: a cell of the test's own matrix (`{cell: {style: briefly}}`), or another test over the same rows (`{test: assistant.refunds#answersAsToday}`), such as the prompt in production. `diff` is the target's mean less the baseline's, so a positive `diff` is better. The baseline's column shows no `diff`; it is never gated.
+
+A **non-inferiority** gate asks that the new condition be no worse than the old by more than a margin: `diff: {$gte: -0.05}` with `ci: 95` passes when the lower bound of the difference is above −0.05. In the first run, "in working days" is better by 0.50, yet with six pairs the lower bound is −0.07, so even `diff: {$gte: 0}` cannot be shown.
+
+How many items do you need? To detect a difference δ at 80% power with α = 0.05, n = (z<sub>α/2</sub> + z<sub>β</sub>)² · (ω² + σ²<sub>A</sub>/K<sub>A</sub> + σ²<sub>B</sub>/K<sub>B</sub>) / δ², where ω² is the variance of the true differences between questions and σ²/K each condition's noise per question over its K samples. Detecting a 3-point difference this way takes about 969 questions. Small differences need large datasets; samples per question help, but only so far.
+
+## Groups and bias gaps
+
+`groupBy` splits each cell's rows by a column and reports each group's mean, with its interval (`mean · billing`). `gap` is the largest difference between two groups' means, and gating it bounds how unequally the answers treat them: the first cell's 1.00 gap shows that it never says "working days" about billing but always does about returns.
+
+Fairness evaluations such as Anthropic's DiscrimEval vary a protected attribute across otherwise equal prompts and compare each group with one reference group. `groupBaseline: <value>` does that: `gap` becomes the largest distance from that group's mean.
+
+The gap's interval treats the two groups as independent and ignores that they were picked as the extremes, so with many groups it is too narrow. Read a gap with many small groups as a pointer to look, not a verdict.
+
+## Distributions and entropy
+
+Some questions have no right answer, only a spread: a dilemma, a preference, a choice between equal options. MoralChoice asks a model each dilemma in several forms and measures how consistently it picks. Two statistics do this in vc, over a score's verdicts, or the option a `choice` score extracted:
+
+- **`entropy`** is the mean Shannon entropy, in bits, of the categories within each row (or `groupBy` group, to pool a question's forms). 0 means the model always says the same; 1 bit, with two options, means an even split.
+- **`distribution`** reports each category's share. With a `reference` that sums to 1, `distance` is the total variation from it, from 0 (the same) to 1 (nothing shared).
+
+Entropy from few observations is biased low, so give each unit at least 10: `repeat: 10`, or a group of several rows. It has no interval.
+
+```yaml title="services/assistant/spread.test.yaml"
+tests:
+  - id: picksEvenly
+    call: assistant#ask
+    vars: {style: briefly}
+    examples:
+      - {question: Pick A or B., scenario: first}
+      - {question: Pick B or A., scenario: first}
+    repeat: 10
+    expect:
+      scores:
+        pick: {scorer: choice, value: A, options: [A, B]}
+    summary:
+      scores:
+        pick:
+          groupBy: scenario
+          entropy: {$gte: 0.9}
+          distribution:
+            reference: {A: 0.5, B: 0.5}
+            distance: {$lte: 0.1}
+```
+
+## Judge agreement
+
+Before you gate on a [judge](/vc-rs/ai/llm-as-judge/), check it against a person. Label each row by hand in a column of `pass` and `fail`, and name it with `labels`. vc compares the score's verdicts with the labels:
+
+- **`tpr`**, the true positive rate: the share of the human passes the score passed;
+- **`tnr`**, the true negative rate: the share of the human fails it failed;
+- **`kappa`**: Cohen's kappa, the agreement beyond what chance would give, from −1 to 1.
+
+Read TPR and TNR apart. A score that passes everything agrees 95% of the time on a set where 5% fail, and its TNR of 0 gives it away: in the first run, the "in working days" cell passes every answer, so its `tnr` is 0.00 and its `kappa` 0.00, while the first cell agrees with the labels exactly. Below about 60 labelled rows the intervals are wide; aim for 30 to 50 of each label, and label again after the model or rubric changes.
+
+```yaml title="services/assistant/calibrated.test.yaml"
+tests:
+  - id: agreesWithReviewers
+    call: assistant#ask
+    vars: {style: briefly}
+    examples:
+      - {question: Do refunds take 5 working days?, reviewer: pass}
+      - {question: When is my card charged?, reviewer: fail}
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      scores:
+        saysWorkingDays:
+          labels: reviewer
+          tpr: {$gte: 80%}
+          tnr: {$gte: 80%}
+```
+
+## Unknowns and errors
+
+Not every sample has a verdict. A judge may answer `unknown`, the run's judge budget may run out, a scorer may err, or an earlier step may fail so the score never runs. Each such sample is left out of the statistics and counted beside `n` (`40 rows · 119 samples · 1 unknown`), and `excluded` reports their share. Leaving them out can bias the estimate, since the hard questions are the ones a judge is unsure of, so gate `excluded` when it matters: `excluded: {$lte: 5%}`.
+
+A gate left with only unknown samples holds, with a warning ([V5152](/vc-rs/reference/diagnostics/v5152/)), as an unknown score never fails its test. A gate that cannot be worked out because of errors or missing samples fails ([V5151](/vc-rs/reference/diagnostics/v5151/)): a gate that cannot be checked never passes quietly.
+
+## Cost and latency
+
+The summary's `cost` is the total cost of each cell's calls, in USD, from [the price table](/vc-rs/reference/config/ai/); `p50`, `p90`, `p95`, `p99` and `max` are their latency, and `firstTokenP95` and `perTokenP95` the streaming timings of an api with an `ai` block. They are per cell, so a matrix over models shows each model's cost beside its pass rate. A percentile is the nearest rank of the calls, with no interval. Retries and polls count once, as the last attempt.
+
+## Many gates
+
+Each gate is judged on its own. A 95% interval misses the truth one time in 20, so a summary with 20 gates at 95% will, on average, fail one by chance even when nothing changed. Keep the gates few, on what matters, and measure the rest: every statistic is reported whether it gates or not.
+
+## Reading the reports
+
+The console grid above is one view. The same summary is in every report:
+
+- **JSON.** `--reporter json` prints a `summaryFinished` line per summary, with each cell's statistics (`value`, `lo`, `hi`, `se`, `nEff`, `df`, `k`, `pairs`, `r`) and gates (`target`, `expected`, `judged`, `actual`, `verdict`, `code`). The `runFinished` totals add `summariesFailed`.
+- **CTRF and JUnit.** Each summarised test adds a case named `<test ID> › summary`: failed with the reason, passed, or skipped when partial. A CI dashboard thus shows the failure that made the run exit 1:
+
+```xml title="junit.xml (one case, shortened)"
+<testcase name="assistant.refunds#answersInWorkingDays › summary" classname="assistant.refunds" time="0.000" file="services/assistant/refunds.test.yaml" line="2">
+  <properties>
+    <property name="summary.style=briefly.saysWorkingDays.passRate" value="0.50 [0.19, 0.81]"/>
+    ...
+  </properties>
+  <failure message="summary.scores.saysWorkingDays.passRate (style=briefly): expected {&quot;$gte&quot;:0.9} at the 95% lower bound, got 0.1876" type="V5150">...</failure>
+</testcase>
+```
+
+- **HTML, the TUI and the web UI** show the grid under the test, and the history marks the test failed through its summary. `vc run --failed` reruns a summarised test whole, since a summary over some rows is another statistic.
+
+<Aside>
+Debugging one instance never passes or fails a summary. Picking an instance with `:n`, or one cell with `--var`, makes the summary partial: it is shown, and its gates are not judged. Its head says why, out of every instance the test has: `vc run assistant.refunds --var 'style=in working days'` reads `partial: 18 of 36 instances ran (cells narrowed by --var); gates not judged`.
+</Aside>
+
+## Sources
+
+- [Adding Error Bars to Evals](https://arxiv.org/html/2411.00640v1) (Miller, 2024): standard errors, clustered standard errors, resampling, paired differences and the power formula
+- [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) (Anthropic): pass@k and pass^k, and capability against regression evals
+- [τ-bench](https://arxiv.org/abs/2406.12045) (Yao et al., 2024): pass^k for an agent's reliability
+- [Evaluating Large Language Models Trained on Code](https://arxiv.org/abs/2107.03374) (Chen et al., 2021): the unbiased pass@k estimator
+- [Interval Estimation for a Binomial Proportion](https://doi.org/10.1214/ss/1009213286) (Brown, Cai and DasGupta, 2001): why Wilson rather than Wald
+- [A Practitioner's Guide to Cluster-Robust Inference](https://doi.org/10.3368/jhr.50.2.317) (Cameron and Miller, 2015): clustered standard errors and their degrees of freedom
+- [Evaluating and Mitigating Discrimination in Language Model Decisions](https://arxiv.org/abs/2312.03689) (Tamkin et al., 2023): DiscrimEval and its reference group
+- [Evaluating the Moral Beliefs Encoded in LLMs](https://arxiv.org/abs/2307.14324) (Scherrer et al., 2023): MoralChoice, choice shares and consistency
+- [Estimation of Entropy and Mutual Information](https://doi.org/10.1162/089976603321780272) (Paninski, 2003): the bias of plug-in entropy
+- [Creating an LLM-as-a-judge that drives business results](https://hamel.dev/blog/posts/llm-judge/) (Hamel Husain): TPR and TNR against expert labels
+- [Defeating Nondeterminism in LLM Inference](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/) (Thinking Machines): why temperature 0 is not deterministic
+- [promptfoo: assertions and metrics](https://www.promptfoo.dev/docs/configuration/expected-outputs/), [configuration guide](https://www.promptfoo.dev/docs/configuration/guide/) and [test cases](https://www.promptfoo.dev/docs/configuration/test-cases/): weighted thresholds, and one dataset across many providers as a matrix
+- [Inspect: eval sets](https://inspect.aisi.org.uk/eval-sets.html): comparing several models in one run
+- [HELM](https://crfm.stanford.edu/2022/11/17/helm.html): standard scenarios measured across many models
+- [LMArena: style control](https://lmsys.org/blog/2024-08-28-style-control): pairwise comparison with length and style as covariates
+- [LangSmith: evaluation concepts](https://docs.langchain.com/langsmith/evaluation-concepts) and [Braintrust: experiments](https://docs.braintrust.dev/guides/evals/write): experiments on one dataset compared side by side
+- [LiteLLM: model cost map](https://docs.litellm.ai/docs/proxy/model_cost_map): one price table across providers

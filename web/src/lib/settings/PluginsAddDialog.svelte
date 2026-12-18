@@ -65,6 +65,14 @@
             <dd><span class="vc-mono">{offer.about.id}</span> {offer.about.version}</dd>
             <dt>Kind</dt>
             <dd>{offer.about.kind}</dd>
+            {#if offer.about.scorers.length > 0}
+              <dt>Adds scorers</dt>
+              <dd class="vc-mono">{offer.about.scorers.join(', ')}</dd>
+            {/if}
+            {#if offer.about.formats.length > 0}
+              <dt>Adds formats</dt>
+              <dd class="vc-mono">{offer.about.formats.join(', ')}</dd>
+            {/if}
           {/if}
           <dt>Resolved</dt>
           <dd class="vc-mono">{offer.resolved}</dd>

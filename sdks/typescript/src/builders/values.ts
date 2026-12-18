@@ -80,6 +80,8 @@ export const example = (column?: string): Template => ref('example', column);
 export const item = (path?: string): Template => ref('item', path);
 /** `${iteration.index}` or `${iteration.count}` inside a loop. */
 export const iteration = (key: 'index' | 'count'): Template => ref('iteration', key);
+/** `${tool.<path>}` inside a `tools` entry: `name`, `id`, `args.<name>`, `turn`, `index`, `calls`. */
+export const tool = (path: string): Template => ref('tool', path);
 /** `${step.<id>.<part>}`: the last response of the action or step with that `id`. */
 export const step = (id: string, path?: string): Template => ref(`step.${id}`, path);
 /** `${response.<path>}`: the current call's response, in `save`, `expect`, `poll` and cleanup. */

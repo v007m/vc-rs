@@ -50,10 +50,12 @@ mod run_model;
 mod run_screen;
 mod run_view;
 mod screen;
+mod summary_view;
 mod tabs;
 mod terminal;
 mod text_area;
 mod theme;
+mod transcript_view;
 mod view;
 
 pub use app::{Tui, TuiOptions};

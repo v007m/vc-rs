@@ -1,0 +1,35 @@
+{
+  "id": "resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b",
+  "object": "response",
+  "created_at": 1741476542,
+  "status": "completed",
+  "model": "gpt-4.1-mini-2025-04-14",
+  "output": [
+    {
+      "type": "message",
+      "id": "msg_67ccd2bf17f0819081ff3bb2cf6508e60bb6a6b452d3795b",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Polite.\nVerdict: pass",
+          "annotations": [],
+          "logprobs": [
+            {"token": "Pol", "logprob": -0.1, "bytes": [80, 111, 108], "top_logprobs": []},
+            {"token": "ite", "logprob": 0.0, "bytes": [105, 116, 101], "top_logprobs": []},
+            {"token": ".\n", "logprob": -0.01, "bytes": [46, 10], "top_logprobs": []},
+            {"token": "Verdict", "logprob": 0.0, "bytes": [86, 101, 114, 100, 105, 99, 116], "top_logprobs": []},
+            {"token": ":", "logprob": 0.0, "bytes": [58], "top_logprobs": []},
+            {"token": " pass", "logprob": -0.2231436, "bytes": [32, 112, 97, 115, 115], "top_logprobs": [
+              {"token": " pass", "logprob": -0.2231436, "bytes": [32, 112, 97, 115, 115]},
+              {"token": " fail", "logprob": -1.6094379, "bytes": [32, 102, 97, 105, 108]}
+            ]}
+          ]
+        }
+      ]
+    }
+  ],
+  "incomplete_details": null,
+  "usage": {"input_tokens": 640, "input_tokens_details": {"cached_tokens": 0}, "output_tokens": 6, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 646}
+}

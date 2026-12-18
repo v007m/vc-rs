@@ -1,6 +1,6 @@
 ---
 title: "V1013 — Hook file is not valid TypeScript or JavaScript"
-description: "A hook file that a function: reference reaches does not parse as an ES module."
+description: "A hook file that a script: reference reaches does not parse as an ES module."
 sidebar:
   label: "V1013 Hook file is not valid TypeScript or JavaScript"
   order: 1013
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A hook file that a `function:` reference reaches does not parse as an ES module. The diagnostic points at the spot the
+A hook file that a `script:` reference reaches does not parse as an ES module. The diagnostic points at the spot the
 parser stopped, with its message; `tsc --noEmit` reports the same error. Hooks are checked when the project is, so a
 typo fails `vc check`, not the first request that runs the hook.
 
@@ -25,7 +25,7 @@ typo fails `vc check`, not the first request that runs the hook.
 
 ```yaml wrong V1013 title="services/orders/orders.api.yaml"
 beforeRequest:
-  - function: ../../hooks/sign.ts#sign
+  - script: ../../hooks/sign.ts#sign
 apis:
   - id: listOrders
     path: /orders
@@ -40,7 +40,7 @@ export function sign( {
 
 ```yaml title="services/orders/orders.api.yaml"
 beforeRequest:
-  - function: ../../hooks/sign.ts#sign
+  - script: ../../hooks/sign.ts#sign
 apis:
   - id: listOrders
     path: /orders

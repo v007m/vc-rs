@@ -20,7 +20,7 @@ use vc_contracts::results::v1 as results;
 use vc_contracts::{count, millis};
 use vc_engine::{
     ActionId, CleanupRecord, Event, Failure, HostStats, InstanceId, Names, OwnerKey, Planned, RunFeed, RunReport,
-    RunStatus, Sequenced, Totals, action_call,
+    RunStatus, Sequenced, Totals, Transcript, action_call,
 };
 
 use crate::wire_results;
@@ -45,7 +45,10 @@ impl WireFeed {
             }
             RunFeed::Event(sequenced) => self.event(sequenced),
             RunFeed::Missed { count } => vec![at(self.past(count), Kind::Missed(wire::Missed { count }))],
-            RunFeed::Done(report) => vec![at(self.past(1), Kind::Report(run_report(report)))],
+            RunFeed::Done(report) => {
+                let report = run_report(self.names.as_ref(), report);
+                vec![at(self.past(1), Kind::Report(report))]
+            }
             _ => Vec::new(),
         }
     }
@@ -56,7 +59,7 @@ impl WireFeed {
         self.seq = seq;
         let Some(names) = &self.names else { return Vec::new() };
         let started = matches!(event, Event::RunStarted { .. });
-        let mut events = vec![at(seq, kind(names, event))];
+        let mut events = vec![wire::RunEvent { seq, kind: Some(kind(names, event)) }];
         if started {
             events.push(at(seq, Kind::RunPlanned(run_planned(names))));
         }
@@ -90,8 +93,10 @@ fn kind(names: &Names, event: Event) -> Kind {
         Event::ActionFinished { action, owner, outcome } => {
             Kind::ActionFinished(finished(names, scope(names, action, owner), outcome.failure()))
         }
-        Event::Exchanged { action, owner, exchange } => {
-            Kind::Exchanged(exchanged(scope(names, action, owner), wire_results::exchange(names, action, &exchange)))
+        Event::Exchanged { action, owner, exchange, asked } => {
+            let sent = wire_results::exchange(names, action, &exchange);
+            let sent = results::Exchange { asked: asked.iter().map(Into::into).collect(), ..sent };
+            Kind::Exchanged(exchanged(scope(names, action, owner), sent))
         }
         Event::CheckEvaluated { action, owner, check } => {
             Kind::CheckEvaluated(evaluated(scope(names, action, owner), wire_results::check(names, &check)))
@@ -107,6 +112,12 @@ fn kind(names: &Names, event: Event) -> Kind {
         }),
         Event::RunFinished { status, totals: sum } => Kind::RunFinished(run_finished(status, sum)),
         tick @ Event::LoadTick { .. } => Kind::LoadTick(load_tick(tick)),
+        Event::SummaryFinished { summary } => {
+            Kind::SummaryFinished(wire::SummaryFinished { summary: Some(wire_results::summary(names, &summary)) })
+        }
+        Event::Conversed { action, owner, transcript } => {
+            Kind::Conversed(conversed(names, scope(names, action, owner), &transcript))
+        }
     }
 }
 
@@ -151,6 +162,7 @@ pub fn planned_instances(names: &Names) -> Vec<wire::PlannedInstance> {
         label: names.label(planned.test, Some(planned.instance)),
         example_row: planned.example_row,
         repeat_index: planned.repeat_index,
+        cell: planned.cell,
     };
     names.planned().iter().map(instance).collect()
 }
@@ -192,6 +204,12 @@ fn exchanged(scope: Scope, exchange: results::Exchange) -> wire::Exchanged {
     wire::Exchanged { action: scope.action, owner: scope.owner, exchange: Some(exchange) }
 }
 
+/// A looped call's conversation, its texts kept as `history.bodies` keeps bodies.
+fn conversed(names: &Names, scope: Scope, transcript: &Transcript) -> wire::Conversed {
+    let transcript = wire_results::transcript(names.program().config.history.bodies, transcript);
+    wire::Conversed { action: scope.action, owner: scope.owner, transcript: Some(transcript) }
+}
+
 /// An action's check.
 fn evaluated(scope: Scope, check: results::Check) -> wire::CheckEvaluated {
     wire::CheckEvaluated { action: scope.action, owner: scope.owner, check: Some(check) }
@@ -219,8 +237,11 @@ fn run_finished(status: RunStatus, sum: Totals) -> wire::RunFinished {
     wire::RunFinished { status: results::RunStatus::from(status).into(), totals: Some(sum.into()) }
 }
 
-/// How the run ended, as `vc run` reports it, with its HTML report's path as text only (D320).
-fn run_report(report: RunReport) -> wire::RunReport {
+/// How the run ended, as `vc run` reports it, with its HTML report's path as text only (D320),
+/// its summaries, named by the run's `names` (none before the feed started), and the rollups the
+/// reports carry (D1452, D1498).
+fn run_report(names: Option<&Names>, report: RunReport) -> wire::RunReport {
+    let summary = |summary| names.map(|names| wire_results::summary(names, summary));
     let html_report = report.html_report.as_deref().map(wire_path);
     wire::RunReport {
         exit: u32::from(report.exit),
@@ -228,6 +249,8 @@ fn run_report(report: RunReport) -> wire::RunReport {
         notices: report.notices,
         run: report.run,
         html_report,
+        summaries: report.summaries.iter().filter_map(summary).collect(),
+        by_tag: report.rollups.iter().map(Into::into).collect(),
     }
 }
 

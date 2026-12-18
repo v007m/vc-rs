@@ -273,8 +273,14 @@ fn an_instance_binds_its_iteration_and_example_row() {
     fixture.test_mut(test).repeat = 3;
     let probe = fixture.value("${example.name}:${iteration.index}/${iteration.count}");
     let cx = fixture.cx(ActionExecutors::new());
-    let instance =
-        Instance { id: InstanceId::new(0), test, example_row: Some(1), repeat_index: 1, needs: Needs::default() };
+    let instance = Instance {
+        id: InstanceId::new(0),
+        test,
+        example_row: Some(1),
+        repeat_index: 1,
+        cell: None,
+        needs: Needs::default(),
+    };
     let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
     let owner = OwnerKey::Instance(InstanceId::new(0));
     assert_eq!(render(&cx, (action, owner), frame, &probe), Ok(json!("b:2/3")));
@@ -288,8 +294,14 @@ fn examples_from_a_file_do_not_render_yet() {
     fixture.test_mut(test).examples = Some(Examples::File(fixture::literal("rows.csv")));
     let probe = fixture.value("x");
     let cx = fixture.cx(ActionExecutors::new());
-    let instance =
-        Instance { id: InstanceId::new(0), test, example_row: Some(0), repeat_index: 0, needs: Needs::default() };
+    let instance = Instance {
+        id: InstanceId::new(0),
+        test,
+        example_row: Some(0),
+        repeat_index: 0,
+        cell: None,
+        needs: Needs::default(),
+    };
     let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
     let error = render(&cx, (action, OwnerKey::Instance(InstanceId::new(0))), frame, &probe).unwrap_err();
     assert!(error.message.contains("later milestone"), "{}", error.message);
@@ -376,7 +388,7 @@ type Seeded = (Arc<ActionCx>, (ActionId, ActionId), Frame, TemplateValue);
 /// seed and a call, the frame and `probe` parsed.
 fn seeded(probe: &str) -> Seeded {
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
+    let seed = fixture.action(ActionKind::Script(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
     fixture.action_mut(seed).provides = vec![fixture.var("userId")];
     let (call, probe) = (fixture.call("/users"), fixture.value(probe));
     let cx = fixture.cx(ActionExecutors::new());
@@ -398,7 +410,7 @@ fn reading_a_value_a_function_saved_undeclared_is_one_v5108_warning() {
     assert_eq!(found, [(Some(Code::V5108.to_string()), Some(seed))], "`n` is not read; `userId` is declared");
     assert_eq!(
         warnings[0].message,
-        "`var.token` was saved by a `function:` step that does not declare it; add `saves: [token]` to that step"
+        "`var.token` was saved by a `script:` step that does not declare it; add `saves: [token]` to that step"
     );
     let hook = Render::new(&request).unwrap();
     assert_eq!((hook.hook_vars()["n"].clone(), hook.warnings()), (json!(2), vec![]), "a hook's vars are not reads");
@@ -463,8 +475,14 @@ fn iteration_count_follows_repeat_from_the_command_line() {
         let test = fixture.test(vec![action], None);
         fixture.test_mut(test).repeat = 2;
         let probe = fixture.value("${iteration.index}/${iteration.count}");
-        let instance =
-            Instance { id: InstanceId::new(0), test, example_row: None, repeat_index: 2, needs: Needs::default() };
+        let instance = Instance {
+            id: InstanceId::new(0),
+            test,
+            example_row: None,
+            repeat_index: 2,
+            cell: None,
+            needs: Needs::default(),
+        };
         let owner = OwnerKey::Instance(InstanceId::new(0));
         let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
         let cx = fixture.cx_with(ActionExecutors::new(), fixture::inputs(&[]).with_repeat(repeat));

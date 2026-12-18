@@ -146,7 +146,7 @@ impl ContentHash {
 /// The kind of definition file, from its name (syntax reference, "Files at a glance").
 ///
 /// Schemas, datasets and hooks have no kind: they are read because something refers to them
-/// (`$file`, `datasets`, `function:`), and that reference says what they are.
+/// (`$file`, `datasets`, `script:`), and that reference says what they are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[expect(

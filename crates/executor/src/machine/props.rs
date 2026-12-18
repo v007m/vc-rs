@@ -103,7 +103,7 @@ impl Probe {
             InstanceCommand::RunAction(action) => {
                 let report = self.responder.respond(*action);
                 self.blocked_attempt |= action.index() < 10 && report.outcome.failure().is_some();
-                Some(InstanceInput::ActionDone(report))
+                Some(InstanceInput::ActionDone(Box::new(report)))
             }
             InstanceCommand::RunCleanup(cleanup) => {
                 self.finished.push(cleanup.action.index());
@@ -126,6 +126,7 @@ fn script() -> impl Strategy<Value = InstanceScript> {
         after: (20..20 + after).map(sim::act).collect(),
         retry: retry.map(|attempts| Retry { attempts, delay: vc_model::Duration::new(Duration::from_millis(10)) }),
         allow_failure: None,
+        sampled: false,
     })
 }
 
@@ -237,9 +238,9 @@ fn instance_input() -> impl Strategy<Value = InstanceInput> {
     prop_oneof![
         Just(InstanceInput::Start),
         Just(InstanceInput::Block(vc_model::Failure::new("x"))),
-        Just(InstanceInput::ActionDone(ActionReport::passed())),
-        Just(InstanceInput::ActionDone(sim::fail(1))),
-        Just(InstanceInput::ActionDone(sim::passing_with(&[100]))),
+        Just(InstanceInput::ActionDone(Box::new(ActionReport::passed()))),
+        Just(InstanceInput::ActionDone(Box::new(sim::fail(1)))),
+        Just(InstanceInput::ActionDone(Box::new(sim::passing_with(&[100])))),
         Just(InstanceInput::ActionCut(Vec::new())),
         Just(InstanceInput::ActionCut(vec![PendingCleanup::new(sim::act(101))])),
         Just(InstanceInput::CleanupDone),
@@ -268,13 +269,13 @@ fn file_input() -> impl Strategy<Value = FileInput> {
 fn run_input() -> impl Strategy<Value = RunInput> {
     prop_oneof![
         Just(RunInput::Start),
-        Just(RunInput::ActionDone(ActionReport::passed())),
-        Just(RunInput::ActionDone(sim::passing_with(&[100]))),
+        Just(RunInput::ActionDone(Box::new(ActionReport::passed()))),
+        Just(RunInput::ActionDone(Box::new(sim::passing_with(&[100])))),
         Just(RunInput::ActionCut(Vec::new())),
         Just(RunInput::ActionCut(vec![PendingCleanup::new(sim::act(101))])),
         Just(RunInput::CleanupDone),
         Just(RunInput::CleanupAborted),
-        Just(RunInput::Tested(TestStatus::Failed)),
+        Just(sim::tested(TestStatus::Failed)),
         Just(RunInput::FileDone(FileEnd::default())),
         Just(RunInput::Interrupt),
         Just(RunInput::Reported),
@@ -284,7 +285,7 @@ fn run_input() -> impl Strategy<Value = RunInput> {
 proptest! {
     #[test]
     fn any_input_sequence_finishes_an_instance_at_most_once(inputs in prop::collection::vec(instance_input(), 0..40)) {
-        let script = InstanceScript { before: sim::acts(&[1]), body: sim::acts(&[10, 11]), after: sim::acts(&[20]), retry: Some(Retry { attempts: 2, delay: vc_model::Duration::default() }), allow_failure: None };
+        let script = InstanceScript { before: sim::acts(&[1]), body: sim::acts(&[10, 11]), after: sim::acts(&[20]), retry: Some(Retry { attempts: 2, delay: vc_model::Duration::default() }), allow_failure: None, sampled: false };
         let mut workflow = InstanceWorkflow::new(Arc::new(script));
         let mut finishes = 0;
         for input in inputs {

@@ -42,6 +42,8 @@ pub struct Planned {
     pub example_row: Option<u32>,
     /// Its repeat, from 0.
     pub repeat_index: u32,
+    /// Its `matrix` cell, from 0, when the test has a matrix (D1315).
+    pub cell: Option<u32>,
 }
 
 /// Turns the IDs in events into the text reports show, from the program and the plan.
@@ -64,7 +66,13 @@ impl Names {
             .files
             .iter()
             .flat_map(|file| &file.instances)
-            .map(|i| Planned { instance: i.id, test: i.test, example_row: i.example_row, repeat_index: i.repeat_index })
+            .map(|i| Planned {
+                instance: i.id,
+                test: i.test,
+                example_row: i.example_row,
+                repeat_index: i.repeat_index,
+                cell: i.cell,
+            })
             .collect();
         Self { program, planned, labels: InstanceLabels::new(plan) }
     }
@@ -162,6 +170,15 @@ impl Names {
         result.instance.and_then(|id| self.labels.slot(id)).unwrap_or((None, 0))
     }
 
+    /// The `matrix` cell of a result's instance, from 0; `None` without a matrix or an instance.
+    #[must_use]
+    pub fn cell(&self, result: &TestResult) -> Option<u32> {
+        let instance = result.instance?;
+        let at = usize::try_from(instance.index()).ok();
+        let planned = at.and_then(|at| self.planned.get(at)).filter(|planned| planned.instance == instance);
+        planned.or_else(|| self.planned.iter().find(|planned| planned.instance == instance))?.cell
+    }
+
     /// The api a `call` action calls.
     #[must_use]
     pub fn api_of(&self, action: ActionId) -> Option<String> {
@@ -180,7 +197,7 @@ impl Names {
         match &found.kind {
             ActionKind::Call(api) => format!("call {}", self.text(api.sym())),
             ActionKind::Test(test) => format!("test {}", self.test(*test)),
-            ActionKind::Function(hook) => format!("function {}#{}", hook.file, hook.export),
+            ActionKind::Script(hook) => format!("script {}#{}", hook.file, hook.export),
             ActionKind::Command(_) => "command".to_owned(),
             ActionKind::Inline(_) => "request".to_owned(),
         }
@@ -241,8 +258,10 @@ pub fn check_label_of(kind: CheckKind, target: Option<&Path>) -> String {
     }
 }
 
-/// What a failed check says, the same on every surface (D945): `expected 201, got 200`, a timing
-/// as `expected {"$lt":"1ms"}, got 3.87ms`, or the error the check hit.
+/// What a failed check says, the same on every surface (D945): `expected 201, got 200`.
+///
+/// A timing reads `expected {"$lt":"1ms"}, got 3.87ms`, a score adds its scorer's reason as
+/// `expected {"$gte":1}, got 0 (<reason>)` (D1227), and a check that hit an error says that.
 #[must_use]
 pub fn check_detail(check: &CheckResult) -> String {
     if let Some(error) = &check.error {
@@ -252,7 +271,11 @@ pub fn check_detail(check: &CheckResult) -> String {
         || "nothing".to_owned(),
         |actual| check.kind.readout(actual).unwrap_or_else(|| actual.to_string()),
     );
-    format!("expected {}, got {got}", check.expected)
+    let detail = format!("expected {}, got {got}", check.expected);
+    match check.score.as_ref().filter(|score| !score.reason.is_empty()) {
+        Some(score) => format!("{detail} ({})", score.reason),
+        None => detail,
+    }
 }
 
 /// The `expect` key of a check and the path it targets, when the key takes one:
@@ -270,8 +293,11 @@ fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<Str
             | CheckKind::Trailer
             | CheckKind::Match
             | CheckKind::Error
+            | CheckKind::Ai
+            | CheckKind::Rate
             | CheckKind::Timing
             | CheckKind::Cel
+            | CheckKind::Score
     );
     (kind.key(), (with_target && !target.is_empty()).then_some(target))
 }

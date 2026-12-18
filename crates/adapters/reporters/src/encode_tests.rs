@@ -65,7 +65,8 @@ fn encodes_failures_outcomes_steps_and_cleanups() {
     let (status, failed) = outcome(&names, &outcome_failed);
     assert_eq!((status, json!(failed)), ("failed", encoded.clone()));
     let checks = vec![failing(test)];
-    let record = StepRecord { action: seed, owner: OwnerKey::Run, outcome: outcome_failed.clone(), checks };
+    let record =
+        StepRecord { action: seed, owner: OwnerKey::Run, outcome: outcome_failed.clone(), checks, transcript: None };
     let stepped = json!(step(&names, &record));
     assert_eq!(stepped["action"], "seed");
     assert_eq!(stepped["owner"], json!({"kind": "run"}));
@@ -78,8 +79,11 @@ fn encodes_failures_outcomes_steps_and_cleanups() {
 
 #[test]
 fn encodes_totals_and_run_statuses() {
-    let totals_in = Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6 };
-    let expected = json!({"passed": 1, "failed": 2, "blocked": 3, "flaky": 4, "skipped": 5, "allowedFailures": 6});
+    let totals_in =
+        Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6, summaries_failed: 7 };
+    let expected = json!({
+        "passed": 1, "failed": 2, "blocked": 3, "flaky": 4, "skipped": 5, "allowedFailures": 6, "summariesFailed": 7
+    });
     assert_eq!(totals(totals_in), expected);
     assert_eq!(run_status(RunStatus::Passed), "passed");
     assert_eq!(run_status(RunStatus::Failed), "failed");

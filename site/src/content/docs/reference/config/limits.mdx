@@ -73,7 +73,7 @@ reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 
 ### `hookThreads`
 
-Hooks (a [`function:`](/vc-rs/reference/syntax/function/) step, a [request hook](/vc-rs/reference/syntax/request-hooks/) or a [custom matcher](/vc-rs/reference/syntax/custom/)) run in QuickJS runtimes inside `vc`. With the default of one runtime, hooks take turns: a slow hook makes every other test's hooks wait for it. With two runtimes, a second hook runs while the first is still going.
+Hooks (a [`script:`](/vc-rs/reference/syntax/script/) step, a [request hook](/vc-rs/reference/syntax/request-hooks/) or a [custom matcher](/vc-rs/reference/syntax/custom/)) run in QuickJS runtimes inside `vc`. With the default of one runtime, hooks take turns: a slow hook makes every other test's hooks wait for it. With two runtimes, a second hook runs while the first is still going.
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -133,5 +133,5 @@ profiles:
 
 <CardGrid>
   <LinkCard title="defaults" href="/vc-rs/reference/config/defaults/" />
-  <LinkCard title="Hooks" href="/vc-rs/reference/syntax/function/" />
+  <LinkCard title="Hooks" href="/vc-rs/reference/syntax/script/" />
 </CardGrid>

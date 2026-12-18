@@ -66,7 +66,7 @@ pub fn probe_origin(request: &ActionRequest) -> Result<String, Failure> {
 fn prepared(request: &ActionRequest) -> Result<Option<Prepared>, Failure> {
     let (action, api) = call_of(request)?;
     let mut render = Render::new(request).map_err(request::failed)?;
-    prepare(request, &mut render, (api, action))
+    prepare(&request.cx, &mut render, (api, action))
 }
 
 /// The action of `request` and the api it calls.

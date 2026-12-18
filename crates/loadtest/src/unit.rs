@@ -21,8 +21,10 @@ impl Unit {
     pub const SHARE: Self = Self { name: "share", scale: 100.0, suffix: "%", places: 4 };
     /// Requests or iterations per second: `rps`, `iterations`.
     pub const PER_SECOND: Self = Self { name: "perSecond", scale: 1.0, suffix: "/s", places: 3 };
+    /// US dollars, to the picodollar: `cost`.
+    pub const USD: Self = Self { name: "usd", scale: 1.0, suffix: " USD", places: 12 };
 
-    /// The unit's name in JSON: `ms`, `share` or `perSecond`.
+    /// The unit's name in JSON: `ms`, `share`, `perSecond` or `usd`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         self.name

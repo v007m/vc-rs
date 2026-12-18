@@ -1,0 +1,91 @@
+---
+title: "V5146 — A gating score could not be computed"
+description: "An expect.scores entry that gates its call (it has a threshold and a weight that is not 0) could not score the answer, so the call fails: a score that cannot be told is not taken as a pass."
+sidebar:
+  label: "V5146 A gating score could not be computed"
+  order: 5146
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5146` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An `expect.scores` entry that gates its call (it has a `threshold` and a `weight` that is not 0) could not score
+the answer, so the call fails: a score that cannot be told is not taken as a pass. The message gives the scorer's
+reason. A value of the wrong kind is the usual cause: `of` or a key renders to a list or a map where the scorer reads
+text, a `numeric` `value` is not a number, a `choice` `value` is none of the `options`, or a `regex` pattern
+rendered from a `${…}` does not compile. `similarity` also gives up on a text too long to compare. A measured-only
+entry that cannot score is reported with the verdict `error` and does not fail its call. Here `of` reads the whole
+`response.ai` map, not its text.
+
+## Wrong
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    vars: {question: What is the capital of France?}
+    expect:
+      status: 200
+      scores:
+        namesParis: {scorer: match, of: "${response.ai}", mode: contains, value: Paris, threshold: 1}
+```
+
+## Right
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    vars: {question: What is the capital of France?}
+    expect:
+      status: 200
+      scores:
+        namesParis: {scorer: match, of: "${response.ai.text}", mode: contains, value: Paris, threshold: 1}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5146
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

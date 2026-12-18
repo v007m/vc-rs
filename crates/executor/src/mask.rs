@@ -134,8 +134,8 @@ pub enum RedactRuleKind {
     Regex,
     /// `cel:`.
     Cel,
-    /// `function:`, a hook (M4, [`MaskRules::with_hooks`]).
-    Function,
+    /// `script:`, a hook (M4, [`MaskRules::with_hooks`]).
+    Script,
 }
 
 impl RedactRuleKind {
@@ -145,7 +145,7 @@ impl RedactRuleKind {
         match rule {
             RedactRule::Regex(_) => Self::Regex,
             RedactRule::Cel(_) => Self::Cel,
-            RedactRule::Function(_) => Self::Function,
+            RedactRule::Script(_) => Self::Script,
         }
     }
 }
@@ -155,7 +155,7 @@ impl RedactRuleKind {
 pub type MaskRuleMaker = Arc<dyn Fn(&RedactRule) -> Option<Arc<dyn MaskRule>> + Send + Sync>;
 
 /// The mask rule makers by kind (a registry filled at start-up). `regex` and `cel` are built
-/// in; [`MaskRules::with_hooks`] adds the `function:` maker.
+/// in; [`MaskRules::with_hooks`] adds the `script:` maker.
 #[derive(Clone, Default)]
 pub struct MaskRules {
     by_kind: BTreeMap<RedactRuleKind, MaskRuleMaker>,
@@ -173,11 +173,11 @@ impl MaskRules {
     pub fn standard() -> Self {
         let regex: MaskRuleMaker = Arc::new(|rule| match rule {
             RedactRule::Regex(pattern) => Some(Arc::new(RegexRule::new(pattern))),
-            RedactRule::Cel(_) | RedactRule::Function(_) => None,
+            RedactRule::Cel(_) | RedactRule::Script(_) => None,
         });
         let cel: MaskRuleMaker = Arc::new(|rule| match rule {
             RedactRule::Cel(program) => Some(Arc::new(CelRule::new(program))),
-            RedactRule::Regex(_) | RedactRule::Function(_) => None,
+            RedactRule::Regex(_) | RedactRule::Script(_) => None,
         });
         Self::default().with(RedactRuleKind::Regex, regex).with(RedactRuleKind::Cel, cel)
     }
@@ -292,7 +292,7 @@ pub struct Masking<'m> {
 
 impl Masking<'_> {
     /// `text` with every secret value masked, then every rule applied, each rule's output
-    /// masked again: a `function:` rule's hook may read a secret and return it.
+    /// masked again: a `script:` rule's hook may read a secret and return it.
     pub async fn text(&self, text: &str) -> String {
         let mut text = self.masks.without_values(text);
         for rule in self.rules {

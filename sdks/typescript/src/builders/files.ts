@@ -1,5 +1,12 @@
 import { type Action } from './actions.js';
-import { type ApiBuilder, type ApiType, fnList } from './api.js';
+import {
+  type AiBlock,
+  type AiFormat,
+  type ApiBuilder,
+  type ApiType,
+  type PluginFormat,
+  fnList,
+} from './api.js';
 import {
   BUILD,
   BuildContext,
@@ -16,7 +23,7 @@ import {
   type InlineBeforeRequest,
 } from './callback.js';
 import { type Matcher } from './matchers.js';
-import { type Auth, type ValueMap, reasonUntil } from './request.js';
+import { type Auth, type Tools, type ValueMap, reasonUntil } from './request.js';
 import { type CallSite, captureSite } from './site.js';
 import { type TestBuilder } from './test.js';
 
@@ -151,6 +158,17 @@ export class ApiFileBuilder extends VarsFileBuilder {
     return this.with('sse', sse as unknown as Valueish);
   }
 
+  /** How a looped call of any api in the file answers the model's tools; an api's and a step's
+   * entries replace them by name. */
+  tools(tools: Tools): this {
+    return this.with('tools', tools as Valueish, 'merge');
+  }
+
+  /** How every `http` and `sse` api reads a model's answer, unless it writes its own. */
+  ai(ai: AiBlock & { readonly format: AiFormat | PluginFormat }): this {
+    return this.with('ai', ai as unknown as Valueish);
+  }
+
   beforeRequest(...refs: (string | InlineBeforeRequest)[]): this {
     return this.with('beforeRequest', fnList(refs), 'append');
   }
@@ -195,7 +213,7 @@ export class LoadFileBuilder extends FileBuilder {
   }
 
   /** Stops early when one of these thresholds is breached; later calls add more. */
-  abortOn(...metrics: LoadMetric[]): this {
+  abortOn(...metrics: AbortMetric[]): this {
     return this.with('abortOn', metrics, 'append');
   }
 }
@@ -229,7 +247,23 @@ export interface SseOptions {
 }
 
 /** The metrics a load threshold can name. */
-export type LoadMetric = 'p50' | 'p90' | 'p95' | 'p99' | 'max' | 'errorRate' | 'rps' | 'iterations';
+export type LoadMetric = AbortMetric | 'cost';
+
+/** The metrics `abortOn` can name: every load metric but `cost`, a total the rolling window cannot judge. */
+export type AbortMetric =
+  | 'p50'
+  | 'p90'
+  | 'p95'
+  | 'p99'
+  | 'max'
+  | 'errorRate'
+  | 'rps'
+  | 'iterations'
+  | 'firstTokenP50'
+  | 'firstTokenP95'
+  | 'firstTokenP99'
+  | 'perTokenP95'
+  | 'outputTokens';
 
 /** Matchers on load metrics, such as `{p95: is.lt('300ms'), errorRate: is.lt(0.01)}`. */
 export type Thresholds = { readonly [metric in LoadMetric]?: Matcher };

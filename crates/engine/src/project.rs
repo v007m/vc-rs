@@ -78,6 +78,7 @@ impl Engine {
         let mut notices = Vec::new();
         let previous = self.previous_cache(&mut notices);
         edit::overlay(&mut found.files, &definitions)?;
+        let added = self.plugins_added(&found.files, &mut notices);
         let input = CompileInput {
             files: found.files,
             previous: previous.clone(),
@@ -85,6 +86,9 @@ impl Engine {
             assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
             callback_files: callback_files(&definitions, overlay),
+            plugin_types: added.types,
+            plugin_scorers: added.scorers,
+            plugin_formats: added.formats,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         if changes.is_empty() {
@@ -113,6 +117,7 @@ impl Engine {
             Some(FileKind::Api) => file_ids.iter().any(|id| *id == FileKind::Api.file_id(file.path.as_str())),
             _ => false,
         });
+        let added = self.plugins_added(&found.files, &mut Vec::new());
         let input = CompileInput {
             files: found.files,
             previous: CompileCache::new(),
@@ -120,6 +125,9 @@ impl Engine {
             assets: Some(found.assets.into_iter().collect()),
             secret_schema,
             callback_files: BTreeSet::new(),
+            plugin_types: added.types,
+            plugin_scorers: added.scorers,
+            plugin_formats: added.formats,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);

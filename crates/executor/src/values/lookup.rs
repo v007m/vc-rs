@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 use vc_diagnostics::Code;
 use vc_model::{CelProgram, Namespace, Reference, Segment};
-use vc_template::{Activation, CelCompiler, Chance, FakeCx, RenderError, Resolve};
+use vc_template::{Activation, Answers, CelCompiler, Chance, FakeCx, RenderError, Resolve};
 
 use super::render::{Render, Within};
 
@@ -49,6 +49,10 @@ impl Resolve for Lookup<'_> {
 
     fn chance(&self) -> &dyn Chance {
         self.render.chance()
+    }
+
+    fn answers(&self) -> &dyn Answers {
+        &self.render.answers
     }
 }
 

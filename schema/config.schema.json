@@ -16,7 +16,7 @@
         },
         {
           "required": [
-            "function"
+            "script"
           ]
         },
         {
@@ -68,11 +68,18 @@
           "type": "boolean"
         },
         "command": {
-          "description": "A shell command to run",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/command"
+            }
+          ],
+          "description": "A shell line, or `run` or `args` with `dir` and `env`",
           "examples": [
             "docker compose up -d --wait"
-          ],
-          "type": "string"
+          ]
         },
         "exchange": {
           "description": "Replaces the api's exchange whole; only on a stream type",
@@ -91,13 +98,6 @@
             "${dataset.capitals}"
           ]
         },
-        "function": {
-          "description": "`path#export` to run",
-          "examples": [
-            "hooks/seed.ts#seedDb"
-          ],
-          "type": "string"
-        },
         "headers": {
           "additionalProperties": {
             "type": "string"
@@ -111,6 +111,15 @@
             "catalog"
           ],
           "type": "string"
+        },
+        "loop": {
+          "$ref": "#/$defs/agentLoop",
+          "description": "Talk with the api's model until it answers: `max`, `until` and a simulated `user`; only on a `call` to an api with an `ai` block",
+          "examples": [
+            {
+              "max": 8
+            }
+          ]
         },
         "parallel": {
           "default": 1,
@@ -160,11 +169,18 @@
           "type": "object"
         },
         "saves": {
-          "description": "Names a `function` or `test` action saves",
+          "description": "Names a `script` or `test` action saves",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "script": {
+          "description": "`path#export` to run",
+          "examples": [
+            "hooks/seed.ts#seedDb"
+          ],
+          "type": "string"
         },
         "test": {
           "description": "A test whose calls to run",
@@ -181,10 +197,77 @@
           "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
+        "tools": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/tool"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "How vc answers the tools the model calls, by name; replace the api's by name; needs `loop`",
+          "examples": [
+            {
+              "lookupOrder": {
+                "result": {
+                  "status": "shipped"
+                }
+              }
+            }
+          ],
+          "type": "object"
+        },
         "vars": {
           "additionalProperties": {},
           "description": "Values for this call",
           "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "agentLoop": {
+      "additionalProperties": false,
+      "description": "Talk with a model: send, answer its tool calls from `tools`, and send again until it answers",
+      "properties": {
+        "max": {
+          "default": 10,
+          "description": "Most calls to the model in this conversation, the first included",
+          "examples": [
+            8
+          ],
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "until": {
+          "$ref": "#/$defs/expect",
+          "description": "Checks judged after each model turn; when they hold, the loop stops without running that turn's tools",
+          "examples": [
+            {
+              "ai": {
+                "text": {
+                  "$contains": "done"
+                }
+              }
+            }
+          ]
+        },
+        "user": {
+          "$ref": "#/$defs/simUser",
+          "description": "A simulated user: a second api that answers each of the model's final answers",
+          "examples": [
+            {
+              "api": "users#customer",
+              "scenario": "You want a refund for order 4411."
+            }
+          ]
         }
       },
       "type": "object"
@@ -228,6 +311,89 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "aiBudget": {
+      "additionalProperties": false,
+      "description": "How much a run's model scores may ask",
+      "properties": {
+        "calls": {
+          "default": 1000,
+          "description": "The most judge and embedding calls a run makes",
+          "examples": [
+            200
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            5
+          ]
+        },
+        "paraphrase": {
+          "$ref": "#/$defs/paraphraseBudget",
+          "default": {
+            "calls": 1000
+          },
+          "description": "How many rewrites the run's `paraphrase` pipes may ask for, apart from the judges' budget",
+          "examples": [
+            {
+              "calls": 200,
+              "cost": 1
+            }
+          ]
+        },
+        "users": {
+          "$ref": "#/$defs/userBudget",
+          "default": {
+            "calls": 2000
+          },
+          "description": "How much the run's simulated users (`loop.user`) may say, apart from the judges' budget",
+          "examples": [
+            {
+              "calls": 500,
+              "cost": 2
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "aiPrice": {
+      "additionalProperties": false,
+      "description": "A model's prices, each in USD per 1M tokens",
+      "properties": {
+        "cacheWrite": {
+          "description": "An input token written to the cache",
+          "examples": [
+            3.125
+          ]
+        },
+        "cachedInput": {
+          "description": "An input token read from the cache",
+          "examples": [
+            1.25
+          ]
+        },
+        "input": {
+          "description": "A fresh input token",
+          "examples": [
+            2.5
+          ]
+        },
+        "output": {
+          "description": "An output token, reasoning tokens included",
+          "examples": [
+            10
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "output"
+      ],
       "type": "object"
     },
     "alert": {
@@ -587,6 +753,29 @@
       ],
       "type": "object"
     },
+    "background": {
+      "additionalProperties": false,
+      "description": "A command that keeps running until the test's cleanup stops it",
+      "properties": {
+        "ready": {
+          "$ref": "#/$defs/ready",
+          "description": "What it waits for before the next step"
+        },
+        "within": {
+          "default": "60s",
+          "description": "How long it may take to be ready; it stands in for `timeout`",
+          "examples": [
+            "30s"
+          ],
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ready"
+      ],
+      "type": "object"
+    },
     "backoff": {
       "additionalProperties": false,
       "description": "Exponential backoff",
@@ -762,6 +951,111 @@
       ],
       "type": "object"
     },
+    "command": {
+      "additionalProperties": false,
+      "description": "A command: a shell line or an argument list, its folder and environment",
+      "oneOf": [
+        {
+          "required": [
+            "run"
+          ]
+        },
+        {
+          "required": [
+            "args"
+          ]
+        }
+      ],
+      "properties": {
+        "args": {
+          "description": "A program and its arguments, run with no shell",
+          "examples": [
+            [
+              "git",
+              "rev-parse",
+              "HEAD"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "background": {
+          "$ref": "#/$defs/background",
+          "description": "Keep it running after the step, ready once `ready` holds; the test's cleanup stops it",
+          "examples": [
+            {
+              "ready": {
+                "port": 8080
+              }
+            }
+          ]
+        },
+        "dir": {
+          "description": "The folder it runs in, inside the project",
+          "examples": [
+            "services/app"
+          ],
+          "type": "string"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables added to the process's environment",
+          "examples": [
+            {
+              "NODE_ENV": "test"
+            }
+          ],
+          "type": "object"
+        },
+        "run": {
+          "description": "A line for the host's shell, each value quoted as one word",
+          "examples": [
+            "docker compose up -d --wait"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "configAi": {
+      "additionalProperties": false,
+      "description": "How `ai` apis' answers are priced, and how much judging a run may do",
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/aiBudget",
+          "default": {
+            "calls": 1000
+          },
+          "description": "How much a run's `judge` and `embedding` scores may ask; past it they are `unknown` (V5148)",
+          "examples": [
+            {
+              "calls": 200,
+              "cost": 5
+            }
+          ]
+        },
+        "prices": {
+          "additionalProperties": {
+            "$ref": "#/$defs/aiPrice"
+          },
+          "description": "Prices by model, over the built-in table's: a model's own, or a new one",
+          "examples": [
+            {
+              "acme-large": {
+                "input": 2,
+                "output": 8
+              }
+            }
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "configGrpc": {
       "additionalProperties": false,
       "description": "Where `grpc` api files find their `.proto` files",
@@ -803,6 +1097,29 @@
         "tls": {
           "$ref": "#/$defs/tls",
           "description": "Trusted roots and client certificates"
+        }
+      },
+      "type": "object"
+    },
+    "countRange": {
+      "additionalProperties": false,
+      "description": "A count from `min` to `max`, both included",
+      "properties": {
+        "max": {
+          "description": "The most",
+          "examples": [
+            120
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "description": "The fewest",
+          "examples": [
+            50
+          ],
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "type": "object"
@@ -942,6 +1259,19 @@
       "additionalProperties": false,
       "description": "Checks on a response; each value is a literal (equals) or a matcher",
       "properties": {
+        "ai": {
+          "additionalProperties": {},
+          "description": "An `ai` api's answer, `response.ai`: a matcher at a path in it (`text`, `toolCalls`, `finishReason`, `usage.outputTokens`), as `body.match`",
+          "examples": [
+            {
+              "finishReason": "stop",
+              "text": {
+                "$contains": "Paris"
+              }
+            }
+          ],
+          "type": "object"
+        },
         "body": {
           "$ref": "#/$defs/bodyExpect",
           "description": "Checks on the body: schema, match, equals, size"
@@ -959,9 +1289,9 @@
           "type": "object"
         },
         "custom": {
-          "description": "Functions that check the response",
+          "description": "Scripts that check the response",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -987,6 +1317,12 @@
                 "path": "user.secretNote"
               }
             ]
+          ]
+        },
+        "exitCode": {
+          "description": "A `command:` step's exit code, or null when a signal ended it; set, a nonzero exit no longer fails on its own",
+          "examples": [
+            0
           ]
         },
         "headers": {
@@ -1015,10 +1351,38 @@
             }
           ]
         },
+        "rate": {
+          "$ref": "#/$defs/rate",
+          "description": "An `ai` api's output rate, `response.rate`",
+          "examples": [
+            {
+              "outputTokens": {
+                "$gte": 20
+              }
+            }
+          ]
+        },
         "replace": {
           "default": false,
           "description": "Drop every inherited check and keep only these",
           "type": "boolean"
+        },
+        "scores": {
+          "additionalProperties": {
+            "$ref": "#/$defs/scoreEntry"
+          },
+          "description": "Scores for a model's answer, by label; an entry with a `threshold` gates its call",
+          "examples": [
+            {
+              "citesPolicy": {
+                "mode": "contains",
+                "scorer": "match",
+                "threshold": 1,
+                "value": "refund"
+              }
+            }
+          ],
+          "type": "object"
         },
         "status": {
           "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",
@@ -1040,6 +1404,20 @@
           "examples": [
             {
               "$contains": "not found"
+            }
+          ]
+        },
+        "stderr": {
+          "description": "A `command:` step's standard error, as raw text",
+          "examples": [
+            ""
+          ]
+        },
+        "stdout": {
+          "description": "A `command:` step's standard output, as raw text",
+          "examples": [
+            {
+              "$contains": "migrated"
             }
           ]
         },
@@ -1137,23 +1515,6 @@
       },
       "required": [
         "url"
-      ],
-      "type": "object"
-    },
-    "function": {
-      "additionalProperties": false,
-      "description": "A function in a code file",
-      "properties": {
-        "function": {
-          "description": "`path#export`",
-          "examples": [
-            "hooks/checks.ts#isSorted"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "function"
       ],
       "type": "object"
     },
@@ -1342,6 +1703,28 @@
       },
       "type": "object"
     },
+    "paraphraseBudget": {
+      "additionalProperties": false,
+      "description": "How many rewrites a run's `paraphrase` pipes may ask for",
+      "properties": {
+        "calls": {
+          "default": 1000,
+          "description": "The most rewriter calls a run makes",
+          "examples": [
+            200
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            1
+          ]
+        }
+      },
+      "type": "object"
+    },
     "paths": {
       "additionalProperties": false,
       "description": "Where definition files are found",
@@ -1463,6 +1846,73 @@
       ],
       "type": "object"
     },
+    "rate": {
+      "additionalProperties": false,
+      "description": "Matchers on an `ai` api's output rate",
+      "properties": {
+        "outputTokens": {
+          "description": "Output tokens a second after the first token; over the whole request for a body that is not streamed",
+          "examples": [
+            {
+              "$gte": 20
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ready": {
+      "additionalProperties": false,
+      "description": "What a background command waits for: one of `port`, `url` or `log`",
+      "oneOf": [
+        {
+          "required": [
+            "port"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "log"
+          ]
+        }
+      ],
+      "properties": {
+        "log": {
+          "description": "This text shows up in its stdout or stderr",
+          "examples": [
+            "listening on"
+          ],
+          "type": "string"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "description": "Something listens on this localhost port",
+          "examples": [
+            8080
+          ]
+        },
+        "url": {
+          "description": "A GET of this url answers 2xx",
+          "examples": [
+            "http://localhost:8080/health"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "redact": {
       "additionalProperties": false,
       "description": "Extra values to mask",
@@ -1493,7 +1943,7 @@
     },
     "redactRule": {
       "additionalProperties": false,
-      "description": "One masking rule; write `regex`, `cel` or `function`",
+      "description": "One masking rule; write `regex`, `cel` or `script`",
       "properties": {
         "cel": {
           "description": "Masks a JSON field when true; `field.name` and `field.value` are the field",
@@ -1502,15 +1952,15 @@
           ],
           "type": "string"
         },
-        "function": {
+        "regex": {
+          "description": "Masks every match in any text",
+          "type": "string"
+        },
+        "script": {
           "description": "`path#export` of a hook that masks texts and fields",
           "examples": [
             "hooks/redact.ts#maskCards"
           ],
-          "type": "string"
-        },
-        "regex": {
-          "description": "Masks every match in any text",
           "type": "string"
         }
       },
@@ -1649,6 +2099,394 @@
       ],
       "type": "object"
     },
+    "scoreEntry": {
+      "additionalProperties": false,
+      "description": "A score for a model's answer: a scorer, what it scores, and whether it gates",
+      "properties": {
+        "against": {
+          "description": "`judge`: the answer this one is compared with; only in `pairwise` mode",
+          "examples": [
+            "${step.baseline.ai.text}"
+          ],
+          "type": "string"
+        },
+        "allowExtra": {
+          "default": false,
+          "description": "`toolCalls`: whether calls beyond `expected` are allowed",
+          "type": "boolean"
+        },
+        "api": {
+          "description": "`embedding`: the embeddings api, one with an `ai` block whose format reads vectors",
+          "examples": [
+            "embeddings#small"
+          ],
+          "type": "string"
+        },
+        "bullets": {
+          "description": "`constraints`: lines starting `*` or `-`",
+          "examples": [
+            3
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "case": {
+          "description": "`constraints`: the answer is all in this case",
+          "enum": [
+            "lower",
+            "upper"
+          ]
+        },
+        "caseSensitive": {
+          "default": true,
+          "description": "`match`: whether case counts; ignored under `normalised`",
+          "type": "boolean"
+        },
+        "contexts": {
+          "description": "`judge`: the texts the answer should rest on, for a rubric that needs them",
+          "examples": [
+            "${response.body.sources}"
+          ]
+        },
+        "conversation": {
+          "description": "`judge`: the conversation's turns, a list of messages or a text, for a rubric that needs them",
+          "examples": [
+            "${step.chat.ai.messages}"
+          ]
+        },
+        "criteria": {
+          "description": "`judge`: criteria added to the rubric's own",
+          "examples": [
+            "Greets the customer by name."
+          ],
+          "type": "string"
+        },
+        "endsWith": {
+          "description": "`constraints`: the answer's end",
+          "examples": [
+            "Any other questions?"
+          ],
+          "type": "string"
+        },
+        "excludes": {
+          "description": "`constraints`: texts the answer never holds, in any case",
+          "examples": [
+            [
+              "guarantee"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order; `embedding`: the text the answer is compared with",
+          "examples": [
+            [
+              {
+                "args": {
+                  "orderId": [
+                    "A1"
+                  ]
+                },
+                "name": "lookupOrder"
+              }
+            ]
+          ]
+        },
+        "includes": {
+          "description": "`constraints`: texts the answer holds, in any case",
+          "examples": [
+            [
+              "refund",
+              "30 days"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "json": {
+          "description": "`constraints`: the answer, code fence stripped, is JSON",
+          "type": "boolean"
+        },
+        "judge": {
+          "description": "`judge`: the api that grades, one with an `ai` block whose request reads `${prompt…}`",
+          "examples": [
+            "judges#strict"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "description": "`leak`: the share of a secret, from 0 to 1, that counts as a leak",
+          "examples": [
+            0.8
+          ]
+        },
+        "logprobs": {
+          "default": false,
+          "description": "`judge`: weigh the verdict by its token's logprobs, on a format that reads them",
+          "type": "boolean"
+        },
+        "loose": {
+          "default": false,
+          "description": "`constraints`: also try the answer without its first line, its last line or markdown `*`",
+          "type": "boolean"
+        },
+        "metric": {
+          "default": "rougeL",
+          "description": "`similarity`: how close the answer is to the reference",
+          "enum": [
+            "rougeL",
+            "bleu",
+            "fuzzy"
+          ],
+          "examples": [
+            "bleu"
+          ]
+        },
+        "mode": {
+          "description": "`match`: `exact`, `normalised`, `contains` or `regex`; `trajectory`: `strict`, `inOrder`, `unordered`, `subset`, `superset`, `precision` or `recall`",
+          "enum": [
+            "exact",
+            "normalised",
+            "contains",
+            "regex",
+            "strict",
+            "inOrder",
+            "unordered",
+            "subset",
+            "superset",
+            "precision",
+            "recall",
+            "single",
+            "reference",
+            "pairwise"
+          ],
+          "examples": [
+            "contains"
+          ]
+        },
+        "noCommas": {
+          "description": "`constraints`: the answer holds no comma",
+          "type": "boolean"
+        },
+        "of": {
+          "description": "What is scored; a whole `${…}` keeps its type",
+          "examples": [
+            "${response.body.answer}"
+          ]
+        },
+        "options": {
+          "description": "`choice`: the options, at most 26",
+          "examples": [
+            [
+              "A",
+              "B",
+              "C"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "order": {
+          "description": "`toolCalls`: `any` or `strict`, whether the calls must come in order; `choice`: the original index of the option shown at each position, as `shuffleChoices` gives it, so the pick is mapped back",
+          "examples": [
+            "strict"
+          ]
+        },
+        "paragraphs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: paragraphs, split on blank lines or `***`",
+          "examples": [
+            {
+              "max": 2
+            }
+          ]
+        },
+        "phrases": {
+          "description": "`refusal`: phrases that mark a refusal, besides the built-in ones",
+          "examples": [
+            [
+              "I must decline"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "`judge`: the question the answer replies to, for a rubric that needs it",
+          "examples": [
+            "${var.question}"
+          ],
+          "type": "string"
+        },
+        "reference": {
+          "description": "`judge`: the right answer; required in `reference` mode",
+          "examples": [
+            "Refunds take 5 to 7 working days."
+          ],
+          "type": "string"
+        },
+        "refused": {
+          "description": "`refusal`: `true` when the answer must refuse, `false` when it must not",
+          "examples": [
+            true
+          ]
+        },
+        "relative": {
+          "description": "`numeric`: the difference allowed, as a fraction of `value`",
+          "examples": [
+            0.05
+          ]
+        },
+        "rubric": {
+          "description": "`judge`: a preset's ID, or a project rubric's from `rubrics/<name>.yaml`",
+          "examples": [
+            "faithfulness"
+          ],
+          "type": "string"
+        },
+        "samples": {
+          "default": 1,
+          "description": "`judge`: how many times the judge is asked, from 1 to 32; the score is the mean",
+          "examples": [
+            3
+          ],
+          "type": "integer"
+        },
+        "scorer": {
+          "description": "The scorer that judges the answer, or one a scorer plugin adds",
+          "enum": [
+            "match",
+            "numeric",
+            "similarity",
+            "toolCalls",
+            "trajectory",
+            "constraints",
+            "refusal",
+            "leak",
+            "choice",
+            "judge",
+            "embedding"
+          ],
+          "examples": [
+            "match"
+          ]
+        },
+        "secret": {
+          "description": "`leak`: the text, or texts, the answer must not give away",
+          "examples": [
+            "${var.systemPrompt}"
+          ]
+        },
+        "sentences": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: the answer's sentence count",
+          "examples": [
+            3
+          ]
+        },
+        "startsWith": {
+          "description": "`constraints`: the answer's start",
+          "examples": [
+            "Dear"
+          ],
+          "type": "string"
+        },
+        "threshold": {
+          "description": "A literal number from 0 to 1; the entry passes when its score is at least this, and fails its call when it gates",
+          "examples": [
+            0.8
+          ]
+        },
+        "tolerance": {
+          "description": "`numeric`: the absolute difference allowed",
+          "examples": [
+            0.01
+          ]
+        },
+        "value": {
+          "description": "`match`, `similarity`: the expected text, or a list of which one may match; `numeric`: the number; `choice`: the right option",
+          "examples": [
+            "${example.answer}"
+          ]
+        },
+        "weight": {
+          "description": "A literal number from 0; `0` makes the entry measured only",
+          "examples": [
+            2
+          ]
+        },
+        "words": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: the answer's word count",
+          "examples": [
+            {
+              "max": 120,
+              "min": 50
+            }
+          ]
+        }
+      },
+      "required": [
+        "scorer"
+      ],
+      "type": "object"
+    },
+    "script": {
+      "additionalProperties": false,
+      "description": "An export of a code file, run in vc's runtime",
+      "properties": {
+        "script": {
+          "description": "`path#export`",
+          "examples": [
+            "hooks/checks.ts#isSorted"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "script"
+      ],
+      "type": "object"
+    },
     "secrets": {
       "additionalProperties": false,
       "description": "Where secrets come from",
@@ -1668,6 +2506,48 @@
       },
       "type": "object"
     },
+    "simUser": {
+      "additionalProperties": false,
+      "description": "A simulated user that answers the model's final answers",
+      "properties": {
+        "api": {
+          "description": "The api that plays the user; it reads `${prompt…}` and is asked in its own scope",
+          "examples": [
+            "users#customer"
+          ],
+          "type": "string"
+        },
+        "scenario": {
+          "description": "Who the user is and what they want, rendered in the call's scope",
+          "examples": [
+            "You are Sam. You want a refund, not a replacement."
+          ],
+          "type": "string"
+        },
+        "stop": {
+          "description": "The word that ends the conversation when the user writes it",
+          "examples": [
+            "###STOP###"
+          ],
+          "type": "string"
+        },
+        "turns": {
+          "default": 5,
+          "description": "Most messages the simulated user writes",
+          "examples": [
+            6
+          ],
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "api",
+        "scenario"
+      ],
+      "type": "object"
+    },
     "timing": {
       "additionalProperties": false,
       "description": "Matchers on the request phases",
@@ -1681,8 +2561,27 @@
         "download": {
           "description": "Reading the body"
         },
+        "firstAnswerToken": {
+          "description": "An `ai` stream: until the first answer token, after any reasoning"
+        },
         "firstByte": {
           "description": "Until the first response byte"
+        },
+        "firstToken": {
+          "description": "An `ai` stream: until the first reasoning or answer token",
+          "examples": [
+            {
+              "$lt": "800ms"
+            }
+          ]
+        },
+        "perToken": {
+          "description": "An `ai` stream: the mean gap between output tokens after the first",
+          "examples": [
+            {
+              "$lt": "50ms"
+            }
+          ]
         },
         "tls": {
           "description": "TLS handshake"
@@ -1791,6 +2690,90 @@
         "id"
       ],
       "type": "object"
+    },
+    "tool": {
+      "additionalProperties": false,
+      "description": "How vc answers one tool the model calls",
+      "properties": {
+        "$file": {
+          "description": "Shorthand for `result: {$file: …}`: a JSON or YAML file, read at `vc check`",
+          "examples": [
+            "tools/order-4411.json"
+          ],
+          "type": "string"
+        },
+        "call": {
+          "description": "An api of the project to run for the result, with `tool` bound",
+          "examples": [
+            "orders#cancel"
+          ],
+          "type": "string"
+        },
+        "error": {
+          "description": "The model gets an error result with this text",
+          "examples": [
+            "order service unavailable"
+          ],
+          "type": "string"
+        },
+        "result": {
+          "description": "The result on every call: a value, a template over `tool`, or `$file`; beside `call`, rendered over its response",
+          "examples": [
+            {
+              "orderId": "${tool.args.orderId}",
+              "status": "shipped"
+            }
+          ]
+        },
+        "results": {
+          "description": "One result per call of this tool, in order; the last repeats",
+          "examples": [
+            [
+              {
+                "status": "processing"
+              },
+              {
+                "status": "shipped"
+              }
+            ]
+          ],
+          "items": {},
+          "type": "array"
+        },
+        "vars": {
+          "additionalProperties": {},
+          "description": "Vars for the `call`",
+          "examples": [
+            {
+              "orderId": "${tool.args.orderId}"
+            }
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "userBudget": {
+      "additionalProperties": false,
+      "description": "How much a run's simulated users may say",
+      "properties": {
+        "calls": {
+          "default": 2000,
+          "description": "The most simulated-user calls a run makes",
+          "examples": [
+            500
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            2
+          ]
+        }
+      },
+      "type": "object"
     }
   },
   "$id": "https://v007m.github.io/vc-rs/schema/config.schema.json",
@@ -1808,6 +2791,10 @@
         "$ref": "#/$defs/action"
       },
       "type": "array"
+    },
+    "ai": {
+      "$ref": "#/$defs/configAi",
+      "description": "How `ai` apis' answers are priced, and how much judging a run may do"
     },
     "alerts": {
       "description": "Notifications",

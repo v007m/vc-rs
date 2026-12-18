@@ -7,11 +7,17 @@ use async_trait::async_trait;
 use serde_json::Value;
 use vc_diagnostics::Code;
 
+use crate::{PluginFormat, PluginScorer};
+
 /// How long a plugin has to answer `initialize`.
 pub const INITIALIZE_DEADLINE: Duration = Duration::from_secs(5);
 
 /// How long a plugin has to answer any other call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);
+
+/// The most bytes vc sends a plugin as one call's params: the host's 16 MiB message cap, less
+/// 64 KiB for the envelope.
+pub const PLUGIN_PARAMS_CAP: usize = 16 * 1024 * 1024 - 64 * 1024;
 
 /// The JSON-RPC error code of a request for something the plugin was not granted.
 pub const PERMISSION_DENIED: i64 = -32_001;
@@ -67,13 +73,18 @@ pub enum PluginKind {
     Auth,
     /// `importer/read`: an import source. Named only; no host calls it yet.
     Importer,
-    /// `executor/send`: a protocol. Named only; no host calls it yet.
+    /// `executor/send`: the api types its manifest's `types` list (D1165), sent through the
+    /// plugin transport (D1166).
     Executor,
+    /// `scorer/score`: the scorers its manifest's `scorers` list (D1395).
+    Scorer,
+    /// `format/read`: the response formats its manifest's `formats` list (D1427).
+    Format,
 }
 
 impl PluginKind {
     /// Every kind.
-    pub const ALL: [Self; 4] = [Self::Reporter, Self::Auth, Self::Importer, Self::Executor];
+    pub const ALL: [Self; 6] = [Self::Reporter, Self::Auth, Self::Importer, Self::Executor, Self::Scorer, Self::Format];
 
     /// The name a manifest's `kind` uses.
     #[must_use]
@@ -83,6 +94,8 @@ impl PluginKind {
             Self::Auth => "auth",
             Self::Importer => "importer",
             Self::Executor => "executor",
+            Self::Scorer => "scorer",
+            Self::Format => "format",
         }
     }
 
@@ -112,11 +125,35 @@ pub struct PluginManifest {
     pub args: Vec<String>,
     /// What it may use.
     pub permissions: PluginPermissions,
+    /// The api types it adds; only an executor plugin lists any (D1165).
+    pub types: Vec<PluginType>,
+    /// The scorers it adds; only a scorer plugin lists any, and it lists at least one (D1395).
+    pub scorers: Vec<PluginScorer>,
+    /// The response formats it adds; only a format plugin lists any, and it lists at least one
+    /// (D1427).
+    pub formats: Vec<PluginFormat>,
 }
 
-/// What a plugin may use: the hosts it may reach, the secrets it may read and the paths it may
-/// open. A manifest declares them; `vibranium.lock` holds the ones the user approved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// An api `type` an executor plugin adds (D1165): its name, and the inline JSON Schema the api's
+/// block of the same name must fit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "manifest data read by the plugins adapter and the engine; every user is in this repo (D160)"
+)]
+pub struct PluginType {
+    /// The `type` value an api writes, a lowercase word: `kv`.
+    pub name: String,
+    /// The JSON Schema its block must fit.
+    pub schema: Value,
+}
+
+/// What a plugin may use.
+///
+/// The hosts it may reach, the secrets it may read, the paths it may open and, for a scorer or
+/// format plugin, whether its inputs skip `redact.rules`. A manifest declares them; `vibranium.lock`
+/// holds the ones the user approved.
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
     clippy::exhaustive_structs,
     reason = "manifest data read by the plugins adapter and the engine; every user is in this repo (D160)"
@@ -128,10 +165,26 @@ pub struct PluginPermissions {
     pub secrets: Vec<String>,
     /// Paths relative to the project root.
     pub files: Vec<String>,
+    /// Whether the scorer or format plugin's inputs pass `redact.rules` (`permissions.redacted`,
+    /// D1401, D1434): `true` unless the manifest writes `false`, which only a scorer or format
+    /// plugin may. Secret values, hidden values and credentials are masked (or, for a format
+    /// plugin, never sent) either way.
+    pub redacted: bool,
 }
 
+impl Default for PluginPermissions {
+    /// Nothing to reach, and inputs redacted.
+    fn default() -> Self {
+        Self { network: Vec::new(), secrets: Vec::new(), files: Vec::new(), redacted: true }
+    }
+}
+
+/// How [`PluginPermissions::beyond`] names inputs that skip `redact.rules`.
+pub const NOT_REDACTED: &str = "inputs without redact.rules (redacted: false)";
+
 impl PluginPermissions {
-    /// What these ask for beyond `granted`, as `network api.example.com` or `secret apiKey`.
+    /// What these ask for beyond `granted`, as `network api.example.com`, `secret apiKey` or
+    /// [`NOT_REDACTED`].
     #[must_use]
     pub fn beyond(&self, granted: &Self) -> Vec<String> {
         let extra = |label: &str, asked: &[String], given: &[String]| -> Vec<String> {
@@ -140,6 +193,9 @@ impl PluginPermissions {
         let mut extras = extra("network", &self.network, &granted.network);
         extras.extend(extra("secret", &self.secrets, &granted.secrets));
         extras.extend(extra("file", &self.files, &granted.files));
+        if !self.redacted && granted.redacted {
+            extras.push(NOT_REDACTED.to_owned());
+        }
         extras
     }
 }
@@ -245,7 +301,7 @@ mod tests {
 
     use vc_diagnostics::Code;
 
-    use super::{DEADLINE_PASSED, PERMISSION_DENIED, PluginError, PluginKind, PluginPermissions};
+    use super::{DEADLINE_PASSED, NOT_REDACTED, PERMISSION_DENIED, PluginError, PluginKind, PluginPermissions};
 
     #[test]
     fn a_kind_is_named_as_the_manifest_writes_it() {
@@ -253,6 +309,9 @@ mod tests {
             assert_eq!(PluginKind::named(kind.name()), Some(kind));
         }
         assert_eq!(PluginKind::named("notifier"), None);
+        assert_eq!(PluginKind::named("scorer"), Some(PluginKind::Scorer));
+        assert_eq!(PluginKind::named("format"), Some(PluginKind::Format));
+        assert_eq!(PluginKind::ALL.len(), 6);
     }
 
     #[test]
@@ -262,11 +321,26 @@ mod tests {
             network: list(&["api.acme.dev"]),
             secrets: list(&["reportToken", "apiKey"]),
             files: list(&["out"]),
+            redacted: true,
         };
-        let granted =
-            PluginPermissions { network: list(&["api.acme.dev"]), secrets: list(&["reportToken"]), files: Vec::new() };
+        let granted = PluginPermissions {
+            network: list(&["api.acme.dev"]),
+            secrets: list(&["reportToken"]),
+            ..PluginPermissions::default()
+        };
         assert_eq!(asked.beyond(&granted), ["secret apiKey", "file out"]);
         assert_eq!(granted.beyond(&asked), Vec::<String>::new());
+    }
+
+    #[test]
+    fn inputs_are_redacted_by_default_and_asking_for_them_not_redacted_is_more() {
+        let redacted = PluginPermissions::default();
+        assert!(redacted.redacted, "the safe default (D1401)");
+        let not_redacted = PluginPermissions { redacted: false, ..PluginPermissions::default() };
+        assert_eq!(not_redacted.beyond(&redacted), [NOT_REDACTED]);
+        assert_eq!(NOT_REDACTED, "inputs without redact.rules (redacted: false)");
+        assert_eq!(not_redacted.beyond(&not_redacted), Vec::<String>::new());
+        assert_eq!(redacted.beyond(&not_redacted), Vec::<String>::new(), "asking for less needs no approval");
     }
 
     #[test]

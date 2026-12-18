@@ -4,17 +4,21 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::time::Duration;
 
+use vc_executor::{AiStats, LabelSample};
 use vc_model::TestId;
 
-use crate::{Latencies, LoadError};
+use crate::{AiTally, Latencies, LoadError, ScoreTallies, merge_scores, record_scores};
 
-/// Iterations over some span: how many ran, how many failed and how long each took.
+/// Iterations over some span: how many ran, how many failed, how long each took, what their
+/// calls to `ai` apis gave and what their score labels gave (D1393).
 #[derive(Clone, Debug)]
 pub struct Tally {
     count: u64,
     errors: u64,
     requests: u64,
     latencies: Latencies,
+    ai: AiTally,
+    scores: ScoreTallies,
 }
 
 impl Tally {
@@ -24,7 +28,8 @@ impl Tally {
     ///
     /// [`LoadError::Histogram`] if the latency histogram cannot be made.
     pub fn new() -> Result<Self, LoadError> {
-        Ok(Self { count: 0, errors: 0, requests: 0, latencies: Latencies::new()? })
+        let (latencies, ai, scores) = (Latencies::new()?, AiTally::new()?, ScoreTallies::new());
+        Ok(Self { count: 0, errors: 0, requests: 0, latencies, ai, scores })
     }
 
     /// Records one iteration that took `latency` and failed or not.
@@ -32,6 +37,18 @@ impl Tally {
         self.count = self.count.saturating_add(1);
         self.errors = self.errors.saturating_add(u64::from(failed));
         self.latencies.record(latency);
+    }
+
+    /// Records the numbers of `calls` to `ai` apis, by the iteration just recorded or any other.
+    pub fn record_ai(&mut self, calls: &[AiStats]) {
+        for call in calls {
+            self.ai.record(call);
+        }
+    }
+
+    /// Records the score labels of an iteration, by the iteration just recorded or any other.
+    pub fn record_scores(&mut self, scores: &BTreeMap<String, LabelSample>) {
+        record_scores(&mut self.scores, scores);
     }
 
     /// Counts `requests` more sent, by the iteration just recorded or any other.
@@ -48,6 +65,8 @@ impl Tally {
         self.count = self.count.saturating_add(other.count);
         self.errors = self.errors.saturating_add(other.errors);
         self.requests = self.requests.saturating_add(other.requests);
+        self.ai.merge(&other.ai)?;
+        merge_scores(&mut self.scores, &other.scores);
         self.latencies.merge(&other.latencies)
     }
 
@@ -74,10 +93,22 @@ impl Tally {
     pub const fn latencies(&self) -> &Latencies {
         &self.latencies
     }
+
+    /// Their calls to `ai` apis.
+    #[must_use]
+    pub const fn ai(&self) -> &AiTally {
+        &self.ai
+    }
+
+    /// Their score labels.
+    #[must_use]
+    pub const fn scores(&self) -> &ScoreTallies {
+        &self.scores
+    }
 }
 
 /// One finished iteration of a mix test.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Sample {
     /// The test it ran.
@@ -94,6 +125,10 @@ pub struct Sample {
     /// Whether it started more than [`crate::LATE`] after its scheduled start: the generator
     /// fell behind, as an open-model tool would have dropped it.
     pub late: bool,
+    /// The numbers of each call it made to an `ai` api, in order.
+    pub ai: Vec<AiStats>,
+    /// Its score labels, each its last attempt's sample (D1393).
+    pub scores: BTreeMap<String, LabelSample>,
 }
 
 /// One test's iterations in one second: a `load_intervals` row.
@@ -129,7 +164,7 @@ impl Recorder {
     /// # Errors
     ///
     /// [`LoadError::Histogram`] if the second's histogram cannot be made.
-    pub fn record(&mut self, sample: Sample) -> Result<(), LoadError> {
+    pub fn record(&mut self, sample: &Sample) -> Result<(), LoadError> {
         let second = sample.second.max(self.closed_before);
         let tally = match self.open.entry(second).or_default().entry(sample.test) {
             Entry::Occupied(tally) => tally.into_mut(),
@@ -137,6 +172,8 @@ impl Recorder {
         };
         tally.record(sample.latency, sample.failed);
         tally.count_requests(sample.requests);
+        tally.record_ai(&sample.ai);
+        tally.record_scores(&sample.scores);
         Ok(())
     }
 

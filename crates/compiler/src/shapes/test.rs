@@ -4,6 +4,7 @@ use vc_diagnostics::Code;
 
 use super::common;
 use super::common::{ACTIONS, ALLOW_FAILURE, AUTH, PROFILES, SKIP, TEMPLATES, TEXTS, VARS};
+use super::summary;
 use super::test_defaults;
 use super::test_words;
 use super::types;
@@ -42,6 +43,10 @@ shape! {
         types::key("skip", SKIP).doc("Skip with a reason, optionally until a date"),
         types::key("allowFailure", ALLOW_FAILURE).doc("Runs; a failure is reported but does not fail the run"),
         types::key("reuseOnly", Ty::Bool).default("false").doc("`true`: runs only when reused with `test:`"),
+        types::key("matrix", summary::MATRIX).doc("One instance per cell: each var's literal values, crossed with the rows")
+            .example("{model: [gpt-6, claude-sonnet-5-5]}"),
+        types::key("summary", Ty::Obj(summary::summary)).doc("Run-level reducers over the test's scores, gated where a matcher is written")
+            .example("{scores: {grounded: {passRate: {$gte: 90%}}}}"),
     ])
     .mixins(&[common::request])
     .one_of(&["call", "steps"], Code::V2201)

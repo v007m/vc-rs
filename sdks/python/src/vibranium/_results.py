@@ -79,6 +79,8 @@ class Totals:
     flaky: int = 0
     skipped: int = 0
     allowed_failures: int = 0
+    summaries_failed: int = 0
+    """Summaries whose gates failed; each fails the run (D1319)."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,11 @@ class RunResult:
     totals: Totals
     diagnostics: tuple[Diagnostic, ...]
     """The compile's warnings for the files `add()` added."""
+    summaries: tuple[results_pb.Summary, ...] = ()
+    """Each summarised test's summary, in the order the run reduced them (D1323)."""
+    conversations: tuple[events_pb.Conversed, ...] = ()
+    """Each looped call's conversation, in the order their actions ended (D1368): read one with
+    `transcript_of`."""
 
 
 @dataclass(frozen=True)
@@ -224,7 +231,10 @@ def run_request(options: RunOptions, program: str, handle: str) -> dict[str, Any
 
 
 def run_result(
-    finished: events_pb.RunFinished | None, diagnostics: tuple[Diagnostic, ...]
+    finished: events_pb.RunFinished | None,
+    diagnostics: tuple[Diagnostic, ...],
+    summaries: tuple[results_pb.Summary, ...] = (),
+    conversations: tuple[events_pb.Conversed, ...] = (),
 ) -> RunResult:
     status = _STATUS.get(finished.status, "unknown") if finished is not None else "unknown"
     counts = finished.totals if finished is not None else results_pb.Totals()
@@ -235,8 +245,9 @@ def run_result(
         counts.flaky,
         counts.skipped,
         counts.allowed_failures,
+        counts.summaries_failed,
     )
-    return RunResult(status, status == "passed", totals, diagnostics)
+    return RunResult(status, status == "passed", totals, diagnostics, summaries, conversations)
 
 
 def failed_with_files() -> OptionError:

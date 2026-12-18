@@ -11,6 +11,7 @@ import {
   is,
   item,
   iteration,
+  tool,
   request,
   response,
   run,
@@ -42,6 +43,7 @@ describe('templates', () => {
         m: run('profiles'),
         n: generator('orderNo'),
         o: dataset('cities'),
+        p: tool('args.orderId'),
       }),
     ).toEqual({
       vars: {
@@ -60,6 +62,7 @@ describe('templates', () => {
         m: '${run.profiles}',
         n: '${generator.orderNo}',
         o: '${dataset.cities}',
+        p: '${tool.args.orderId}',
       },
     });
   });

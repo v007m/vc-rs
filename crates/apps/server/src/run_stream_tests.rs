@@ -99,6 +99,24 @@ async fn a_finished_test_names_its_instance_in_the_plan() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_report_rolls_the_run_up_by_the_known_namespaces_present_then_the_named_ones() {
+    let (dir, api) = project();
+    let tagged = "tags: [acme-pii-email]\ntests:\n  - id: listsUsers\n    tags: [owasp-llm07]\n    call: users#list\n";
+    std::fs::write(dir.path().join(crate::engine_fixture::TESTS), tagged).unwrap();
+    let request = wire::RunRequest { by_tag: vec!["acme-pii".to_owned()], ..wire::RunRequest::default() };
+    let (events, _) = parse(&stream_from(api, &request).await);
+    let Some(Kind::Report(report)) = events.last().and_then(|event| event.kind.as_ref()) else { panic!("{events:?}") };
+    let namespaces: Vec<&str> = report.by_tag.iter().map(|rollup| rollup.namespace.as_str()).collect();
+    assert_eq!(namespaces, ["owasp", "acme-pii"]);
+    let row = &report.by_tag[0].rows[0];
+    assert_eq!((row.tag.as_str(), row.title.as_deref(), row.tests), ("owasp-llm07", Some("System Prompt Leakage"), 1));
+    let bad = wire::RunRequest { by_tag: vec!["ACME".to_owned()], ..wire::RunRequest::default() };
+    let (events, end) = parse(&stream(&bad).await);
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(end["error"]["code"], "invalid_argument", "{end}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn sequence_numbers_rise_with_the_plan_beside_the_start_and_the_report_after_the_last() {
     let (events, _) = parse(&stream(&wire::RunRequest::default()).await);
     let seqs: Vec<u64> = events.iter().map(|event| event.seq).collect();
@@ -348,4 +366,30 @@ async fn the_web_ui_run_refuses_a_program_handle() {
     let (events, end) = parse(&body);
     assert!(events.is_empty(), "{events:?}");
     assert_eq!(end["error"]["code"], "failed_precondition", "{end}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_matrix_test_streams_its_cells_and_its_summary_and_the_report_carries_it() {
+    let (dir, api) = project();
+    let matrix = "tests:\n  - id: listsUsers\n    call: users#list\n    matrix: {mood: [calm, terse]}\n";
+    std::fs::write(dir.path().join(crate::engine_fixture::TESTS), matrix).unwrap();
+    let (events, _) = parse(&stream_from(api, &wire::RunRequest::default()).await);
+    let kinds: Vec<&Kind> = events.iter().filter_map(|event| event.kind.as_ref()).collect();
+    let cells = |kind: &&Kind| if let Kind::RunPlanned(plan) = kind { Some(plan.instances.clone()) } else { None };
+    let planned: Vec<Option<u32>> = kinds.iter().find_map(cells).unwrap().iter().map(|i| i.cell).collect();
+    assert_eq!(planned, [Some(0), Some(1)]);
+    let tested = |kind: &&Kind| if let Kind::TestFinished(found) = kind { found.test.clone() } else { None };
+    let tested: Vec<Option<u32>> = kinds.iter().filter_map(tested).map(|test| test.cell).collect();
+    assert_eq!(tested.len(), 2);
+    assert!(tested.contains(&Some(0)) && tested.contains(&Some(1)), "{tested:?}");
+    let summary = kinds
+        .iter()
+        .find_map(|kind| if let Kind::SummaryFinished(found) = kind { found.summary.clone() } else { None });
+    let summary = summary.unwrap();
+    assert_eq!((summary.test.as_str(), summary.planned, summary.ran), ("users.crud#listsUsers", 2, 2));
+    assert_eq!((summary.total, summary.picked, summary.narrowed), (2, false, false), "a whole run (D1347)");
+    let labels: Vec<&str> = summary.cells.iter().map(|cell| cell.label.as_str()).collect();
+    assert_eq!(labels, ["mood=calm", "mood=terse"]);
+    let Some(Kind::Report(report)) = kinds.last() else { panic!("{kinds:?}") };
+    assert_eq!(report.summaries.len(), 1, "the report carries the summary (D1323)");
 }

@@ -33,7 +33,10 @@ plugins:
 | `plugins[].source` | text | As written in the config: `npm:…` or `path:…` |
 | `plugins[].resolved` | text | The folder for a `path:` source, or the exact package version for `npm:` |
 | `plugins[].integrity` | text | `blake3-…` over the folder's files for `path:`, npm's own hash for `npm:` |
-| `plugins[].permissions` | `hosts`, `secrets`, `files` lists | What you approved |
+| `plugins[].types` | list of names | Only for an executor plugin that adds api types: their names, such as `[kv]`. Absent when it adds none |
+| `plugins[].scorers` | list of names | Only for a scorer plugin: the scorers it adds, such as `[toxicity]`. Absent for other plugins |
+| `plugins[].formats` | list of names | Only for a format plugin: the response formats it adds, such as `[gemini-array]`. Absent for other plugins |
+| `plugins[].permissions` | `hosts`, `secrets`, `files` lists, and `redacted` | What you approved. `redacted: false` is written only when a scorer or format plugin asked for its inputs without `redact.rules` |
 
 You never edit this file by hand.
 
@@ -59,6 +62,55 @@ plugins:
     permissions:
       hosts: []
       secrets: [REPORT_TOKEN]
+      files: []
+```
+
+**An executor plugin that adds an api type.** `types` comes before `permissions`; `lockVersion` stays `1`.
+
+```yaml
+lockVersion: 1
+plugins:
+  - id: kv
+    source: path:plugins/kv
+    resolved: plugins/kv
+    integrity: blake3-…
+    types: [kv]
+    permissions:
+      hosts: [127.0.0.1:7400]
+      secrets: []
+      files: []
+```
+
+**A scorer plugin.** `scorers` sits where `types` does, so `vc check` knows the scorer names on a fresh clone where the plugin is not installed. This one asked for its inputs without `redact.rules`:
+
+```yaml
+lockVersion: 1
+plugins:
+  - id: toxicity
+    source: path:plugins/toxicity
+    resolved: plugins/toxicity
+    integrity: blake3-…
+    scorers: [toxicity]
+    permissions:
+      hosts: []
+      secrets: []
+      files: []
+      redacted: false
+```
+
+**A format plugin.** `formats` sits where `types` and `scorers` do, so `vc check` knows the format names on a fresh clone:
+
+```yaml
+lockVersion: 1
+plugins:
+  - id: geminiArray
+    source: path:plugins/geminiArray
+    resolved: plugins/geminiArray
+    integrity: blake3-…
+    formats: [gemini-array]
+    permissions:
+      hosts: []
+      secrets: []
       files: []
 ```
 
@@ -105,7 +157,7 @@ reports:
 - For a `path:` plugin, the hash covers the installed files, skipping `.git`, `.vibranium` and `__pycache__`. The run checks it again on the plugin's first call, and only for a plugin the run uses.
 - For an `npm:` plugin, the integrity is npm's hash of the tarball, checked when it is fetched.
 - A plugin must not write into its install folder, because that changes the hash. It keeps its files in `$VC_PLUGIN_DATA` instead.
-- A run refuses a plugin whose manifest asks for more than its lock entry grants, and one that is not in the lock at all.
+- A run refuses a plugin whose manifest asks for more than its lock entry grants, and one that is not in the lock at all. A manifest that newly sets `permissions.redacted: false` asks for more.
 
 <Aside>
 The lock is a review point. It decides which secrets a plugin gets, records the network and files the OS holds it to, and makes changes to a plugin visible in a diff. See [Permissions](/vc-rs/reference/plugins/permissions/).

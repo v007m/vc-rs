@@ -3,9 +3,10 @@ use crate::StatusPattern;
 
 #[test]
 fn every_type_reads_back_from_its_key_and_has_its_keys() {
-    for protocol in Protocol::ALL {
+    for protocol in Protocol::ALL.into_iter().filter(|protocol| *protocol != Protocol::Plugin) {
         assert_eq!(Protocol::from_key(protocol.key()), Some(protocol));
     }
+    assert_eq!(Protocol::from_key("plugin"), None, "no api writes `type: plugin`; it writes the type's name");
     let keyed: Vec<_> = PROTOCOL_KEYS.iter().map(|(protocol, _)| *protocol).collect();
     assert_eq!(keyed, Protocol::ALL);
     let needing: Vec<_> = PROTOCOL_NEEDS.iter().map(|(protocol, _)| *protocol).collect();
@@ -82,19 +83,21 @@ fn http_is_the_default_and_an_unknown_key_is_no_type() {
 #[test]
 fn a_message_names_each_type_after_the_article_it_is_read_with() {
     let named = Protocol::ALL.map(Protocol::named);
-    assert_eq!(named, ["an `http`", "a `graphql`", "an `sse`", "a `websocket`", "a `grpc`", "a `jsonrpc`"]);
+    let built_in = ["an `http`", "a `graphql`", "an `sse`", "a `websocket`", "a `grpc`", "a `jsonrpc`"];
+    assert_eq!(named[..6], built_in);
+    assert_eq!(named[6], "a plugin");
 }
 
 #[test]
 fn a_websocket_call_succeeds_on_its_101_handshake_a_grpc_one_on_ok_and_the_rest_on_2xx() {
     let success = Protocol::ALL.map(Protocol::success_status);
     let ok = StatusPattern::Class(2);
-    assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101), StatusPattern::Grpc(0), ok]);
+    assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101), StatusPattern::Grpc(0), ok, ok]);
 }
 
 #[test]
 fn grpc_names_an_rpc_and_takes_no_http_request_keys_nor_polls() {
-    let [.., (grpc, keys), _] = PROTOCOL_KEYS;
+    let [.., (grpc, keys), _, _] = PROTOCOL_KEYS;
     assert_eq!((grpc, Protocol::from_key("grpc")), (Protocol::Grpc, Some(Protocol::Grpc)));
     let (api, expect, call) =
         (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
@@ -111,7 +114,7 @@ fn grpc_names_an_rpc_and_takes_no_http_request_keys_nor_polls() {
 
 #[test]
 fn jsonrpc_takes_its_block_and_expect_error_and_no_method_nor_body() {
-    let [.., (jsonrpc, keys)] = PROTOCOL_KEYS;
+    let [.., (jsonrpc, keys), _] = PROTOCOL_KEYS;
     assert_eq!((jsonrpc, Protocol::from_key("jsonrpc")), (Protocol::Jsonrpc, Some(Protocol::Jsonrpc)));
     let (api, expect, call) =
         (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
@@ -123,4 +126,44 @@ fn jsonrpc_takes_its_block_and_expect_error_and_no_method_nor_body() {
     assert!(!http.takes(expect, "error") && !graphql.takes(expect, "error") && !http.takes(api, "jsonrpc"));
     assert_eq!(PROTOCOL_NEEDS[5], (Protocol::Jsonrpc, &["jsonrpc.method"][..]));
     assert_eq!((Protocol::Jsonrpc.success_status(), Protocol::Jsonrpc.stream_shape()), (StatusPattern::Class(2), None));
+}
+
+#[test]
+fn a_plugin_type_takes_no_request_keys_of_its_own_and_needs_none() {
+    let [.., (plugin, keys)] = PROTOCOL_KEYS;
+    assert_eq!(plugin, Protocol::Plugin);
+    let (api, expect, call) =
+        (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
+    let refused = ["headers", "auth", "body", "path", "method", "query", "graphql", "jsonrpc", "exchange"];
+    assert_eq!(refused.map(|key| keys.takes(api, key)), [false; 9], "D1163");
+    let taken = ["type", "vars", "timeout", "http", "expect", "save", "saveOn", "effect", "cleanup"];
+    assert_eq!(taken.map(|key| keys.takes(api, key)), [true; 9]);
+    assert_eq!(
+        ["status", "headers", "body", "error", "errors"].map(|key| keys.takes(expect, key)),
+        [true, true, true, false, false]
+    );
+    assert_eq!(
+        ["vars", "expect", "headers", "auth", "body"].map(|key| keys.takes(call, key)),
+        [true, true, false, false, false]
+    );
+    assert_eq!(PROTOCOL_NEEDS[6], (Protocol::Plugin, &[][..]), "a missing block is checked by the type's schema");
+    assert_eq!((Protocol::Plugin.success_status(), Protocol::Plugin.stream_shape()), (StatusPattern::Class(2), None));
+}
+
+#[test]
+fn no_type_takes_a_command_steps_checks() {
+    let expect = |keys: &AllowedKeys| keys.expect;
+    for (protocol, keys) in PROTOCOL_KEYS {
+        assert_eq!(["exitCode", "stdout", "stderr"].map(|key| keys.takes(expect, key)), [false; 3], "{protocol:?}");
+    }
+}
+
+#[test]
+fn only_http_and_sse_apis_take_ai_and_expect_ai_and_rate() {
+    let (api, expect) = (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect);
+    for (protocol, keys) in PROTOCOL_KEYS {
+        let ai_type = matches!(protocol, Protocol::Http | Protocol::Sse);
+        let allowed = [keys.takes(api, "ai"), keys.takes(expect, "ai"), keys.takes(expect, "rate")];
+        assert_eq!(allowed, [ai_type; 3], "{protocol:?}");
+    }
 }

@@ -37,11 +37,12 @@ pub fn view(exchange: &Exchange, max_body: usize) -> ExchangeView {
     let (request_body, request_cut) = cut_body(&exchange.request.body, max_body);
     let (response_body, response_cut) = cut_body(&exchange.response.body, max_body);
     let (messages, messages_cut) = messages(&exchange.messages, max_body);
+    let (method, url) = exchange.request.shown();
     ExchangeView {
         action: String::new(),
         api: None,
-        method: exchange.request.method.as_str().to_owned(),
-        url: exchange.request.uri.to_string(),
+        method: method.to_owned(),
+        url,
         status: exchange.response.status.as_u16(),
         timing: timing(&exchange.timing),
         request_headers: headers(&exchange.request.headers),

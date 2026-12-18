@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crate::{
-    ActionId, ActionOutcome, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus, TestResult,
-    Totals,
+    ActionId, ActionOutcome, AskedNote, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus,
+    SummaryResult, TestResult, Totals, Transcript,
 };
 
 /// Everything observable about a run, in the order it happened (D103).
@@ -59,6 +59,18 @@ pub enum Event {
         owner: OwnerKey,
         /// The request as sent and the response as received, with timings.
         exchange: Box<Exchange>,
+        /// What the call's asking pipes got (D1468), on its first exchange only; masked.
+        asked: Vec<AskedNote>,
+    },
+    /// A looped call's conversation ended (D1368): published after its exchanges and before its
+    /// checks; the redactor has masked its texts, arguments and results.
+    Conversed {
+        /// The looped call.
+        action: ActionId,
+        /// The frame it ran in.
+        owner: OwnerKey,
+        /// Its turns and tools.
+        transcript: Box<Transcript>,
     },
     /// A call's check was evaluated; the redactor has masked it.
     CheckEvaluated {
@@ -69,7 +81,7 @@ pub enum Event {
         /// The check and how it went.
         check: Box<CheckResult>,
     },
-    /// An action read a value that an earlier `function:` or `test:` action saved without
+    /// An action read a value that an earlier `script:` or `test:` action saved without
     /// declaring it in `provides` (V5108, D186); the run goes on. Published before the action's
     /// `ActionFinished`; the redactor has masked it.
     Warned {
@@ -97,6 +109,12 @@ pub enum Event {
     TestFinished {
         /// The result.
         result: TestResult,
+    },
+    /// A test's summary was reduced, after the test's last `TestFinished` (and its baseline
+    /// test's); the redactor has masked its labels and names (D1318, D1323).
+    SummaryFinished {
+        /// The result.
+        summary: Box<SummaryResult>,
     },
     /// The run ended.
     RunFinished {

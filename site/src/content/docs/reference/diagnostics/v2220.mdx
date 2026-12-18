@@ -1,0 +1,121 @@
+---
+title: "V2220 — A rubric is unknown, malformed or ambiguous"
+description: "A judge score's rubric names one of the presets that ship with vc (faithfulness, answerRelevance, correctness and the others) or a rubric of the project: rubrics/support-tone.yaml is supportTone."
+sidebar:
+  label: "V2220 A rubric is unknown, malformed or ambiguous"
+  order: 2220
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2220` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | the nearest preset or project rubric (suggested); a missing input's key (suggested) |
+
+A `judge` score's `rubric` names one of the presets that ship with `vc` (`faithfulness`, `answerRelevance`,
+`correctness` and the others) or a rubric of the project: `rubrics/support-tone.yaml` is `supportTone`. The code is
+reported for a name that is neither, with the nearest preset as a suggested fix; for a rubric file with an unknown key,
+an `output` that is not `passFail`, `labels` or `scale`, or a label score outside 0 to 1; for a project rubric named
+like a preset, which would make `rubric: faithfulness` mean two things; and for an entry that does not give an input the
+rubric `needs`, such as the `question` of `answerRelevance`, where the fix inserts the key.
+
+## Wrong
+
+```yaml wrong V2220 title="services/judges/judges.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: strict
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
+```
+
+```yaml wrong V2220 title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml wrong V2220 title="services/assistant/answers.test.yaml"
+tests:
+  - id: answersOnTopic
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        relevant:
+          scorer: judge
+          judge: judges#strict
+          rubric: answerRelevence
+          question: "${var.question}"
+          threshold: 0.75
+```
+
+## Right
+
+```yaml title="services/judges/judges.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: strict
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
+```
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: answersOnTopic
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        relevant:
+          scorer: judge
+          judge: judges#strict
+          rubric: answerRelevance
+          question: "${var.question}"
+          threshold: 0.75
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2220
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

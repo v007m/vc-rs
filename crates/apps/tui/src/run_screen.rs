@@ -11,16 +11,24 @@ use crate::run_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, cursor_move};
 
 /// The Run tab's keys.
-const KEYS: [(&str, &str); 6] =
-    [("↑↓", "move"), ("a", "run all"), ("r", "rerun test"), ("R", "rerun failed"), ("f", "failures"), ("x", "stop")];
+const KEYS: [(&str, &str); 7] = [
+    ("↑↓", "move"),
+    ("a", "run all"),
+    ("r", "rerun test"),
+    ("R", "rerun failed"),
+    ("f", "failures"),
+    ("x", "stop"),
+    ("⏎", "tool rows"),
+];
 /// The Run tab's keys once `x` asked the run to stop, the second `x` first so a narrow footer keeps it.
-const KEYS_STOPPING: [(&str, &str); 6] = [
+const KEYS_STOPPING: [(&str, &str); 7] = [
     ("x", "again: skip cleanups"),
     ("↑↓", "move"),
     ("a", "run all"),
     ("r", "rerun test"),
     ("R", "rerun failed"),
     ("f", "failures"),
+    ("⏎", "tool rows"),
 ];
 
 /// The Run tab.
@@ -30,12 +38,13 @@ pub struct RunScreen {
     model: RunModel,
     cursor: usize,
     failures_only: bool,
+    tools_open: bool,
 }
 
 impl RunScreen {
     /// The tab before any run, running under `profiles`.
     pub fn new(profiles: Vec<String>) -> Self {
-        Self { profiles, model: RunModel::default(), cursor: 0, failures_only: false }
+        Self { profiles, model: RunModel::default(), cursor: 0, failures_only: false, tools_open: false }
     }
 
     /// The run as folded so far.
@@ -46,6 +55,11 @@ impl RunScreen {
     /// Whether only failed and blocked tests are listed.
     pub const fn failures_only(&self) -> bool {
         self.failures_only
+    }
+
+    /// Whether Enter opened each tool row of a conversation whole (D1384).
+    pub const fn tools_open(&self) -> bool {
+        self.tools_open
     }
 
     /// The position of the chosen test among those listed.
@@ -119,6 +133,7 @@ impl Screen for RunScreen {
                 self.cursor = 0;
             }
             KeyCode::Char('x') if self.model.busy() => return Some(self.stop()),
+            KeyCode::Enter => self.tools_open = !self.tools_open,
             _ => {}
         }
         None

@@ -14,13 +14,18 @@ use vc_model::{
     StringTable, Sym, Template, TemplateValue,
 };
 use vc_parser::{Node, Value};
-use vc_template::{CelCompiler, PipeRegistry, ROW_HELP, ROW_ROOTS, Roots, TemplateError, ValueType};
+use vc_template::{CelCompiler, PipeRegistry, Roots, TemplateError, ValueType};
 
 use crate::link::ProtocolRulesRegistry;
 use crate::shape_check;
 use crate::shape_check::{Leaf, LeafTy, Walk};
 use crate::shapes::Scope;
 use crate::{matchers, value};
+
+mod scope_roots;
+
+pub use scope_roots::RUN_START_ROOTS;
+use scope_roots::roots;
 
 /// One compiled value, keyed by its node's span in a [`FileUnit`](crate::stage::FileUnit).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,7 +208,7 @@ fn is_refresh_on(root: &Node, path: &[usize]) -> bool {
 
 /// Whether the leaf at `path` is a request's `timeout:`, which `defaults.timeout` stands in for:
 /// `defaults.timeout` itself, an api's and a `call` action's. A test's `timeout` limits the whole
-/// test, a `poll`'s the polling, and a `test:`, `function:` or `command:` action's its own run,
+/// test, a `poll`'s the polling, and a `test:`, `script:` or `command:` action's its own run,
 /// so those get the plain help.
 fn is_timeout(root: &Node, path: &[usize]) -> bool {
     let Some((&last, parent)) = path.split_last() else { return false };
@@ -291,36 +296,6 @@ pub fn cel(cx: &mut Cx<'_>, at: At<'_>) -> Option<CelProgram> {
     let roots = cx.steps.iter().fold(roots(at.scope), |roots, step| roots.with_step(*step));
     let checked = cx.tools.cel.check(&source, &roots, cx.strings);
     cx.check_template(checked, at.node.span)
-}
-
-/// Adds a scope's roots.
-type AddRoots = fn(Roots) -> Roots;
-
-/// The roots a scope adds (D125).
-const SCOPE_ROOTS: &[(Scope, AddRoots)] = &[
-    (Scope::CALL, Roots::with_call),
-    (Scope::EXAMPLES, Roots::with_examples),
-    (Scope::LOOP, Roots::in_loop),
-    (Scope::FOR_EACH, Roots::in_for_each),
-    (Scope::FIELD, Roots::in_redact_rule),
-];
-
-/// The roots a setting rendered once when the run starts reads (D350).
-pub const RUN_START_ROOTS: &[Namespace] = &[Namespace::Var, Namespace::Secret, Namespace::Env];
-
-/// Why a run-start setting reads only [`RUN_START_ROOTS`].
-const RUN_START_HELP: &str = "`http.tls` is read once when the run starts, so it reads only `var`, `secret` and `env`";
-
-/// The roots a spot's templates read; a row source reads only [`ROW_ROOTS`], since the engine
-/// renders it before the run starts, when nothing else has a value, and `http.tls` only
-/// [`RUN_START_ROOTS`].
-fn roots(scope: Scope) -> Roots {
-    let roots =
-        SCOPE_ROOTS.iter().filter(|(added, _)| scope.has(*added)).fold(Roots::new(), |roots, (_, add)| add(roots));
-    if scope.has(Scope::ROWS) {
-        return roots.only(ROW_ROOTS, ROW_HELP);
-    }
-    if scope.has(Scope::RUN_START) { roots.only(RUN_START_ROOTS, RUN_START_HELP) } else { roots }
 }
 
 impl Cx<'_> {

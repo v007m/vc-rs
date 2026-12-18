@@ -54,10 +54,13 @@ pub fn files_under(dir: &Path, extension: &str) -> Outcome<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// `text` when it is the path of a definition file.
+/// `text` when it is the path of a definition file, or of a project rubric
+/// (`rubrics/<name>.yaml`, D1236), which a `judge` score on the same page reads.
 pub fn definition(text: &str) -> Option<String> {
     let path = SourcePath::new(text).ok()?;
-    FileKind::from_path(&path).map(|_| text.to_owned())
+    let rubric =
+        text.starts_with("rubrics/") && std::path::Path::new(text).extension().is_some_and(|ext| ext == "yaml");
+    (FileKind::from_path(&path).is_some() || rubric).then(|| text.to_owned())
 }
 
 /// The path a title names: the title, less a note in parentheses other than [`EXCERPT`] (`(as imported)`).

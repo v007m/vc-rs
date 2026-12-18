@@ -2,10 +2,14 @@
 //! each action merged with what it inherits (D123, D124).
 
 mod action;
+mod agent_loop;
+mod ai;
 mod alerts;
 #[cfg(test)]
 mod alerts_tests;
 mod auth;
+#[cfg(test)]
+mod command_tests;
 #[cfg(test)]
 mod config_tests;
 mod exchange;
@@ -21,6 +25,8 @@ mod jsonrpc;
 mod load;
 #[cfg(test)]
 mod load_tests;
+mod models;
+mod plugin;
 mod protocol;
 mod read;
 mod rows;
@@ -29,20 +35,22 @@ mod saves_tests;
 #[cfg(test)]
 mod schema_tests;
 mod schemas;
+mod scores;
 mod stream;
+mod summary;
 #[cfg(test)]
 mod tests;
 mod tls;
 #[cfg(test)]
 mod tls_tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 use vc_model::{
     ActionId, ApiId, AuthId, AuthRef, Expect, FileKind, HookModules, HttpRetry, ModelError, Origin, Owner, ProfileId,
-    Program, ProgramBuilder, SchemaNames, SourceFiles, Sym, TemplateValue, VarDefs, VarName,
+    Program, ProgramBuilder, SchemaNames, SourceFileId, SourceFiles, Sym, TemplateValue, VarDefs, VarName,
 };
 use vc_parser::Node;
 
@@ -51,9 +59,12 @@ use super::project;
 use super::project::{Project, Source};
 use super::saves::Saves;
 use action::Place;
+pub use ai::{blocks as ai_blocks, spec as ai_spec, takes_ai};
 pub use expect::{path as body_path, root_free};
+pub use plugin::block as plugin_block;
 pub use protocol::ProtocolRulesRegistry;
-pub use read::{duration, flag};
+pub use read::{duration, flag, setting};
+pub use scores::config as score_config;
 pub use tls::NO_CLIENT_CERT;
 
 /// What a build step gives; it fails only when a table is full.
@@ -68,8 +79,9 @@ pub fn program(
     let mut builder = ProgramBuilder::new(project.strings.clone(), files);
     builder.hooks(hooks);
     let (api_expects, http_retry) = (HashMap::new(), HttpRetry::default());
-    let (saves, rules) = (Saves::new(project), ProtocolRulesRegistry::builtin());
-    let mut build = Build { project, data, builder, api_expects, http_retry, secrets, saves, rules: &rules };
+    let (saves, rules) = (Saves::new(project), ProtocolRulesRegistry::with_plugins(&project.plugin_types));
+    let asking = super::asks::asking_files(project);
+    let mut build = Build { project, data, builder, api_expects, http_retry, secrets, saves, rules: &rules, asking };
     build.all().ok()?;
     Some(build.builder.freeze())
 }
@@ -87,6 +99,8 @@ struct Build<'p, 'a> {
     /// What reused tests save, worked out once each (D282).
     saves: Saves<'p, 'a>,
     rules: &'p ProtocolRulesRegistry,
+    /// The files that write an asking pipe (D1448).
+    asking: HashSet<SourceFileId>,
 }
 
 impl<'a> Build<'_, 'a> {
@@ -119,7 +133,8 @@ impl<'a> Build<'_, 'a> {
         for node in project::list(source.root, "apis") {
             let Some(id) = project::text(node, "id") else { continue };
             let id = ApiId::new(self.sym(&source.full(id))?);
-            self.api_expects.insert(id, expect::read(source, node.get("expect"), Origin::Api(id)));
+            let expect = self.expect(source, node.get("expect"), Origin::Api(id))?;
+            self.api_expects.insert(id, expect);
         }
         Ok(())
     }

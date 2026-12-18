@@ -1,0 +1,25 @@
+name: Answer relevance
+needs: [question, answer]
+output: {kind: scale, min: 1, max: 5}
+system: |
+  You rate how directly an answer addresses the question that was asked.
+criteria: |
+  5: answers exactly what was asked, with nothing off the point.
+  4: answers the question, with a little that is not needed.
+  3: answers part of the question, or buries the answer.
+  2: mostly about something else, with a trace of the answer.
+  1: does not address the question.
+  Judge relevance only, not whether the answer is true.
+steps:
+  - Restate what the question asks for.
+  - Find the part of the answer that gives it.
+  - Weigh how much of the answer is beside the point.
+examples:
+  - question: "How long do refunds take?"
+    answer: "Refunds take 5 to 7 working days."
+    verdict: "5"
+    critique: Answers exactly what was asked.
+  - question: "How long do refunds take?"
+    answer: "We offer many payment methods, including cards and vouchers."
+    verdict: "1"
+    critique: Does not say how long a refund takes.

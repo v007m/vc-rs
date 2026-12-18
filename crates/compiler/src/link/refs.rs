@@ -79,6 +79,11 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     diagnostics.extend(project.config().map(|config| in_config(config.root, &globals)).unwrap_or_default());
 }
 
+/// V2003 for `node`, written in `source`, when it names no api.
+pub(super) fn api(project: &Project<'_>, (source, node): (&Source<'_>, &Node)) -> Option<Diagnostic> {
+    item(project, (source, node), &Kind { name: "api", table: &project.apis })
+}
+
 /// The config's references: each auth's `clientCert`, the profiles of each client certificate,
 /// schedule and alert, and `reports.formats`.
 fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
@@ -97,7 +102,7 @@ fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
 
 /// Every node that may hold `call`, `test`, `cleanup` or `auth`: actions, tests, apis and load
 /// mix entries.
-fn callers<'a>(source: &Source<'a>) -> Vec<&'a Node> {
+pub(super) fn callers<'a>(source: &Source<'a>) -> Vec<&'a Node> {
     let mut nodes = project::actions(source);
     nodes.extend(["tests", "apis", "mix"].iter().flat_map(|key| project::list(source.root, key)));
     nodes

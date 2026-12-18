@@ -118,6 +118,8 @@ pub vc_interfaces::ClientSource::Pkcs12::passphrase: vc_interfaces::Secret
 impl core::fmt::Debug for vc_interfaces::ClientSource
 pub fn vc_interfaces::ClientSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub enum vc_interfaces::CommandError
+pub vc_interfaces::CommandError::Escaped
+pub vc_interfaces::CommandError::Escaped::dir: std::path::PathBuf
 pub vc_interfaces::CommandError::Failed
 pub vc_interfaces::CommandError::Failed::program: alloc::string::String
 pub vc_interfaces::CommandError::Failed::reason: alloc::string::String
@@ -385,10 +387,12 @@ impl core::marker::StructuralPartialEq for vc_interfaces::PluginError
 #[non_exhaustive] pub enum vc_interfaces::PluginKind
 pub vc_interfaces::PluginKind::Auth
 pub vc_interfaces::PluginKind::Executor
+pub vc_interfaces::PluginKind::Format
 pub vc_interfaces::PluginKind::Importer
 pub vc_interfaces::PluginKind::Reporter
+pub vc_interfaces::PluginKind::Scorer
 impl vc_interfaces::PluginKind
-pub const vc_interfaces::PluginKind::ALL: [Self; 4]
+pub const vc_interfaces::PluginKind::ALL: [Self; 6]
 pub const fn vc_interfaces::PluginKind::name(self) -> &'static str
 pub fn vc_interfaces::PluginKind::named(&str) -> core::option::Option<Self>
 impl core::clone::Clone for vc_interfaces::PluginKind
@@ -694,6 +698,10 @@ pub vc_interfaces::TransportError::InvalidRequest
 pub vc_interfaces::TransportError::InvalidRequest::reason: alloc::string::String
 pub vc_interfaces::TransportError::NoHttp2
 pub vc_interfaces::TransportError::NoHttp2::host: alloc::string::String
+pub vc_interfaces::TransportError::NotAResponse
+pub vc_interfaces::TransportError::NotAResponse::plugin: alloc::string::String
+pub vc_interfaces::TransportError::NotAResponse::reason: alloc::string::String
+pub vc_interfaces::TransportError::Plugin(vc_interfaces::PluginError)
 pub vc_interfaces::TransportError::Protocol
 pub vc_interfaces::TransportError::Protocol::reason: alloc::string::String
 pub vc_interfaces::TransportError::Timeout
@@ -701,6 +709,9 @@ pub vc_interfaces::TransportError::Timeout::after: core::time::Duration
 pub vc_interfaces::TransportError::Tls
 pub vc_interfaces::TransportError::Tls::host: alloc::string::String
 pub vc_interfaces::TransportError::Tls::reason: alloc::string::String
+pub vc_interfaces::TransportError::Ungranted
+pub vc_interfaces::TransportError::Ungranted::plugin: alloc::string::String
+pub vc_interfaces::TransportError::Ungranted::secret: alloc::string::String
 impl vc_interfaces::TransportError
 pub const fn vc_interfaces::TransportError::code(&self) -> vc_diagnostics::code::Code
 impl core::clone::Clone for vc_interfaces::TransportError
@@ -1012,9 +1023,9 @@ pub vc_interfaces::CheckRow::line: u32
 pub vc_interfaces::CheckRow::origin: alloc::string::String
 pub vc_interfaces::CheckRow::passed: bool
 pub vc_interfaces::CheckRow::path: core::option::Option<alloc::string::String>
+pub vc_interfaces::CheckRow::score: core::option::Option<vc_interfaces::ScoreRow>
 impl core::clone::Clone for vc_interfaces::CheckRow
 pub fn vc_interfaces::CheckRow::clone(&self) -> Self
-impl core::cmp::Eq for vc_interfaces::CheckRow
 impl core::cmp::PartialEq for vc_interfaces::CheckRow
 pub fn vc_interfaces::CheckRow::eq(&self, &Self) -> bool
 impl core::default::Default for vc_interfaces::CheckRow
@@ -1049,12 +1060,14 @@ pub fn vc_interfaces::CommandOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for vc_interfaces::CommandOutput
 #[non_exhaustive] pub struct vc_interfaces::CommandSpec
 pub vc_interfaces::CommandSpec::args: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::CommandSpec::confined: core::option::Option<std::path::PathBuf>
 pub vc_interfaces::CommandSpec::cwd: core::option::Option<std::path::PathBuf>
 pub vc_interfaces::CommandSpec::env: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub vc_interfaces::CommandSpec::output_cap: usize
 pub vc_interfaces::CommandSpec::program: alloc::string::String
 pub vc_interfaces::CommandSpec::timeout: core::time::Duration
 impl vc_interfaces::CommandSpec
+pub fn vc_interfaces::CommandSpec::confined(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn vc_interfaces::CommandSpec::in_dir(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn vc_interfaces::CommandSpec::new(impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
 pub fn vc_interfaces::CommandSpec::with_output_cap(self, usize) -> Self
@@ -1103,6 +1116,32 @@ pub fn vc_interfaces::Credentials::default() -> Self
 impl core::fmt::Debug for vc_interfaces::Credentials
 pub fn vc_interfaces::Credentials::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::Credentials
+pub struct vc_interfaces::DatasetOptions
+pub vc_interfaces::DatasetOptions::config: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::filters: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub vc_interfaces::DatasetOptions::format: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::keep: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::DatasetOptions::licence: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::limit: core::option::Option<usize>
+pub vc_interfaces::DatasetOptions::map: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub vc_interfaces::DatasetOptions::name: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::out: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::replace: bool
+pub vc_interfaces::DatasetOptions::sample: core::option::Option<usize>
+pub vc_interfaces::DatasetOptions::seed: core::option::Option<u64>
+pub vc_interfaces::DatasetOptions::split: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::tag_prefix: core::option::Option<alloc::string::String>
+pub vc_interfaces::DatasetOptions::tags: core::option::Option<alloc::string::String>
+impl core::clone::Clone for vc_interfaces::DatasetOptions
+pub fn vc_interfaces::DatasetOptions::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DatasetOptions
+impl core::cmp::PartialEq for vc_interfaces::DatasetOptions
+pub fn vc_interfaces::DatasetOptions::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DatasetOptions
+pub fn vc_interfaces::DatasetOptions::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DatasetOptions
+pub fn vc_interfaces::DatasetOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DatasetOptions
 pub struct vc_interfaces::Decided
 pub vc_interfaces::Decided::kept: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_interfaces::Decided::status: vc_interfaces::ApprovalStatus
@@ -1192,6 +1231,26 @@ pub fn vc_interfaces::DraftCleanup::default() -> Self
 impl core::fmt::Debug for vc_interfaces::DraftCleanup
 pub fn vc_interfaces::DraftCleanup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::DraftCleanup
+pub struct vc_interfaces::DraftDataset
+pub vc_interfaces::DraftDataset::columns: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::DraftDataset::note: alloc::string::String
+pub vc_interfaces::DraftDataset::path: alloc::string::String
+pub vc_interfaces::DraftDataset::read: usize
+pub vc_interfaces::DraftDataset::seed: core::option::Option<u64>
+pub vc_interfaces::DraftDataset::text: alloc::string::String
+pub vc_interfaces::DraftDataset::written: usize
+impl vc_interfaces::DraftDataset
+pub fn vc_interfaces::DraftDataset::note_path(&self) -> alloc::string::String
+impl core::clone::Clone for vc_interfaces::DraftDataset
+pub fn vc_interfaces::DraftDataset::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DraftDataset
+impl core::cmp::PartialEq for vc_interfaces::DraftDataset
+pub fn vc_interfaces::DraftDataset::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DraftDataset
+pub fn vc_interfaces::DraftDataset::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DraftDataset
+pub fn vc_interfaces::DraftDataset::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DraftDataset
 pub struct vc_interfaces::DraftExample
 pub vc_interfaces::DraftExample::body: serde_json::value::Value
 pub vc_interfaces::DraftExample::name: alloc::string::String
@@ -1403,6 +1462,7 @@ pub fn vc_interfaces::HostSample::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::Copy for vc_interfaces::HostSample
 impl core::marker::StructuralPartialEq for vc_interfaces::HostSample
 pub struct vc_interfaces::ImportDraft
+pub vc_interfaces::ImportDraft::datasets: alloc::vec::Vec<vc_interfaces::DraftDataset>
 pub vc_interfaces::ImportDraft::flow: core::option::Option<vc_interfaces::DraftFlow>
 pub vc_interfaces::ImportDraft::groups: alloc::vec::Vec<vc_interfaces::DraftGroup>
 pub vc_interfaces::ImportDraft::notes: alloc::vec::Vec<vc_interfaces::ImportNote>
@@ -1432,6 +1492,7 @@ pub fn vc_interfaces::ImportNote::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::StructuralPartialEq for vc_interfaces::ImportNote
 pub struct vc_interfaces::ImportOptions
 pub vc_interfaces::ImportOptions::auth: bool
+pub vc_interfaces::ImportOptions::dataset: core::option::Option<vc_interfaces::DatasetOptions>
 pub vc_interfaces::ImportOptions::file_id: alloc::string::String
 pub vc_interfaces::ImportOptions::flow: core::option::Option<alloc::string::String>
 pub vc_interfaces::ImportOptions::include: alloc::vec::Vec<alloc::string::String>
@@ -1585,12 +1646,25 @@ pub vc_interfaces::Opened::head: vc_model::exchange::Exchange
 pub vc_interfaces::Opened::stream: core::option::Option<alloc::boxed::Box<dyn vc_interfaces::MessageStream>>
 impl core::fmt::Debug for vc_interfaces::Opened
 pub fn vc_interfaces::Opened::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct vc_interfaces::PluginFormat
+pub vc_interfaces::PluginFormat::name: alloc::string::String
+impl core::clone::Clone for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::PluginFormat
+impl core::cmp::PartialEq for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::PluginFormat
 pub struct vc_interfaces::PluginManifest
 pub vc_interfaces::PluginManifest::args: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::PluginManifest::command: alloc::string::String
+pub vc_interfaces::PluginManifest::formats: alloc::vec::Vec<vc_interfaces::PluginFormat>
 pub vc_interfaces::PluginManifest::id: alloc::string::String
 pub vc_interfaces::PluginManifest::kind: vc_interfaces::PluginKind
 pub vc_interfaces::PluginManifest::permissions: vc_interfaces::PluginPermissions
+pub vc_interfaces::PluginManifest::scorers: alloc::vec::Vec<vc_interfaces::PluginScorer>
+pub vc_interfaces::PluginManifest::types: alloc::vec::Vec<vc_interfaces::PluginType>
 pub vc_interfaces::PluginManifest::version: alloc::string::String
 impl core::clone::Clone for vc_interfaces::PluginManifest
 pub fn vc_interfaces::PluginManifest::clone(&self) -> Self
@@ -1603,6 +1677,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::PluginManifest
 pub struct vc_interfaces::PluginPermissions
 pub vc_interfaces::PluginPermissions::files: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::PluginPermissions::network: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::PluginPermissions::redacted: bool
 pub vc_interfaces::PluginPermissions::secrets: alloc::vec::Vec<alloc::string::String>
 impl vc_interfaces::PluginPermissions
 pub fn vc_interfaces::PluginPermissions::beyond(&self, &Self) -> alloc::vec::Vec<alloc::string::String>
@@ -1616,6 +1691,34 @@ pub fn vc_interfaces::PluginPermissions::default() -> Self
 impl core::fmt::Debug for vc_interfaces::PluginPermissions
 pub fn vc_interfaces::PluginPermissions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::PluginPermissions
+pub struct vc_interfaces::PluginScorer
+pub vc_interfaces::PluginScorer::cache: bool
+pub vc_interfaces::PluginScorer::name: alloc::string::String
+pub vc_interfaces::PluginScorer::of: vc_model::plugin_score::PluginScorerOf
+pub vc_interfaces::PluginScorer::schema: serde_json::value::Value
+pub vc_interfaces::PluginScorer::threshold: core::option::Option<serde_json::number::Number>
+pub vc_interfaces::PluginScorer::timeout: core::time::Duration
+impl vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::default_threshold(&self) -> f64
+impl core::clone::Clone for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::PluginScorer
+impl core::cmp::PartialEq for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::PluginScorer
+pub struct vc_interfaces::PluginType
+pub vc_interfaces::PluginType::name: alloc::string::String
+pub vc_interfaces::PluginType::schema: serde_json::value::Value
+impl core::clone::Clone for vc_interfaces::PluginType
+pub fn vc_interfaces::PluginType::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::PluginType
+impl core::cmp::PartialEq for vc_interfaces::PluginType
+pub fn vc_interfaces::PluginType::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::PluginType
+pub fn vc_interfaces::PluginType::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::PluginType
 pub struct vc_interfaces::RecordingFilter
 pub vc_interfaces::RecordingFilter::hosts: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::RecordingFilter::include_hosts: alloc::vec::Vec<alloc::string::String>
@@ -1719,6 +1822,7 @@ pub fn vc_interfaces::RunStart::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for vc_interfaces::RunStart
 pub struct vc_interfaces::RunSummary
 pub vc_interfaces::RunSummary::artifacts: alloc::vec::Vec<vc_interfaces::Artifact>
+pub vc_interfaces::RunSummary::by_tag: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_interfaces::RunSummary::duration: core::time::Duration
 pub vc_interfaces::RunSummary::profiles: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::RunSummary::started_ms: u64
@@ -1726,6 +1830,7 @@ pub vc_interfaces::RunSummary::status: vc_model::outcome::RunStatus
 pub vc_interfaces::RunSummary::totals: vc_model::outcome::Totals
 impl vc_interfaces::RunSummary
 pub fn vc_interfaces::RunSummary::artifacts(self, alloc::vec::Vec<vc_interfaces::Artifact>) -> Self
+pub fn vc_interfaces::RunSummary::by_tag(self, alloc::vec::Vec<vc_model::tag_rollup::TagRollup>) -> Self
 pub const fn vc_interfaces::RunSummary::new(vc_model::outcome::RunStatus, vc_model::outcome::Totals) -> Self
 pub fn vc_interfaces::RunSummary::profiles(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
 pub fn vc_interfaces::RunSummary::timed(self, u64, core::time::Duration) -> Self
@@ -1737,6 +1842,19 @@ pub fn vc_interfaces::RunSummary::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_interfaces::RunSummary
 pub fn vc_interfaces::RunSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::RunSummary
+pub struct vc_interfaces::ScoreRow
+pub vc_interfaces::ScoreRow::gates: bool
+pub vc_interfaces::ScoreRow::value: core::option::Option<f64>
+pub vc_interfaces::ScoreRow::verdict: alloc::string::String
+impl core::clone::Clone for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::default() -> Self
+impl core::fmt::Debug for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::ScoreRow
 pub struct vc_interfaces::Secret(_)
 impl vc_interfaces::Secret
 pub fn vc_interfaces::Secret::expose(&self) -> &str
@@ -1861,6 +1979,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::TakenEntries
 pub struct vc_interfaces::TestRow
 pub vc_interfaces::TestRow::attempts: u32
 pub vc_interfaces::TestRow::blocked_by: core::option::Option<alloc::string::String>
+pub vc_interfaces::TestRow::cell: core::option::Option<u32>
 pub vc_interfaces::TestRow::checks: alloc::vec::Vec<vc_interfaces::CheckRow>
 pub vc_interfaces::TestRow::duration_ms: f64
 pub vc_interfaces::TestRow::example_row: core::option::Option<u32>
@@ -1870,6 +1989,7 @@ pub vc_interfaces::TestRow::message: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::reason: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::repeat_index: u32
 pub vc_interfaces::TestRow::status: core::option::Option<vc_model::outcome::TestStatus>
+pub vc_interfaces::TestRow::summary: bool
 pub vc_interfaces::TestRow::test_id: alloc::string::String
 impl core::clone::Clone for vc_interfaces::TestRow
 pub fn vc_interfaces::TestRow::clone(&self) -> Self
@@ -1973,6 +2093,25 @@ pub fn vc_interfaces::VcsStatus::default() -> Self
 impl core::fmt::Debug for vc_interfaces::VcsStatus
 pub fn vc_interfaces::VcsStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::VcsStatus
+pub struct vc_interfaces::VerdictKey(_)
+impl vc_interfaces::VerdictKey
+pub const fn vc_interfaces::VerdictKey::bytes(&self) -> &[u8; 32]
+pub const fn vc_interfaces::VerdictKey::new([u8; 32]) -> Self
+impl core::clone::Clone for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::VerdictKey
+impl core::cmp::Ord for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_interfaces::VerdictKey
+pub fn vc_interfaces::VerdictKey::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_interfaces::VerdictKey
+impl core::marker::StructuralPartialEq for vc_interfaces::VerdictKey
 #[non_exhaustive] pub struct vc_interfaces::WatchError
 pub vc_interfaces::WatchError::reason: alloc::string::String
 impl vc_interfaces::WatchError
@@ -1994,9 +2133,13 @@ pub const vc_interfaces::INITIALIZE_DEADLINE: core::time::Duration
 pub const vc_interfaces::LOCK_FILE: &str
 pub const vc_interfaces::MANIFEST_FILE: &str
 pub const vc_interfaces::NEAR_NAMES: usize
+pub const vc_interfaces::NOT_REDACTED: &str
 pub const vc_interfaces::OLD_MANIFEST_FILE: &str
 pub const vc_interfaces::PERMISSION_DENIED: i64
 pub const vc_interfaces::PLUGINS_DIR: &str
+pub const vc_interfaces::PLUGIN_PARAMS_CAP: usize
+pub const vc_interfaces::SCORER_THRESHOLD: f64
+pub const vc_interfaces::SCORER_TIMEOUT: core::time::Duration
 pub trait vc_interfaces::ActionRunner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::ActionRunner::run<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::Credentials, vc_interfaces::AuthError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::AgentActionLog: vc_interfaces::AgentActionWriter + vc_interfaces::AgentActionReader
@@ -2030,6 +2173,7 @@ pub fn vc_interfaces::Clock::now_ms(&self) -> u64
 pub fn vc_interfaces::Clock::today(&self) -> vc_model::date::Date
 pub trait vc_interfaces::CommandRunner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::CommandRunner::run<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::CommandSpec) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::CommandOutput, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn vc_interfaces::CommandRunner::spawn<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::CommandSpec) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::rcs::arc::Arc<dyn vc_interfaces::RunningProcess>, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait vc_interfaces::CompileCacheStore: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::CompileCacheStore::load(&self) -> core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, vc_interfaces::CompileCacheError>
 pub fn vc_interfaces::CompileCacheStore::save(&self, &[u8]) -> core::result::Result<(), vc_interfaces::CompileCacheError>
@@ -2061,6 +2205,7 @@ pub trait vc_interfaces::HttpListen: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::HttpListen::listen<'life0, 'async_trait>(&'life0 self, core::net::socket_addr::SocketAddr) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::boxed::Box<dyn vc_interfaces::Listening>, vc_interfaces::ListenError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::Importer: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::Importer::keeps_snapshot(&self) -> bool
+pub fn vc_interfaces::Importer::local_only(&self) -> bool
 pub fn vc_interfaces::Importer::read<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 vc_interfaces::ImportSource, &'life2 vc_interfaces::ImportOptions) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::ImportDraft, vc_interfaces::ImportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn vc_interfaces::Importer::read_help(&self) -> core::option::Option<&'static str>
 pub fn vc_interfaces::Importer::reads_descriptors(&self) -> bool
@@ -2106,6 +2251,11 @@ pub trait vc_interfaces::RequestHandler: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::RequestHandler::handle<'life0, 'async_trait>(&'life0 self, http::request::Request<bytes::bytes::Bytes>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = http::response::Response<bytes::bytes::Bytes>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::RequestSigner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::RequestSigner::sign(&self, vc_model::exchange::RenderedRequest, u64) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
+pub trait vc_interfaces::RunningProcess: core::marker::Send + core::marker::Sync + core::fmt::Debug
+pub fn vc_interfaces::RunningProcess::listening<'life0, 'async_trait>(&'life0 self, u16) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = bool> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn vc_interfaces::RunningProcess::running(&self) -> bool
+pub fn vc_interfaces::RunningProcess::so_far(&self) -> vc_interfaces::CommandOutput
+pub fn vc_interfaces::RunningProcess::stop<'life0, 'async_trait>(&'life0 self, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::CommandOutput, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::SecretProvider: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::SecretProvider::load<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::SecretQuery) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::Secrets, vc_interfaces::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait vc_interfaces::SourceProvider: core::marker::Send + core::marker::Sync
@@ -2149,6 +2299,10 @@ pub fn vc_interfaces::Vcs::diff(&self, &vc_model::source::SourcePath) -> core::r
 pub fn vc_interfaces::Vcs::pull(&self) -> core::result::Result<alloc::string::String, vc_interfaces::VcsError>
 pub fn vc_interfaces::Vcs::push(&self) -> core::result::Result<alloc::string::String, vc_interfaces::VcsError>
 pub fn vc_interfaces::Vcs::status(&self) -> core::result::Result<vc_interfaces::VcsStatus, vc_interfaces::VcsError>
+pub trait vc_interfaces::VerdictStore: core::marker::Send + core::marker::Sync
+pub fn vc_interfaces::VerdictStore::clear(&self) -> core::result::Result<usize, vc_interfaces::CacheStoreError>
+pub fn vc_interfaces::VerdictStore::get(&self, &vc_interfaces::VerdictKey) -> core::result::Result<core::option::Option<serde_json::value::Value>, vc_interfaces::CacheStoreError>
+pub fn vc_interfaces::VerdictStore::put(&self, &vc_interfaces::VerdictKey, &serde_json::value::Value) -> core::result::Result<(), vc_interfaces::CacheStoreError>
 pub fn vc_interfaces::add_problems(&[vc_interfaces::SourceError], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
 pub fn vc_interfaces::add_yml_warnings(&[vc_model::source::SourcePath], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
 pub fn vc_interfaces::api_trends(&[vc_interfaces::ExchangeRow]) -> alloc::vec::Vec<vc_interfaces::ApiTrend>

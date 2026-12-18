@@ -20,7 +20,7 @@ pub trait Visit {
     fn action(&mut self, _id: ActionId, _action: &Action) {}
     /// The api file of an api the instance calls.
     fn group(&mut self, _group: FileId) {}
-    /// Code the instance may run: a function action, a request hook or a function check.
+    /// Code the instance may run: a script action, a request hook or a script check.
     fn code(&mut self) {}
 }
 
@@ -154,13 +154,13 @@ impl<'p, V: Visit> Walker<'p, V> {
         match kind {
             ActionKind::Call(api) => self.api(*api),
             ActionKind::Test(test) => self.reused(*test),
-            ActionKind::Command(template) => self.template(template),
+            ActionKind::Command(command) => self.templates(command.templates()),
             ActionKind::Inline(inline) => {
                 self.template(&inline.url);
                 self.templates(inline.query.values().chain(inline.headers.values()));
                 self.body(&inline.body);
             }
-            ActionKind::Function(_) => self.visitor.code(),
+            ActionKind::Script(_) => self.visitor.code(),
         }
     }
 

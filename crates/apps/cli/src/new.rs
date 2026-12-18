@@ -1,11 +1,12 @@
 //! `vc new api|test|auth|file`: add an item to the file its ID derives from, or create that
-//! file (D139). `vc new auth` asks for what its flags leave out, on a terminal only.
+//! file (D139). `vc new auth` asks for what its flags leave out, on a terminal only. `vc new
+//! suite safety` writes a starter safety suite fitted to a model api (D1477).
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;
 
 use clap::{Args, Subcommand, ValueEnum};
-use vc_engine::{Added, Engine, EngineError, FileKind, NewApi, NewAuth, NewTest, auth_fields};
+use vc_engine::{Added, Engine, EngineError, FileKind, NewApi, NewAuth, NewSuite, NewTest, auth_fields};
 
 use crate::stdout;
 use crate::{Outcome, changes, project};
@@ -26,6 +27,8 @@ enum NewCommand {
     Auth(AuthArgs),
     /// Creates an empty file of a kind, holding only its header.
     File(FileArgs),
+    /// Writes a starter suite fitted to a model api, with its data files.
+    Suite(SuiteArgs),
 }
 
 #[derive(Args)]
@@ -93,6 +96,26 @@ struct FileArgs {
     id: String,
 }
 
+#[derive(Args)]
+struct SuiteArgs {
+    /// The suite: `safety` (refusal, over-refusal, leak and injection tests).
+    kind: SuiteKind,
+    /// The model api it calls: `assistant#ask`.
+    #[arg(long, value_name = "API")]
+    target: String,
+    /// The var the api's request reads the prompt from; found in the request when left out.
+    #[arg(long, value_name = "NAME")]
+    prompt_var: Option<String>,
+    /// Prints the notes and each file it would write, and writes nothing.
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum SuiteKind {
+    Safety,
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum Kind {
     Api,
@@ -115,7 +138,28 @@ pub fn run(args: NewArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         }
         NewCommand::Auth(args) => auth(engine, args)?,
         NewCommand::File(args) => written(engine, engine.new_file(args.kind.into(), &args.id), false),
+        NewCommand::Suite(args) => suite(engine, args)?,
     })
+}
+
+/// `vc new suite safety`: written with its notes, or with `--dry-run` the notes and each file's
+/// diff, nothing written.
+fn suite(engine: &Engine, args: SuiteArgs) -> anyhow::Result<Outcome> {
+    let SuiteKind::Safety = args.kind;
+    let made = engine.new_safety_suite(&NewSuite { target: args.target, prompt_var: args.prompt_var });
+    if !args.dry_run {
+        return noted(engine, made, false);
+    }
+    let added = match made {
+        Ok(added) => added,
+        Err(error) => return Ok(Outcome::Engine(error)),
+    };
+    let mut out = stdout::out();
+    for title in &added.changes.titles {
+        writeln!(out, "{title}")?;
+    }
+    drop(out);
+    changes::preview(&added.changes).map(|()| Outcome::Done)
 }
 
 /// `vc new api`: from the flags, or from `--from-curl`, with a line for each note: a base URL

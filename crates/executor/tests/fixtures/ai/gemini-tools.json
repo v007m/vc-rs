@@ -1,0 +1,17 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          { "functionCall": { "name": "weather", "args": { "city": "Paris" } } },
+          { "functionCall": { "id": "fc-clock", "name": "clock" } }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 60, "candidatesTokenCount": 12, "totalTokenCount": 72 },
+  "modelVersion": "gemini-2.5-flash"
+}

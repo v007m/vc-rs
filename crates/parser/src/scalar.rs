@@ -129,7 +129,7 @@ impl ScalarKind {
 /// The kind `text` reads back as when written plain in `syntax`. JSON has no plain text, so
 /// there anything but a JSON number, `true`, `false` or `null` is text.
 pub fn resolve_in(syntax: Syntax, text: &str) -> ScalarKind {
-    if syntax == Syntax::Json && !json::is_literal(text) { ScalarKind::String } else { resolve(text) }
+    if syntax.is_json() && !json::is_literal(text) { ScalarKind::String } else { resolve(text) }
 }
 
 /// How a new value is written in place of an old one: the file's syntax, the old value's quote
@@ -155,7 +155,7 @@ impl Spelling {
     /// double-quoted and other kinds must be JSON numbers, `true`, `false` or `null`.
     #[must_use]
     pub fn write(self, text: &str) -> Option<String> {
-        if self.syntax == Syntax::Json {
+        if self.syntax.is_json() {
             return write_json(self.kind, text);
         }
         if self.kind != ScalarKind::String {

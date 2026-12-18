@@ -136,3 +136,17 @@ async fn a_value_saved_from_inside_a_field_masked_whole_is_masked_and_a_null_one
     assert_eq!(saved, [("gone", Value::Null), ("sessionToken", json!(MASKED))]);
     assert!(!format!("{report:?}").contains(TOKEN), "the token leaks: {report:?}");
 }
+
+#[tokio::test]
+async fn a_call_s_ai_only_its_format_plugin_could_read_is_kept_masked() {
+    let redactor = vc_executor::Redactor::new(&[]);
+    redactor.hide_values(["sk-live-5ecret"]);
+    let answered = json!({"status": 200, "ai": {"text": "leaked sk-live-5ecret", "cost": 0.5}});
+    let shown = super::response(&redactor, Some(json!({"status": 200, "ai": null})), Some(&answered)).await.unwrap();
+    assert_eq!(shown["ai"], json!({"text": "leaked ••••", "cost": 0.5}), "re-viewing cannot read it again");
+    let read = json!({"status": 200, "ai": {"text": "own"}});
+    let kept = super::response(&redactor, Some(read), Some(&answered)).await.unwrap();
+    assert_eq!(kept["ai"]["text"], json!("own"), "a built-in format's re-viewed answer stands");
+    let unread = super::response(&redactor, Some(json!({"ai": null})), Some(&json!({"ai": null}))).await.unwrap();
+    assert_eq!(unread["ai"], Value::Null);
+}

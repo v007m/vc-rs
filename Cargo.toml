@@ -129,6 +129,9 @@ oxc_span = "0.155.0"
 oxc_syntax = "0.155.0"
 oxc_transformer = "0.155.0"
 p12-keystore = "0.4.1"
+# `vc import dataset` reads Parquet (D1494): rows as JSON, snappy pages only; no Arrow, async or
+# other codecs.
+parquet = { version = "60.2.0", default-features = false, features = ["json", "snap"] }
 pbjson = "0.8.0"
 pem = { version = "4.0.0", default-features = false, features = ["std"] }
 percent-encoding = "2.3.2"

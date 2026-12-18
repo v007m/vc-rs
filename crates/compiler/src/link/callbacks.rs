@@ -7,9 +7,8 @@ use vc_parser::Node;
 
 const ID_HELP: &str = "a callback id is 1 to 64 letters, digits, `_`, `.` or `-`, as the SDK writes it";
 const DISK_HELP: &str = "a callback calls back into the SDK test runner that compiled the file, so only \
-     `vc sdk serve` compiles one; on disk, name a hook file's function: `hooks/<file>.ts#<export>`";
-const REDACT_HELP: &str =
-    "redaction also runs for reports after the SDK has gone: name a hook file's function: `hooks/<file>.ts#<export>`";
+     `vc sdk serve` compiles one; on disk, name a hook file's export: `script: hooks/<file>.ts#<export>`";
+const REDACT_HELP: &str = "redaction also runs for reports after the SDK has gone: name a hook file's export: `script: hooks/<file>.ts#<export>`";
 
 /// Where a function reference stands, as far as a callback cares.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -38,7 +37,7 @@ pub fn check(node: &Node, id: &str, place: Place) -> Option<Diagnostic> {
     match place {
         Place::Overlay => None,
         Place::Redact => {
-            let message = format!("a redact rule's function cannot be `{CALLBACK_PREFIX}{id}`");
+            let message = format!("a redact rule's script cannot be `{CALLBACK_PREFIX}{id}`");
             Some(at(message, "a callback").help(REDACT_HELP))
         }
         Place::Disk => {

@@ -14,14 +14,14 @@ use crate::{CONFIG, Project, USERS, said};
 /// A reporter plugin in Python's standard library.
 const REPORT_PY: &str = include_str!("../fixtures/plugin/report.py");
 
-/// The JSON-RPC framing both Python plugins import.
-const RPC: (&str, &str) = ("plugin/rpc.py", include_str!("../fixtures/plugin/rpc.py"));
+/// The JSON-RPC framing the Python plugins import.
+pub const RPC: (&str, &str) = ("plugin/rpc.py", include_str!("../fixtures/plugin/rpc.py"));
 
 /// Whether `python3` runs. Starting the interpreter once (site-packages and all) also warms it,
 /// so a plugin's own cold start on a loaded runner stays inside the initialize deadline (D217).
 /// A non-zero exit, such as the Windows Store alias's, counts as no Python. Under `CI` a missing or
 /// broken `python3` fails the test instead of skipping it.
-fn has_python() -> bool {
+pub fn has_python() -> bool {
     let ran = Command::new("python3").args(["-c", "pass"]).output();
     if ran.as_ref().is_ok_and(|output| output.status.success()) {
         return true;
@@ -33,7 +33,7 @@ fn has_python() -> bool {
 
 /// The time to answer `initialize` these tests give a plugin, in whole seconds: Python starting
 /// on a loaded CI runner, Windows above all, can take longer than the default 5 (#151, D1014).
-const PATIENT: (&str, &str) = ("VC_PLUGINS_INITIALIZE_TIMEOUT", "30");
+pub const PATIENT: (&str, &str) = ("VC_PLUGINS_INITIALIZE_TIMEOUT", "30");
 
 /// A test that lists the users.
 const LISTS: (&str, &str) = ("services/users/list.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
@@ -73,6 +73,47 @@ fn listed_then_removed(project: &Project) {
     let config = fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     assert_eq!(config.trim_end(), CONFIG.1.trim_end());
     assert!(!project.path().join(".vibranium/plugins/report").exists());
+}
+
+/// An executor plugin's manifest adding the api type `kv` (D1165).
+const KV_MANIFEST: &str = concat!(
+    "id: kv\nversion: 0.1.0\ntype: executor\n",
+    "entry: {command: python3, args: [kv.py]}\n",
+    "permissions: {hosts: [\"127.0.0.1:7400\"]}\n",
+    "types:\n  - name: kv\n    schema:\n      type: object\n      required: [op, key]\n",
+    "      properties: {op: {enum: [get, put, delete]}, key: {type: string}, value: {type: string}}\n",
+);
+
+/// `vc plugin add` shows the api types an executor plugin adds and locks their names; `vc plugin
+/// list` shows them; a second plugin adding the same type is refused before anything is written.
+#[test]
+fn an_executor_plugin_s_api_types_are_shown_and_locked_and_a_clash_is_refused() {
+    let clashing = KV_MANIFEST.replace("id: kv", "id: cache");
+    let project = Project::new(&[
+        CONFIG,
+        ("plugins/kv/vibranium.plugin.yaml", KV_MANIFEST),
+        ("plugins/kv/kv.py", "print()\n"),
+        ("plugins/cache/vibranium.plugin.yaml", &clashing),
+        ("plugins/cache/kv.py", "print()\n"),
+    ]);
+    let added = project.vc(&["plugin", "add", "path:plugins/kv", "--yes"]).output().unwrap();
+    assert_eq!(added.status.code(), Some(0), "{}", said(&added));
+    assert!(
+        said(&added).contains("  adds api types: kv\n  asks to reach: network 127.0.0.1:7400\n"),
+        "{}",
+        said(&added)
+    );
+    let lock = fs::read_to_string(project.path().join("vibranium.lock")).unwrap();
+    assert!(lock.contains("    types: [kv]\n    permissions:\n"), "{lock}");
+    let listed = project.vc(&["plugin", "list"]).output().unwrap();
+    let row = "kv  executor 0.1.0  path:plugins/kv  ready  may reach: network 127.0.0.1:7400  api types: kv\n";
+    assert_eq!(String::from_utf8_lossy(&listed.stdout), row);
+    let refused = project.vc(&["plugin", "add", "path:plugins/cache", "--yes"]).output().unwrap();
+    assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+    let why = "its type `kv` is added by the plugin `kv` already: rename the type, or `vc plugin remove kv` first";
+    assert!(said(&refused).contains(why), "{}", said(&refused));
+    assert!(!project.path().join(".vibranium/plugins/cache").exists());
+    assert_eq!(fs::read_to_string(project.path().join("vibranium.lock")).unwrap(), lock);
 }
 
 #[tokio::test(flavor = "multi_thread")]

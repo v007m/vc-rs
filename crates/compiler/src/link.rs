@@ -3,12 +3,20 @@
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
 mod action_keys;
+mod agent_loop;
+mod ai_budget;
+mod ai_keys;
+mod ai_load;
+mod ai_prices;
+mod ai_reads;
+mod asks;
 mod assets;
 mod auth_keys;
 mod body_schema;
 mod build;
 mod callbacks;
 mod columns;
+mod command_dir;
 mod cycles;
 mod data;
 mod examples;
@@ -21,21 +29,39 @@ mod hooks;
 mod ids;
 mod jwt;
 mod layer;
+mod matrix;
+mod model_scores;
 mod path_rule;
+mod plugin_blocks;
+mod plugin_formats;
+mod plugin_schema;
+mod plugin_scores;
+mod plugin_types;
 mod project;
+mod prompt_root;
 mod protocol_checks;
 mod protocol_keys;
 mod protocol_needs;
 mod refs;
 mod reports_dir;
+mod rubrics;
 mod saves;
 mod schedules;
+mod score_values;
+mod scores;
 mod secrets;
 mod shadow;
 mod shared;
 mod sigv4;
+mod sim_user;
 mod spec_files;
+mod summary;
+mod summary_labels;
+mod summary_needs;
+mod template_reads;
 mod tls;
+mod tool_reach;
+mod tools;
 mod uses;
 
 #[cfg(test)]
@@ -55,20 +81,23 @@ use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles,
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
-pub use build::{ProtocolRulesRegistry, body_path, duration, flag, root_free};
+pub use build::{ProtocolRulesRegistry, ai_blocks, ai_spec, body_path, duration, flag, root_free};
 pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
 pub use project::{
-    Project, Source, TEST_BLOCKS, actions, list, one_or_more, protocol, schedules, text, tls_clients, whole_lines,
+    Item, Project, Source, TEST_BLOCKS, actions, first_key, list, one_or_more, protocol, schedules, text, tls_clients,
+    whole_lines,
 };
+pub use scores::{entries as score_entries, subjects as score_subjects};
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
-pub use tls::{literals as tls_literals, masked};
+pub use tls::{host_of, literals as tls_literals, masked};
 pub use uses::piece_refs;
 
 use crate::cache::CacheEntry;
 use crate::graphql::Documents;
 use crate::lint::{LintCx, LintRegistry};
+use crate::{PluginFormats, PluginScorers, PluginTypes};
 use data::Data;
 
 /// What linking found, and the program when nothing is an error.
@@ -100,6 +129,12 @@ pub struct World<'w> {
     pub secrets: Option<&'w SchemaNames>,
     /// The files that may hold `callback:<id>` functions (D1071).
     pub callback_files: &'w BTreeSet<SourcePath>,
+    /// The api types the project's plugins add (D1165).
+    pub plugin_types: &'w PluginTypes,
+    /// The scorers the project's scorer plugins add (D1399).
+    pub plugin_scorers: &'w PluginScorers,
+    /// The response formats the project's format plugins add (D1431).
+    pub plugin_formats: &'w PluginFormats,
 }
 
 /// Links the units in `entries`, whose spans point into `files`.
@@ -112,7 +147,8 @@ pub struct World<'w> {
 pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> Linked {
     let (sources, unreadable) = sources(entries, files);
     let clean = migrating_only(entries);
-    let project = Project::new(sources, world.strings, unreadable);
+    let added = (world.plugin_types, world.plugin_scorers, world.plugin_formats);
+    let project = Project::new(sources, world.strings, unreadable).adding(added);
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
     let hooks = hooks::link(&project, (entries, files), world);
@@ -183,16 +219,43 @@ fn always(
     diagnostics.extend(auth_keys::check(project));
     diagnostics.extend(jwt::check(project));
     diagnostics.extend(tls::check(project));
+    diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
-    diagnostics.extend(exchange_keys::check(project));
-    diagnostics.extend(action_keys::check(project));
+    ai_checks(project, data, diagnostics);
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
     diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));
     diagnostics.extend(reports_dir::check(project));
+    diagnostics.extend(command_dir::check(project));
     diagnostics.extend(schedules::check(project));
     diagnostics.extend(shared::profiles(project));
     diagnostics.extend(world.secrets.map(|names| secrets::check(project, &names.declared)).unwrap_or_default());
+}
+
+/// The checks of [`always`] from the `ai` keys to the `tools` maps, in their order. What the
+/// templates read and the apis a model is asked through are found once, for every check that
+/// needs them.
+fn ai_checks(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics) {
+    let reads = template_reads::of(project);
+    let models = model_scores::model_apis(project, &reads);
+    diagnostics.extend(ai_keys::check(project));
+    diagnostics.extend(plugin_formats::check(project));
+    diagnostics.extend(ai_prices::check(project));
+    diagnostics.extend(ai_budget::check(project));
+    diagnostics.extend(ai_reads::check(project, &reads));
+    diagnostics.extend(scores::check(project));
+    diagnostics.extend(plugin_scores::check(project));
+    diagnostics.extend(model_scores::check(project, data, &models));
+    diagnostics.extend(summary::check(project, data));
+    diagnostics.extend(matrix::check(project, data));
+    diagnostics.extend(prompt_root::check(project, &models));
+    diagnostics.extend(asks::check(project, &models, &reads));
+    diagnostics.extend(ai_load::check(project));
+    diagnostics.extend(exchange_keys::check(project));
+    diagnostics.extend(action_keys::check(project));
+    diagnostics.extend(agent_loop::check(project, &models, &reads));
+    diagnostics.extend(sim_user::check(project));
+    diagnostics.extend(tools::check(project, data, &models));
 }
 
 /// The lifecycle and convention lints over a project whose program was built.

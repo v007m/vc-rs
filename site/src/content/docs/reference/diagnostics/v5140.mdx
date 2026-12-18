@@ -1,0 +1,68 @@
+---
+title: "V5140 — A command: step's folder is not inside the project"
+description: "A command: step's dir names the folder it runs in, relative to the project root."
+sidebar:
+  label: "V5140 A command: step's folder is not inside the project"
+  order: 5140
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5140` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A `command:` step's `dir` names the folder it runs in, relative to the project root. When it holds a `${…}`, the
+check waits until the run renders it: a rendered folder that is an absolute path, or has a `..` that climbs above the
+root, fails the step before anything runs. The run also follows links: a folder inside the project that leads
+outside it through a symbolic link fails the same way, and so does a written `dir` that does. Point `dir` at a folder
+inside the project, or move the link's target into it. A literal `dir` that leaves the project is reported by
+`vc check` as V2212.
+
+## Wrong
+
+The folder `var.where` renders to, `../shared`, is above the project.
+
+```yaml title="services/tools/shell.test.yaml"
+tests:
+  - id: buildsTheApp
+    vars: {where: ../shared}
+    steps:
+      - command:
+          run: make build
+          dir: ${var.where}
+```
+
+## Right
+
+```yaml title="services/tools/shell.test.yaml"
+tests:
+  - id: buildsTheApp
+    vars: {app: web}
+    steps:
+      - command:
+          run: make build
+          dir: apps/${var.app}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5140
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

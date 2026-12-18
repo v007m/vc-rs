@@ -1,13 +1,13 @@
 ---
 title: "Datasets"
-description: "Rows of test data in CSV, JSON or YAML files under datasets/, how their IDs are made, and three ways to use them in tests."
+description: "Rows of test data in CSV, JSON, JSON Lines or YAML files under datasets/, how their IDs are made, and three ways to use them in tests."
 sidebar: { order: 5 }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-A dataset is a list of rows in a CSV, JSON or YAML file under `datasets/`, used in tests as `${dataset.<id>}`.
+A dataset is a list of rows in a CSV, JSON, JSON Lines or YAML file under `datasets/`, used in tests as `${dataset.<id>}`.
 
 ```csv title="datasets/capitals.csv"
 name,country,population
@@ -71,6 +71,7 @@ tests:
 | --- | --- | --- | --- | --- |
 | `datasets/<path>.csv` | CSV with a header row | — | — | Each row is a map from column name to text. |
 | `datasets/<path>.json` | JSON list of objects | — | — | Values keep their JSON types. |
+| `datasets/<path>.jsonl` | JSON Lines: one object per line | — | — | Values keep their JSON types. Blank lines are skipped; CRLF line ends are read. |
 | `datasets/<path>.yaml` | YAML list of maps | — | — | Values keep their YAML types. |
 | `${dataset.<id>}` | template | — | — | The whole list. Combine with pipes such as `random`, `shuffle`, `take(n)`. |
 | `datasets.files` (config) | list of `id`, `file` | — | no | Names a data file outside `datasets/`. |
@@ -224,7 +225,9 @@ examples: ${dataset.smokeUsers}
 | Code | When | Real message |
 | --- | --- | --- |
 | [V1001](/vc-rs/reference/diagnostics/v1001/) | A CSV row has the wrong number of cells | `not valid CSV: this row has 3 cells, but the header has 2` |
+| [V1001](/vc-rs/reference/diagnostics/v1001/) | A JSON Lines line is not JSON; each bad line is reported at its line | `not valid JSON: …` |
 | [V1002](/vc-rs/reference/diagnostics/v1002/) | The file isn't a list of rows | `the dataset datasets/bad/notlist.json is not a list of rows` |
+| [V1002](/vc-rs/reference/diagnostics/v1002/) | A JSON Lines line holds a value that is not an object | `line 2 is not a JSON object` |
 | [V1006](/vc-rs/reference/diagnostics/v1006/) | A CSV header names a column twice | `` the column `a` is named twice `` |
 | [V1012](/vc-rs/reference/diagnostics/v1012/) | A `datasets.files` path leaves the project | ``the dataset file `…` is outside the project``, help: `` paths are relative to the project root; add a folder outside it to `datasets.allowRoots` `` |
 | [V2002](/vc-rs/reference/diagnostics/v2002/) | `${dataset.<id>}` names no dataset | `` `dataset.capitols` names no dataset ``, help: `` did you mean `capitals`? ``, fix: ``Write `capitals` `` |

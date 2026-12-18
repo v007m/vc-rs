@@ -120,6 +120,7 @@ fn judged(kind: CheckKind, passed: bool) -> CheckResult {
         diff: None,
         error: None,
         code: None,
+        score: None,
     }
 }
 
@@ -276,7 +277,7 @@ async fn an_explicit_save_on_with_no_cleanup_saves_on_asserted_errors() {
 async fn the_report_masks_the_runs_values_in_a_warning_and_the_listed_errors() {
     let mut fixture = Fixture::new();
     fixture.program.config.redact_rules = vec![RedactRule::Regex(r"tok\d+".to_owned())];
-    let seed = fixture.action(ActionKind::Function(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
+    let seed = fixture.action(ActionKind::Script(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
     let call = fixture.call("/graphql");
     fixture.api_mut(call).protocol = Protocol::Graphql;
     fixture.api_mut(call).headers = fixture.templates(&[("x-key", "${var.tok42}")]);

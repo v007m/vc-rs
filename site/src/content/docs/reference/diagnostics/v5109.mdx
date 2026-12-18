@@ -1,6 +1,6 @@
 ---
 title: "V5109 — A value declared in saves was not saved"
-description: "A function: or test: action lists a name in saves, but did not save it when it ran."
+description: "A script: or test: action lists a name in saves, but did not save it when it ran."
 sidebar:
   label: "V5109 A value declared in saves was not saved"
   order: 5109
@@ -18,8 +18,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Test outcome | failure |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A `function:` or `test:` action lists a name in `saves`, but did not save it when it ran. Later templates count on
-the name being set, so the action fails. Either save the value in the function, or drop the name from `saves`.
+A `script:` or `test:` action lists a name in `saves`, but did not save it when it ran. Later templates count on
+the name being set, so the action fails. Either save the value in the script, or drop the name from `saves`.
 Here `seedUser` returns only `userId`.
 
 ## Wrong
@@ -34,7 +34,7 @@ apis:
 tests:
   - id: getsSeededUser
     before:
-      - function: /hooks/seed.ts#seedUser
+      - script: /hooks/seed.ts#seedUser
         saves: [userId, userEmail]
     call: users#getUser
 ```
@@ -57,7 +57,7 @@ apis:
 tests:
   - id: getsSeededUser
     before:
-      - function: /hooks/seed.ts#seedUser
+      - script: /hooks/seed.ts#seedUser
         saves: [userId]
     call: users#getUser
 ```

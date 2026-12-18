@@ -7,7 +7,7 @@ use serde_json::Value;
 use vc_model::{Action, ActionId, ActionKind, FileId, Instance, Program, Sym};
 
 use super::run::Defined;
-use crate::{ActionReport, CleanupSink, Saved, SharedSlots};
+use crate::{ActionReport, CleanupSink, PendingCleanup, Saved, SharedSlots, Stopper};
 
 /// What an action can read from its frame.
 ///
@@ -25,7 +25,7 @@ pub struct Frame {
     pub instance: Option<Arc<Instance>>,
     /// Values saved earlier in the instance; the latest wins.
     pub saved: Arc<Saved>,
-    /// The saved values a `function:` or `test:` action left without declaring them in
+    /// The saved values a `script:` or `test:` action left without declaring them in
     /// `provides`, by name, with that action; reading one is a V5108 warning (D186).
     pub origins: Arc<BTreeMap<String, ActionId>>,
     /// The last response of each earlier action with an `id`, by that id.
@@ -52,6 +52,10 @@ pub struct Frame {
     pub api_checks_only: bool,
     /// Inside a `test:` action written `cleanup: false`: its calls register no cleanup (D866).
     pub keep: bool,
+    /// While running a background `command:`'s cleanup, the program it stops (D1149).
+    pub stopping: Option<Stopper>,
+    /// While running a `call:` tool, the `tool` root: the call the model made (D1358, D1359).
+    pub tool: Option<Arc<Value>>,
 }
 
 /// One turn of a `repeat` or `forEach` loop.
@@ -118,12 +122,18 @@ impl Frame {
     pub fn cleaning(&self, vars: &Arc<Saved>) -> Self {
         Self { given: Some(Arc::clone(vars)), ..self.clone() }
     }
+
+    /// The frame `cleanup` runs in: its vars, and the background program it stops.
+    #[must_use]
+    pub fn undoing(&self, cleanup: &PendingCleanup) -> Self {
+        Self { stopping: cleanup.stop.clone(), ..self.cleaning(&cleanup.vars) }
+    }
 }
 
-/// Whether `saver` is a `function:` or `test:` action that saves `name` without declaring it in
+/// Whether `saver` is a `script:` or `test:` action that saves `name` without declaring it in
 /// `provides`. A `test:` action declares what the compiler sees the reused test save (D282).
 fn undeclared(program: &Program, saver: &Action, name: &str) -> bool {
-    let dynamic = matches!(saver.kind, ActionKind::Function(_) | ActionKind::Test(_));
+    let dynamic = matches!(saver.kind, ActionKind::Script(_) | ActionKind::Test(_));
     let mut declared = saver.provides.iter().chain(&saver.implied);
     dynamic && !declared.any(|declared| program.str(declared.sym()) == Some(name))
 }

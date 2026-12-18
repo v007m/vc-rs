@@ -13,6 +13,7 @@ from typing import Self, TypeVar, Unpack
 
 from vibranium._abort import Abort
 from vibranium._callback import CallbackRegistry
+from vibranium._conversation import conversed_of
 from vibranium._diagnostics import CompileError, Diagnostic, map_diagnostic
 from vibranium._emit import emit_yaml
 from vibranium._events import EventStream, RunEvent, to_run_event
@@ -44,8 +45,10 @@ from vibranium._sidecar import EngineClient, sidecar_args, start_sidecar
 from vibranium._site import CallSite
 from vibranium._slots import MOST_PINNED, Slots
 from vibranium._sourcemap import SourceMap
+from vibranium._summary import summary_of
 from vibranium.engine.v1 import engine_pb2 as pb
 from vibranium.engine.v1 import events_pb2 as events_pb
+from vibranium.results.v1 import results_pb2 as results_pb
 
 CALLBACK_INVOKE = "callback.invoke"
 T = TypeVar("T")
@@ -240,6 +243,8 @@ class Project:
         def execute(program: _Program, engine: EngineClient) -> RunResult:
             abort.raise_if_aborted()
             finished: list[events_pb.RunFinished] = []
+            summaries: list[results_pb.Summary] = []
+            conversations: list[events_pb.Conversed] = []
 
             def on_event(message: events_pb.RunEvent) -> None:
                 event = to_run_event(message)
@@ -247,11 +252,18 @@ class Project:
                     return
                 if isinstance(event.data, events_pb.RunFinished):
                     finished.append(event.data)
+                summary = summary_of(event)
+                if summary is not None:
+                    summaries.append(summary)
+                conversed = conversed_of(event)
+                if conversed is not None:
+                    conversations.append(conversed)
                 handle._events.push(event)
 
             request = run_request(options, program.handle, handle.handle)
             engine.run(request, on_event, abort)
-            return run_result(finished[-1] if finished else None, program.diagnostics)
+            last = finished[-1] if finished else None
+            return run_result(last, program.diagnostics, tuple(summaries), tuple(conversations))
 
         if self._files:
             return self._with_program(True, execute, abort)

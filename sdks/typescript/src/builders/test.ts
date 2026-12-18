@@ -3,6 +3,7 @@ import { type CheckLike, checks } from './checks.js';
 import { type Field, type Valueish } from './node.js';
 import { type Auth, RunnableNode, type ValueMap, reasonUntil } from './request.js';
 import { captureSite } from './site.js';
+import type { Matrix, Summary } from './summary.js';
 
 /** Keys a `call` action has that a test with `call` does not. */
 const ACTION_ONLY = ['id', 'cleanup', 'cache', 'forEach', 'parallel', 'saves'];
@@ -80,6 +81,19 @@ export class TestBuilder extends RunnableNode {
   /** Runs only when another test reuses it with `reuse(…)`. */
   reuseOnly(only = true): this {
     return this.with('reuseOnly', only);
+  }
+
+  /** One instance per cell: `matrix({ model: ['gpt-6', 'o3'] })`, crossed with the rows (D1314). */
+  matrix(values: Matrix): this {
+    return this.with('matrix', values as Valueish, 'merge');
+  }
+
+  /**
+   * Run-level reducers over the test's scores and calls (D1300):
+   * `summary({ scores: { grounded: { passRate: is.gte('90%'), ci: 95 } }, p95: is.lt('2s') })`.
+   */
+  summary(summary: Summary): this {
+    return this.with('summary', summary as Valueish);
   }
 }
 

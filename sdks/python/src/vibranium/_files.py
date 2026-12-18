@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal, Self, TypeAlias, TypeVar
 
 from vibranium._actions import Action
-from vibranium._api import ApiBuilder, ApiType, HookRef, fn_list
+from vibranium._api import AiFormat, ApiBuilder, ApiType, HookRef, PluginFormat, ai_block, fn_list
 from vibranium._callback import CallbackRegistry
 from vibranium._matchers import Matcher
 from vibranium._node import (
@@ -27,7 +27,22 @@ from vibranium._site import capture_site
 from vibranium._testcase import TestBuilder
 
 FileKind: TypeAlias = Literal["test", "api", "load"]
-LoadMetric: TypeAlias = Literal["p50", "p90", "p95", "p99", "max", "errorRate", "rps", "iterations"]
+AbortMetric: TypeAlias = Literal[
+    "p50",
+    "p90",
+    "p95",
+    "p99",
+    "max",
+    "errorRate",
+    "rps",
+    "iterations",
+    "firstTokenP50",
+    "firstTokenP95",
+    "firstTokenP99",
+    "perTokenP95",
+    "outputTokens",
+]
+LoadMetric: TypeAlias = AbortMetric | Literal["cost"]
 
 
 @dataclass(frozen=True)
@@ -158,6 +173,21 @@ class ApiFileBuilder(VarsFileBuilder):
         """An `sse` file's stream options."""
         return self._with("sse", {"reconnect": _opt(reconnect)})
 
+    def tools(self, values: ValueMap | None = None, /, **more: Valueish) -> Self:
+        """How a looped call of any api in the file answers the model's tools; an api's and a
+        step's entries replace them by name."""
+        return self._with("tools", merged(values, more), "merge")
+
+    def ai(
+        self,
+        format: AiFormat | PluginFormat,
+        *,
+        price: str | None = None,
+        paths: ValueMap | None = None,
+    ) -> Self:
+        """How every `http` and `sse` api reads a model's answer, unless it writes its own."""
+        return self._with("ai", ai_block(format, price, paths))
+
     def before_request(self, *refs: HookRef) -> Self:
         return self._with("beforeRequest", fn_list(refs), "append")
 
@@ -196,7 +226,7 @@ class LoadFileBuilder(FileBuilder):
         """Matchers on the scenario's metrics: `thresholds(p95=is_.lt('300ms'))`; merged."""
         return self._with("thresholds", merged(values, more), "merge")  # type: ignore[arg-type]
 
-    def abort_on(self, *metrics: LoadMetric) -> Self:
+    def abort_on(self, *metrics: AbortMetric) -> Self:
         """Stops early when one of these thresholds is breached; later calls add more."""
         return self._with("abortOn", list(metrics), "append")
 

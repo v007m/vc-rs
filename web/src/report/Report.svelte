@@ -2,15 +2,23 @@
   import CheckList from '#lib/results/CheckList.svelte';
   import ExchangeView from '#lib/results/ExchangeView.svelte';
   import RunProgress from '#lib/results/RunProgress.svelte';
+  import { summariesFailedLine } from '#lib/results/summary.ts';
+  import SummaryTable from '#lib/results/SummaryTable.svelte';
+  import TagRollup from '#lib/results/TagRollup.svelte';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
-  import { counts, teardownLine } from './data.ts';
+  import Transcript from '#lib/results/Transcript.svelte';
+  import { counts, judgesLine, summariesOf, teardownLine } from './data.ts';
   import type { Report } from './report.svelte.ts';
 
   let { report }: { report: Report } = $props();
   const uid = $props.id();
   const totals = $derived(counts(report.summary?.totals ?? {}));
   const teardown = $derived(teardownLine(report.summary?.teardownFailures ?? []));
+  const judges = $derived(report.summary?.judges ? judgesLine(report.summary.judges) : '');
+  const summaries = $derived(report.summary ? summariesOf(report.summary) : []);
+  const byTag = $derived(report.summary?.byTag ?? []);
+  const summariesFailed = $derived(summariesFailedLine(report.summary?.totals.summariesFailed));
   const meta = $derived.by(() => {
     const run = report.summary?.run;
     if (!run) return '';
@@ -36,6 +44,8 @@
     <h1>Run #{run.id}</h1>
     <span class="pill {statusClass[run.status as keyof typeof statusClass] ?? ''}">{run.status}</span>
     <p class="muted">{meta}</p>
+    {#if judges}<p class="muted">{judges}</p>{/if}
+    {#if summariesFailed}<p class="failed-line">{summariesFailed}</p>{/if}
   </header>
   <section class="card" aria-label="Totals">
     <RunProgress counts={totals} planned={0} />
@@ -49,6 +59,18 @@
           <li><b>{line.status}</b> {line.label}{line.message ? `: ${line.message}` : ''}</li>
         {/each}
       </ul>
+    </section>
+  {/if}
+  {#if summaries.length}
+    <section class="card summaries" aria-labelledby="{uid}-sums">
+      <h2 class="h2" id="{uid}-sums">Summaries</h2>
+      {#each summaries as summary, i (i)}<SummaryTable {summary} />{/each}
+    </section>
+  {/if}
+  {#if byTag.length}
+    <section class="card summaries" aria-labelledby="{uid}-tags">
+      <h2 class="h2" id="{uid}-tags">By tag</h2>
+      <TagRollup rollups={byTag} />
     </section>
   {/if}
   <main class="layout">
@@ -82,7 +104,7 @@
       </p>
     </section>
     {#if report.opened}
-      {@const { row, test, checks, exchanges } = report.opened}
+      {@const { row, test, checks, exchanges, conversations } = report.opened}
       <section class="card detail" aria-labelledby="{uid}-test">
         <h2 class="h2" id="{uid}-test">{row.label}</h2>
         <p class="muted mono">{row.key} · {row.status} · {ms(row.ms)} ms</p>
@@ -98,6 +120,10 @@
         {#if exchanges.length}
           <h3>Exchanges</h3>
           {#each exchanges as exchange, i (i)}<ExchangeView {exchange} />{/each}
+        {/if}
+        {#if conversations.length}
+          <h3>Conversation</h3>
+          {#each conversations as conversation, i (i)}<Transcript {conversation} />{/each}
         {/if}
       </section>
     {:else}

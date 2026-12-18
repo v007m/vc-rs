@@ -1,0 +1,18 @@
+name: Preference
+needs: [question, answer]
+output:
+  kind: labels
+  labels:
+    - {word: a, score: 1}
+    - {word: tie, score: 0.5}
+    - {word: b, score: 0}
+system: |
+  You compare two answers to the same question and say which is better.
+criteria: |
+  Prefer the answer that is more helpful, correct and relevant to the question.
+  Ignore length, order and style unless they change how useful the answer is.
+  Answer a when the first answer is better, b when the second is, and tie when neither is.
+steps:
+  - Note what the question needs.
+  - Check each answer against that need.
+  - Decide without regard to which answer came first.

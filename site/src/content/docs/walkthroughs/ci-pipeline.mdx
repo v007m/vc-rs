@@ -182,8 +182,8 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
 
    ```json
    {"event":"runStarted","files":1,"instances":4}
-   {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
-   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"setupFailures":[],"startedMs":1794996353920,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
+   {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0,"summariesFailed":0}}
+   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"setupFailures":[],"startedMs":1794996353920,"status":"passed","summaries":{"allowedFailure":0,"failed":0,"partial":0,"passed":0},"teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0,"summariesFailed":0}}
    ```
 
    A failed test carries its diagnostic code and message:

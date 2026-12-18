@@ -132,7 +132,7 @@ async fn without_a_runner_any_hook_fails_with_v5115() {
 #[tokio::test]
 async fn without_a_runner_a_callback_fails_v5115_as_running_only_in_its_sdk() {
     let mut fixture = Fixture::new();
-    let action = fixture.action(ActionKind::Function(HookRef::callback("cb1")));
+    let action = fixture.action(ActionKind::Script(HookRef::callback("cb1")));
     let (report, _) = run(fixture, action, None).await;
     assert_eq!(code(&report).as_deref(), Some("V5115"));
     assert!(message(&report).contains(vc_model::CALLBACK_ELSEWHERE), "{}", message(&report));
@@ -181,6 +181,7 @@ fn unjudged(check: &Check) -> CheckResult {
         diff: None,
         error: Some("not run".into()),
         code: Some("V5103".into()),
+        score: None,
     }
 }
 
@@ -238,7 +239,7 @@ async fn a_call_runs_its_custom_checks_with_the_response_and_vars() {
 async fn a_function_action_saves_the_fields_it_returns() {
     let mut fixture = Fixture::new();
     fixture.program.config.vars.values = fixture.vars(&[("userId", "u-1")]);
-    let seed = fixture.action(ActionKind::Function(hook("seed")));
+    let seed = fixture.action(ActionKind::Script(hook("seed")));
     let hooks = FakeHooks::new()
         .on(&named("seed"), |call: &HookCall| {
             Ok(HookOutput::new(json!({"token": call.input["vars"]["userId"], "n": 2})))
@@ -247,7 +248,7 @@ async fn a_function_action_saves_the_fields_it_returns() {
     let (report, sent) = run(fixture, seed, Some(hooks.clone())).await;
     assert_eq!((code(&report), Value::Object(report.saved), sent.len()), (None, json!({"token": "u-1", "n": 2}), 0));
     let mut fixture = Fixture::new();
-    let count = fixture.action(ActionKind::Function(hook("count")));
+    let count = fixture.action(ActionKind::Script(hook("count")));
     let (report, _) = run(fixture, count, Some(hooks)).await;
     assert_eq!((code(&report), report.saved.len()), (None, 0), "a value that is not an object saves nothing");
 }
@@ -258,7 +259,7 @@ async fn a_function_action_s_own_timeout_is_its_hook_s_time_budget() {
         .on(&named("seed"), |call: &HookCall| Ok(HookOutput::new(json!({"ms": call.budget.time.as_millis()}))));
     for (timeout, ms) in [(Some(1500), 1500), (None, 200)] {
         let mut fixture = Fixture::new();
-        let seed = fixture.action(ActionKind::Function(hook("seed")));
+        let seed = fixture.action(ActionKind::Script(hook("seed")));
         let limit = timeout.map(|ms| vc_model::Duration::new(std::time::Duration::from_millis(ms)));
         fixture.action_mut(seed).timeout = limit;
         let (report, _) = run(fixture, seed, Some(hooks.clone())).await;
@@ -272,7 +273,7 @@ async fn a_callback_waits_30_seconds_for_the_sdk_unless_its_action_has_a_timeout
         .on("callback:cb1#", |call: &HookCall| Ok(HookOutput::new(json!({"ms": call.budget.time.as_millis()}))));
     for (timeout, ms) in [(Some(1500), 1500), (None, 30_000)] {
         let mut fixture = Fixture::new();
-        let seed = fixture.action(ActionKind::Function(HookRef::callback("cb1")));
+        let seed = fixture.action(ActionKind::Script(HookRef::callback("cb1")));
         fixture.action_mut(seed).timeout =
             timeout.map(|ms| vc_model::Duration::new(std::time::Duration::from_millis(ms)));
         let (report, _) = run(fixture, seed, Some(hooks.clone())).await;
@@ -283,12 +284,12 @@ async fn a_callback_waits_30_seconds_for_the_sdk_unless_its_action_has_a_timeout
 #[tokio::test]
 async fn a_function_action_fails_with_the_runner_s_code_or_without_a_runner() {
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(hook("seed")));
+    let seed = fixture.action(ActionKind::Script(hook("seed")));
     let (report, _) = run(fixture, seed, None).await;
     assert_eq!(code(&report).as_deref(), Some("V5115"));
     assert_eq!(report.outcome.failure().and_then(|failure| failure.action), Some(seed));
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(hook("seed")));
+    let seed = fixture.action(ActionKind::Script(hook("seed")));
     let hooks =
         FakeHooks::new().on(&named("seed"), |_: &HookCall| Err(HookError::Overran { limit: Limit::Time, line: None }));
     let (report, _) = run(fixture, seed, Some(hooks)).await;
@@ -298,7 +299,7 @@ async fn a_function_action_fails_with_the_runner_s_code_or_without_a_runner() {
 #[tokio::test]
 async fn a_name_declared_in_saves_and_not_saved_is_v5109() {
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(hook("seed")));
+    let seed = fixture.action(ActionKind::Script(hook("seed")));
     fixture.action_mut(seed).provides = vec![fixture.var("token"), fixture.var("email"), fixture.var("userId")];
     let hooks = FakeHooks::new().on(&named("seed"), |_: &HookCall| Ok(HookOutput::new(json!({"token": "t"}))));
     let (report, _) = run(fixture, seed, Some(hooks)).await;
@@ -339,7 +340,7 @@ async fn request_hooks_and_function_actions_read_the_run_s_secrets() {
     assert_eq!(code(&report), None, "{report:?}");
     assert_eq!(sent[0].request.headers["x-key"], "k-test-91x");
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(hook("seed")));
+    let seed = fixture.action(ActionKind::Script(hook("seed")));
     let (report, _) = run_with(fixture, (seed, inputs()), Some(hooks)).await;
     assert_eq!(Value::Object(report.saved), json!({"key": "k-test-91x"}));
 }

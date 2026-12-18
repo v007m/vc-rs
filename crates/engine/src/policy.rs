@@ -6,7 +6,7 @@
 //! (read, change, delete) against `call`, and `write` for a call that writes (D849). A profile
 //! without an `agents` block allows reads only. A person's "always allow" for the profiles, tool
 //! and effect turns an effect that asks into one that is allowed. A call that would run a
-//! `command:` or `function:` action always asks, and no always-allow skips that (D202).
+//! `command:` or `script:` action always asks, and no always-allow skips that (D202).
 //!
 //! The approval flow keys its requests and always-allow rules by profile, tool and effect, so a
 //! rule given on a `POST` also covers a gRPC call, which changes too (D849).
@@ -43,7 +43,7 @@ pub struct AgentCall {
     pub runs: bool,
     /// Whether the call writes definition files (`agents.write`).
     pub writes: bool,
-    /// The `command:` and `function:` actions the call would run, each with where it sits and
+    /// The `command:` and `script:` actions the call would run, each with where it sits and
     /// what it runs; any of them makes the call ask (D202).
     pub code: Vec<String>,
     /// One line for a person: what would run, be sent or be written.
@@ -112,16 +112,7 @@ impl Engine {
 
     /// The policy's answer for `call` under `active`, with the always-allow rules applied.
     pub(crate) fn permission(&self, active: &Scope<'_>, call: &AgentCall) -> Result<Permission, EngineError> {
-        let found = active.ids.iter().zip(active.names);
-        let mut policies: Vec<(&str, &AgentPolicy)> = found
-            .filter_map(|(id, name)| active.program.profiles.get(id).map(|profile| (name.as_str(), &profile.agents)))
-            .collect();
-        let none = AgentPolicy::default();
-        if policies.is_empty() {
-            policies.push((NO_PROFILE, &none));
-        }
-        let profile = policies.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(",");
-        self.standing(judge(&policies, call, profile), &call.tool)
+        self.standing(judged_in(active, call), &call.tool)
     }
 
     /// `permission`, allowed instead when it asks only for effects a person always allows; a
@@ -141,6 +132,21 @@ impl Engine {
         }
         Ok(Permission::Allow)
     }
+}
+
+/// `call` judged under the `active` profiles' policies, or the default's when none is active,
+/// before always-allow rules.
+pub fn judged_in(active: &Scope<'_>, call: &AgentCall) -> Permission {
+    let found = active.ids.iter().zip(active.names);
+    let mut policies: Vec<(&str, &AgentPolicy)> = found
+        .filter_map(|(id, name)| active.program.profiles.get(id).map(|profile| (name.as_str(), &profile.agents)))
+        .collect();
+    let none = AgentPolicy::default();
+    if policies.is_empty() {
+        policies.push((NO_PROFILE, &none));
+    }
+    let profile = policies.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(",");
+    judge(&policies, call, profile)
 }
 
 /// How far an agent may go with one field: the least is the most restrictive.

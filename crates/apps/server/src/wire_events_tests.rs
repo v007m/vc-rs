@@ -29,3 +29,50 @@ fn a_report_path_uses_forward_slashes_on_every_platform() {
     assert_eq!(wire_path(path), "custom/nested/report.html");
     assert_eq!(wire_path(std::path::Path::new("custom/report.html")), "custom/report.html");
 }
+
+fn transcript() -> vc_engine::Transcript {
+    let tool = vc_engine::ToolRecord {
+        id: "call_1".to_owned(),
+        name: "lookupOrder".to_owned(),
+        args: serde_json::json!({"orderId": "4411"}),
+        result: serde_json::json!({"status": "processing"}),
+        error: None,
+        kind: Some(vc_engine::ToolKind::Result),
+        exchange: None,
+    };
+    let turn = vc_engine::TranscriptTurn {
+        exchange: 0,
+        text: "Order 4411 is processing.".to_owned(),
+        finish_reason: Some("stop".to_owned()),
+        model: None,
+        elapsed_ms: 40,
+        first_token_ms: None,
+        usage: serde_json::json!({"inputTokens": 12}),
+        cost: None,
+        tools: vec![tool],
+        user: None,
+    };
+    vc_engine::Transcript {
+        stopped: vc_engine::Stopped::Answered,
+        elapsed_ms: 50,
+        opening: Some("Where is 4411?".to_owned()),
+        turns: vec![turn],
+        usage: serde_json::json!({"inputTokens": 12}),
+        cost: None,
+        user: None,
+    }
+}
+
+#[test]
+fn a_transcript_carries_its_texts_only_when_every_body_is_kept() {
+    let all = crate::wire_results::transcript(vc_engine::Bodies::All, &transcript());
+    assert_eq!(all.opening.as_deref(), Some("Where is 4411?"));
+    assert_eq!(all.turns[0].tools[0].result, r#"{"status":"processing"}"#);
+    for bodies in [vc_engine::Bodies::Failures, vc_engine::Bodies::None] {
+        let kept = crate::wire_results::transcript(bodies, &transcript());
+        assert_eq!((kept.opening, kept.turns[0].text.as_str()), (None, ""), "{bodies:?}");
+        let tool = &kept.turns[0].tools[0];
+        assert_eq!((tool.name.as_str(), tool.args.as_str(), tool.result.as_str()), ("lookupOrder", "null", "null"));
+        assert_eq!((kept.stopped.as_str(), kept.usage.as_str()), ("answered", r#"{"inputTokens":12}"#));
+    }
+}

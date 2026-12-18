@@ -1,0 +1,72 @@
+---
+/**
+ * The `judge` scorer's rubric presets (D1237), read from the same YAML files the binary embeds
+ * (crates/parser/rubrics), so the page and `rubric: <preset>` never drift apart: a table of
+ * each preset's ID, inputs and output, then each preset's full text in a closed block.
+ */
+import { Code } from '@astrojs/starlight/components';
+import { parse } from 'yaml';
+
+interface Output {
+  kind: 'passFail' | 'labels' | 'scale';
+  labels?: { word: string; score: number }[];
+  min?: number;
+  max?: number;
+}
+
+interface Rubric {
+  name: string;
+  needs: string[];
+  output: Output;
+}
+
+const sources = import.meta.glob<string>('../../../crates/parser/rubrics/*.yaml', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** `context-recall.yaml` → `contextRecall`, as a project rubric's file name gives its ID. */
+const idOf = (path: string): string =>
+  (path.split('/').pop() ?? '').replace(/\.yaml$/, '').replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+/** `pass or fail`, `correct 1 · partial 0.5 · incorrect 0`, `1 to 5`. */
+function shown(output: Output): string {
+  if (output.kind === 'scale') return `${output.min} to ${output.max}`;
+  if (output.kind === 'labels') return (output.labels ?? []).map((label) => `${label.word} ${label.score}`).join(' · ');
+  return 'pass or fail';
+}
+
+const presets = Object.entries(sources)
+  .map(([path, text]) => ({ id: idOf(path), text, rubric: parse(text) as Rubric }))
+  .sort((a, b) => a.id.localeCompare(b.id));
+---
+
+<table>
+  <thead>
+    <tr><th>Preset</th><th>Grades</th><th>Needs</th><th>Verdict</th></tr>
+  </thead>
+  <tbody>
+    {
+      presets.map(({ id, rubric }) => (
+        <tr>
+          <td><code>{id}</code></td>
+          <td>{rubric.name}</td>
+          <td>{rubric.needs.join(', ')}</td>
+          <td>{shown(rubric.output)}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+{
+  presets.map(({ id, text }) => (
+    <details>
+      <summary>
+        <code>{id}</code> in full
+      </summary>
+      <Code code={text} lang="yaml" title={`${id} (preset)`} />
+    </details>
+  ))
+}

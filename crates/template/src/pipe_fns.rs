@@ -6,6 +6,8 @@ use base64::engine::general_purpose::STANDARD;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 use serde_json::{Number, Value};
 
+use crate::Answers;
+
 /// Applies a pipe to a value.
 pub type PipeFn = fn(&Value, &PipeArgs<'_>) -> Result<Value, String>;
 
@@ -21,7 +23,8 @@ pub trait Chance {
     }
 }
 
-/// What a pipe gets besides the value: its literal arguments and the random source.
+/// What a pipe gets besides the value: its literal arguments, the random source and the
+/// answers to asking pipes.
 #[derive(Clone, Copy)]
 #[non_exhaustive]
 pub struct PipeArgs<'a> {
@@ -29,12 +32,14 @@ pub struct PipeArgs<'a> {
     pub args: &'a [Value],
     /// For `random` and `shuffle`.
     pub chance: &'a dyn Chance,
+    /// For asking pipes (`paraphrase`, D1448): what the run asked for before this render.
+    pub answers: &'a dyn Answers,
 }
 
 /// RFC 3986 unreserved characters stay as they are.
 const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
-fn text(value: &Value) -> Result<&str, String> {
+pub fn text(value: &Value) -> Result<&str, String> {
     value.as_str().ok_or_else(|| "it takes text".to_owned())
 }
 

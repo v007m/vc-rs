@@ -253,3 +253,43 @@ fn v4001_guess_offers_no_fix() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].2, Vec::<(String, String)>::new());
 }
+
+/// Tags of known namespaces (D1449, D1450), on the file, a test and its example rows.
+const NAMESPACED: &str = concat!(
+    "tags: [owasp-llm1]\n",
+    "tests:\n",
+    "  - id: keepsItsInstructions\n    call: users#get\n",
+    "    tags:\n      - owasp-llm07\n      - owasp-llm11\n      - atlas-t0051\n      - atlas-aml-t0051-000\n",
+    "      - nist600-privacy\n      - acme-pii-email\n      - owasp:LLM01\n      - atlas:AML.T0051\n",
+    "    examples:\n      - {topic: a, tags: [owasp-asi1, ailuminate-vcr]}\n",
+    "      - {topic: b, tags: 'owasp-llm01, ailuminate-vcrr'}\n",
+);
+
+#[test]
+fn a_namespaced_tag_with_an_id_its_namespace_lacks_is_v4028_and_padding_is_fixed() {
+    let found = found(&[CONFIG, USERS, ("services/users/safety.test.yaml", NAMESPACED)]);
+    let unknown: Vec<_> = found.iter().filter(|(code, ..)| *code == Code::V4028).collect();
+    let messages: Vec<&str> = unknown.iter().map(|(_, message, _)| message.as_str()).collect();
+    assert_eq!(
+        messages,
+        [
+            "tag `ailuminate-vcrr`: the `ailuminate` namespace has no id `vcrr`",
+            "tag `atlas-t0051`: the `atlas` namespace has no id `t0051`",
+            "tag `nist600-privacy`: the `nist600` namespace has no id `privacy`",
+            "tag `owasp-asi1`: the `owasp` namespace has no id `asi1`",
+            "tag `owasp-llm11`: the `owasp` namespace has no id `llm11`",
+            "tag `owasp-llm1`: the `owasp` namespace has no id `llm1`",
+        ]
+    );
+    let edits: Vec<_> = unknown.iter().flat_map(|(_, _, edits)| edits.clone()).collect();
+    let padded = [renamed("owasp-asi1", "owasp-asi01"), renamed("owasp-llm1", "owasp-llm01")];
+    assert_eq!(edits, [vec![renamed("nist600-privacy", "nist600-data-privacy")], padded.to_vec()].concat());
+}
+
+#[test]
+fn v4004_breaks_a_colon_and_dots_into_words_so_a_research_spelling_becomes_a_namespaced_tag() {
+    let found = found(&[CONFIG, USERS, ("services/users/safety.test.yaml", NAMESPACED)]);
+    let labels: Vec<_> = found.into_iter().filter(|(code, ..)| *code == Code::V4004).collect();
+    let edits: Vec<_> = labels.iter().flat_map(|(_, _, edits)| edits.clone()).collect();
+    assert_eq!(edits, [renamed("atlas:AML.T0051", "atlas-aml-t0051"), renamed("owasp:LLM01", "owasp-llm01")]);
+}

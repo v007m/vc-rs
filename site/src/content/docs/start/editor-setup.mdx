@@ -14,12 +14,12 @@ Vibranium files are plain YAML, so any editor with a YAML language server can co
 
 ```console
 $ vc schema export --out .vibranium/schemas
-wrote 4 schemas to .vibranium/schemas
+wrote 5 schemas to .vibranium/schemas
 $ ls .vibranium/schemas
-api.schema.json  config.schema.json  load.schema.json  test.schema.json
+api.schema.json  config.schema.json  load.schema.json  rubric.schema.json  test.schema.json
 ```
 
-Without `--out`, it prints all four as one JSON object keyed by kind (`api`, `config`, `load`, `test`). The command works inside or outside a project.
+Without `--out`, it prints all five as one JSON object keyed by kind (`api`, `config`, `load`, `rubric`, `test`). The command works inside or outside a project.
 
 `.vibranium/` is git-ignored, so each person on the team runs this once. Run it again after you upgrade `vc`, so the schemas match the version you run.
 
@@ -29,6 +29,7 @@ Without `--out`, it prints all four as one JSON object keyed by kind (`api`, `co
 | `api.schema.json` | `*.api.yaml` |
 | `test.schema.json` | `*.test.yaml` |
 | `load.schema.json` | `*.load.yaml` |
+| `rubric.schema.json` | `rubrics/*.yaml`, the rubrics a `judge` score grades against |
 
 ## The schema line in generated files
 
@@ -59,7 +60,8 @@ The schemas are published at `https://v007m.github.io/vc-rs/schema/<kind>.schema
            "./.vibranium/schemas/config.schema.json": "vibranium.config.yaml",
            "./.vibranium/schemas/api.schema.json": "*.api.yaml",
            "./.vibranium/schemas/test.schema.json": "*.test.yaml",
-           "./.vibranium/schemas/load.schema.json": "*.load.yaml"
+           "./.vibranium/schemas/load.schema.json": "*.load.yaml",
+           "./.vibranium/schemas/rubric.schema.json": "rubrics/*.yaml"
          }
        }
        ```
@@ -81,6 +83,7 @@ The schemas are published at `https://v007m.github.io/vc-rs/schema/<kind>.schema
        | `.vibranium/schemas/api.schema.json` | `*.api.yaml` |
        | `.vibranium/schemas/test.schema.json` | `*.test.yaml` |
        | `.vibranium/schemas/load.schema.json` | `*.load.yaml` |
+       | `.vibranium/schemas/rubric.schema.json` | `rubrics/*.yaml` |
 
     3. Leave **JSON Schema version** on automatic and apply.
     </Steps>
@@ -99,6 +102,7 @@ The schemas are published at `https://v007m.github.io/vc-rs/schema/<kind>.schema
             [schemas .. 'api.schema.json'] = '*.api.yaml',
             [schemas .. 'test.schema.json'] = '*.test.yaml',
             [schemas .. 'load.schema.json'] = '*.load.yaml',
+            [schemas .. 'rubric.schema.json'] = 'rubrics/*.yaml',
           },
         },
       },

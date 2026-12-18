@@ -13,12 +13,15 @@ macro_rules! shape {
     };
 }
 
+mod agent_loop;
 mod agents;
 mod agents_moves;
 #[cfg(test)]
 mod agents_tests;
+mod ai;
 mod api;
 mod auth;
+mod command;
 mod common;
 mod config;
 mod config_moves;
@@ -33,6 +36,9 @@ mod paths;
 mod phrases;
 mod plural_fix;
 mod renamed;
+mod rubric;
+mod scores;
+mod summary;
 mod test;
 mod test_defaults;
 mod test_words;
@@ -47,12 +53,15 @@ pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 pub use renamed::{Folded, HandFn, Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
+pub use ai::ai;
 pub use api::{api, sse};
-pub use common::{action, expect, request};
+pub use common::{PROTOCOLS, action, expect, request};
 pub use config::profile;
 pub use nouns::{noun, unknown_key_help};
 pub use phrases::{article, mismatch, takes};
 pub use plural_fix::{one_for_list, plural_fix};
+pub use rubric::rubric_file;
+pub use scores::score_entry;
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.
@@ -194,7 +203,16 @@ mod tests {
 
     #[test]
     fn gives_each_scope_its_own_root() {
-        let all = [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS, Scope::FIELD];
+        let all = [
+            Scope::CALL,
+            Scope::EXAMPLES,
+            Scope::LOOP,
+            Scope::FOR_EACH,
+            Scope::ROWS,
+            Scope::FIELD,
+            Scope::PROMPT,
+            Scope::TOOL,
+        ];
         for (index, scope) in all.iter().enumerate() {
             assert!(!Scope::NONE.has(*scope));
             assert_eq!(scope.with(*scope), *scope);

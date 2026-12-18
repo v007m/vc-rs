@@ -16,7 +16,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Api) {
         for api in project::list(source.root, "apis") {
-            let protocol = project::protocol(source.root, api);
+            let protocol = project.protocol(source.root, api);
             let needs = PROTOCOL_NEEDS.iter().filter(|(needing, _)| *needing == protocol);
             for key in needs.flat_map(|(_, keys)| keys.iter()).filter(|key| !written(api, key)) {
                 diagnostics.push(missing(api, (protocol, key)));

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, Row as SqlRow, params};
 use vc_interfaces::{
     ApiTrend, CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, HistoryError, HistoryReader, RunFilter,
-    RunId, RunRef, RunRow, RunStart, TestRow, TestTrend, TimingRow, api_trends,
+    RunId, RunRef, RunRow, RunStart, ScoreRow, TestRow, TestTrend, TimingRow, api_trends,
 };
 use vc_model::{TestStatus, Totals};
 
@@ -14,7 +14,7 @@ use crate::schema;
 /// The columns a run is read from, in [`run_row`]'s order: an `adhoc` run's first exchange
 /// last, for its [`CallSummary`] (D542).
 const RUN_COLUMNS: &str = "id, started_at, finished_at, profiles, selector, git_commit, git_branch, seed, vc_version,
-    config_hash, kind, status, passed, failed, blocked, skipped, flaky, allowed_failures, schedule,
+    config_hash, kind, status, passed, failed, blocked, skipped, flaky, allowed_failures, schedule, summaries_failed,
     (SELECT method FROM exchanges WHERE exchanges.run_id = runs.id AND runs.kind = 'adhoc' ORDER BY exchanges.id LIMIT 1),
     (SELECT url FROM exchanges WHERE exchanges.run_id = runs.id AND runs.kind = 'adhoc' ORDER BY exchanges.id LIMIT 1),
     (SELECT status FROM exchanges WHERE exchanges.run_id = runs.id AND runs.kind = 'adhoc' ORDER BY exchanges.id LIMIT 1)";
@@ -86,7 +86,7 @@ impl HistoryReader for SqliteHistoryReader {
             let mut checks = checks(connection, run)?;
             let mut statement = connection.prepare(
                 "SELECT id, test_id, example_row, repeat_index, status, duration_ms, attempts, blocked_by, skip_reason,
-                        message, label
+                        message, label, cell, summary
                  FROM test_results WHERE run_id = ?1 ORDER BY id",
             )?;
             let tests = statement.query_map([run.get()], |row| Ok((row.get::<_, i64>(0)?, test_row(row)?)))?;
@@ -110,7 +110,7 @@ impl HistoryReader for SqliteHistoryReader {
             let sql = format!(
                 "SELECT test_id, COUNT(*), SUM(status IN (?6, ?7)), SUM(status = ?8), AVG(duration_ms)
                  FROM test_results
-                 WHERE status <> ?9 AND run_id IN (SELECT id FROM runs WHERE {MATCHING} ORDER BY id DESC LIMIT ?1)
+                 WHERE status <> ?9 AND summary IS NULL AND run_id IN (SELECT id FROM runs WHERE {MATCHING} ORDER BY id DESC LIMIT ?1)
                  GROUP BY test_id ORDER BY test_id"
             );
             let mut statement = connection.prepare(&sql)?;
@@ -199,6 +199,7 @@ fn run_row(row: &SqlRow<'_>) -> rusqlite::Result<RunRow> {
         skipped: count(15)?,
         flaky: count(16)?,
         allowed_failures: count(17)?,
+        summaries_failed: count(19)?,
     };
     let call = call_summary(row)?;
     Ok(RunRow { id: RunId::new(row.get(0)?), start, finished_ms: row.get(2)?, status, totals, call })
@@ -207,8 +208,8 @@ fn run_row(row: &SqlRow<'_>) -> rusqlite::Result<RunRow> {
 /// The call an `adhoc` run made, from [`RUN_COLUMNS`]' last three; `None` for any other run and
 /// for one whose exchange is not stored.
 fn call_summary(row: &SqlRow<'_>) -> rusqlite::Result<Option<CallSummary>> {
-    let Some(method) = row.get::<_, Option<String>>(19)? else { return Ok(None) };
-    Ok(Some(CallSummary { method, url: row.get(20)?, status: row.get(21)? }))
+    let Some(method) = row.get::<_, Option<String>>(20)? else { return Ok(None) };
+    Ok(Some(CallSummary { method, url: row.get(21)?, status: row.get(22)? }))
 }
 
 fn trend_row(row: &SqlRow<'_>) -> rusqlite::Result<TestTrend> {
@@ -234,6 +235,8 @@ fn test_row(row: &SqlRow<'_>) -> rusqlite::Result<TestRow> {
         reason: row.get(8)?,
         message: row.get(9)?,
         label: row.get(10)?,
+        cell: row.get(11)?,
+        summary: row.get::<_, Option<bool>>(12)?.unwrap_or_default(),
         checks: Vec::new(),
         exchanges: Vec::new(),
     })
@@ -242,7 +245,8 @@ fn test_row(row: &SqlRow<'_>) -> rusqlite::Result<TestRow> {
 /// Every check of `run`'s tests, by test result, in the order they were stored.
 fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64, Vec<CheckRow>>> {
     let mut statement = connection.prepare(
-        "SELECT c.test_result_id, c.kind, c.path, c.expected, c.actual, c.passed, c.origin, c.file, c.line
+        "SELECT c.test_result_id, c.kind, c.path, c.expected, c.actual, c.passed, c.origin, c.file, c.line, c.score,
+           c.verdict, c.gates
          FROM checks c JOIN test_results t ON t.id = c.test_result_id
          WHERE t.run_id = ?1 ORDER BY c.rowid",
     )?;
@@ -256,6 +260,7 @@ fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64,
             origin: row.get(6)?,
             file: row.get(7)?,
             line: row.get(8)?,
+            score: score(row)?,
         };
         Ok((row.get::<_, i64>(0)?, check))
     })?;
@@ -265,6 +270,14 @@ fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64,
         checks.entry(test).or_default().push(check);
     }
     Ok(checks)
+}
+
+/// A `scores` check's columns (D1208): its verdict is set exactly when it is one.
+fn score(row: &SqlRow<'_>) -> rusqlite::Result<Option<ScoreRow>> {
+    let verdict: Option<String> = row.get(10)?;
+    let value: Option<f64> = row.get(9)?;
+    let gates: Option<bool> = row.get(11)?;
+    Ok(verdict.map(|verdict| ScoreRow { value, verdict, gates: gates.unwrap_or_default() }))
 }
 
 #[cfg(test)]

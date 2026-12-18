@@ -45,7 +45,7 @@ fn config(hook: &str) -> String {
 }
 
 /// A server that keeps each body posted to `/<channel>`, with the channel.
-async fn hooks() -> (String, UnboundedReceiver<(String, String)>, tokio::task::JoinHandle<()>) {
+pub async fn hooks() -> (String, UnboundedReceiver<(String, String)>, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let (sent, kept) = unbounded_channel();

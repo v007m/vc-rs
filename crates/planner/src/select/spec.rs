@@ -104,6 +104,15 @@ impl Spec for HasTag {
     }
 }
 
+/// The test or its file has a tag that starts with the text: `-t 'owasp-*'` (D1450).
+pub struct HasTagPrefix(pub String);
+
+impl Spec for HasTagPrefix {
+    fn matches(&self, candidate: &Candidate<'_>) -> bool {
+        candidate.tags.iter().any(|tag| tag.starts_with(self.0.as_str()))
+    }
+}
+
 /// The full ID or name contains the text, ignoring case.
 pub struct Grep(String);
 

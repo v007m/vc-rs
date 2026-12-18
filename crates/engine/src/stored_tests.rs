@@ -31,7 +31,7 @@ fn engine() -> Engine {
     let passed =
         TestRow { test_id: "users.crud#listsUsers".into(), status: Some(TestStatus::Passed), ..TestRow::default() };
     history.record(first, vec![Row::Test(failed), Row::Test(passed)]).unwrap();
-    let totals = Totals { passed: 1, failed: 1, ..Totals::default() };
+    let totals = Totals { passed: 1, failed: 1, summaries_failed: 1, ..Totals::default() };
     let end = RunEnd { status: RunStatus::Failed, totals, finished_ms: STARTED + 1_000, snapshot: Vec::new() };
     history.finish(first, end).unwrap();
     history.begin(&RunStart { started_ms: STARTED + 60_000, ..RunStart::default() }).unwrap();
@@ -45,10 +45,14 @@ fn lists_the_runs_newest_first() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 2, "{text}");
     assert!(lines[0].starts_with("    2  2026-11-05 10:23Z  running"), "{text}");
-    assert!(lines[1].contains("failed     1 passed · 1 failed  profile staging  users.crud"), "{text}");
+    assert!(
+        lines[1].contains("failed     1 passed · 1 failed · 1 summary failed  profile staging  users.crud"),
+        "{text}"
+    );
     let json = report.json();
     assert_eq!((json[1]["id"].as_u64(), json[1]["status"].as_str()), (Some(1), Some("failed")));
     assert_eq!(json[1]["totals"]["failed"], 1);
+    assert_eq!(json[1]["totals"]["summariesFailed"], 1);
 }
 
 #[test]
@@ -181,8 +185,7 @@ fn a_stored_label_or_message_cannot_drive_the_terminal() {
         shown: "errors failed\n× 2".into(),
         ..FindingRow::default()
     };
-    let shown =
-        StoredRun { run: engine().stored("1").unwrap().run, tests: vec![hostile], findings: vec![breach, error] };
+    let shown = StoredRun { tests: vec![hostile], findings: vec![breach, error], ..engine().stored("1").unwrap() };
     let text = shown.text();
     assert!(!text.contains('\u{1b}') && !text.contains('\u{202e}'), "{text:?}");
     assert!(text.contains("           got \u{fffd}[2J\n"), "{text:?}");
@@ -219,6 +222,6 @@ fn history_prints_allowed_failure_in_words() {
         ..TestRow::default()
     };
     assert_eq!(test_json(&allowed)["status"], "allowedFailure");
-    let shown = StoredRun { run: engine().stored("1").unwrap().run, tests: vec![allowed], findings: Vec::new() };
+    let shown = StoredRun { tests: vec![allowed], findings: Vec::new(), ..engine().stored("1").unwrap() };
     assert!(shown.text().contains("  allowed to fail jobs.async#failsFast\n"), "{}", shown.text());
 }

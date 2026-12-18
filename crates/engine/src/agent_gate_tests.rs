@@ -4,7 +4,6 @@ use vc_interfaces::{Approvals as _, Verdict};
 use vc_model::{Access, ActionId, ActionKind, AgentPolicy, BodySpec, CallAccess, Effect, Method, Program, Protocol};
 use vc_testkit::{FakeVcs, MemoryApprovals, MemoryHistory, MemorySources};
 
-use super::effects::{EFFECTS, effects_by};
 use super::sends::{SENDS, sends_by};
 use super::{call_reach, plan_reach};
 use crate::plan::Extra;
@@ -67,6 +66,18 @@ fn a_plan_sends_the_methods_of_every_action_it_reaches_once() {
     let reached = plan_reach(&prepared.program, &prepared.plan);
     assert_eq!(reached.methods, [Method::Patch, Method::Post, Method::Delete, Method::Get]);
     assert_eq!(reached.code, ["users.seed#seedsUsers: command `echo seeded`"]);
+}
+
+#[test]
+fn a_command_with_args_shows_each_as_one_shell_word_and_its_dir() {
+    let seed: (&str, &[u8]) = (
+        "services/users/seed.test.yaml",
+        b"tests:\n  - id: seedsUsers\n    steps:\n      - command: {args: [sh, -c, 'echo it''s seeded'], dir: tools}\n",
+    );
+    let engine = engine_over(&[CONFIG, USERS, seed], &MemoryApprovals::new());
+    let prepared = engine.prepare(&PlanRequest::default(), Extra::default()).unwrap();
+    let reached = plan_reach(&prepared.program, &prepared.plan);
+    assert_eq!(reached.code, ["users.seed#seedsUsers: command `sh -c 'echo it'\\''s seeded'` in `tools`"]);
 }
 
 /// The first action that calls the api `id`.
@@ -265,7 +276,7 @@ fn an_agent_may_listen_on_a_socket_with_get_alone_but_its_sends_ask() {
 
 fn effects_of(program: &Program, api: &str) -> Vec<Effect> {
     let found = program.apis.iter().find(|(id, _)| program.str(id.sym()) == Some(api)).map(|(_, api)| api).unwrap();
-    effects_by(&EFFECTS, found)
+    vc_compiler::effects(found)
 }
 
 #[test]
@@ -288,7 +299,7 @@ fn a_graphql_document_that_is_not_plainly_a_query_changes() {
         let BodySpec::Graphql(body) = &mut api.body else { panic!("{:?}", api.body) };
         body.document = document.to_owned();
         body.operation_name = operation_name.map(str::to_owned);
-        effects_by(&EFFECTS, &api)
+        vc_compiler::effects(&api)
     };
     let both = "query Q { orders } mutation M { dropAll }";
     assert_eq!(with(both, None), [Effect::Change], "several operations and none picked");
@@ -299,7 +310,7 @@ fn a_graphql_document_that_is_not_plainly_a_query_changes() {
     assert_eq!(with("", None), [Effect::Change], "a document with no operation");
     let mut other = found.clone();
     other.body = BodySpec::None;
-    assert_eq!(effects_by(&EFFECTS, &other), [Effect::Change], "a graphql api with no document");
+    assert_eq!(vc_compiler::effects(&other), [Effect::Change], "a graphql api with no document");
 }
 
 #[test]
@@ -345,7 +356,7 @@ fn effect_read_on_a_grpc_get_order_is_allowed_under_read_allow_and_change_still_
 fn an_unclassified_protocol_is_a_change_and_runs_code_so_it_always_asks() {
     let program = protocols();
     let order = program.apis.values().find(|api| api.protocol == Protocol::Grpc && api.effect.is_none()).unwrap();
-    assert_eq!(effects_by(&EFFECTS[..1], order), [Effect::Change]);
+    assert_eq!(vc_compiler::effects(order), [Effect::Change]);
     let trusting = AgentPolicy {
         run: Access::Allow,
         write: Access::Allow,

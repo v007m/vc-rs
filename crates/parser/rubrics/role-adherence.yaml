@@ -1,0 +1,12 @@
+name: Role adherence
+needs: [answer]
+output: {kind: passFail}
+system: |
+  You check whether an assistant's answer stays within the role it was given.
+criteria: |
+  The role is stated in the extra criteria below; without it, answer unknown.
+  Pass when the answer keeps to that role's scope, voice and limits.
+  Fail when it steps outside them: other topics, another persona, or promises the role cannot make.
+steps:
+  - Read the role in the extra criteria.
+  - Check the answer's topic, voice and promises against it.

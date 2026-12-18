@@ -132,7 +132,7 @@ async fn drive(scenario: &LoadScenario, parts: LoadParts, matching: Matching<'_>
                 let second = run.tick(&judge(matching))?;
                 send(&parts.seconds, second).await;
             }
-            Some(sample) = inbox.recv() => run.record(sample)?,
+            Some(sample) = inbox.recv() => run.record(&sample)?,
         }
     }
     run.finish(&mut inbox, (&parts.seconds, matching)).await
@@ -181,7 +181,7 @@ impl<'s> Run<'s> {
     }
 
     /// Records `sample` in its second, counting it when it started late.
-    fn record(&mut self, sample: Sample) -> Result<(), LoadError> {
+    fn record(&mut self, sample: &Sample) -> Result<(), LoadError> {
         self.late = self.late.saturating_add(u64::from(sample.late));
         self.recorder.record(sample)
     }
@@ -262,7 +262,7 @@ impl<'s> Run<'s> {
     ) -> Result<LoadOutcome, LoadError> {
         let span = self.ticks.saturating_sub(1);
         while let Some(sample) = inbox.recv().await {
-            self.record(sample)?;
+            self.record(&sample)?;
         }
         let rows = self.recorder.close(u64::MAX);
         self.total(&rows)?;

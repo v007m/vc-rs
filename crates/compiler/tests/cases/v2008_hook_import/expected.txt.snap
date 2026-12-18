@@ -31,15 +31,15 @@ error[V2008]: a hook cannot load a module with `import()`
   = help: import it at the top of the file instead
 
 error[V2008]: `../../hooks/sign.cjs` is not a TypeScript or JavaScript module
- --> services/orders/orders.api.yaml:3:15
+ --> services/orders/orders.api.yaml:3:13
   |
-3 |   - function: ../../hooks/sign.cjs#sign
-  |               ^^^^^^^^^^^^^^^^^^^^^^^^^ not a hook file
+3 |   - script: ../../hooks/sign.cjs#sign
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^ not a hook file
   = help: hook files are ES modules ending in .ts, .mts, .js or .mjs
 
 error[V2004]: `../../hook/sign.ts` is not in the project
- --> services/orders/orders.api.yaml:4:15
+ --> services/orders/orders.api.yaml:4:13
   |
-4 |   - function: ../../hook/sign.ts#sign
-  |               ^^^^^^^^^^^^^^^^^^^^^^^ no file at hook/sign.ts
+4 |   - script: ../../hook/sign.ts#sign
+  |             ^^^^^^^^^^^^^^^^^^^^^^^ no file at hook/sign.ts
   = help: a path is read from this file's folder; one that starts with `/` is read from the project root

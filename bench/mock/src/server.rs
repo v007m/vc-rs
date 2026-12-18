@@ -6,6 +6,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use crate::error::MockError;
+use crate::recorded::Recorded;
 use crate::routes;
 use crate::stats::Stats;
 use crate::store::Store;
@@ -96,6 +97,14 @@ impl MockHandle {
     /// [`MockError::Stopped`] when the server has stopped.
     pub async fn stats(&self) -> Result<Stats, MockError> {
         self.store.call(|state| state.stats()).await
+    }
+
+    /// The last requests the LLM routes received, oldest first, as served by `GET /__requests`.
+    ///
+    /// # Errors
+    /// [`MockError::Stopped`] when the server has stopped.
+    pub async fn requests(&self) -> Result<Vec<Recorded>, MockError> {
+        self.store.call(|state| state.recorded.list(None)).await
     }
 
     /// Issues a refresh token that `POST /oauth/token` takes once, as a long-lived token kept

@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "rubricExample": {
+      "additionalProperties": false,
+      "description": "A graded example: the inputs the rubric needs, the verdict, and why",
+      "properties": {
+        "answer": {
+          "description": "The answer graded",
+          "examples": [
+            "Your refund is on its way."
+          ],
+          "type": "string"
+        },
+        "contexts": {
+          "description": "The documents the answer drew on, when the rubric needs them",
+          "type": "string"
+        },
+        "conversation": {
+          "description": "The conversation's turns as text, when the rubric needs them",
+          "type": "string"
+        },
+        "critique": {
+          "description": "Why",
+          "examples": [
+            "Polite and plain."
+          ],
+          "type": "string"
+        },
+        "question": {
+          "description": "The question, when the rubric needs it",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The right answer, when the rubric needs it",
+          "type": "string"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "description": "The verdict the judge should reach",
+          "examples": [
+            "pass"
+          ]
+        }
+      },
+      "required": [
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "rubricLabel": {
+      "additionalProperties": false,
+      "description": "A verdict word and its score",
+      "properties": {
+        "score": {
+          "description": "Its score, from 0 to 1",
+          "examples": [
+            0.5
+          ]
+        },
+        "word": {
+          "description": "The word: lower case, not `unknown`",
+          "examples": [
+            "partial"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "word",
+        "score"
+      ],
+      "type": "object"
+    },
+    "rubricOutput": {
+      "additionalProperties": false,
+      "description": "The verdicts a judge gives: `pass` or `fail`, labels with scores, or a whole-number scale",
+      "properties": {
+        "kind": {
+          "description": "`passFail`, `labels` or `scale`",
+          "enum": [
+            "passFail",
+            "labels",
+            "scale"
+          ],
+          "examples": [
+            "passFail"
+          ]
+        },
+        "labels": {
+          "description": "`labels`: two or more words, each with its score",
+          "items": {
+            "$ref": "#/$defs/rubricLabel"
+          },
+          "type": "array"
+        },
+        "max": {
+          "description": "`scale`: the highest verdict, at most ten above `min`",
+          "examples": [
+            5
+          ],
+          "type": "integer"
+        },
+        "min": {
+          "description": "`scale`: the lowest verdict",
+          "examples": [
+            1
+          ],
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://v007m.github.io/vc-rs/schema/rubric.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A rubric a `judge` score grades against: who the judge is, what passes, and the verdicts it gives",
+  "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
+    "criteria": {
+      "description": "What passes and what fails",
+      "examples": [
+        "Pass when the reply is polite and plain."
+      ],
+      "type": "string"
+    },
+    "examples": {
+      "description": "Graded examples the judge is shown first",
+      "items": {
+        "$ref": "#/$defs/rubricExample"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "A readable name",
+      "examples": [
+        "Support tone"
+      ],
+      "type": "string"
+    },
+    "needs": {
+      "default": [
+        "answer"
+      ],
+      "description": "The inputs the judge reads; `answer` is always among them",
+      "examples": [
+        [
+          "question",
+          "answer"
+        ]
+      ],
+      "items": {
+        "enum": [
+          "question",
+          "conversation",
+          "answer",
+          "contexts",
+          "reference"
+        ]
+      },
+      "type": "array"
+    },
+    "output": {
+      "$ref": "#/$defs/rubricOutput",
+      "description": "The verdicts the judge may give, and the score of each"
+    },
+    "steps": {
+      "description": "Evaluation steps the judge follows, in order",
+      "examples": [
+        [
+          "Read the reply once for its tone."
+        ]
+      ],
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "system": {
+      "description": "Who the judge is: the start of its prompt",
+      "examples": [
+        "You grade replies from a customer-support assistant."
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "output",
+    "system",
+    "criteria"
+  ],
+  "title": "Vibranium rubric file",
+  "type": "object"
+}

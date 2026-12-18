@@ -3,10 +3,12 @@
 use vc_diagnostics::Code;
 use vc_model::Effect;
 
+use super::agent_loop;
+use super::ai;
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
 use super::types;
-use super::types::{Scope, Shape, Ty};
+use super::types::{Naming, Scope, Shape, Ty};
 use super::{Renamed, renamed};
 
 /// The values of an api's `effect` (D849), in [`Effect::ALL`] order.
@@ -15,20 +17,22 @@ const EFFECTS: &[&str] = &[Effect::Read.key(), Effect::Change.key(), Effect::Del
 shape! {
     api_file = Shape::new("api", "An api file, `services/<service>/<service>.api.yaml`", &[
         types::key("name", Ty::Text).doc("Shown in listings"),
-        types::key("type", Ty::Enum(PROTOCOLS)).default("http").doc("What the file's apis speak; an api may set its own"),
+        types::key("type", Ty::Pluggable(PROTOCOLS, Naming::TYPE)).default("http").doc("What the file's apis speak, or a plugin's type; an api may set its own"),
         types::key("baseUrl", Ty::Template).doc("Prefixed to every `path`").example("${var.baseUrl}"),
         types::key("auth", AUTH).doc("Default auth for the file"),
         types::key("headers", TEMPLATES).doc("Default headers"),
         types::key("vars", VARS).doc("Defaults for every api in the file"),
         types::key("profiles", PROFILES).doc("Per-profile overrides of the file's vars"),
         types::key("source", Ty::Obj(source)).doc("The OpenAPI spec this file syncs from"),
-        types::key("beforeRequest", HOOKS).doc("Functions run before every request in the file"),
-        types::key("afterResponse", HOOKS).doc("Functions run after every response in the file"),
+        types::key("beforeRequest", HOOKS).doc("Scripts run before every request in the file"),
+        types::key("afterResponse", HOOKS).doc("Scripts run after every response in the file"),
         types::key("graphql", Ty::Obj(graphql)).doc("Defaults for the file's `graphql` apis; only on a `type: graphql` file"),
         types::key("sse", Ty::Obj(sse)).doc("Defaults for the file's `sse` apis; only on a `type: sse` file"),
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("jsonrpc", Ty::Obj(jsonrpc)).doc("Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"),
-        types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
+        types::key("ai", Ty::Obj(ai::ai)).doc("How the file's `http` and `sse` apis read a model's answer; each api's own `ai` keys win"),
+        types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools a model calls in a `loop`, for every api in the file; an api's and a step's entries replace them by name"),
+        types::key("apis", Ty::List(&Ty::Obj(api))).scope(Scope::PROMPT).doc("The apis"),
     ])
     .renamed(&[common::FILE_ID])
 }
@@ -111,7 +115,7 @@ shape! {
         types::key("name", Ty::Text).doc("Shown in listings"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
         types::key("path", Ty::Template).default("required, except on `graphql` and `jsonrpc`: there the file's `graphql.path` or `jsonrpc.path`").doc("Appended to `baseUrl`").example("/users/${var.userId}"),
-        types::key("type", Ty::Enum(PROTOCOLS)).default("the file's, else http").doc("What the api speaks; decides which keys apply"),
+        types::key("type", Ty::Pluggable(PROTOCOLS, Naming::TYPE)).default("the file's, else http").doc("What the api speaks, or a plugin's type; decides which keys apply"),
         types::key("vars", VARS).doc("Defaults for this api; callers override them"),
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("headers", TEMPLATES).doc("Merged over the file's headers"),
@@ -124,14 +128,16 @@ shape! {
         types::key("http", Ty::Obj(common::http)).doc("Transport retry for this api; keys replace the config's"),
         types::key("sse", Ty::Obj(sse)).default("the file's").doc("Stream settings; only on an `sse` api"),
         types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc"),
+        types::key("ai", ai::API_AI).default("the file's").doc("How a model's answer is read, over the file's keys; `false` reads none. Only on `http` and `sse`"),
         types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("Checks that hold on every call"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values every caller gets as vars"),
         types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),
         types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),
+        types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools the model calls when a `loop` calls this api; a step's entries replace them by name"),
         types::key("operationId", Ty::Text).doc("Link to the OpenAPI operation, kept by sync"),
-        types::key("beforeRequest", HOOKS).doc("Functions run before this api's requests, after the file's"),
-        types::key("afterResponse", HOOKS).doc("Functions run after this api's responses, after the file's"),
+        types::key("beforeRequest", HOOKS).doc("Scripts run before this api's requests, after the file's"),
+        types::key("afterResponse", HOOKS).doc("Scripts run after this api's responses, after the file's"),
         types::key("deprecated", Ty::Bool).default("false").doc("Set by sync when the operation leaves the spec"),
     ])
     .renamed(&[renamed("rpc", Renamed::Path(&["grpc", "rpc"]), "D852")])

@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{ActionId, ApiId, Duration, Path, Size, SourceSpan, StatusPattern, TemplateValue, TestId};
+use crate::{
+    ActionId, ApiId, Duration, Path, Score, ScoreSpec, Size, SourceSpan, StatusPattern, TemplateValue, TestId,
+};
 
 /// The merged checks for one call: api, then test, then step, the more specific replacing a
 /// check with the same key; `cel` and `custom` checks are added instead (D123).
@@ -73,11 +75,24 @@ pub enum CheckKind {
     /// `error.<path>`: a `jsonrpc` answer's `error` member, matched as `body.match` matches the
     /// body (D1144).
     Error,
+    /// `exitCode`: a `command:` step's exit code, or null when a signal ended it (D1149).
+    ExitCode,
+    /// `stdout`: a `command:` step's standard output, as text (D1149).
+    Stdout,
+    /// `stderr`: a `command:` step's standard error, as text (D1149).
+    Stderr,
+    /// `ai.<path>`: an `ai` api's normalised answer, `response.ai`, matched as `body.match`
+    /// matches the body (D1173).
+    Ai,
+    /// `rate.<metric>`: an `ai` api's output rate, `rate.outputTokens` tokens a second (D1175).
+    Rate,
+    /// `scores.<label>`: a scorer's score of the answer, merged by label as `cel` is (D1192).
+    Score,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 20] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -92,6 +107,12 @@ impl CheckKind {
         Self::StatusMessage,
         Self::Trailer,
         Self::Error,
+        Self::ExitCode,
+        Self::Stdout,
+        Self::Stderr,
+        Self::Ai,
+        Self::Rate,
+        Self::Score,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -112,15 +133,23 @@ impl CheckKind {
             Self::StatusMessage => "statusMessage",
             Self::Trailer => "trailers",
             Self::Error => "error",
+            Self::ExitCode => "exitCode",
+            Self::Stdout => "stdout",
+            Self::Stderr => "stderr",
+            Self::Ai => "ai",
+            Self::Rate => "rate",
+            Self::Score => "scores",
         }
     }
 
     /// What a check of this kind read, as it prints: a timing as milliseconds with two decimals
-    /// (`3.87ms`, D945); `None` for every other value, which prints as JSON.
+    /// (`3.87ms`, D945), a score in its shortest form (`0`, `0.82`, D1227); `None` for every
+    /// other value, which prints as JSON.
     #[must_use]
     pub fn readout(self, actual: &Value) -> Option<String> {
         match (self, actual.as_f64()) {
             (Self::Timing, Some(millis)) => Some(format!("{millis:.2}ms")),
+            (Self::Score, Some(score)) => Some(score.to_string()),
             _ => None,
         }
     }
@@ -165,6 +194,8 @@ pub enum Matcher {
     /// A templated status, read at run time as a written one is: a code (a number or its
     /// text), a class (`2xx`) or a list of them.
     StatusOf(TemplateValue),
+    /// An `expect.scores` entry, judged by its scorer (D1192).
+    Score(Box<ScoreSpec>),
 }
 
 /// One registered matcher with its argument, such as `gt: 0`.
@@ -237,6 +268,8 @@ pub struct CheckResult {
     pub error: Option<String>,
     /// The diagnostic code if it failed: V5101, V5102 for CEL, V5103 for custom.
     pub code: Option<String>,
+    /// An `expect.scores` entry's score; `None` for every other kind (D1208).
+    pub score: Option<Score>,
 }
 
 #[cfg(test)]
@@ -268,7 +301,13 @@ mod tests {
             | CheckKind::Messages
             | CheckKind::StatusMessage
             | CheckKind::Trailer
-            | CheckKind::Error => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Error
+            | CheckKind::ExitCode
+            | CheckKind::Stdout
+            | CheckKind::Stderr
+            | CheckKind::Ai
+            | CheckKind::Rate
+            | CheckKind::Score => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

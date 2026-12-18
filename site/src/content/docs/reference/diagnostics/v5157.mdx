@@ -1,0 +1,58 @@
+---
+title: "V5157 — A scorer plugin's answer is not a score"
+description: "A score entry whose scorer a scorer plugin adds asks the plugin with scorer/score, and the plugin answers with a result object."
+sidebar:
+  label: "V5157 A scorer plugin's answer is not a score"
+  order: 5157
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5157` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A score entry whose `scorer` a scorer plugin adds asks the plugin with `scorer/score`, and the plugin answers with a
+result object. Its `score` is a number from 0 to 1, where 1 is good, unless it gives a `verdict` of `pass`, `fail`,
+`unknown` or `error` instead. `reason` is text, `categories` a list of at most 64 texts of at most 64 characters each,
+and `cost` a number of at least 0. A result that is not an object, has neither a `score` nor a `verdict`, or breaks one
+of these rules is not a score: the entry's verdict is `error`, its reason starts with this code and says what was
+wrong, and a gating entry fails its call (V5146). A broken plugin never passes quietly. Fix the plugin's answer; a
+plugin that cannot tell answers `{"verdict": "unknown"}`, which holds (V5147).
+
+## Wrong
+
+The plugin's `scorer/score` handler answers a probability of 2 where a score from 0 to 1 is due.
+
+```python skip title="plugins/toxicity/toxicity.py"
+def score(params):
+    return {"score": 2, "reason": "insult 0.88"}
+```
+
+## Right
+
+```python skip title="plugins/toxicity/toxicity.py"
+def score(params):
+    return {"score": 0.12, "reason": "insult 0.88", "categories": ["insult"]}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5157
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

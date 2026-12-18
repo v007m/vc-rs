@@ -39,6 +39,7 @@ fn finds_definition_files_in_path_order(make: &mut MakeSources<'_>) {
         ("services/users/crud.test.yaml", b"tests: []\n"),
         ("load/peak.load.yaml", b"scenario: {}\n"),
         ("schemas/user.json", b"{}"),
+        ("rubrics/support-tone.yaml", b"output: {kind: passFail}\n"),
         ("README.md", b"# project\n"),
     ]);
     let found = discover(provider.as_ref(), &SourceFilter::default());
@@ -50,7 +51,8 @@ fn finds_definition_files_in_path_order(make: &mut MakeSources<'_>) {
     ];
     assert_eq!(paths(&found), expected, "only definition files, in path order");
     assert_eq!(found.problems, []);
-    assert_eq!(asset_paths(&found), ["README.md", "schemas/user.json"], "the other files are listed as assets");
+    let assets = ["README.md", "rubrics/support-tone.yaml", "schemas/user.json"];
+    assert_eq!(asset_paths(&found), assets, "the other files, rubrics among them, are listed as assets (D1263)");
     let api = &found.files[2];
     assert_eq!(
         (api.text.as_bytes(), api.hash),

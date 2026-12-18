@@ -36,6 +36,20 @@ pub struct CacheReport {
     now_ms: u64,
 }
 
+/// What `vc cache clear` removed: the entries, the model scores' verdicts, and the notices of
+/// what did not go as asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CacheCleared {
+    /// The entries removed, those that no longer opened included.
+    pub entries: usize,
+    /// The verdicts removed.
+    pub verdicts: usize,
+    /// A notice per cleanup that failed, per entries that no longer opened, and per verdicts
+    /// that could not be cleared.
+    pub notices: Vec<String>,
+}
+
 /// Where the cache lives, under the project root.
 const CACHE: &str = ".vibranium/cache.db";
 /// The variable that gives the key: 64 hex digits.
@@ -72,6 +86,13 @@ impl Sweep {
     /// `cx` without the cache, and `notices` saying why.
     pub fn off(cx: ActionCx, notices: Vec<String>) -> Self {
         Self { cx: Arc::new(cx), notices, buried: None }
+    }
+
+    /// The same sweep with `notices` after those of the run's start.
+    #[must_use]
+    pub fn noted(mut self, notices: Vec<String>) -> Self {
+        self.notices.extend(notices);
+        self
     }
 
     /// The context the run's actions share.
@@ -164,17 +185,18 @@ impl Engine {
         Ok(CacheReport { entries, now_ms: self.clock.now_ms() })
     }
 
-    /// Removes the entries of `label` (`users#create`), or every entry, running their cleanups
-    /// under the profiles each was made with; gives back how many went, a notice counting those
-    /// that no longer open (their cleanups cannot run) and one per cleanup that failed. Call it
-    /// from within a Tokio runtime.
+    /// Removes the entries of `label` (`users#create`), or every entry and every model score's
+    /// verdict, running the entries' cleanups under the profiles each was made with; gives back
+    /// how many of each went, a notice counting the entries that no longer open (their cleanups
+    /// cannot run), one per cleanup that failed, and one when the verdicts could not be
+    /// cleared. Call it from within a Tokio runtime.
     ///
     /// # Errors
     ///
     /// [`EngineError::Cache`] when there is no key or the cache cannot be written,
     /// [`EngineError::Setting`] when the declared secrets cannot be loaded, and the errors of
     /// compiling the project.
-    pub async fn cache_clear(&self, label: Option<&str>) -> Result<(usize, Vec<String>), EngineError> {
+    pub async fn cache_clear(&self, label: Option<&str>) -> Result<CacheCleared, EngineError> {
         let layered = self.layered(&[], &[])?;
         let store = self.cache_store(layered.environment.as_ref())?;
         let prepared = unplanned(layered);
@@ -182,8 +204,13 @@ impl Engine {
         let secured = self.secure(&prepared, &crate::ports::cleanup_reads(&prepared.program)).await?;
         let (cx, plugins) = self.adhoc_cx(&prepared, (&cleanups, 0), secured).await;
         let cleared = store.clear(label).map_err(|error| store_error(&error))?;
-        let count = cleared.entries.len() + cleared.unopened;
-        Ok((count, plugins.around(Cleaner::new(&cx).taken(cleared)).await))
+        let entries = cleared.entries.len() + cleared.unopened;
+        let (verdicts, mut notices) = match label {
+            Some(_) => (0, Vec::new()),
+            None => self.verdicts_clear(prepared.environment.as_ref()),
+        };
+        notices.extend(plugins.around(Cleaner::new(&cx).taken(cleared)).await);
+        Ok(CacheCleared { entries, verdicts, notices })
     }
 
     /// The builder's store, else `.vibranium/cache.db` under the key.
@@ -343,6 +370,12 @@ fn off(error: &EngineError) -> String {
     let help = error.help().map(|help| format!(" ({help})")).unwrap_or_default();
     format!("{error}; `cache:` actions run every time this run{help}")
 }
+
+#[path = "verdicts.rs"]
+mod verdicts;
+#[cfg(test)]
+pub use verdicts::asks_models;
+pub use verdicts::budgeted;
 
 #[cfg(test)]
 #[path = "cache_tests.rs"]

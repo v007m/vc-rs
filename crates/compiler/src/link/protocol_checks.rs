@@ -19,7 +19,7 @@ pub fn check(project: &Project<'_>, documents: &Documents<'_>) -> Diagnostics {
     let mut diagnostics: Diagnostics = documents.problems().iter().cloned().collect();
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Api) {
         for api in project::list(source.root, "apis") {
-            let Ok(rules) = registry.get(project::protocol(source.root, api)) else { continue };
+            let Ok(rules) = registry.get(project.protocol(source.root, api)) else { continue };
             diagnostics.extend(rules.check(source, api));
         }
         diagnostics.extend(graphql_schema::check(source));

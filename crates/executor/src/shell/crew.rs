@@ -14,7 +14,7 @@ use super::run::Inbound;
 use super::script::Scripts;
 use crate::cancel::{CancelTree, Ran};
 use crate::{
-    ActionCx, ActionReport, ActionRequest, CANCELLED, CleanupCollector, Frame, PendingCleanup, RedactingSink, Saved,
+    ActionCx, ActionReport, ActionRequest, CANCELLED, CleanupCollector, Frame, PendingCleanup, RedactingSink,
     SharedSlots,
 };
 
@@ -73,9 +73,9 @@ impl Job {
         }
     }
 
-    /// The same job running as a cleanup with `vars`.
-    pub fn cleaning(self, vars: &Arc<Saved>) -> Self {
-        Self { frame: self.frame.cleaning(vars), ..self }
+    /// The same job running as `cleanup`.
+    pub fn cleaning(self, cleanup: &PendingCleanup) -> Self {
+        Self { frame: self.frame.undoing(cleanup), ..self }
     }
 
     fn request(self, cx: &Arc<ActionCx>) -> ActionRequest {
@@ -106,10 +106,16 @@ impl Crew {
         (ran, kept)
     }
 
-    /// Publishes what `report` holds for the action: its exchanges, checks and warnings.
+    /// Publishes what `report` holds for the action: its exchanges, the first with what its
+    /// asking pipes got (D1468), a looped call's conversation (D1368), its checks and warnings.
     async fn publish_report(&self, (action, owner): (ActionId, OwnerKey), report: &ActionReport) {
-        for exchange in &report.exchanges {
-            self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()) }).await;
+        for (at, exchange) in report.exchanges.iter().enumerate() {
+            let asked = if at == 0 { report.asked.clone() } else { Vec::new() };
+            self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()), asked }).await;
+        }
+        for transcript in report.looped.iter().flat_map(|looped| looped.transcripts()) {
+            let transcript = Box::new(transcript.clone());
+            self.bus.publish(Event::Conversed { action, owner, transcript }).await;
         }
         for check in &report.checks {
             self.bus.publish(Event::CheckEvaluated { action, owner, check: Box::new(check.clone()) }).await;

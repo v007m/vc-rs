@@ -241,7 +241,7 @@ apis:
   - id: signed
     path: /signed
     beforeRequest:
-      - function: ../../hooks/sign.ts#sign
+      - script: ../../hooks/sign.ts#sign
 ",
 );
 const SIGNS: (&str, &[u8]) = (

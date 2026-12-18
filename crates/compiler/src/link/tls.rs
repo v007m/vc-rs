@@ -138,7 +138,7 @@ fn yaml_text(host: &str) -> String {
 }
 
 /// The host of `url`, without its scheme, user, path, query or fragment, when that is a pattern.
-fn host_of(url: &str) -> Option<String> {
+pub fn host_of(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);

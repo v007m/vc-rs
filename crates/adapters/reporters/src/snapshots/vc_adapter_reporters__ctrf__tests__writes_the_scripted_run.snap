@@ -53,7 +53,8 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
         "failed": 1,
         "flaky": 1,
         "passed": 2,
-        "skipped": 1
+        "skipped": 1,
+        "summariesFailed": 0
       }
     },
     "summary": {

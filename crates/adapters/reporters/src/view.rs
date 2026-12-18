@@ -9,8 +9,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
-use vc_model::{Location, RunStatus, TestStatus, Totals};
+use vc_model::{Location, RunStatus, TagRollup, TestStatus, Totals};
 
+use crate::conversation_view::ConversationView;
+use crate::score_view::ScoreView;
+use crate::summary_view::SummaryView;
 use crate::teardown::TeardownView;
 
 /// The snapshot layout; a snapshot of another version is refused, not misread.
@@ -22,6 +25,7 @@ const DEFAULT_PROJECT: &str = "vibranium";
 /// Which frame an action ran in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[expect(clippy::exhaustive_enums, reason = "the three frames an action runs in (D160)")]
 pub enum OwnerView {
     Run,
     File { file: String },
@@ -30,6 +34,7 @@ pub enum OwnerView {
 
 /// Why an action or a test failed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(clippy::exhaustive_structs, reason = "snapshot data the engine reads; every user is in this repo (D160)")]
 pub struct FailureView {
     pub message: String,
     pub code: Option<String>,
@@ -48,6 +53,9 @@ pub struct CheckView {
     pub code: Option<String>,
     pub origin: String,
     pub location: Option<Location>,
+    /// A `scores` check's score (D1208); a snapshot from before scores has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<ScoreView>,
 }
 
 /// One finished action with its checks.
@@ -219,6 +227,18 @@ pub struct RunSnapshot {
     /// The setup blocks (`beforeAll`, `beforeRun`) that failed (D971); older snapshots have none.
     #[serde(default)]
     pub(crate) setup_failures: Vec<TeardownView>,
+    /// Each summarised test's summary, in the order they were reduced (D1326); older snapshots
+    /// have none.
+    #[serde(default)]
+    pub(crate) summaries: Vec<SummaryView>,
+    /// Each looped call's conversation, in the order their actions ended, tests' with their
+    /// test (D1368); older snapshots have none.
+    #[serde(default)]
+    pub(crate) conversations: Vec<ConversationView>,
+    /// The run's rollup by tag, as the run summary carries it (D1452, D1498); older snapshots
+    /// have none.
+    #[serde(default)]
+    pub(crate) by_tag: Vec<TagRollup>,
 }
 
 /// The parts of a snapshot the recorder gathers, before the run facts are known.
@@ -233,6 +253,9 @@ pub struct Gathered {
     pub abandoned: Vec<AbandonedView>,
     pub teardown_failures: Vec<TeardownView>,
     pub setup_failures: Vec<TeardownView>,
+    pub summaries: Vec<SummaryView>,
+    pub conversations: Vec<ConversationView>,
+    pub by_tag: Vec<TagRollup>,
 }
 
 impl RunSnapshot {
@@ -247,6 +270,9 @@ impl RunSnapshot {
             abandoned,
             teardown_failures,
             setup_failures,
+            summaries,
+            conversations,
+            by_tag,
         } = gathered;
         let version = VERSION;
         Self {
@@ -261,6 +287,9 @@ impl RunSnapshot {
             abandoned,
             teardown_failures,
             setup_failures,
+            summaries,
+            conversations,
+            by_tag,
         }
     }
 
@@ -287,6 +316,30 @@ impl RunSnapshot {
     #[must_use]
     pub const fn run(&self) -> &RunFacts {
         &self.run
+    }
+
+    /// Each summarised test's summary, in the order they were reduced (D1326).
+    #[must_use]
+    pub fn summaries(&self) -> &[SummaryView] {
+        &self.summaries
+    }
+
+    /// Each looped call's conversation, in the order their actions ended (D1368).
+    #[must_use]
+    pub fn conversations(&self) -> &[ConversationView] {
+        &self.conversations
+    }
+
+    /// The run's rollup by tag (D1452).
+    #[must_use]
+    pub fn by_tag(&self) -> &[TagRollup] {
+        &self.by_tag
+    }
+
+    /// The label of the test instance numbered `instance` in the plan, as the run printed it.
+    #[must_use]
+    pub fn instance_label(&self, instance: u32) -> Option<&str> {
+        self.tests.iter().find(|test| test.instance == Some(instance)).map(|test| test.label.as_str())
     }
 
     /// Every test's exchanges as history rows, their bodies kept and cut as the run kept them.
@@ -324,66 +377,5 @@ fn snapshot_error(reason: &str) -> ReportError {
 }
 
 #[cfg(test)]
-mod tests {
-    use vc_model::{RunStatus, Totals};
-
-    use super::{Gathered, RunFacts, RunSnapshot};
-
-    fn facts() -> RunFacts {
-        let totals = Totals::default();
-        RunFacts {
-            id: 7,
-            status: RunStatus::Passed,
-            totals,
-            started_ms: 1,
-            duration_ms: 2,
-            profiles: vec![],
-            seed: None,
-        }
-    }
-
-    #[test]
-    fn a_snapshot_reads_back_as_written() {
-        let snapshot = RunSnapshot::new(facts(), Gathered { files: vec!["users.crud".into()], ..Gathered::default() });
-        let bytes = snapshot.to_json().unwrap();
-        assert_eq!(RunSnapshot::from_json(&bytes).unwrap(), snapshot);
-        assert_eq!(snapshot.run().id, 7);
-    }
-
-    /// A stored run's snapshot from before `skipReason` was `reason` (D865) still reads.
-    #[test]
-    fn a_snapshot_stored_with_skip_reason_still_loads() {
-        let snapshot = crate::sample_snapshot(1);
-        let mut stored: serde_json::Value = serde_json::from_slice(&snapshot.to_json().unwrap()).unwrap();
-        let test = stored["tests"][0].as_object_mut().unwrap();
-        test.remove("reason");
-        test.insert("skipReason".to_owned(), serde_json::json!("parked upstream"));
-        let read = RunSnapshot::from_json(&serde_json::to_vec(&stored).unwrap()).unwrap();
-        assert_eq!(read.tests[0].reason.as_deref(), Some("parked upstream"));
-    }
-
-    #[test]
-    fn another_layout_or_garbage_is_refused() {
-        let mut snapshot = RunSnapshot::new(facts(), Gathered::default());
-        snapshot.version = 99;
-        let error = RunSnapshot::from_json(&snapshot.to_json().unwrap()).unwrap_err();
-        assert!(error.to_string().contains("layout 99"), "{error}");
-        assert!(RunSnapshot::from_json(b"[1,2]").is_err());
-    }
-
-    #[test]
-    fn gives_every_kept_exchange_as_a_history_row() {
-        let snapshot = crate::sample_snapshot(20);
-        let rows = snapshot.exchanges();
-        let kept: Vec<_> = snapshot.tests.iter().flat_map(|test| &test.exchanges).collect();
-        assert_eq!(rows.len(), kept.len());
-        assert_eq!(rows.len(), 2, "one failing test in ten keeps its exchange");
-        for (row, view) in rows.iter().zip(kept) {
-            assert_eq!(
-                (row.api_id.as_ref(), row.status, row.url.as_str()),
-                (view.api.as_ref(), Some(view.status), view.url.as_str())
-            );
-            assert_eq!(row.response_body, view.response_body.clone().map(String::into_bytes));
-        }
-    }
-}
+#[path = "view_tests.rs"]
+mod tests;

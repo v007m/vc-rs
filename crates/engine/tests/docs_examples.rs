@@ -6,7 +6,8 @@
 //! are fine).
 //!
 //! **A page** (a design doc or a site page) holds whole files and fragments. A block fenced as
-//! `yaml` is a **whole file** when it names a definition file (`services/users/users.api.yaml`):
+//! `yaml` is a **whole file** when it names a definition file (`services/users/users.api.yaml`)
+//! or a project rubric (`rubrics/support-tone.yaml`):
 //! by its title (```` ```yaml title="<path>" ````), by a first line that is exactly `# <path>`, or
 //! by being the first block under a `###` heading that is just the path in backticks (as in "What
 //! `vc init` writes"). It is still an excerpt, and so a fragment, when its top level is a list or
@@ -581,7 +582,7 @@ fn a_wrong_example_that_names_its_code_must_report_it() -> Outcome<()> {
     assert!(problems.is_empty(), "a named code counts though forgiven: {problems:?}");
     assert!(has_no_error(&page("V2201", "tests:\n  - id: callsMissing\n    call: a#missing\n"))?);
     let hook = "```ts wrong title=\"hooks/a.ts\"\nexport function a( {\n```\n";
-    let calls = "tests:\n  - id: callsIt\n    call: a#x\n    before:\n      - function: ../../hooks/a.ts#a\n";
+    let calls = "tests:\n  - id: callsIt\n    call: a#x\n    before:\n      - script: ../../hooks/a.ts#a\n";
     let (_, problems) = read("p", &format!("{}\n{hook}", page("V1013", calls)))?;
     assert!(problems.is_empty(), "a titled ts block is a file of the example: {problems:?}");
     Ok(())

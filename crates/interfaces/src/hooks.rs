@@ -1,4 +1,4 @@
-//! Running a hook: a `beforeRequest` or `afterResponse` hook, a custom check or a `function:`
+//! Running a hook: a `beforeRequest` or `afterResponse` hook, a custom check or a `script:`
 //! action, in a sandbox with a time and memory budget (D172).
 
 use std::fmt;

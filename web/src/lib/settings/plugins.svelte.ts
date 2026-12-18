@@ -9,15 +9,29 @@ import type {
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { preview, Staged, type Preview } from '#lib/writes/staged.svelte.ts';
 
-/** What a plugin may reach: hosts, secret names and files. */
+/** What a plugin may reach: hosts, secret names and files, and whether a scorer plugin's
+ * inputs pass `redact.rules` (D1401; `false` only when asked or granted). */
 export type PluginReach = Readonly<{
   network: readonly string[];
   secrets: readonly string[];
   files: readonly string[];
+  redacted: boolean;
 }>;
 
-/** What a plugin's manifest says it is. */
-export type PluginAbout = Readonly<{ id: string; version: string; kind: string }>;
+/**
+ * What a plugin's manifest says it is, the scorers a scorer plugin adds (D1395) and the response
+ * formats a format plugin adds (D1427).
+ */
+export type PluginAbout = Readonly<{
+  id: string;
+  version: string;
+  kind: string;
+  scorers: readonly string[];
+  formats: readonly string[];
+}>;
+
+/** How a scorer or format plugin's inputs that skip `redact.rules` are named, as `vc plugin add` does. */
+export const notRedacted = 'inputs without redact.rules (redacted: false)';
 
 /** One plugin of the config or the lock (D715): what it asks for, what the lock grants it. */
 export type PluginRow = Readonly<{
@@ -53,16 +67,18 @@ export interface PluginsPort {
 
 const missing = 'Plugins need a newer vc: update it to list and add them here.';
 
-const none: PluginReach = { network: [], secrets: [], files: [] };
+const none: PluginReach = { network: [], secrets: [], files: [], redacted: true };
 
 function reach(found: PluginPermissions | undefined): PluginReach {
-  return found ? { network: found.network, secrets: found.secrets, files: found.files } : none;
+  if (!found) return none;
+  const { network, secrets, files } = found;
+  return { network, secrets, files, redacted: found.redacted ?? true };
 }
 
 function about(manifest: PluginManifest | undefined): { about?: PluginAbout } {
-  return manifest
-    ? { about: { id: manifest.id, version: manifest.version, kind: manifest.kind } }
-    : {};
+  if (!manifest) return {};
+  const { id, version, kind, scorers, formats } = manifest;
+  return { about: { id, version, kind, scorers, formats } };
 }
 
 type PluginsClient = Pick<
@@ -106,11 +122,28 @@ export function pluginsPort(client: PluginsClient): PluginsPort {
   };
 }
 
-/** `found` as one tag per thing it reaches: `network api.example.com`, `secrets SHOP_TOKEN`. */
+/**
+ * `2.1.0 · reporter`, `0.1.0 · scorer · scorers: toxicity` for a scorer plugin, or
+ * `0.1.0 · format · formats: gemini-array` for a format plugin.
+ */
+export function aboutText(about: PluginAbout): string {
+  const lists = [
+    ['scorers', about.scorers],
+    ['formats', about.formats],
+  ] as const;
+  const added = lists
+    .filter(([, names]) => names.length > 0)
+    .map(([what, names]) => `${what}: ${names.join(', ')}`);
+  return [about.version, about.kind, ...added].join(' · ');
+}
+
+/** `found` as one tag per thing it reaches: `network api.example.com`, `secrets SHOP_TOKEN`,
+ * and {@link notRedacted} for a scorer plugin whose inputs skip `redact.rules`. */
 export function reachTags(found: PluginReach): string[] {
-  return (['network', 'secrets', 'files'] as const).flatMap((kind) =>
+  const tags = (['network', 'secrets', 'files'] as const).flatMap((kind) =>
     found[kind].map((one) => `${kind} ${one}`),
   );
+  return found.redacted ? tags : [...tags, notRedacted];
 }
 
 /**

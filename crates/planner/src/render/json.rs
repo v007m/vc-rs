@@ -57,6 +57,8 @@ struct InstanceView<'p> {
     label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     example_row: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cell: Option<u32>,
     repeat_index: u32,
     needs: Vec<ActionId>,
 }
@@ -73,6 +75,7 @@ fn file_view<'p>(program: &'p Program, labels: &InstanceLabels, file: &'p Planne
         test: super::name(program, instance.test.sym()),
         label: super::instance_label(program, labels, instance),
         example_row: instance.example_row,
+        cell: instance.cell,
         repeat_index: instance.repeat_index,
         needs: ids(&instance.needs),
     });

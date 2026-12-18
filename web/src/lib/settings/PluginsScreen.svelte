@@ -5,7 +5,7 @@
   import PluginsAddDialog from './PluginsAddDialog.svelte';
   import PluginsRemoveDialog from './PluginsRemoveDialog.svelte';
   import { stateView } from './pluginStates.ts';
-  import { reachTags, type Plugins, type PluginReach } from './plugins.svelte.ts';
+  import { aboutText, reachTags, type Plugins, type PluginReach } from './plugins.svelte.ts';
 
   /** The project's plugins (D715): each one's source, reach and state, added and removed here. */
   let { plugins, toasts = getToasts() }: { plugins: Plugins; toasts?: Toasts } = $props();
@@ -50,7 +50,7 @@
     </p>
     <Caption
       id="{uid}-c"
-      text="Asks to reach lists the network hosts, secrets and files a plugin wants; Granted is what you approved, as the lock records it. State says whether it is ready to use, and what to run when it is not."
+      text="Asks to reach lists the network hosts, secrets and files a plugin wants, and whether a scorer or format plugin is sent its inputs without redact.rules (redacted: false; secrets stay masked); Granted is what you approved, as the lock records it. State says whether it is ready to use, and what to run when it is not."
     />
     {#if plugins.error}<p class="error" role="alert">{plugins.error}</p>{/if}
     <table class="vc-table" aria-describedby="{uid}-c">
@@ -72,7 +72,7 @@
             <th scope="row">
               <span class="vc-mono">{plugin.id}</span>
               {#if plugin.about}
-                <span class="quiet">{plugin.about.version} · {plugin.about.kind}</span>
+                <span class="quiet">{aboutText(plugin.about)}</span>
               {/if}
             </th>
             <td class="vc-mono">{plugin.source}</td>

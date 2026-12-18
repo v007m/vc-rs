@@ -1,5 +1,5 @@
 //! Importers that read foreign files (`OpenAPI`, curl commands, HAR, `.http`, Postman and Bruno
-//! collections, gRPC descriptors) into drafts of definition files.
+//! collections, gRPC descriptors, datasets) into drafts of definition files.
 //!
 //! Each kind is an entry of the [`ImporterRegistry`], built by an [`ImporterFactory`] over the
 //! [`vc_interfaces::SpecFetcher`] the engine passes for the documents a file refers to. The
@@ -10,13 +10,14 @@
 //! ```
 //! use vc_adapter_importers::ImporterRegistry;
 //!
-//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "grpc", "har", "http", "openapi", "postman"]);
+//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]);
 //! ```
 
 mod body;
 mod bruno;
 mod collected;
 mod curl;
+mod dataset;
 mod grpc;
 mod har;
 mod http;
@@ -35,6 +36,7 @@ mod v1;
 
 pub use bruno::BrunoImporter;
 pub use curl::CurlImporter;
+pub use dataset::DatasetImporter;
 pub use grpc::GrpcImporter;
 pub use har::HarImporter;
 pub use http::HttpImporter;

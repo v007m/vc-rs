@@ -7,22 +7,24 @@ use std::time::Duration;
 
 use tokio::sync::broadcast;
 use vc_executor::{
-    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
-    MaskRules, PipelineParts, RuleHooks, RunInputs, RunOptions,
+    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, HostLimits, MaskRules,
+    ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
 };
-use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow};
-use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
+use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
+use vc_model::{ActionId, Part, RunStatus, SummaryResult, TagRollup, Template, TemplateValue, Totals};
 
 use crate::agent_gate::run_call;
-use crate::cache::Sweep;
+use crate::cache::{Sweep, budgeted};
 use crate::load::RUN_KIND;
 use crate::notify::Alerting;
 use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
+use crate::policy::Scope;
 use crate::reporting::{self, Chosen, Reported, Reporters, Setup};
 use crate::run_feed::Watching;
-use crate::run_pump::{Fanout, pump};
+use crate::run_pump::{Fanout, Told, pump};
 use crate::secured::Secured;
+use crate::tool_policy::refused_tools;
 use crate::{CompiledProgram, Engine, EngineError, Interrupts, RunRequest, history, notify};
 
 /// Room for this many events between the bus and the reporters before they miss some.
@@ -55,7 +57,17 @@ pub struct RunReport {
     /// Where the HTML report was written, relative to the project root, when the run wrote one
     /// inside it (D320).
     pub html_report: Option<PathBuf>,
+    /// Each summarised test's summary, masked, in the order they were reduced (D1323).
+    pub summaries: Vec<SummaryResult>,
+    /// The rollup of each namespace `--by-tag` names, in the order given (D1452, D1490).
+    pub by_tag: Vec<TagRollup>,
+    /// The rollups the reports carry: each known namespace the tests' tags are in, then each
+    /// one `--by-tag` names (D1498).
+    pub rollups: Vec<TagRollup>,
 }
+
+/// What reads a call's answers besides its api type: model scores and format plugins.
+type Readers = (ModelScoring, PluginFormats);
 
 impl Engine {
     /// Runs what `request` selects. The reporters print to stdout and write the report files,
@@ -70,6 +82,7 @@ impl Engine {
     /// reaches an action this build cannot run; with `--failed`, [`EngineError::History`] when
     /// no run is stored and [`EngineError::Selection`] when the last one had nothing to rerun.
     pub async fn run(&self, request: &RunRequest, mut interrupts: Interrupts) -> Result<RunReport, EngineError> {
+        crate::by_tag::check(&request.by_tag)?;
         let planned = self.rerun(request).and_then(|(plan, rerun)| self.prepare(&plan, extra(request, rerun)));
         let prepared = self.before_gate(run_call(request).as_ref(), planned).await?;
         let admitted = self.run_gate(request, &prepared).await?;
@@ -115,7 +128,7 @@ impl Engine {
         let (executor, sweep) = self.executor(&prepared, (inputs, plugins, &secured), request).await;
         let bus = EventBus::spawn();
         let watching = request.watch.as_ref().map(|watch| watch.follow(&bus, &prepared));
-        let mut fanout = Fanout { feed: bus.subscribe(FEED), reporters };
+        let mut fanout = Fanout::new(bus.subscribe(FEED), reporters);
         let started = self.clock.now_ms();
         let ran = pump(executor.start(Arc::clone(&prepared.plan), bus.clone()), &mut fanout, interrupts).await;
         bus.flush().await;
@@ -124,14 +137,16 @@ impl Engine {
         let stopped = |_: &EngineError| (RunStatus::Cancelled, Totals::default());
         let (status, totals) = ran.as_ref().map_or_else(stopped, |ran| (ran.status, ran.totals));
         let elapsed = Duration::from_millis(self.clock.now_ms().saturating_sub(started));
+        let (reporters, mut told) = fanout.told(&prepared.program, &request.by_tag);
         let run = RunSummary::new(status, totals).timed(started, elapsed).profiles(prepared.names.clone());
+        let run = run.by_tag(std::mem::take(&mut told.reported));
         let mut notices = prepared.notices;
         notices.extend(unrecorded);
         notices.extend(swept);
         let generated = crate::examples::generates(&prepared.program, &prepared.plan);
         let run_id = Some(run_id).filter(|id| *id > 0);
-        let closing = Closing { seed: (seed, generated), run: run_id, notices, alerting, watching, heard };
-        close(fanout.reporters, closing, (ran, run)).await
+        let closing = Closing { seed: (seed, generated), run: run_id, notices, alerting, watching, heard, told };
+        close(reporters, closing, (ran, run)).await
     }
 
     /// The reporters `request` chooses, the reporter plugins among `plugins`, recording into the
@@ -167,8 +182,8 @@ impl Engine {
     }
 
     /// The executor for `prepared` with the inputs, plugins and what it is secured with `given`,
-    /// keeping `cache:`d results in the cross-run cache unless `request` says `--no-cache`, and
-    /// what the cache leaves for the run's end.
+    /// keeping `cache:`d results and model scores' verdicts in the cross-run cache unless
+    /// `request` says `--no-cache`, and what the cache leaves for the run's end.
     async fn executor(
         &self,
         prepared: &Prepared,
@@ -177,8 +192,10 @@ impl Engine {
     ) -> (Executor, Sweep) {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let concurrency = settings.concurrency.or(defaults.concurrency).unwrap_or(CONCURRENCY);
-        let cx = self.action_cx(prepared, given);
+        let (models, noted) = self.model_scoring(prepared, request.no_cache);
+        let cx = self.action_cx(prepared, (given, models));
         let sweep = if request.no_cache { Sweep::off(cx, Vec::new()) } else { self.cached(cx, prepared).await };
+        let sweep = sweep.noted(noted);
         let options = RunOptions { concurrency: widen(concurrency), bail: request.bail, ..RunOptions::default() };
         (Executor::new(sweep.cx(), options), sweep)
     }
@@ -186,38 +203,48 @@ impl Engine {
     /// What the actions of `prepared` share with `inputs`: the action executors and the auth
     /// types over one transport, the auth plugins among `plugins` (the run's, built once from
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
-    /// masked by the config's redact rules (a `function:` rule through the hook runner, with
-    /// `inputs'` secrets) and what `secured` hides. Every run, call and cache cleanup starts from it.
+    /// masked by the config's redact rules (a `script:` rule through the hook runner, with
+    /// `inputs'` secrets) and what `secured` hides, model scores through `models` and plugin scores
+    /// through the scorer plugins among `plugins` (D1407), answers read by its format plugins
+    /// (D1432), and the apis the active profiles refuse
+    /// to `call:` tools (D1375). Every run, call and cache cleanup starts
+    /// from it.
     pub(crate) fn action_cx(
         &self,
         prepared: &Prepared,
-        (inputs, plugins, secured): (RunInputs, &Hosts, &Secured),
+        ((inputs, plugins, secured), models): ((RunInputs, &Hosts, &Secured), ModelScoring),
     ) -> ActionCx {
         let hooks = crate::callbacks::routed(self.hook_runner(&prepared.program), prepared.callbacks.clone());
         let rules =
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
-        let executors = self.executors(prepared, secured, hooks);
+        let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
+        let readers = (models.with_plugins(self.plugin_scorers(plugins)), self.plugin_format_readers(plugins));
+        let executors = self.executors(prepared, (secured, transport, readers), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
-        let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone());
+        let active = Scope { program: &prepared.program, ids: &prepared.profiles, names: &prepared.names };
+        let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone()).with_refused_tools(refused_tools(&active));
         cx.redactor.hide_values(secured.hidden.iter().map(Secret::expose));
         cx
     }
 
-    /// The action executors for `prepared`: HTTP through `secured`'s transport and the per-host
-    /// limits, streams through the builder's stream transport, else `secured`'s (D428), hooks
-    /// through `hooks`, `command:` through the command runner.
+    /// The action executors for `prepared`: HTTP and the executor plugins' types through
+    /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, model
+    /// scores through `models` (D1232), answers read by the format plugins in `formats` (D1432),
+    /// streams
+    /// through the builder's stream transport, else `secured`'s (D428), hooks through `hooks`,
+    /// `command:` through the command runner.
     fn executors(
         &self,
         prepared: &Prepared,
-        secured: &Secured,
+        (secured, transport, (models, formats)): (&Secured, Arc<dyn Transport>, Readers),
         hooks: Option<Arc<dyn HookRunner>>,
     ) -> Arc<ActionExecutors> {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
-        let transport = Arc::clone(&secured.transport);
-        let mut parts = PipelineParts::new(transport, limits).with_clock(Arc::clone(&self.clock));
+        let parts = PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock));
+        let mut parts = parts.with_models(models).with_formats(formats);
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));
         }
@@ -225,7 +252,8 @@ impl Engine {
             parts = parts.with_hook_runner(hooks);
         }
         let root = self.root().to_path_buf();
-        let commands = CommandExecutor::new(Arc::clone(&self.commands), root, prepared.dot_env.clone());
+        let commands =
+            CommandExecutor::new(Arc::clone(&self.commands), root, prepared.dot_env.clone()).with_transport(transport);
         Arc::new(ActionExecutors::standard(parts).with(ActionKindTag::Command, Arc::new(commands)))
     }
 }
@@ -257,7 +285,8 @@ impl Engine {
         let reached = vc_planner::bodies_from(&prepared.program, actions);
         let inputs = self.inputs(prepared, (Arc::clone(&prepared.draw.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(self.clock.now_ms());
-        (Arc::new(self.action_cx(prepared, (inputs, &plugins, &secured))), plugins)
+        let cx = self.action_cx(prepared, ((inputs, &plugins, &secured), budgeted(&prepared.program)));
+        (Arc::new(cx), plugins)
     }
 }
 
@@ -310,6 +339,7 @@ struct Closing {
     alerting: Option<Alerting>,
     watching: Option<Watching>,
     heard: broadcast::Receiver<String>,
+    told: Told,
 }
 
 /// Finishes `reporters` with `run`, then, when the executor `ran` the plan, sends the alerts and
@@ -319,8 +349,20 @@ async fn close(
     closing: Closing,
     (ran, run): (Result<vc_executor::RunSummary, EngineError>, RunSummary),
 ) -> Result<RunReport, EngineError> {
-    let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard } = closing;
+    let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard, told } = closing;
+    let (Told { summaries, by_tag, .. }, rollups) = (told, run.by_tag.clone());
     let Reported { problems, ending, html: html_report } = reporters.finish(run.clone()).await;
+    let report = move |exit, notices| RunReport {
+        exit,
+        seed,
+        generated,
+        notices,
+        run: id,
+        html_report,
+        summaries,
+        by_tag,
+        rollups,
+    };
     notices.extend(problems);
     notices.extend(std::iter::from_fn(|| heard.try_recv().ok()));
     let ran = match ran {
@@ -329,14 +371,13 @@ async fn close(
             notices.push(error.to_string());
             let exit = if error.is_internal() { EXIT_INTERNAL } else { vc_executor::EXIT_NOTHING_RAN };
             if let Some(watching) = watching {
-                watching.finish(RunReport { exit, seed, generated, notices, run: id, html_report });
+                watching.finish(report(exit, notices));
             }
             return Err(error);
         }
     };
     notices.extend(notify::send(alerting, run, ending).await);
-    let exit = vc_executor::exit_code(ran);
-    let report = RunReport { exit, seed, generated, notices, run: id, html_report };
+    let report = report(vc_executor::exit_code(ran), notices);
     if let Some(watching) = watching {
         watching.finish(report.clone());
     }
@@ -351,15 +392,4 @@ pub fn vars(set: &[(String, String)]) -> Defined {
 
 fn widen(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
-}
-
-/// An action this build cannot run is the user's to avoid; anything else is a bug.
-pub fn executor_error(error: &ExecutorError) -> EngineError {
-    match error {
-        ExecutorError::NoExecutor { .. } => EngineError::Selection {
-            reason: error.to_string(),
-            help: Some("leave the `function:` action out of the selected tests and lifecycle blocks".to_owned()),
-        },
-        _ => EngineError::Internal { reason: error.to_string() },
-    }
 }

@@ -10,9 +10,19 @@ mod grpc_reflection;
 mod grpc_stream;
 mod jwt;
 mod jwt_token;
+mod llm;
+mod llm_anthropic;
+mod llm_embeddings;
+mod llm_gemini;
+mod llm_judge;
+mod llm_openai;
+mod llm_paraphrase;
+mod llm_tools;
+mod llm_user;
 mod oauth;
 mod openapi;
 mod owned;
+mod record;
 mod scripted;
 mod track;
 mod whoami;
@@ -29,10 +39,16 @@ pub use grpc::PROTO as GRPC_PROTO;
 pub use jwt::{AUDIENCE as JWT_AUDIENCE, SECRET as JWT_SECRET};
 pub use whoami::routes as whoami;
 
-/// Builds the app, with `extra` routes beside the usual ones. Every route except `/__stats`, `/__reset` and `/__openapi/…` is counted in
-/// [`crate::Stats`].
+/// Builds the app, with `extra` routes beside the usual ones. Every route except `/__stats`, `/__reset`, `/__requests` and
+/// `/__openapi/…` is counted in [`crate::Stats`]; the LLM routes also record each request for `/__requests`.
 /// Responses are gzip- or brotli-compressed when the client's `Accept-Encoding` allows it.
 pub fn router(store: &Store, extra: Router) -> Router {
+    let recorded = Router::new()
+        .merge(llm_anthropic::routes())
+        .merge(llm_embeddings::routes())
+        .merge(llm_gemini::routes())
+        .merge(llm_openai::routes())
+        .route_layer(middleware::from_fn_with_state(store.clone(), record::record));
     let counted = Router::new()
         .merge(crud::routes(store, "users"))
         .merge(crud::routes(store, "orders"))
@@ -47,6 +63,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(grpc_stream::routes())
         .merge(jwt::routes())
         .merge(jwt_token::routes())
+        .merge(recorded)
         .merge(oauth::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))

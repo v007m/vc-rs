@@ -188,10 +188,27 @@ export const header = (name: string): CheckSubject => new CheckSubject(['headers
 export const trailer = (name: string): CheckSubject => new CheckSubject(['trailers', name]);
 /** A gRPC response's `grpc-message`. */
 export const statusMessage = (): CheckSubject => new CheckSubject(['statusMessage']);
-/** A timing phase: `timing('total').lt('500ms')`. */
+/** A `command:` step's exit code, `null` when a signal ended it: `exitCode().equals(0)`. */
+export const exitCode = (): CheckSubject => new CheckSubject(['exitCode']);
+/** A `command:` step's standard output, raw: `stdout().contains('migrated')`. */
+export const stdout = (): CheckSubject => new CheckSubject(['stdout']);
+/** A `command:` step's standard error, raw: `stderr().equals('')`. */
+export const stderr = (): CheckSubject => new CheckSubject(['stderr']);
+/** A timing phase: `timing('total').lt('500ms')`; the token phases are an `ai` stream's. */
 export const timing = (
-  phase: 'dns' | 'connect' | 'tls' | 'firstByte' | 'download' | 'total',
+  phase:
+    | 'dns'
+    | 'connect'
+    | 'tls'
+    | 'firstByte'
+    | 'download'
+    | 'total'
+    | 'firstToken'
+    | 'firstAnswerToken'
+    | 'perToken',
 ): CheckSubject => new CheckSubject(['timing', phase]);
+/** An `ai` api's output rate in tokens a second: `rate('outputTokens').gte(20)`. */
+export const rate = (metric: 'outputTokens'): CheckSubject => new CheckSubject(['rate', metric]);
 /** The body size: `bodySize().lt('1kb')`. */
 export const bodySize = (): CheckSubject => new CheckSubject(['body', 'size']);
 /** The whole body, compared deeply. */
@@ -203,9 +220,9 @@ export const schema = (value: Valueish): Check =>
 /** A CEL expression that must be true, under a label: `cel('is sorted', 'size(…) > 0')`. */
 export const cel = (label: string, expression: string): Check =>
   new Check(['cel', label], expression, captureSite());
-/** A custom check: a function `path#export`, or an inline one the test runner runs; several add up. */
+/** A custom check: a script `path#export`, or an inline one the test runner runs; several add up. */
 export const custom = (fn: string | InlineCheck): Check =>
-  new Check(['custom'], { function: hookRef(fn) }, captureSite(), true);
+  new Check(['custom'], { script: hookRef(fn) }, captureSite(), true);
 /** A `graphql` api's `errors`: `errors([])` (none), a list of expected errors, or a matcher. */
 export const errors = (value: Valueish): Check => new Check(['errors'], value, captureSite());
 
@@ -217,6 +234,9 @@ export const messages = (value: Valueish): Check => new Check(['messages'], valu
 
 /** Drops every inherited check and keeps only the ones written here. */
 export const replace = (): Check => new Check(['replace'], true, captureSite());
+/** An `ai` api's answer, matched per path as `body.match`: `ai({text: {$contains: 'Paris'}})`. */
+export const ai = (value: Valueish): Check => new Check(['ai'], value, captureSite());
+
 /** Any other check, at a path of the `expect` map: `check(['errors'], [])`. */
 export const check = (path: readonly string[], value: Valueish): Check =>
   new Check(path, value, captureSite());

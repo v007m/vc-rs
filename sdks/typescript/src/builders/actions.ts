@@ -3,7 +3,7 @@ import { type Field, type Valueish } from './node.js';
 import { RunnableNode, type ValueMap } from './request.js';
 import { type CallSite, captureSite } from './site.js';
 
-const ACTION_LEAD = ['id', 'call', 'test', 'function', 'command'];
+const ACTION_LEAD = ['id', 'call', 'test', 'script', 'command'];
 
 /** One entry of a lifecycle block or of `steps`. */
 export abstract class Action extends RunnableNode {
@@ -31,7 +31,7 @@ export abstract class Action extends RunnableNode {
     return this.with('parallel', count);
   }
 
-  /** The names a `function:` or `test:` action saves, for `vc check`. */
+  /** The names a `script:` or `test:` action saves, for `vc check`. */
   saves(...names: string[]): this {
     return this.with('saves', names, 'append');
   }
@@ -50,7 +50,7 @@ export class CallAction extends Action {
   }
 }
 
-/** A `test:`, `function:` or `command:` action. */
+/** A `test:`, `script:` or `command:` action. */
 export class OtherAction extends Action {}
 
 function start<T>(
@@ -72,10 +72,53 @@ export const call = (api: string, vars?: ValueMap): CallAction =>
 export const reuse = (test: string, vars?: ValueMap): OtherAction =>
   start(OtherAction, 'test', test, vars);
 /**
- * Runs a function: one from a code file, `fn('hooks/seed.ts#seedProducts')`, or an inline one the
+ * Runs a script: an export of a code file, `fn('hooks/seed.ts#seedProducts')`, or an inline one the
  * test runner runs in Node, `fn(async ({vars}) => ({orderId: await seed(vars)}))` (D340).
  */
 export const fn = (ref: string | InlineFunction, vars?: ValueMap): OtherAction =>
-  start(OtherAction, 'function', hookRef(ref), vars);
-/** Runs a shell command in the project root. */
-export const command = (text: string): OtherAction => start(OtherAction, 'command', text);
+  start(OtherAction, 'script', hookRef(ref), vars);
+/** What a background `command:` waits for: one of a localhost port, a url that answers 2xx, or a log text. */
+export type Ready =
+  { readonly port: Valueish } | { readonly url: Valueish } | { readonly log: Valueish };
+
+/** A `command:` that keeps running after its step: `{ready: {port: 8080}, within: '30s'}`. */
+export type Background = {
+  /** What tells it is ready. */
+  readonly ready: Ready;
+  /** How long it may take to be ready; 60s when left out. */
+  readonly within?: string;
+};
+
+/** Where a `command:` runs and what it adds: `{dir: 'db', env: {PGHOST: '${var.dbHost}'}}`. */
+export interface CommandOptions {
+  /** The folder it runs in, relative to the project root. */
+  readonly dir?: Valueish;
+  /** Variables the process gets on top of the run's environment. */
+  readonly env?: ValueMap;
+  /** Keep it running after the step, which waits until it is ready; the owner's cleanup stops it. */
+  readonly background?: Background;
+}
+
+/**
+ * Runs a command: a shell line, `command('make seed')`, or a program and its arguments with no
+ * shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
+ * variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exitCode()`,
+ * `stdout()` and `stderr()`. With `{background: {ready: {port: 8080}}}` it keeps running after
+ * the step, which waits until it is ready; the owner's cleanup stops it.
+ */
+export const command = (
+  line: string | readonly Valueish[],
+  options: CommandOptions = {},
+): OtherAction => {
+  const { dir, env, background } = options;
+  if (
+    typeof line === 'string' &&
+    dir === undefined &&
+    env === undefined &&
+    background === undefined
+  ) {
+    return start(OtherAction, 'command', line);
+  }
+  const run = typeof line === 'string' ? { run: line } : { args: line };
+  return start(OtherAction, 'command', { ...run, dir, env, background });
+};

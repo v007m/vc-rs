@@ -111,7 +111,7 @@ impl Maker<'_> {
         match matcher {
             Matcher::Equals(value) => self.literal(value, field),
             Matcher::All(calls) => self.calls(calls, field),
-            Matcher::Status(_) | Matcher::StatusOf(_) => Value::Null,
+            Matcher::Status(_) | Matcher::StatusOf(_) | Matcher::Score(_) => Value::Null,
         }
     }
 

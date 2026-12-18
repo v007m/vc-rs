@@ -1,0 +1,205 @@
+---
+title: "`tools`"
+description: "How vc answers each tool a model calls in a loop: a fixed result, one result per call, an error, or a call to one of your project's apis, gated by the profile when it changes data."
+sidebar: { order: 252, badge: { text: 'api + test + step', variant: 'note' } }
+---
+
+`tools` says how vc answers each tool the model calls during a [`loop`](/vc-rs/reference/syntax/loop/). Each entry is keyed by the tool's name. It gives the model a fixed result, one result per call, an error, or the response of one of your project's apis, called with the model's arguments. The request body's own `tools` tells the model what it may call; this key never reaches the model.
+
+```yaml
+    tools:
+      lookupOrder: {result: {orderId: "${tool.args.orderId}", status: shipped}}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+      cancelOrder:
+        call: orders#cancel
+        vars: {orderId: "${tool.args.orderId}"}
+```
+
+## Syntax
+
+Each entry has exactly one of `result`, `results`, `call` and `error`:
+
+| Entry | Type | Notes |
+| --- | --- | --- |
+| `<name>: <text, list or {$file: …}>` | shorthand | The same as `{result: …}`. |
+| `result` | value | The same result on every call: a value, a template over [`tool`](#the-tool-root) and the step's roots, or `{$file: path}`, a JSON or YAML file read at `vc check` ([V2004](/vc-rs/reference/diagnostics/v2004/) when it is missing). |
+| `results` | list | One result per call of this tool, in order; the last repeats. |
+| `call` | api ID | A project api, run with `tool` bound. `vars` beside it sets its vars, and `result` beside it renders over its response (`${response.body}` when left out). The ID is literal: a template is [V2302](/vc-rs/reference/diagnostics/v2302/), an unknown api [V2003](/vc-rs/reference/diagnostics/v2003/). |
+| `error` | text | The model gets an error result with this text. |
+
+`tools` can be written on a looped call, on an api and on an api file. A call's entries replace its api's, and an api's replace its file's, by name, so an api file can answer the tools every api in it offers and a test overrides one. On a call without `loop`, `tools` is [V2211](/vc-rs/reference/diagnostics/v2211/), with a fix that adds `loop: {max: 10}`.
+
+### The `tool` root
+
+Inside a `tools` entry, `${tool.…}` reads the call being answered. Elsewhere it is [V2105](/vc-rs/reference/diagnostics/v2105/).
+
+| Path | Value |
+| --- | --- |
+| `tool.name` | The tool's name |
+| `tool.id` | The call's ID, as the provider gave it, or `vc_<turn>_<n>` when it gave none |
+| `tool.args` | The arguments, a map; `tool.args.orderId` reads one |
+| `tool.turn` | The model turn that made the call, from 1 |
+| `tool.index` | The call's place among its turn's calls, from 1 |
+| `tool.calls` | How many times this tool was called so far, this call included |
+
+`{$cel: …}` reads the same root: `result: {$cel: "tool.calls > 1 ? 'still processing' : 'processing'"}`.
+
+## Calling one of your apis
+
+A `call:` entry runs a project api as a step of the looped call would. Its auth, hooks, `retry`, `timeout` and checks apply, its exchanges show under the looped step, and a [cleanup](/vc-rs/reference/syntax/cleanup/) its api registers runs when the test ends. What its api or entry saves is dropped, so nothing the model chose becomes a var. When its checks hold, `result` renders over its response and goes to the model. When they fail, or the call cannot be sent, the model gets an error result naming the failure, and the run warns [V5155](/vc-rs/reference/diagnostics/v5155/). The step goes on either way: what the model did is judged by the checks you write after it.
+
+### The profile decides what a tool may change
+
+A tool whose api only reads is sent under any profile. One whose api changes or deletes data is sent only when every active profile's [`agents.call`](/vc-rs/reference/config/agents/) allows that effect. A run cannot wait for a person, so `ask` refuses as `deny` does, and a profile without `agents` denies. The effect comes from the HTTP method, the GraphQL operation, or the api's own [`effect`](/vc-rs/reference/syntax/apis/). `vc check` warns [V4027](/vc-rs/reference/diagnostics/v4027/) when no profile in the config allows it.
+
+So real tools cannot change data under a profile that is not meant for it. To let them, allow the effect in the profile you test with:
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+  - id: test
+    agents:
+      call: {read: allow, change: allow}
+```
+
+```yaml title="services/orders/orders.api.yaml"
+baseUrl: https://orders.acme.test
+apis:
+  - id: create
+    method: POST
+    path: /orders
+    body: {item: kettle, status: processing}
+    save: {orderId: "${response.body.id}"}
+  - id: get
+    path: /orders/${var.orderId}
+  - id: cancel
+    method: PATCH
+    path: /orders/${var.orderId}
+    body: {status: cancelled}
+```
+
+```yaml title="services/support/support.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: desk
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4.1-mini
+      messages: [{role: user, content: "${var.ask}"}]
+      tools:
+        - {type: function, function: {name: cancelOrder, parameters: {type: object}}}
+```
+
+The test makes its own order, asks the model to cancel it, and then reads the order back. The cancel tool is pinned to the test's order, so a model that names another order cannot touch it; pass `${tool.args.orderId}` instead to test that the model picks the right one. The last step decides the test, whatever the model said:
+
+```yaml title="services/support/cancel.test.yaml"
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    steps:
+      - call: orders#create
+      - call: support#desk
+        vars: {ask: "Cancel order ${var.orderId} if it has not shipped."}
+        loop: {max: 4}
+        tools:
+          cancelOrder:
+            call: orders#cancel
+            vars: {orderId: "${var.orderId}"}
+            result: {status: "${response.body.status}"}
+      - call: orders#get
+        expect:
+          body:
+            match: {status: cancelled}
+```
+
+Under `dev`, the cancel is refused before it is sent. The model is told so, and the final check sees the order unchanged:
+
+```console
+$ vc run support.cancel
+plan  1 test in 1 file · profile dev
+
+! warning[V5155]: the tool `cancelOrder` gave no result: the profile does not allow a tool to call `orders#cancel` (dev: agents.call.change is deny); the model got an error result
+✕ support.cancel#cancelsUnshippedOrder — Cancels an order that has not shipped    4ms
+  call support#desk  2 turns · 1 tool call (cancelOrder) · answered · 1ms · <$0.0001
+       user       Cancel order 1 if it has not shipped.
+     1 assistant  → cancelOrder {"q":"Cancel order 1 if it has not shipped."}  0ms · 8/8 tok · <$0.0001
+       tool       cancelOrder ✕ the profile does not allow a tool to call `orders#cancel` (dev: agents.call.change is deny)  call
+     2 assistant  done: {"error":"the profile does not allow a tool to call `orders#cancel` (dev: agents.call.change is deny)"}  0ms · 22/15 tok · <$0.0001 · stop
+  error[V5101]: expect.body.match.status
+    --> services/support/cancel.test.yaml:18:29
+     |
+  18 |             match: {status: cancelled}
+     |                             ^^^^^^^^^ expected "cancelled", got "processing"
+
+0 passed · 1 failed                                          5ms · profile dev
+```
+
+Under `test`, the cancel is sent and the order reads back cancelled:
+
+```console
+$ vc run support.cancel --profile test
+plan  1 test in 1 file · profile test
+
+✓ support.cancel#cancelsUnshippedOrder — Cancels an order that has not shipped    5ms
+  call support#desk  2 turns · 1 tool call (cancelOrder) · answered · 2ms · <$0.0001
+
+1 passed                                                     5ms · profile test
+```
+
+### Where the model's arguments may go
+
+A var that a `call:` entry's `vars` sets from `tool` may not be read by the called api's `baseUrl`, the part of its `path` before the first `/`, its or its file's `auth`, or the auth definition they name ([V2224](/vc-rs/reference/diagnostics/v2224/)). The model's arguments go only where they are encoded: path segments, query values and the body. A model cannot point a tool at another host or pick its credentials.
+
+## When the model gets it wrong
+
+The model's mistakes do not fail the step, so it can correct itself:
+
+- A tool no entry answers, arguments that are not a JSON object or are over 64 KiB, and a `${tool.args.…}` that is missing each give the model an error result (`{"error": "…"}`) and warn [V5154](/vc-rs/reference/diagnostics/v5154/).
+- A result that does not render or is over 256 KiB gives an error result and warns [V5155](/vc-rs/reference/diagnostics/v5155/).
+- More than 32 calls in a turn, more than 256 in the conversation, or a next request over 8 MiB fail the step with [V5156](/vc-rs/reference/diagnostics/v5156/).
+
+`vc check` also warns V4027 when the request's literal `tools` declares a tool no entry answers, or an entry answers a tool no declaration names.
+
+## Masking
+
+A conversation is masked as bodies are: known secrets and your [`redact`](/vc-rs/reference/config/redact/) rules change its texts, tool arguments and results in events, reports and history. The words the model chose are masked too: a tool call's name, and a turn's model and finish reason. A model can be made to say a secret, and a tool declared with a name built from `${secret.X}` would otherwise reach the reports. A usual tool name reads as it was. The texts follow [`history.bodies`](/vc-rs/reference/config/history/): under `none` the names, counts, timing and cost stay and the texts go.
+
+## Common errors
+
+An entry with two of `result`, `results`, `call` and `error` is [V2224](/vc-rs/reference/diagnostics/v2224/). Only `result` may go beside `call`:
+
+```yaml wrong V2224 title="services/support/twice.test.yaml"
+tests:
+  - id: answersTwice
+    call: support#desk
+    vars: {ask: Cancel order 4411.}
+    loop: {max: 4}
+    tools:
+      cancelOrder: {result: done, error: not allowed}
+```
+
+A map result written straight under the name is [V1004](/vc-rs/reference/diagnostics/v1004/): its keys read as entry keys. Put it under `result:`.
+
+```yaml wrong V1004 title="services/support/bare.test.yaml"
+tests:
+  - id: answersWithAMap
+    call: support#desk
+    vars: {ask: Cancel order 4411.}
+    loop: {max: 4}
+    tools:
+      cancelOrder: {status: cancelled}
+```
+
+V2224 also covers a name a model cannot call (`^[A-Za-z0-9_-]{1,64}$`), more than 64 entries, a written result over 256 KiB, and a `call:` naming the looped api itself or a streamed api.
+
+## Related
+
+- [`loop`](/vc-rs/reference/syntax/loop/): the conversation these entries answer
+- [Agents and RAG](/vc-rs/ai/agents-and-rag/): final state, injection, MCP and grounding
+- [`agents`](/vc-rs/reference/config/agents/): what a profile lets a tool change
+- [V5154](/vc-rs/reference/diagnostics/v5154/), [V5155](/vc-rs/reference/diagnostics/v5155/), [V4027](/vc-rs/reference/diagnostics/v4027/)

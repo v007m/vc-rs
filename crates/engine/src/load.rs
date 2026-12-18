@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vc_diagnostics::Code;
-use vc_executor::{CancelTree, EventBus, ExecutorError, IterationSetup, ProgramIterations, Redactor, RunOptions};
+use vc_executor::{
+    CancelTree, EventBus, ExecutorError, IterationSetup, ModelScoring, ProgramIterations, Redactor, RunOptions,
+};
 use vc_interfaces::{Random, RunEnd, RunStart, RunSummary};
 use vc_loadtest::{Ending, LoadError, LoadOutcome};
 use vc_model::{ActionId, ActionKind, FileKind, LoadScenario, Names, Program, RunStatus, SourcePath, Totals};
@@ -16,7 +18,7 @@ use crate::load_warnings;
 use crate::notify::{self, Alerting};
 use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
-use crate::run::executor_error;
+use crate::run_pump::executor_error;
 use crate::secured::Secured;
 use crate::{
     Engine, EngineError, Interrupts, LoadReport, LoadRequest, LoadWatch, PlanRequest, SelectRequest, alerts, history,
@@ -84,7 +86,8 @@ impl Engine {
         let reached = crate::body_files::reached(&session.prepared.program, &session.prepared.plan);
         let inputs = self.inputs(&session.prepared, (Arc::clone(&session.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(session.started_ms);
-        let cx = Arc::new(self.action_cx(&session.prepared, (inputs, plugins, &secured)));
+        let models = ModelScoring::standard().for_load();
+        let cx = Arc::new(self.action_cx(&session.prepared, ((inputs, plugins, &secured), models)));
         session.redactor = Some(Arc::clone(&cx.redactor));
         let full_checks = session.scenario.full_checks;
         let bus = EventBus::spawn();
@@ -116,7 +119,8 @@ impl Engine {
         let ids = scenario.mix.iter().filter_map(|entry| program.str(entry.test.sym()).map(str::to_owned)).collect();
         let select = SelectRequest { ids, ..SelectRequest::default() };
         let plan = PlanRequest { select, profiles: request.profiles.clone(), sets: request.sets.clone(), repeat: None };
-        let prepared = self.prepare(&plan, Extra { seed: request.seed, ..Extra::default() })?;
+        let mut prepared = self.prepare(&plan, Extra { seed: request.seed, ..Extra::default() })?;
+        prepared.notices.extend(unjudged(&program, &scenario));
         let (seed, random) = (prepared.draw.seed, Arc::clone(&prepared.draw.random));
         let (name, id) = (scenario.name.clone(), request.scenario.clone());
         let report = LoadReport { scenario: id, name, seed, ..LoadReport::default() };
@@ -224,6 +228,14 @@ fn breach(breached: &LoadBreach) -> String {
 }
 
 /// The scenario whose load file has the ID `id`.
+/// A notice for each mix test with a `summary`: a load run never reduces one (D1321).
+fn unjudged(program: &Program, scenario: &LoadScenario) -> Vec<String> {
+    let summarised =
+        scenario.mix.iter().filter(|entry| program.tests.get(&entry.test).is_some_and(|test| test.summary.is_some()));
+    let named = summarised.filter_map(|entry| program.str(entry.test.sym()));
+    named.map(|test| format!("{test}'s summary is not judged in a load run")).collect()
+}
+
 fn scenario(program: &Program, id: &str) -> Option<LoadScenario> {
     program.loads.values().find(|scenario| program.str(scenario.id.sym()) == Some(id)).cloned()
 }

@@ -50,7 +50,20 @@ pub fn file_and_test() -> (FileId, TestId) {
 
 pub fn instance(index: u32, needs: &[u32]) -> Instance {
     let needs: Needs = acts(needs).into_iter().collect();
-    Instance { id: InstanceId::new(index), test: file_and_test().1, example_row: None, repeat_index: 0, needs }
+    Instance {
+        id: InstanceId::new(index),
+        test: file_and_test().1,
+        example_row: None,
+        repeat_index: 0,
+        cell: None,
+        needs,
+    }
+}
+
+/// The input of an instance of [`file_and_test`]'s test that ended with `status`, keeping nothing.
+pub fn tested(status: TestStatus) -> RunInput {
+    let end = crate::summary::InstanceEnd::new(&instance(0, &[]), status, crate::summary::InstanceSamples::default());
+    RunInput::Tested(Box::new(end))
 }
 
 pub fn planned_file(before_all: Vec<PlannedAction>, instances: Vec<Instance>, after_all: &[u32]) -> Arc<PlannedFile> {
@@ -72,7 +85,7 @@ pub fn drive_instance(workflow: InstanceWorkflow, first: InstanceInput, respond:
         let Some(command) = pending.pop_front() else { break };
         log.push(command.clone());
         let input = match command {
-            InstanceCommand::RunAction(action) => InstanceInput::ActionDone(respond(action)),
+            InstanceCommand::RunAction(action) => InstanceInput::ActionDone(Box::new(respond(action))),
             InstanceCommand::RunCleanup(_) => InstanceInput::CleanupDone,
             InstanceCommand::Wait(_) => InstanceInput::RetryDue,
             InstanceCommand::Abandon(_) | InstanceCommand::Finish(_) => continue,
@@ -177,7 +190,7 @@ pub fn drive_run(run: RunOrchestrator, respond: Respond, files: &[Totals]) -> Ve
         let Some(command) = pending.pop_front() else { break };
         log.push(command.clone());
         let inputs = match command {
-            RunCommand::RunAction(action) => vec![RunInput::ActionDone(respond(action))],
+            RunCommand::RunAction(action) => vec![RunInput::ActionDone(Box::new(respond(action)))],
             RunCommand::RunCleanup(_) => vec![RunInput::CleanupDone],
             RunCommand::StartFiles(_) => files.iter().map(|&totals| RunInput::FileDone(totals.into())).collect(),
             RunCommand::Report(_) => vec![RunInput::Reported],

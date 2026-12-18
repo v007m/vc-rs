@@ -51,6 +51,18 @@ pub struct Settings {
     pub overrides: Vec<(String, String)>,
     /// `--repeat`, which `${iteration.count}` reads; set by the plan, not by a layer.
     pub repeat: Option<u32>,
+    /// `ai.budget.calls`: the most judge and embedding calls a run makes (D1246).
+    pub budget_calls: Option<u32>,
+    /// `ai.budget.cost`: the most they may cost, in picodollars.
+    pub budget_cost: Option<u64>,
+    /// `ai.budget.users.calls`: the most simulated-user calls a run makes (D1372).
+    pub users_calls: Option<u32>,
+    /// `ai.budget.users.cost`: the most they may cost, in picodollars.
+    pub users_cost: Option<u64>,
+    /// `ai.budget.paraphrase.calls`: the most rewrites a run's `paraphrase` pipes ask for (D1465).
+    pub paraphrase_calls: Option<u32>,
+    /// `ai.budget.paraphrase.cost`: the most they may cost, in picodollars.
+    pub paraphrase_cost: Option<u64>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -67,6 +79,12 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("reports.dir", reports_dir),
     ("reports.formats", formats),
     ("reports.html.layout", html_layout),
+    ("ai.budget.calls", budget_calls),
+    ("ai.budget.cost", budget_cost),
+    ("ai.budget.users.calls", users_calls),
+    ("ai.budget.users.cost", users_cost),
+    ("ai.budget.paraphrase.calls", paraphrase_calls),
+    ("ai.budget.paraphrase.cost", paraphrase_cost),
 ];
 
 /// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
@@ -138,8 +156,14 @@ impl Settings {
     }
 
     /// `program` with the `defaults` these settings set in place of its config's: the timeout,
-    /// and the retry's attempts and delay, each over the config's own.
+    /// and the retry's attempts and delay, each over the config's own; and the judge,
+    /// simulated-user and paraphrase budgets' calls and cost, each over `ai.budget`'s.
     pub fn apply(&self, program: &mut Arc<Program>) {
+        self.apply_defaults(program);
+        self.apply_budget(program);
+    }
+
+    fn apply_defaults(&self, program: &mut Arc<Program>) {
         if self.timeout.is_none() && self.retry_max.is_none() && self.retry_delay.is_none() {
             return;
         }
@@ -258,8 +282,7 @@ fn timeout(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
 }
 
 fn retry_max(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
-    let attempts = entry.value.trim().parse::<u32>().map_err(|_| format!("`{}` is not a whole number", entry.value))?;
-    settings.retry_max = Some(attempts);
+    settings.retry_max = Some(whole(&entry.value)?);
     Ok(())
 }
 
@@ -304,6 +327,10 @@ fn duration(value: &str) -> Result<Duration, String> {
         .map_err(|_| format!("`{value}` is not a duration such as `250ms`, `2s` or `1m`"))
 }
 
+fn whole(value: &str) -> Result<u32, String> {
+    value.trim().parse::<u32>().map_err(|_| format!("`{value}` is not a whole number"))
+}
+
 fn count(value: &str) -> Result<u32, String> {
     value
         .trim()
@@ -312,6 +339,11 @@ fn count(value: &str) -> Result<u32, String> {
         .filter(|count| *count > 0)
         .ok_or_else(|| format!("`{value}` is not a whole number above 0"))
 }
+
+#[path = "settings_budget.rs"]
+mod budget;
+
+use budget::{budget_calls, budget_cost, paraphrase_calls, paraphrase_cost, users_calls, users_cost};
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]

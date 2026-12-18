@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use http::Uri;
-use tokio::sync::{Semaphore, mpsc, oneshot};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tower::{Service, ServiceExt};
 use vc_interfaces::TransportError;
 
@@ -44,6 +44,14 @@ impl HostLimits {
         let (reply, answer) = oneshot::channel();
         self.asks.send((host, reply)).ok()?;
         answer.await.ok()
+    }
+
+    /// One of the plugin `plugin`'s permits, held while a score asks it (D1407): keyed as an
+    /// executor plugin's `vc-plugin://<plugin>/…` address is, so both share the plugin's limit.
+    /// `None` once the actor has stopped.
+    pub(crate) async fn permit(&self, plugin: &str) -> Option<OwnedSemaphorePermit> {
+        let semaphore = self.semaphore(plugin_key(plugin)).await?;
+        semaphore.acquire_owned().await.ok()
     }
 }
 
@@ -89,11 +97,35 @@ fn host_key(uri: &Uri) -> String {
     format!("{host}:{port}")
 }
 
+/// The key of the plugin `plugin`'s permits: its `vc-plugin://` address's.
+fn plugin_key(plugin: &str) -> String {
+    format!("{}:80", plugin.to_ascii_lowercase())
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use http::Uri;
 
-    use super::host_key;
+    use super::{HostLimits, host_key, plugin_key};
+
+    #[test]
+    fn a_plugin_is_keyed_as_its_executor_address_is() {
+        assert_eq!(plugin_key("kv"), host_key(&Uri::from_static("vc-plugin://kv/kv")));
+        assert_eq!(plugin_key("Toxicity"), host_key(&Uri::from_static("vc-plugin://toxicity/x")));
+    }
+
+    #[tokio::test]
+    async fn a_plugin_permit_is_held_until_dropped() {
+        let limits = HostLimits::spawn(1);
+        let held = limits.permit("toxicity").await.expect("a permit");
+        let waited = tokio::time::timeout(Duration::from_millis(50), limits.permit("toxicity")).await.is_err();
+        assert!(waited, "the second waits while the first is held");
+        assert!(limits.permit("other").await.is_some(), "another plugin has its own permits");
+        drop(held);
+        assert!(limits.permit("toxicity").await.is_some());
+    }
 
     #[test]
     fn keys_by_lower_case_host_and_port_with_scheme_defaults() {

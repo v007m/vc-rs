@@ -6,7 +6,8 @@ use std::sync::Arc;
 use vc_adapter_importers::ImporterRegistry;
 use vc_adapter_system::SystemEnvironment;
 use vc_interfaces::{
-    DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter, SpecFetcher, Transport,
+    DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter,
+    SpecFetcher, Transport,
 };
 use vc_model::SourcePath;
 
@@ -26,7 +27,7 @@ use crate::{Changes, Engine, EngineError, import_write};
     reason = "built by the apps with `..Default::default()`; every user is in this repo (D160)"
 )]
 pub struct ImportRequest {
-    /// The importer: `openapi`, `har`, `postman`, `bruno`, `http`, `curl`, `grpc`.
+    /// The importer: `openapi`, `har`, `postman`, `bruno`, `http`, `curl`, `grpc`, `dataset`.
     pub kind: String,
     /// The URL, or the spec's path in the project; [`Engine::spec_location`] makes one from
     /// what the user typed. With `text`, only the name the text goes by: relative references
@@ -57,6 +58,9 @@ pub struct ImportRequest {
     pub flow: Option<String>,
     /// What a recording keeps that its filter would drop.
     pub keep: Keep,
+    /// `vc import dataset`: what to make of the rows; a `--sample` without `--seed` gets a
+    /// fresh seed.
+    pub dataset: Option<DatasetOptions>,
 }
 
 /// What a recording keeps that its filter would drop.
@@ -114,6 +118,9 @@ impl Engine {
         opts.recording.hosts = hosts(&homes);
         let help = importer.read_help().unwrap_or(READ_HELP);
         let draft = importer.read(&source, &opts).await.map_err(|error| refused(error.to_string(), help))?;
+        if !draft.datasets.is_empty() {
+            return self.dataset_changes(&project, &draft, request);
+        }
         if draft.snapshot.is_none() {
             let schema = self.secrets_schema()?;
             let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
@@ -155,7 +162,7 @@ impl Engine {
 
     /// The text of the file at `path` as it is now, to diff and write over; none when there is
     /// no file there.
-    fn kept_text(&self, path: &str) -> Option<String> {
+    pub(crate) fn kept_text(&self, path: &str) -> Option<String> {
         let bytes = self.sources.read_bytes(&SourcePath::new(path).ok()?).ok()?;
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
@@ -200,6 +207,9 @@ async fn source(
         return Ok(ImportSource { location, bytes: text.clone().into_bytes() });
     }
     let help = importer.source_help().unwrap_or(FETCH_HELP);
+    if importer.local_only() && location.contains("://") {
+        return Err(refused(format!("{location}: this kind of import reads a local copy, never a URL"), help));
+    }
     let unread = |error: FetchError| refused(error.to_string(), help);
     if importer.reads_folders() && !fetcher.list(&location).await.map_err(unread)?.is_empty() {
         return Ok(ImportSource { location, bytes: Vec::new() });
@@ -263,7 +273,14 @@ fn options(request: &ImportRequest) -> ImportOptions {
             keep_static: request.keep.assets,
             ..RecordingFilter::default()
         },
+        dataset: request.dataset.clone().map(seeded),
     }
+}
+
+/// `options` with a fresh seed when `--sample` has none, which the note records.
+fn seeded(options: DatasetOptions) -> DatasetOptions {
+    let seed = options.seed.or_else(|| options.sample.map(|_| crate::ports::random(None).0));
+    DatasetOptions { seed, ..options }
 }
 
 /// The hosts the project's api files point at, without their ports, each once: what a

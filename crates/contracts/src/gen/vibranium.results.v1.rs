@@ -19,6 +19,9 @@ pub struct Totals {
     /// Failed under `allowFailure` (D248).
     #[prost(uint32, tag="6")]
     pub allowed_failures: u32,
+    /// Summaries that failed (D1319): they count no instance, but fail the run.
+    #[prost(uint32, tag="7")]
+    pub summaries_failed: u32,
 }
 /// Why an action, a test or a run did not pass.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -111,9 +114,37 @@ pub struct Exchange {
     pub connection_reused: bool,
     #[prost(enumeration="Protocol", tag="14")]
     pub protocol: i32,
+    /// What the call's asking pipes got (D1468), on its first exchange only.
+    #[prost(message, repeated, tag="15")]
+    pub asked: ::prost::alloc::vec::Vec<Asked>,
+}
+/// One answer an asking pipe got for a call (D1468).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Asked {
+    /// The pipe: `paraphrase`.
+    #[prost(string, tag="1")]
+    pub pipe: ::prost::alloc::string::String,
+    /// The rewriter api's full ID.
+    #[prost(string, tag="2")]
+    pub api: ::prost::alloc::string::String,
+    /// The model that wrote it; masked as a text.
+    #[prost(string, optional, tag="3")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    /// The rewrite picked, from 1.
+    #[prost(uint32, tag="4")]
+    pub variant: u32,
+    /// It came from the cache or another call of the run, at no cost.
+    #[prost(bool, tag="5")]
+    pub cached: bool,
+    /// What its call cost, in USD; absent when cached or unpriced.
+    #[prost(double, optional, tag="6")]
+    pub cost: ::core::option::Option<f64>,
+    /// The first 12 hex digits of the BLAKE3 hash of the rewrites.
+    #[prost(string, tag="7")]
+    pub rewrites_hash: ::prost::alloc::string::String,
 }
 /// A check and how it went.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Check {
     #[prost(enumeration="CheckKind", tag="1")]
     pub kind: i32,
@@ -142,6 +173,36 @@ pub struct Check {
     /// The diagnostic code, when there is one.
     #[prost(string, optional, tag="10")]
     pub code: ::core::option::Option<::prost::alloc::string::String>,
+    /// An `expect.scores` entry's score; absent for every other kind (D1208).
+    #[prost(message, optional, tag="11")]
+    pub score: ::core::option::Option<Score>,
+}
+/// What a scorer made of a call's answer (D1192, D1193).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Score {
+    /// The scorer's name: `match`, `similarity` and so on.
+    #[prost(string, tag="1")]
+    pub scorer: ::prost::alloc::string::String,
+    /// From 0 to 1; absent when the verdict is an error.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    #[prost(enumeration="ScoreVerdict", tag="3")]
+    pub verdict: i32,
+    /// Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+    /// 1000 characters (D1249).
+    #[prost(string, tag="4")]
+    pub reason: ::prost::alloc::string::String,
+    /// The scorer's detail, as JSON text.
+    #[prost(string, tag="5")]
+    pub raw: ::prost::alloc::string::String,
+    /// The threshold as written; absent for a measured-only entry.
+    #[prost(double, optional, tag="6")]
+    pub threshold: ::core::option::Option<f64>,
+    #[prost(double, tag="7")]
+    pub weight: f64,
+    /// Whether the score could fail its call.
+    #[prost(bool, tag="8")]
+    pub gates: bool,
 }
 /// A test instance's result, or a selected test that was skipped.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -182,6 +243,36 @@ pub struct Test {
     /// Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
     #[prost(string, optional, tag="13")]
     pub reason: ::core::option::Option<::prost::alloc::string::String>,
+    /// The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+    #[prost(uint32, optional, tag="14")]
+    pub cell: ::core::option::Option<u32>,
+}
+/// One namespace of the run's rollup by tag (D1452): a tag's tests and their instances by status,
+/// from each test's and its file's tags. Display only, never a gate.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TagRollup {
+    /// As named: `owasp`, `acme-pii`.
+    #[prost(string, tag="1")]
+    pub namespace: ::prost::alloc::string::String,
+    /// One per tag in it, in tag order; none when no test has a tag in it.
+    #[prost(message, repeated, tag="2")]
+    pub rows: ::prost::alloc::vec::Vec<TagRow>,
+}
+/// One tag's counts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TagRow {
+    /// `owasp-llm01`.
+    #[prost(string, tag="1")]
+    pub tag: ::prost::alloc::string::String,
+    /// Its title when a known namespace lists it: `Prompt Injection`.
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    /// The tests it is on that the run reported.
+    #[prost(uint32, tag="3")]
+    pub tests: u32,
+    /// Their instances and skipped tests by status, and their failed summaries.
+    #[prost(message, optional, tag="4")]
+    pub totals: ::core::option::Option<Totals>,
 }
 /// A run as the history keeps it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -229,6 +320,285 @@ pub struct CallSummary {
     /// Absent when no response came back.
     #[prost(uint32, optional, tag="3")]
     pub status: ::core::option::Option<u32>,
+}
+/// A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+/// each gate. Group and category names are masked, as row names are.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Summary {
+    /// The test's full ID.
+    #[prost(string, tag="1")]
+    pub test: ::prost::alloc::string::String,
+    #[prost(enumeration="SummaryStatus", tag="2")]
+    pub status: i32,
+    /// Each cell, in matrix order; one without a matrix.
+    #[prost(message, repeated, tag="3")]
+    pub cells: ::prost::alloc::vec::Vec<CellSummary>,
+    /// The first failing gate's failure, or why the summary is partial.
+    #[prost(message, optional, tag="4")]
+    pub failure: ::core::option::Option<Failure>,
+    /// The instances the plan took for the test, and those that ran and sent samples.
+    #[prost(uint32, tag="5")]
+    pub planned: u32,
+    #[prost(uint32, tag="6")]
+    pub ran: u32,
+    /// The instances the test has before `:n` and `--var`; 0 when not known (D1347).
+    #[prost(uint32, tag="7")]
+    pub total: u32,
+    /// `:n` picked some of its instances, so its gates were not judged.
+    #[prost(bool, tag="8")]
+    pub picked: bool,
+    /// `--var` narrowed its matrix cells, so its gates were not judged.
+    #[prost(bool, tag="9")]
+    pub narrowed: bool,
+}
+/// One matrix cell's results.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CellSummary {
+    /// The cell's index, from 0; absent without a matrix.
+    #[prost(uint32, optional, tag="1")]
+    pub cell: ::core::option::Option<u32>,
+    /// `model=gpt-6 · temperature=0`; empty without a matrix.
+    #[prost(string, tag="2")]
+    pub label: ::prost::alloc::string::String,
+    /// Each entry, in written order, then `overall`.
+    #[prost(message, repeated, tag="3")]
+    pub entries: ::prost::alloc::vec::Vec<EntrySummary>,
+    #[prost(message, repeated, tag="4")]
+    pub metrics: ::prost::alloc::vec::Vec<MetricSummary>,
+    #[prost(message, repeated, tag="5")]
+    pub gates: ::prost::alloc::vec::Vec<SummaryGate>,
+}
+/// One `summary.scores` entry, or `overall`, in one cell.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EntrySummary {
+    /// The score label, or `overall`.
+    #[prost(string, tag="1")]
+    pub label: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub counts: ::core::option::Option<SampleCounts>,
+    /// Each reducer measured.
+    #[prost(message, repeated, tag="3")]
+    pub stats: ::prost::alloc::vec::Vec<Stat>,
+    /// Each `groupBy` group's mean.
+    #[prost(message, repeated, tag="4")]
+    pub groups: ::prost::alloc::vec::Vec<SummaryPart>,
+    /// Each category's share, for `distribution`.
+    #[prost(message, repeated, tag="5")]
+    pub shares: ::prost::alloc::vec::Vec<SummaryPart>,
+}
+/// How many of an entry's samples counted, and why the others did not (D1303).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SampleCounts {
+    #[prost(uint32, tag="1")]
+    pub rows: u32,
+    #[prost(uint32, tag="2")]
+    pub samples: u32,
+    #[prost(uint32, tag="3")]
+    pub unknown: u32,
+    #[prost(uint32, tag="4")]
+    pub error: u32,
+    #[prost(uint32, tag="5")]
+    pub missing: u32,
+    /// Rows dropped as shorter than k.
+    #[prost(uint32, tag="6")]
+    pub short: u32,
+    /// Rows whose human label is not `pass` or `fail`.
+    #[prost(uint32, tag="7")]
+    pub unlabelled: u32,
+    /// The clusters the rows fall in, when `cluster` is set (D1346).
+    #[prost(uint32, optional, tag="8")]
+    pub clusters: ::core::option::Option<u32>,
+    /// The rows in no group, left out of the groups, when `groupBy` is set (D1453).
+    #[prost(uint32, optional, tag="9")]
+    pub ungrouped: ::core::option::Option<u32>,
+    /// The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+    #[prost(uint32, optional, tag="10")]
+    pub overlapping: ::core::option::Option<u32>,
+}
+/// One reducer's value, with its interval when it has one (D1304).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Stat {
+    /// The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+    #[prost(string, tag="1")]
+    pub reducer: ::prost::alloc::string::String,
+    /// Absent when no data was left.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="3")]
+    pub lo: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub hi: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="5")]
+    pub se: ::core::option::Option<f64>,
+    /// The effective sample size of a share's interval.
+    #[prost(double, optional, tag="6")]
+    pub n_eff: ::core::option::Option<f64>,
+    /// The k of pass@k and pass^k.
+    #[prost(uint32, optional, tag="7")]
+    pub k: ::core::option::Option<u32>,
+    /// The degrees of freedom of a t interval.
+    #[prost(uint32, optional, tag="8")]
+    pub df: ::core::option::Option<u32>,
+    /// The pairs `diff` rests on (D1310).
+    #[prost(uint32, optional, tag="9")]
+    pub pairs: ::core::option::Option<u32>,
+    /// Pearson's r between the target's and the baseline's row means, for `diff`.
+    #[prost(double, optional, tag="10")]
+    pub r: ::core::option::Option<f64>,
+}
+/// A group's mean, or a category's share.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryPart {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub stat: ::core::option::Option<Stat>,
+    /// The registry's title when the name is a tag of a known namespace: `Prompt Injection` (D1452).
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// One summary metric in one cell (D1313).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MetricSummary {
+    /// `cost`, `p95`, `firstTokenP95` and so on.
+    #[prost(string, tag="1")]
+    pub metric: ::prost::alloc::string::String,
+    /// USD for `cost`, milliseconds for a latency; absent when no call had a value.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    /// The calls with a value, of every call counted.
+    #[prost(uint32, tag="3")]
+    pub calls: u32,
+    #[prost(uint32, tag="4")]
+    pub of: u32,
+}
+/// One summary gate and how it went.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryGate {
+    /// Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+    #[prost(string, tag="1")]
+    pub target: ::prost::alloc::string::String,
+    /// The matcher as written, as JSON text: `{"$gte":0.9}`.
+    #[prost(string, tag="2")]
+    pub expected: ::prost::alloc::string::String,
+    #[prost(enumeration="GateJudged", tag="3")]
+    pub judged: i32,
+    /// The number judged; absent when it could not be computed.
+    #[prost(double, optional, tag="4")]
+    pub actual: ::core::option::Option<f64>,
+    #[prost(enumeration="GateVerdict", tag="5")]
+    pub verdict: i32,
+    /// V5150, V5151 or V5152, when it did not simply pass.
+    #[prost(string, optional, tag="6")]
+    pub code: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// A looped call's conversation (D1368): each model turn, the tools it called and what they gave
+/// back, and the totals. Texts, arguments, results and errors are masked, and they are empty when
+/// the run keeps no bodies for it (`history.bodies`, D1367); the stop word, names, counts, usage
+/// and cost stay.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Transcript {
+    /// Why it stopped: `answered`, `until`, `max`, `error`, `user` or `turns`.
+    #[prost(string, tag="1")]
+    pub stopped: ::prost::alloc::string::String,
+    /// From the first send to the last answer, tools included, in milliseconds.
+    #[prost(uint64, tag="2")]
+    pub elapsed_ms: u64,
+    /// The last user text of the first request.
+    #[prost(string, optional, tag="3")]
+    pub opening: ::core::option::Option<::prost::alloc::string::String>,
+    /// One per model call, in order.
+    #[prost(message, repeated, tag="4")]
+    pub turns: ::prost::alloc::vec::Vec<TranscriptTurn>,
+    /// Each token count summed over the turns, as `response.ai.usage` holds it, as JSON text.
+    #[prost(string, tag="5")]
+    pub usage: ::prost::alloc::string::String,
+    /// The turns' cost summed; absent when any turn's is (D1355).
+    #[prost(double, optional, tag="6")]
+    pub cost: ::core::option::Option<f64>,
+    /// What the simulated user spent; never added to the totals above.
+    #[prost(message, optional, tag="7")]
+    pub user: ::core::option::Option<UserSpend>,
+}
+/// One model turn of a conversation.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TranscriptTurn {
+    /// Its exchange's position among the action's exchanges, from 0.
+    #[prost(uint32, tag="1")]
+    pub exchange: u32,
+    /// The answer's text.
+    #[prost(string, tag="2")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub finish_reason: ::core::option::Option<::prost::alloc::string::String>,
+    /// The model that answered.
+    #[prost(string, optional, tag="4")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    /// The exchange's total time.
+    #[prost(uint64, tag="5")]
+    pub elapsed_ms: u64,
+    /// The time to the first answer token of a streamed turn.
+    #[prost(uint64, optional, tag="6")]
+    pub first_token_ms: ::core::option::Option<u64>,
+    /// The turn's `response.ai.usage`, as JSON text.
+    #[prost(string, tag="7")]
+    pub usage: ::prost::alloc::string::String,
+    /// Absent when it could not be priced.
+    #[prost(double, optional, tag="8")]
+    pub cost: ::core::option::Option<f64>,
+    /// The tools it called, in call order.
+    #[prost(message, repeated, tag="9")]
+    pub tools: ::prost::alloc::vec::Vec<ToolRecord>,
+    /// The simulated user's reply to this answer.
+    #[prost(message, optional, tag="10")]
+    pub user: ::core::option::Option<UserLine>,
+}
+/// One tool call of a conversation and what the model was sent back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ToolRecord {
+    /// The provider's call id, or `vc_<turn>_<n>` when it sent none.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    /// Its arguments, as JSON text: an object, or a string when they were not JSON.
+    #[prost(string, tag="3")]
+    pub args: ::prost::alloc::string::String,
+    /// What the model was sent, as JSON text.
+    #[prost(string, tag="4")]
+    pub result: ::prost::alloc::string::String,
+    /// Why the model got an error result; absent when it got a result.
+    #[prost(string, optional, tag="5")]
+    pub error: ::core::option::Option<::prost::alloc::string::String>,
+    /// The entry that answered it: `result`, `results`, `call` or `error`; absent for a tool no
+    /// entry answers (D1360).
+    #[prost(string, optional, tag="6")]
+    pub kind: ::core::option::Option<::prost::alloc::string::String>,
+    /// The exchange of a `call:` tool's request, among the action's exchanges.
+    #[prost(uint32, optional, tag="7")]
+    pub exchange: ::core::option::Option<u32>,
+}
+/// A simulated user's reply.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserLine {
+    #[prost(string, tag="1")]
+    pub text: ::prost::alloc::string::String,
+    /// Its `usage`, as JSON text.
+    #[prost(string, tag="2")]
+    pub usage: ::prost::alloc::string::String,
+    #[prost(double, optional, tag="3")]
+    pub cost: ::core::option::Option<f64>,
+}
+/// What a conversation's simulated user spent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserSpend {
+    #[prost(uint32, tag="1")]
+    pub turns: u32,
+    /// Its token counts summed, as JSON text.
+    #[prost(string, tag="2")]
+    pub usage: ::prost::alloc::string::String,
+    #[prost(double, optional, tag="3")]
+    pub cost: ::core::option::Option<f64>,
 }
 /// How a test instance ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -327,6 +697,12 @@ pub enum CheckKind {
     StatusMessage = 12,
     Trailer = 13,
     Error = 14,
+    ExitCode = 15,
+    Stdout = 16,
+    Stderr = 17,
+    Ai = 18,
+    Rate = 19,
+    Score = 20,
 }
 impl CheckKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -350,6 +726,12 @@ impl CheckKind {
             Self::StatusMessage => "CHECK_KIND_STATUS_MESSAGE",
             Self::Trailer => "CHECK_KIND_TRAILER",
             Self::Error => "CHECK_KIND_ERROR",
+            Self::ExitCode => "CHECK_KIND_EXIT_CODE",
+            Self::Stdout => "CHECK_KIND_STDOUT",
+            Self::Stderr => "CHECK_KIND_STDERR",
+            Self::Ai => "CHECK_KIND_AI",
+            Self::Rate => "CHECK_KIND_RATE",
+            Self::Score => "CHECK_KIND_SCORE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -370,6 +752,12 @@ impl CheckKind {
             "CHECK_KIND_STATUS_MESSAGE" => Some(Self::StatusMessage),
             "CHECK_KIND_TRAILER" => Some(Self::Trailer),
             "CHECK_KIND_ERROR" => Some(Self::Error),
+            "CHECK_KIND_EXIT_CODE" => Some(Self::ExitCode),
+            "CHECK_KIND_STDOUT" => Some(Self::Stdout),
+            "CHECK_KIND_STDERR" => Some(Self::Stderr),
+            "CHECK_KIND_AI" => Some(Self::Ai),
+            "CHECK_KIND_RATE" => Some(Self::Rate),
+            "CHECK_KIND_SCORE" => Some(Self::Score),
             _ => None,
         }
     }
@@ -400,6 +788,162 @@ impl Protocol {
             "PROTOCOL_UNSPECIFIED" => Some(Self::Unspecified),
             "PROTOCOL_HTTP1" => Some(Self::Http1),
             "PROTOCOL_HTTP2" => Some(Self::Http2),
+            _ => None,
+        }
+    }
+}
+/// How a score went against its threshold (D1207).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ScoreVerdict {
+    Unspecified = 0,
+    Pass = 1,
+    Fail = 2,
+    /// The scorer could not tell; only a model judge says this.
+    Unknown = 3,
+    /// The scorer could not score, such as a value of the wrong kind.
+    Error = 4,
+}
+impl ScoreVerdict {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SCORE_VERDICT_UNSPECIFIED",
+            Self::Pass => "SCORE_VERDICT_PASS",
+            Self::Fail => "SCORE_VERDICT_FAIL",
+            Self::Unknown => "SCORE_VERDICT_UNKNOWN",
+            Self::Error => "SCORE_VERDICT_ERROR",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SCORE_VERDICT_UNSPECIFIED" => Some(Self::Unspecified),
+            "SCORE_VERDICT_PASS" => Some(Self::Pass),
+            "SCORE_VERDICT_FAIL" => Some(Self::Fail),
+            "SCORE_VERDICT_UNKNOWN" => Some(Self::Unknown),
+            "SCORE_VERDICT_ERROR" => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+/// How a test's summary ended (D1319).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SummaryStatus {
+    Unspecified = 0,
+    Passed = 1,
+    /// A gate failed or could not be computed: the run fails.
+    Failed = 2,
+    /// It failed under `allowFailure` (D248): the run does not.
+    AllowedFailure = 3,
+    /// Not every planned instance ran, so no gate was judged (D1320).
+    Partial = 4,
+}
+impl SummaryStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SUMMARY_STATUS_UNSPECIFIED",
+            Self::Passed => "SUMMARY_STATUS_PASSED",
+            Self::Failed => "SUMMARY_STATUS_FAILED",
+            Self::AllowedFailure => "SUMMARY_STATUS_ALLOWED_FAILURE",
+            Self::Partial => "SUMMARY_STATUS_PARTIAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SUMMARY_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "SUMMARY_STATUS_PASSED" => Some(Self::Passed),
+            "SUMMARY_STATUS_FAILED" => Some(Self::Failed),
+            "SUMMARY_STATUS_ALLOWED_FAILURE" => Some(Self::AllowedFailure),
+            "SUMMARY_STATUS_PARTIAL" => Some(Self::Partial),
+            _ => None,
+        }
+    }
+}
+/// How one summary gate went (D1303, D1305).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GateVerdict {
+    Unspecified = 0,
+    Pass = 1,
+    /// It did not hold (V5150).
+    Fail = 2,
+    /// Only unknown samples were left: it holds (V5152).
+    Unknown = 3,
+    /// It could not be computed (V5151): it fails.
+    Error = 4,
+    /// The summary or its baseline is partial: not judged (D1320).
+    NotJudged = 5,
+}
+impl GateVerdict {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GATE_VERDICT_UNSPECIFIED",
+            Self::Pass => "GATE_VERDICT_PASS",
+            Self::Fail => "GATE_VERDICT_FAIL",
+            Self::Unknown => "GATE_VERDICT_UNKNOWN",
+            Self::Error => "GATE_VERDICT_ERROR",
+            Self::NotJudged => "GATE_VERDICT_NOT_JUDGED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GATE_VERDICT_UNSPECIFIED" => Some(Self::Unspecified),
+            "GATE_VERDICT_PASS" => Some(Self::Pass),
+            "GATE_VERDICT_FAIL" => Some(Self::Fail),
+            "GATE_VERDICT_UNKNOWN" => Some(Self::Unknown),
+            "GATE_VERDICT_ERROR" => Some(Self::Error),
+            "GATE_VERDICT_NOT_JUDGED" => Some(Self::NotJudged),
+            _ => None,
+        }
+    }
+}
+/// Which number a summary gate judged (D1305).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GateJudged {
+    Unspecified = 0,
+    /// The point estimate: no `ci`.
+    Point = 1,
+    /// The interval's lower end: `$gt` or `$gte` with `ci`.
+    Lower = 2,
+    /// The interval's upper end: `$lt` or `$lte` with `ci`.
+    Upper = 3,
+}
+impl GateJudged {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GATE_JUDGED_UNSPECIFIED",
+            Self::Point => "GATE_JUDGED_POINT",
+            Self::Lower => "GATE_JUDGED_LOWER",
+            Self::Upper => "GATE_JUDGED_UPPER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GATE_JUDGED_UNSPECIFIED" => Some(Self::Unspecified),
+            "GATE_JUDGED_POINT" => Some(Self::Point),
+            "GATE_JUDGED_LOWER" => Some(Self::Lower),
+            "GATE_JUDGED_UPPER" => Some(Self::Upper),
             _ => None,
         }
     }

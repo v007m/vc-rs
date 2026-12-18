@@ -3,7 +3,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use vc_engine::{CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, TestResult, TestStatus, Totals};
+use serde_json::Value;
+
+use vc_engine::{
+    ActionId, CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, SummaryGrid, SummaryResult,
+    SummaryStatus, TestResult, TestStatus, Totals, Transcript, summary_grid,
+};
 
 use crate::theme::{clean, first_line};
 
@@ -37,7 +42,20 @@ pub struct CheckLine {
     pub line: Option<u32>,
     /// Why it failed: the expected and actual values, or the error it hit.
     pub detail: Option<String>,
+    /// A `scores` check's value: `0.82`, `0.82 measured` for an entry that does not gate,
+    /// `unknown` or `error` (D1208, D1247), with ` cached` after a verdict read from the verdict
+    /// cache (D1289).
+    pub score: Option<String>,
+    /// Whether its score is `unknown`, which is marked `?` in the warning colour.
+    pub unknown: bool,
+    /// A model or plugin score's reason, which holds the judge's critique, when the check held (a
+    /// failed check's `detail` has it): masked by the run, and cut to [`CRITIQUE_CHARS`] (D1249);
+    /// then a plugin score's plugin, categories and own verdict (D1412).
+    pub critique: Option<String>,
 }
+
+/// The most characters of a judge's critique the detail shows (D1249).
+pub const CRITIQUE_CHARS: usize = 1000;
 
 /// One finished test instance.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +74,20 @@ pub struct Finished {
     pub reason: Option<String>,
     /// Its checks, in the order they ran.
     pub checks: Vec<CheckLine>,
+    /// Its looped calls' conversations, in the order they ended (D1368).
+    pub conversations: Vec<ConversationLine>,
 }
+
+/// A looped call's conversation, masked by the run (D1368).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConversationLine {
+    /// The step: its `id`, else `call <api>`.
+    pub action: String,
+    pub transcript: Transcript,
+}
+
+/// What a test instance's last attempt left: its checks and its conversations.
+type Left = (Vec<CheckLine>, Vec<ConversationLine>);
 
 /// The finished tests of one file, in the order they finished.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -65,6 +96,19 @@ pub struct FileGroup {
     pub file: String,
     /// Its finished instances.
     pub tests: Vec<Finished>,
+}
+
+/// A summarised test's summary, as its grid (D1325).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SummaryLine {
+    /// The test's full ID: `support.answers#answersRefunds`.
+    pub test: String,
+    /// How it ended.
+    pub status: SummaryStatus,
+    /// Its statistics by cell, worded as the console prints them.
+    pub grid: SummaryGrid,
+    /// Why it failed or was not judged.
+    pub message: Option<String>,
 }
 
 /// One request a run sent.
@@ -92,6 +136,8 @@ pub struct RunModel {
     pub totals: Totals,
     /// The finished tests by file, the files in the order they first finished a test.
     pub files: Vec<FileGroup>,
+    /// Each summarised test's summary, in the order they came (after the test's last instance).
+    pub summaries: Vec<SummaryLine>,
     /// The latest requests, newest last.
     pub requests: VecDeque<RequestLine>,
     /// Every request the run has sent, those [`Self::requests`] no longer keeps included.
@@ -116,6 +162,7 @@ pub struct RunModel {
 struct Attempts {
     first: HashMap<OwnerKey, u32>,
     checks: HashMap<OwnerKey, Vec<CheckLine>>,
+    conversations: HashMap<OwnerKey, Vec<ConversationLine>>,
 }
 
 impl Attempts {
@@ -123,6 +170,7 @@ impl Attempts {
     fn started(&mut self, owner: OwnerKey, index: u32) {
         if matches!(owner, OwnerKey::Instance(_)) && *self.first.entry(owner).or_insert(index) == index {
             self.checks.remove(&owner);
+            self.conversations.remove(&owner);
         }
     }
 
@@ -133,10 +181,17 @@ impl Attempts {
         }
     }
 
-    /// The checks of the instance's last attempt, which is over.
-    fn take(&mut self, owner: OwnerKey) -> Vec<CheckLine> {
+    /// A looped call's conversation in `owner`'s frame.
+    fn converse(&mut self, owner: OwnerKey, line: ConversationLine) {
+        if matches!(owner, OwnerKey::Instance(_)) {
+            self.conversations.entry(owner).or_default().push(line);
+        }
+    }
+
+    /// The checks and conversations of the instance's last attempt, which is over.
+    fn take(&mut self, owner: OwnerKey) -> Left {
         self.first.remove(&owner);
-        self.checks.remove(&owner).unwrap_or_default()
+        (self.checks.remove(&owner).unwrap_or_default(), self.conversations.remove(&owner).unwrap_or_default())
     }
 }
 
@@ -197,16 +252,40 @@ impl RunModel {
                     self.requests.pop_front();
                 }
             }
+            Event::Conversed { action, owner, transcript } => self.converse(*action, *owner, transcript),
             Event::TestFinished { result } => self.finish(result),
+            Event::SummaryFinished { summary } => self.summarise(summary),
             _ => {}
         }
     }
 
+    /// The summary of `test`, when it has one.
+    pub fn summary(&self, test: &str) -> Option<&SummaryLine> {
+        self.summaries.iter().find(|summary| summary.test == test)
+    }
+
+    fn summarise(&mut self, summary: &SummaryResult) {
+        let Some(names) = self.names.as_ref() else { return };
+        let test = names.test(summary.test).to_owned();
+        if summary.status == SummaryStatus::Failed {
+            self.totals.summaries_failed += 1;
+        }
+        let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned, summary.scope));
+        let message = summary.failure.as_ref().map(|failure| clean(&failure.message));
+        self.summaries.push(SummaryLine { test, status: summary.status, grid, message });
+    }
+
+    fn converse(&mut self, action: ActionId, owner: OwnerKey, transcript: &Transcript) {
+        let Some(names) = self.names.as_ref() else { return };
+        let line = ConversationLine { action: names.action(action), transcript: transcript.clone() };
+        self.checks.converse(owner, line);
+    }
+
     fn finish(&mut self, result: &TestResult) {
         let Some(names) = self.names.as_ref() else { return };
-        let checks = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
+        let left = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
         let file = names.file_of(result.test);
-        let finished = finished(names, result, checks);
+        let finished = finished(names, result, left);
         self.totals.add(result.status);
         if result.status == TestStatus::Skipped && result.instance.is_some() {
             self.skipped_planned += 1;
@@ -219,29 +298,85 @@ impl RunModel {
     }
 }
 
-fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finished {
+fn finished(names: &Names, result: &TestResult, (checks, conversations): Left) -> Finished {
     let test = names.test(result.test).to_owned();
     let instance = names.instance(result);
     let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
     let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
-    Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks }
+    Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks, conversations }
 }
 
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
     let line = names.location(check.span).map(|at| at.line);
     let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
-    CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail }
+    let score = check.score.as_ref();
+    CheckLine {
+        passed: check.passed,
+        label: clean(&vc_engine::check_label(check)),
+        line,
+        detail,
+        score: score.map(score_text),
+        unknown: score.is_some_and(Score::is_unknown),
+        critique: score.and_then(|score| critique(check.passed, score)),
+    }
+}
+
+/// A held model or plugin score's reason (a failed check's `detail` has it), then a plugin
+/// score's plugin, categories and own verdict (D1412).
+fn critique(passed: bool, score: &Score) -> Option<String> {
+    let said = (passed && (score.by_model() || score.by_plugin())).then(|| cut(&clean(&score.reason)));
+    let parts: Vec<String> = said.into_iter().chain(plugin_detail(&score.raw)).collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+/// `plugin toxicity@0.1.0 · insult, toxicity · said fail`, from a plugin score's `raw.plugin`.
+fn plugin_detail(raw: &Value) -> Option<String> {
+    let block = raw.get("plugin")?;
+    let text = |key: &str| block.get(key).and_then(Value::as_str);
+    let version = text("version").map(|version| format!("@{version}")).unwrap_or_default();
+    let mut parts = vec![format!("plugin {}{version}", text("id")?)];
+    let categories = block.get("categories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let words: Vec<&str> = categories.iter().filter_map(Value::as_str).collect();
+    parts.extend((!words.is_empty()).then(|| words.join(", ")));
+    parts.extend(text("verdict").map(|verdict| format!("said {verdict}")));
+    Some(clean(&parts.join(" · ")))
+}
+
+/// `0.82`, `0.82 measured`, `unknown`, `error`, then ` cached` for a verdict from the cache.
+fn score_text(score: &Score) -> String {
+    let value = Score::shown(score.value.as_ref(), score.verdict);
+    let value = if score.gates { value } else { format!("{value} measured") };
+    if Score::cached(&score.raw) { format!("{value} cached") } else { value }
+}
+
+/// `text` cut to [`CRITIQUE_CHARS`] characters, with `…` when cut.
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(CRITIQUE_CHARS) {
+        Some((at, _)) => format!("{}…", &text[..at]),
+        None => text.to_owned(),
+    }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
-    let uri = &exchange.request.uri;
-    let target = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+    let request = &exchange.request;
+    let target = request.plugin_target().map_or_else(
+        || {
+            let uri = &request.uri;
+            let target = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+            format!("{} {target}", request.method)
+        },
+        |(plugin, type_name)| format!("{plugin}/{type_name}"),
+    );
     RequestLine {
-        request: clean(&format!("{} {target}", exchange.request.method)),
+        request: clean(&target),
         status: exchange.response.status.as_u16(),
         millis: exchange.timing.total.as_millis(),
         by: clean(by),
     }
 }
+
+#[cfg(test)]
+#[path = "run_model_tests.rs"]
+mod tests;

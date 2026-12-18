@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -7,20 +6,23 @@ use serde_json::Value;
 use tower::ServiceExt;
 use vc_interfaces::SendContext;
 use vc_model::{
-    Action, ActionId, ActionKind, ActionOutcome, Api, Check, CheckKind, CheckResult, Exchange, Failure, Matcher,
-    Namespace, Origin, Program, Protocol, SaveSpec, SourceSpan, StatusPattern,
+    Action, ActionId, ActionKind, ActionOutcome, Api, Check, CheckResult, Exchange, Failure, Namespace, Origin, Program,
 };
 
-use super::flight::{Flight, Halted};
+use super::call_parts::{cleanup, judged, saves};
+use super::converse;
+use super::flight::{Answer, Checked, Conversed, Flight, Halted};
+use super::format_read;
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
 use super::request;
 use super::stream_call::{self, Asked};
-use super::{ActionExecutor, ActionRequest, LiveStream};
+use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
+use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
-use crate::{ActionReport, Call, PendingCleanup, Pipeline, PipelineParts, Redactor, Render, Saved};
+use crate::{ActionReport, Call, LoopReport, PendingCleanup, Pipeline, PipelineParts, Redactor, Render};
 
 /// The per-attempt limit when neither the api nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -37,12 +39,13 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// (D191), and then the action's. A `graphql` call fails on a response with errors unless an
 /// `expect.errors` check judges them (V5123, D855); such a response registers no cleanup and,
 /// under the default `saveOn`, runs no api `save` (D345), and a 2xx one its runtime cannot read
-/// fails (V5124). Every warning is masked by the run's redactor.
+/// fails (V5124). An `ai` answer with token counts but no price warns (V5144, D1176). Every
+/// warning is masked by the run's redactor.
 #[derive(Clone)]
 pub struct CallExecutor {
     pub(super) parts: PipelineParts,
     matchers: Arc<MatcherRegistry>,
-    runtimes: Arc<ProtocolRuntimes>,
+    pub(super) runtimes: Arc<ProtocolRuntimes>,
 }
 
 impl std::fmt::Debug for CallExecutor {
@@ -73,49 +76,100 @@ impl CallExecutor {
     }
 
     /// What sending `request` needs: its action and api, the render of its scope, the call
-    /// rendered for the api's runtime, and its flight, with the api's auth and hooks.
-    pub(super) fn begin<'r>(&self, request: &'r ActionRequest) -> Result<Begun<'r>, Failure> {
+    /// rendered for the api's runtime, and its flight, with the api's auth and hooks, which
+    /// sends any model score's calls through [`Nested`] (D1233). Its render reads `rewritten`'s
+    /// answers to its asking pipes, and the fake values drawn while they were collected (D1448).
+    pub(super) fn begin<'r>(&self, request: &'r ActionRequest, rewritten: Rewritten) -> Result<Begun<'r>, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
         let api = called(&request.cx.program, action)
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
-        let timeout = timeout(render.program(), api, action);
-        let runtime = self.runtimes.bound(request.cx.descriptors(), api)?;
-        let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
+        rewritten.apply(&mut render);
+        let Ready { call, trip, runtime, pricing } =
+            self.ready(&request.cx, &mut render, (request.action, action, api))?;
+        let trip = trip.nesting(Nested::new(Arc::clone(&request.cx), self.clone(), request.action));
+        Ok(Begun { action, api, render, runtime, call, trip, pricing })
+    }
+
+    /// The call action `id` makes to `api`, rendered by `render`, and the flight it goes
+    /// through, with the api's runtime and pricing.
+    pub(super) fn ready(
+        &self,
+        cx: &Arc<ActionCx>,
+        render: &mut Render<'_>,
+        (id, action, api): (ActionId, &Action, &Api),
+    ) -> Result<Ready, Failure> {
+        let program = &cx.program;
+        let pricing = self.runtimes.pricing(render, (api, program))?;
+        let runtime = self.runtimes.bound(cx.descriptors(), (api, pricing.clone()))?;
+        let client_cert = auth::cert_choice(program, cx.client_certs(), (api, action))?;
         let call = Call {
-            request: runtime.request(&render, api, (request.action, action))?,
-            timeout,
+            request: runtime.request(render, api, (id, action))?,
+            timeout: timeout(program, api, action),
             ctx: SendContext { client_cert, ..SendContext::default() },
         };
-        let trip = self.flight(request, &mut render, (api, action, Arc::clone(&runtime)))?;
-        Ok(Begun { action, api, render, runtime, call, trip })
+        let format_reader = format_read::reader(&self.parts, (cx, api, runtime.stream().is_some()), pricing.clone())?;
+        let trip = self.flight(cx, render, (api, action, Arc::clone(&runtime)))?;
+        let trip = match format_reader {
+            Some(found) => trip.reading(found),
+            None => trip,
+        };
+        Ok(Ready { call, trip, runtime, pricing })
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
         self.reflected(request).await?;
-        let Begun { action, api, mut render, runtime, call, trip } = self.begin(request)?;
+        let mut rewritten = self.rewritten(request).await?;
+        let notes = std::mem::take(&mut rewritten.notes);
+        let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request, rewritten)?;
         let asked = Asked { action: (request.action, action), api };
-        let answer = match (runtime.stream(), &action.poll) {
-            (Some(_), _) => stream_call::run(&trip, &mut render, (call, asked)).await?,
-            (None, Some(poll)) => trip.poll(&mut render, (call, poll)).await?.into(),
-            (None, None) => trip.send(call).await?.into(),
-        };
+        let answer = self.answer((&trip, &mut render), (call, asked, request)).await?;
         let response = trip.answered(&mut render, &answer);
-        let expected = judged(request, action, api);
-        let mut checks = trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
-        checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
-        let exchange = answer.exchange;
-        let held = Held::new(runtime.errors(&response)).judged_as(runtime.protocol());
+        let expected = converse::defaulted(judged(request, action, api), (request.action, action));
+        let Checked { mut checks, warnings: scored } =
+            trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
+        let held = Held::new(answer.errors(&*runtime, &response)).judged_as(api);
+        let Answer { exchange, checks: made, conversed, .. } = answer;
+        checks.extend(made.into_iter().map(|check| render.redactor().check(check)));
+        converse::worded(&mut checks, (action, conversed.as_ref().map(|conversed| &conversed.transcript)));
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
-        let warnings = masked(&request.cx.redactor, render.warnings().into_iter().chain(report.warnings)).await;
+        let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));
+        let (kept, conversed) = Kept::of(conversed, exchange);
+        let warnings = render.warnings().into_iter().chain(unpriced).chain(scored).chain(conversed);
+        let warnings = masked(&request.cx.redactor, warnings.chain(report.warnings)).await;
+        let Kept { exchanges, looped, mut cleanups } = kept;
+        cleanups.extend(report.cleanups);
+        let fakes = render.into_memo();
         Ok(ActionReport {
             response: Some(response),
-            fakes: render.into_memo(),
-            exchanges: vec![exchange],
+            fakes,
+            exchanges,
             warnings,
+            looped,
+            cleanups,
+            asked: notes,
             ..report
+        })
+    }
+
+    /// What the call asked by `asked` answers: every turn of its `loop` (D1349), its stream, its
+    /// `poll`, or its one exchange.
+    async fn answer(
+        &self,
+        (trip, render): (&Flight, &mut Render<'_>),
+        (call, asked, request): (Call, Asked<'_>, &ActionRequest),
+    ) -> Result<Answer, Halted> {
+        let action = asked.action.1;
+        if let Some(spec) = &action.agent_loop {
+            let format = self.runtimes.format(asked.api).ok_or_else(converse::unfit)?;
+            return converse::run(trip, render, (call, converse::Looped { request, asked, spec, format })).await;
+        }
+        Ok(match (trip.runtime().stream(), &action.poll) {
+            (Some(_), _) => stream_call::run(trip, render, (call, asked)).await?,
+            (None, Some(poll)) => trip.poll(render, (call, poll)).await?,
+            (None, None) => trip.send(call).await?,
         })
     }
 
@@ -159,16 +213,16 @@ impl CallExecutor {
     /// request hooks, judged with these matchers and read back through the api's `runtime`.
     fn flight(
         &self,
-        request: &ActionRequest,
+        cx: &Arc<ActionCx>,
         render: &mut Render<'_>,
         (api, action, runtime): (&Api, &Action, Arc<dyn ProtocolRuntime>),
     ) -> Result<Flight, Failure> {
         let program = render.program();
-        let retry = http_retry::policy(program, api, &request.cx.values.inputs().random);
-        let prepared = auth::prepare(request, render, (api, action))?;
-        let parts = auth::added(PipelineParts { retry, ..self.parts.clone() }, &request.cx, prepared);
-        let bridge = HookBridge::new(self.parts.hook_runner.clone(), program)
-            .with_secrets(request.cx.values.inputs().secrets.clone());
+        let retry = http_retry::policy(program, api, &cx.values.inputs().random);
+        let prepared = auth::prepare(cx, render, (api, action))?;
+        let parts = auth::added(PipelineParts { retry, ..self.parts.clone() }, cx, prepared);
+        let bridge =
+            HookBridge::new(self.parts.hook_runner.clone(), program).with_secrets(cx.values.inputs().secrets.clone());
         let read = (Arc::clone(&self.matchers), runtime);
         let spec = api.http_retry.as_ref().unwrap_or(&program.config.http_retry);
         let named = program.str(api.id.sym()).unwrap_or_default().to_owned();
@@ -184,6 +238,38 @@ pub(super) struct Begun<'r> {
     pub runtime: Arc<dyn ProtocolRuntime>,
     pub call: Call,
     pub trip: Flight,
+    /// How its `ai` answer is priced; `None` for an api without `ai` (D1176).
+    pub pricing: Option<Pricing>,
+}
+
+/// A call ready to send: what [`CallExecutor::ready`] gives.
+pub(super) struct Ready {
+    pub call: Call,
+    pub trip: Flight,
+    pub runtime: Arc<dyn ProtocolRuntime>,
+    pub pricing: Option<Pricing>,
+}
+
+/// What a call's report keeps of its exchanges: every one, a looped call's earlier ones first,
+/// with a looped call's notes and transcript.
+struct Kept {
+    exchanges: Vec<Exchange>,
+    looped: Option<Box<LoopReport>>,
+    /// The `call:` tools' cleanups, registered before the call's own.
+    cleanups: Vec<PendingCleanup>,
+}
+
+impl Kept {
+    /// The report's part of `conversed` and the last `exchange`, and its warnings.
+    fn of(conversed: Option<Box<Conversed>>, exchange: Exchange) -> (Self, Vec<Failure>) {
+        let Some(conversed) = conversed else {
+            return (Self { exchanges: vec![exchange], looped: None, cleanups: Vec::new() }, Vec::new());
+        };
+        let Conversed { mut earlier, notes, transcript, warnings, cleanups, .. } = *conversed;
+        earlier.push(exchange);
+        let looped = Some(Box::new(LoopReport::new(notes, transcript)));
+        (Self { exchanges: earlier, looped, cleanups }, warnings)
+    }
 }
 
 /// A call that got its answer: what it ran, as run.
@@ -197,8 +283,9 @@ struct Answered<'a> {
 }
 
 /// `warnings` with the run's masked values hidden from their messages, by the built-in masking
-/// and the rules, so the report holds none; the event bus masks them again on the way out
-/// (`RedactingSink`), which is harmless.
+/// and the rules, so the report holds none, whether the call answered or stopped part way (a
+/// conversation's V5154 and V5155 come before its failure); the event bus masks them again on
+/// the way out (`RedactingSink`), which is harmless.
 async fn masked(redactor: &Redactor, warnings: impl Iterator<Item = Failure>) -> Vec<Failure> {
     let mut masked = Vec::new();
     for warning in warnings {
@@ -230,7 +317,14 @@ pub async fn send(pipeline: &Pipeline, call: Call) -> Result<Exchange, Failure> 
 #[async_trait]
 impl ActionExecutor for CallExecutor {
     async fn execute(&self, request: ActionRequest) -> ActionReport {
-        let mut report = self.call(&request).await.unwrap_or_else(Halted::report);
+        let mut report = match self.call(&request).await {
+            Ok(report) => report,
+            Err(halted) => {
+                let report = halted.report();
+                let warnings = masked(&request.cx.redactor, report.warnings.into_iter()).await;
+                ActionReport { warnings, ..report }
+            }
+        };
         if let ActionOutcome::Failed(failure) = report.outcome {
             report.outcome = ActionOutcome::Failed(failure.at(request.action));
         }
@@ -243,7 +337,8 @@ impl ActionExecutor for CallExecutor {
 
     fn follows(&self, program: &Program, action: &Action) -> Vec<ActionId> {
         let Some(api) = called(program, action) else { return Vec::new() };
-        api.cleanup.into_iter().chain(auth::steps(program, (api, action))).collect()
+        let tools = converse::tool_actions(action);
+        api.cleanup.into_iter().chain(auth::steps(program, (api, action))).chain(tools).collect()
     }
 }
 
@@ -279,61 +374,15 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
     Subject { response, size: u64::try_from(exchange.response.body.len()).unwrap_or(u64::MAX) }
 }
 
-/// The checks a call judges: all of the action's merged ones, or with `expect: api` in a load
-/// iteration only those from the api's own `expect`; either way after the api's default status
-/// check.
-fn judged<'a>(request: &ActionRequest, action: &'a Action, api: &Api) -> Cow<'a, [Check]> {
-    let origin = (Origin::Api(api.id), api.span);
-    if !request.frame.api_checks_only {
-        return defaulted(Cow::Borrowed(&action.expect.checks), origin, api.success_status());
-    }
-    let own = action.expect.checks.iter().filter(|check| matches!(check.origin, Origin::Api(_))).cloned().collect();
-    defaulted(Cow::Owned(own), origin, api.success_status())
-}
+#[path = "asked.rs"]
+mod asked;
 
-/// An inline request's merged checks, after its `http` success status from `origin` when none
-/// checks the status.
-pub fn expected(action: &Action, origin: (Origin, SourceSpan)) -> Cow<'_, [Check]> {
-    defaulted(Cow::Borrowed(&action.expect.checks), origin, Protocol::Http.success_status())
-}
+use asked::Rewritten;
 
-/// `checks` after a default `status: <success>` from `origin` when none checks the status.
-fn defaulted(
-    checks: Cow<'_, [Check]>,
-    (origin, span): (Origin, SourceSpan),
-    success: StatusPattern,
-) -> Cow<'_, [Check]> {
-    if checks.iter().any(|check| check.kind == CheckKind::Status) {
-        return checks;
-    }
-    let matcher = Matcher::Status(vec![success]);
-    let status = Check { kind: CheckKind::Status, target: None, matcher, origin, span };
-    Cow::Owned(std::iter::once(status).chain(checks.iter().cloned()).collect())
-}
+#[path = "nested.rs"]
+mod nested;
 
-/// The `save` values of each of `specs` in turn (an api's, then the action's), rendered
-/// against the response.
-pub fn saves(render: &Render<'_>, specs: &[&SaveSpec]) -> Result<Saved, Failure> {
-    let mut saved = Saved::new();
-    for (name, value) in specs.iter().flat_map(|spec| &spec.values) {
-        let name = render.program().str(name.sym()).unwrap_or_default().to_owned();
-        saved.insert(name, render.value(value).map_err(request::failed)?);
-    }
-    Ok(saved)
-}
-
-/// The api's `cleanup`, with its vars rendered now against the response, in name order.
-fn cleanup(render: &Render<'_>, api: &Api) -> Result<Option<PendingCleanup>, Failure> {
-    let Some(action) = api.cleanup else { return Ok(None) };
-    let defined = render.values().action(action).unwrap_or_default();
-    let mut defined: Vec<_> = defined.iter().collect();
-    defined.sort_unstable_by_key(|(name, _)| *name);
-    let mut vars = Saved::new();
-    for (name, value) in defined {
-        vars.insert(name.clone(), render.value(value).map_err(request::failed)?);
-    }
-    Ok(Some(PendingCleanup::new(action).with_vars(vars)))
-}
+pub use nested::{Nested, Prepared, Reply};
 
 #[cfg(test)]
 #[path = "call_tests.rs"]

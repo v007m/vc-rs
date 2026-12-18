@@ -96,7 +96,7 @@ pub fn data(text: &str) -> Value {
 /// A message with `fields`.
 pub fn message(fields: impl IntoIterator<Item = (&'static str, Value)>) -> StreamMessage {
     let fields: Map<String, Value> = fields.into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
-    StreamMessage { fields }
+    StreamMessage { fields, ..StreamMessage::default() }
 }
 
 #[cfg(test)]

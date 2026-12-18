@@ -93,6 +93,7 @@ fn run_request(
         no_cache: request.no_cache,
         unrecorded: request.record == Some(false),
         strict: request.strict,
+        by_tag: request.by_tag,
         files,
         watch: Some(watch),
         ..RunRequest::default()

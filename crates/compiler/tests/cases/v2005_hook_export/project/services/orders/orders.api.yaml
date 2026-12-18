@@ -1,5 +1,5 @@
 beforeRequest:
-  - function: ../../hooks/sign.ts#sing
+  - script: ../../hooks/sign.ts#sing
 apis:
   - id: listOrders
     path: /orders

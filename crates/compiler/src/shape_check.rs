@@ -60,7 +60,8 @@ const STEP_SHAPE: &str = "action";
 
 /// Walks `root` against `shape`.
 pub fn check(root: &Node, shape: &'static Shape) -> Walk {
-    let mut walker = Walker { walk: Walk::default(), path: Vec::new() };
+    let file_type = root.get("type").and_then(Node::as_str).map(str::to_owned);
+    let mut walker = Walker { walk: Walk::default(), path: Vec::new(), file_type };
     walker.map(root, shape, Scope::NONE);
     walker.walk
 }
@@ -77,6 +78,8 @@ pub fn at<'n>(root: &'n Node, path: &[usize]) -> Option<&'n Node> {
 struct Walker {
     walk: Walk,
     path: Vec<usize>,
+    /// The file's `type`, which its items speak unless they set their own.
+    file_type: Option<String>,
 }
 
 impl Walker {
@@ -93,7 +96,8 @@ impl Walker {
             Ty::Obj(shape) => self.map(node, shape(), scope),
             Ty::List(item) | Ty::MapOf(item) => self.children(node, *item, scope),
             Ty::Either(alternatives) => self.either(node, alternatives, scope),
-            Ty::Enum(words) => self.word(node, words),
+            Ty::Pluggable(_, naming) if node.as_str().is_some_and(naming.fits) => {}
+            Ty::Enum(words) | Ty::Pluggable(words, _) => self.word(node, words),
             other => self.leaf(other, row_source(node, scope)),
         }
     }
@@ -121,9 +125,7 @@ impl Walker {
 
     fn word(&mut self, node: &Node, words: &'static [&'static str]) {
         let Some(text) = node.as_str().filter(|text| !words.contains(text)) else { return };
-        let message = format!("expected one of {}, found `{text}`", suggest::quoted(words));
-        let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
-        self.push(suggest::hint(diagnostic, &Misspelling { word: text, span: node.span, known: words }));
+        self.push(unknown_word(node, text, words));
     }
 
     fn leaf(&mut self, ty: Ty, scope: Scope) {
@@ -133,6 +135,7 @@ impl Walker {
     }
 
     fn map(&mut self, node: &Node, shape: &'static Shape, scope: Scope) {
+        let shape = plugin_keys::variant(node, shape);
         let Value::Map(entries) = &node.value else {
             let message = format!("expected {} map, found {}", noun_of(shape.title), found(node));
             return self.push(Diagnostic::new(Code::V2302, node.span, message));
@@ -142,7 +145,7 @@ impl Walker {
                 continue;
             }
             let Some(key) = shape.find(&entry.key) else {
-                self.push(unknown_key(entry, (entries, shape)));
+                self.unknown((node, shape), index, scope);
                 continue;
             };
             self.path.push(index);
@@ -215,6 +218,13 @@ impl Walker {
     }
 }
 
+/// V2302 for `text`, the value of `node`, which is none of `words`, with the close word as its fix.
+pub fn unknown_word(node: &Node, text: &str, words: &[&str]) -> Diagnostic {
+    let message = format!("expected one of {}, found `{text}`", suggest::quoted(words));
+    let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
+    suggest::hint(diagnostic, &Misspelling { word: text, span: node.span, known: words })
+}
+
 /// The roots that sibling keys such as `examples` and `forEach` add for `key`.
 /// Inline rows are rendered per instance, so they read every root a test may; only a row source
 /// read before the run (one template, a `$file` map) keeps [`Scope::ROWS`].
@@ -248,7 +258,7 @@ fn scalar_accepts(ty: Ty, kind: ScalarKind) -> bool {
     match ty {
         Ty::Int => kind == ScalarKind::Int,
         Ty::Bool | Ty::False => kind == ScalarKind::Bool,
-        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) => kind == ScalarKind::String,
+        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) | Ty::Pluggable(..) => kind == ScalarKind::String,
         _ => kind != ScalarKind::Null,
     }
 }
@@ -362,6 +372,8 @@ fn lowered(doc: &str) -> String {
 fn noun_of(title: &str) -> String {
     crate::shapes::noun(title).map_or_else(|| article(title), str::to_owned)
 }
+
+mod plugin_keys;
 
 #[cfg(test)]
 mod tests;

@@ -1,9 +1,9 @@
 use indexmap::IndexMap;
 use vc_model::{
-    ActionId, ActionKind, AgentPolicy, AuthDef, AuthId, AuthRef, BodySpec, CacheSpec, CelProgram, CelSource, Check,
-    CheckKind, Duration, Examples, ExchangeItem, ExchangeKind, Expect, HookRef, InlineRequest, Loop, Matcher,
-    MatcherArg, MatcherCall, Method, Namespace, Origin, Part, PartSpec, Poll, Profile, ProfileId, ScalarStyle, Segment,
-    Size, Template, TemplateValue, TestId, VarDefs, VarName,
+    ActionId, ActionKind, AgentPolicy, AuthDef, AuthId, AuthRef, Background, BodySpec, CacheSpec, CelProgram,
+    CelSource, Check, CheckKind, CommandLine, CommandStep, Duration, Examples, ExchangeItem, ExchangeKind, Expect,
+    HookRef, InlineRequest, Loop, Matcher, MatcherArg, MatcherCall, Method, Namespace, Origin, Part, PartSpec, Poll,
+    Profile, ProfileId, Ready, ScalarStyle, Segment, Size, Template, TemplateValue, TestId, VarDefs, VarName,
 };
 
 use crate::needs::Shared;
@@ -48,6 +48,10 @@ fn call_with(arg: MatcherArg) -> Matcher {
 
 fn exchange(kind: ExchangeKind) -> Vec<ExchangeItem> {
     vec![ExchangeItem { kind, span: testing::span() }]
+}
+
+fn command(step: CommandStep) -> ActionKind {
+    ActionKind::Command(Box::new(step))
 }
 
 fn inline(url: Template, headers: IndexMap<String, Template>) -> Box<InlineRequest> {
@@ -154,7 +158,23 @@ const ACTION: &[(&str, Place)] = &[
 ];
 
 const KINDS: &[(&str, Place)] = &[
-    ("command", |f, _, c| f.action_mut(c).kind = ActionKind::Command(testing::read("warm"))),
+    ("command", |f, _, c| f.action_mut(c).kind = command(CommandStep::shell(testing::read("warm")))),
+    ("command args", |f, _, c| {
+        f.action_mut(c).kind =
+            command(CommandStep { line: CommandLine::Argv(vec![testing::read("warm")]), ..CommandStep::default() });
+    }),
+    ("command dir", |f, _, c| {
+        f.action_mut(c).kind = command(CommandStep { dir: Some(testing::read("warm")), ..CommandStep::default() });
+    }),
+    ("command env", |f, _, c| {
+        let env = IndexMap::from([("WARM".to_owned(), testing::read("warm"))]);
+        f.action_mut(c).kind = command(CommandStep { env, ..CommandStep::default() });
+    }),
+    ("command background ready", |f, _, c| {
+        let ready = Ready::Url(testing::read("warm"));
+        let background = Some(Background { ready, within: Duration::new(std::time::Duration::from_secs(1)) });
+        f.action_mut(c).kind = command(CommandStep { background, ..CommandStep::default() });
+    }),
     ("inline url", |f, _, c| f.action_mut(c).kind = ActionKind::Inline(inline(testing::read("warm"), IndexMap::new()))),
     ("inline header", |f, _, c| {
         f.action_mut(c).kind =
@@ -285,7 +305,7 @@ fn a_read_in_the_scope_or_the_called_api_is_a_need() {
 #[test]
 fn a_function_reads_nothing() {
     assert!(!needs_warm(|f, _, c| {
-        f.action_mut(c).kind = ActionKind::Function(HookRef { file: "a.ts".into(), export: "f".into() });
+        f.action_mut(c).kind = ActionKind::Script(HookRef { file: "a.ts".into(), export: "f".into() });
     }));
 }
 

@@ -1,13 +1,13 @@
 ---
 title: "Functions and request hooks"
-description: "Run TypeScript or JavaScript from your tests with beforeRequest, afterResponse, function actions and custom checks, and what a hook file may import."
+description: "Run TypeScript or JavaScript from your tests with beforeRequest, afterResponse, script actions and custom checks, and what a hook file may import."
 sidebar: { order: 6 }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-When YAML can't say it, a function can: every hook is `function: path#exportName`, an exported function in a `.ts`, `.mts`, `.js` or `.mjs` file that runs inside the engine.
+When YAML can't say it, a function can: every hook is `script: path#exportName`, an exported function in a `.ts`, `.mts`, `.js` or `.mjs` file that runs inside the engine.
 
 ```yaml title="services/signed/signed.api.yaml"
 baseUrl: ${var.sampleUrl}
@@ -19,7 +19,7 @@ apis:
     body:
       file: report.pdf
     beforeRequest:
-      - function: ../../hooks/sign.ts#addUploadSignature
+      - script: ../../hooks/sign.ts#addUploadSignature
 ```
 
 ## Syntax
@@ -28,15 +28,15 @@ apis:
 | --- | --- | --- | --- |
 | api file or api | `beforeRequest` | `{ request }`: `method`, `url`, `path`, `query`, `headers`, `body` | The request, changed or not, or `null` to send it unchanged. |
 | api file or api | `afterResponse` | `{ request, response }`: request `method`, `url`, `headers`, `body`; response `status`, `headers`, `body`, `timing` | Nothing. The return value is ignored; throwing fails the call. |
-| lifecycle block or step | `- function: path#export` | `{ vars, run }`: the resolved vars, and `run.profiles` | An object whose fields are saved as vars, or nothing |
-| `expect` | `custom: [- function: path#export]` | `{ response, vars }` | `true` to pass, or a text that is the failure message |
+| lifecycle block or step | `- script: path#export` | `{ vars, run }`: the resolved vars, and `run.profiles` | An object whose fields are saved as vars, or nothing |
+| `expect` | `custom: [- script: path#export]` | `{ response, vars }` | `true` to pass, or a text that is the failure message |
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `function` | `path#export` | — | yes | A path from this file's folder, or from the project root when it starts with `/`. |
-| `vars` | map | — | no | Function actions only: extra vars for this call. |
-| `timeout` | duration | `200ms` | no | Function actions only: the run budget. Past it the function is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). |
-| `saves` | list of names | — | no | Function actions only: the names it saves, so `vc check` knows they are set. |
+| `script` | `path#export` | — | yes | A path from this file's folder, or from the project root when it starts with `/`. |
+| `vars` | map | — | no | Script actions only: extra vars for this call. |
+| `timeout` | duration | `200ms` | no | Script actions only: the run budget. Past it the function is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). |
+| `saves` | list of names | — | no | Script actions only: the names it saves, so `vc check` knows they are set. |
 | `id` | camelCase | — | in `beforeRun`/`beforeAll` | Shared values are saved under this ID. |
 
 ### What a hook file may import
@@ -123,14 +123,14 @@ export const failOnServerError = ({ request, response }) => {
 name: Signed uploads on the demo
 baseUrl: ${var.sampleUrl}
 afterResponse:                  # every api in this file
-  - function: ../../hooks/guard.ts#failOnServerError
+  - script: ../../hooks/guard.ts#failOnServerError
 ```
 
 Hooks on the api file run first, then the api's own.
 
-### Seed data: a `function:` action
+### Seed data: a `script:` action
 
-A function action gets `{ vars, run }` and may return an object; each field is saved as a var.
+A script action gets `{ vars, run }` and may return an object; each field is saved as a var.
 
 ```ts title="hooks/seed.ts"
 import { base64Encode, urlEncode } from "vibranium:std";
@@ -147,9 +147,9 @@ export const makeAccount = ({ vars, run }) => {
 ```yaml title="services/sample/hooks.test.yaml"
 tests:
   - id: usesSeededAccount
-    name: A function action seeds an account and saves its fields
+    name: A script action seeds an account and saves its fields
     before:
-      - function: ../../hooks/seed.ts#makeAccount
+      - script: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
         saves: [accountId, token, query]
@@ -193,7 +193,7 @@ export const fileIsPdf: CustomCheck = ({ response, vars }) => {
     expect:
       status: 200
       custom:
-        - function: ../../hooks/checks.ts#fileIsPdf
+        - script: ../../hooks/checks.ts#fileIsPdf
 ```
 
 ```console
@@ -202,8 +202,8 @@ $ vc run sample.hooks#checksWithCode
   error[V5103]: expect.custom
     --> services/sample/hooks.test.yaml:31:11
      |
-  31 |         - function: ../../hooks/checks.ts#fileIsPdf
-     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ report.pdf does not end in .txt
+  31 |         - script: ../../hooks/checks.ts#fileIsPdf
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ report.pdf does not end in .txt
 ```
 
 ### Share code between hook files
@@ -229,7 +229,7 @@ export const isDocument: CustomCheck = ({ response }) => {
   - id: usesSeededAccount
     name: Seeds an account with a function
     before:
-      - function: ../../hooks/seed.ts#makeAccount
+      - script: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
         saves: [accountId]
@@ -239,19 +239,19 @@ export const isDocument: CustomCheck = ({ response }) => {
       accountId: \${var.accountId}
     expect:
       custom:
-        - function: ../../hooks/checks.ts#fileIsPdf
+        - script: ../../hooks/checks.ts#fileIsPdf
 `} />
 
 ## How it behaves
 
-- **Checked before the run.** `vc check` parses every hook file a `function:` reaches, resolves its imports and finds each export.
-- **Time budget.** A function gets 200 ms by default. A function action's `timeout` changes its own budget. A loop that never ends is stopped:
+- **Checked before the run.** `vc check` parses every hook file a `script:` reaches, resolves its imports and finds each export.
+- **Time budget.** A function gets 200 ms by default. A script action's `timeout` changes its own budget. A loop that never ends is stopped:
 
   ```console
   ⊘ sample.hooks#spinsTooLong blocked                              75ms
-    error[V5106]: blocked by function hooks/seed.ts#spin
+    error[V5106]: blocked by script hooks/seed.ts#spin
     error[V5116]: `hooks/seed.ts#spin`: the hook ran past its time budget and was stopped (line 11)
-       = at: function hooks/seed.ts#spin
+       = at: script hooks/seed.ts#spin
   ```
 
 - **A throw fails the action.** It is reported as [V5115](/vc-rs/reference/diagnostics/v5115/) with the error and the line in the hook file. A failing `before` function marks the test **blocked**.
@@ -278,19 +278,19 @@ error[V1013]: the hook file is not valid TypeScript or JavaScript: Expected `,` 
   = help: hooks are ES modules; `tsc --noEmit` reports the same error
 
 error[V2004]: `../../hooks/seeds.ts` is not in the project
-  --> services/sample/hookerr.test.yaml:10:19
+  --> services/sample/hookerr.test.yaml:10:17
    |
-10 |       - function: ../../hooks/seeds.ts#makeAccount
-   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/seeds.ts
+10 |       - script: ../../hooks/seeds.ts#makeAccount
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/seeds.ts
    = help: a path is read from this file's folder; one that starts with `/` is read from the project root
    = help: did you mean `../../hooks/seed.ts`?
    = fix: Write `../../hooks/seed.ts`
 
 error[V2005]: ../../hooks/seed.ts exports no function `makeAcount`
-  --> services/sample/hookerr.test.yaml:15:19
+  --> services/sample/hookerr.test.yaml:15:17
    |
-15 |       - function: ../../hooks/seed.ts#makeAcount
-   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
+15 |       - script: ../../hooks/seed.ts#makeAcount
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
    = help: did you mean `makeAccount`?
    = fix: Write `makeAccount`
 
@@ -302,10 +302,10 @@ error[V2008]: a hook can import only files, by relative path, and `vibranium:std
   = help: hooks run in the engine, not Node: `vibranium:std` has the helpers a hook may use
 
 error[V2008]: `../../services/sample/rows.yaml` is not a TypeScript or JavaScript module
-  --> services/sample/hookerr.test.yaml:30:19
+  --> services/sample/hookerr.test.yaml:30:17
    |
-30 |       - function: ../../services/sample/rows.yaml#x
-   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a hook file
+30 |       - script: ../../services/sample/rows.yaml#x
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a hook file
    = help: hook files are ES modules ending in .ts, .mts, .js or .mjs
 ```
 
@@ -321,7 +321,7 @@ error[V2008]: `../../services/sample/rows.yaml` is not a TypeScript or JavaScrip
 
 ## Related
 
-- [`function` actions](/vc-rs/reference/syntax/function/)
-- [Function actions in lifecycle blocks](/vc-rs/reference/lifecycle/function/)
+- [`script` actions](/vc-rs/reference/syntax/script/)
+- [Script actions in lifecycle blocks](/vc-rs/reference/lifecycle/script/)
 - [`beforeRequest` and `afterResponse` keys](/vc-rs/reference/syntax/request-hooks/)
 - [`expect`](/vc-rs/reference/syntax/expect/)

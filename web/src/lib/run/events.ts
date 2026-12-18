@@ -1,5 +1,9 @@
 import type { Owner, RunEvent } from '#lib/gen/vibranium/engine/v1/events_pb.ts';
-import { TestStatus, type Failure } from '#lib/gen/vibranium/results/v1/results_pb.ts';
+import {
+  SummaryStatus,
+  TestStatus,
+  type Failure,
+} from '#lib/gen/vibranium/results/v1/results_pb.ts';
 
 /** How much an event line matters; the log filters on it. */
 export type Level = 'info' | 'warn' | 'error';
@@ -33,6 +37,14 @@ const testWords: Record<TestStatus, [Level, string]> = {
   [TestStatus.FLAKY]: ['warn', 'passed on a retry (flaky)'],
   [TestStatus.SKIPPED]: ['info', 'skipped'],
   [TestStatus.ALLOWED_FAILURE]: ['warn', 'allowed to fail'],
+};
+
+const summaryWords: Record<SummaryStatus, [Level, string]> = {
+  [SummaryStatus.UNSPECIFIED]: ['info', 'summary finished'],
+  [SummaryStatus.PASSED]: ['info', 'summary passed'],
+  [SummaryStatus.FAILED]: ['error', 'summary failed'],
+  [SummaryStatus.ALLOWED_FAILURE]: ['warn', 'summary allowed to fail'],
+  [SummaryStatus.PARTIAL]: ['warn', 'summary not judged'],
 };
 
 /** How each event kind reads in the log; kinds not listed are not shown. */
@@ -79,6 +91,13 @@ const lines: Partial<Record<NonNullable<RunEvent['kind']['case']>, Describe>> = 
     const [level, word] = testWords[test.status];
     const why = test.failure ? `: ${failureText(test.failure)}` : '';
     return { level, who: test.label || test.id, message: `${word}${why}` };
+  },
+  summaryFinished: ({ kind }) => {
+    const summary = kind.case === 'summaryFinished' ? kind.value.summary : undefined;
+    if (!summary) return undefined;
+    const [level, word] = summaryWords[summary.status];
+    const why = summary.failure ? `: ${failureText(summary.failure)}` : '';
+    return { level, who: summary.test, message: `${word}${why}` };
   },
   missed: ({ kind }) =>
     kind.case === 'missed'

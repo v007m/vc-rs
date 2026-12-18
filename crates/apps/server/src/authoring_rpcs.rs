@@ -101,6 +101,10 @@ async fn save_call_as_test(
 }
 
 async fn import(api: Arc<EngineApi>, request: wire::ImportRequest) -> Result<wire::ImportResponse, ConnectError> {
+    if request.kind == "dataset" {
+        let reason = "the web UI does not import datasets; use `vc import dataset <file-or-folder>` (D1495)";
+        return Err(ConnectError::new(Code::InvalidArgument, reason));
+    }
     let write = request.write;
     let profiles = api.layers(request.profiles, Vec::new())?.0;
     let keep = request.keep.unwrap_or_default();
@@ -118,6 +122,7 @@ async fn import(api: Arc<EngineApi>, request: wire::ImportRequest) -> Result<wir
         headers: Vec::new(),
         flow: request.flow,
         keep: Keep { hosts: keep.hosts, assets: keep.assets },
+        dataset: None,
     };
     let changes = api
         .blocking(move |engine| {

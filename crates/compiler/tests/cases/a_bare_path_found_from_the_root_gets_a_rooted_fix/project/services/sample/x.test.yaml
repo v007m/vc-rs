@@ -1,6 +1,6 @@
 beforeAll:
   - id: seed
-    function: hooks/a.ts#run
+    script: hooks/a.ts#run
 tests:
   - id: getsUsers
     call: sample#get

@@ -1,4 +1,4 @@
-//! `expect.custom`: functions that judge a response (D172). Each gets `{response, vars}` and
+//! `expect.custom`: scripts that judge a response (D172). Each gets `{response, vars}` and
 //! holds when it returns `true` or `{pass: true}`; a string, or `{pass: false, message}`, is the
 //! failure message.
 

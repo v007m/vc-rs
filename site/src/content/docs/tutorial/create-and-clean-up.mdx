@@ -45,7 +45,7 @@ The imported `createUser` sends only an email. Change it so that it sends a name
 ```
 
 - `vars` gives the body defaults. A test can override either.
-- `save` is a map on a call or an api. It stores a value from the response under a name, here `userId`. Later steps and the test itself read it as `${var.userId}`: a saved value is a var. (`saves`, with an `s`, is a different key: a list of names on a `test:` or `function:` action. The wrong one is a V1004 that tells you which to use.) Chapter 6 reaches into an earlier response without saving anything, with `${step.<id>…}`; the [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use which.
+- `save` is a map on a call or an api. It stores a value from the response under a name, here `userId`. Later steps and the test itself read it as `${var.userId}`: a saved value is a var. (`saves`, with an `s`, is a different key: a list of names on a `test:` or `script:` action. The wrong one is a V1004 that tells you which to use.) Chapter 6 reaches into an earlier response without saving anything, with `${step.<id>…}`; the [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use which.
 - `cleanup` names another api to call after the test, with its own vars. `${response.body.id}` is read from this call's response, and `deleteUser` reads it as `${var.id}`, the var the import gave it.
 
 Now add a test that creates a user. The whole file is below, with `createsUser` at the end:

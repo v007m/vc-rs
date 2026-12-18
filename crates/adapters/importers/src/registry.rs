@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use vc_interfaces::{ImportError, Importer, SpecFetcher};
 
-use crate::{BrunoImporter, CurlImporter, GrpcImporter, HarImporter, HttpImporter, OpenApiImporter, PostmanImporter};
+use crate::{
+    BrunoImporter, CurlImporter, DatasetImporter, GrpcImporter, HarImporter, HttpImporter, OpenApiImporter,
+    PostmanImporter,
+};
 
 /// Builds one importer over the fetcher for the documents a file refers to.
 pub type ImporterFactory = Arc<dyn Fn(Arc<dyn SpecFetcher>) -> Box<dyn Importer> + Send + Sync>;
@@ -22,13 +25,14 @@ impl ImporterRegistry {
         Self::default()
     }
 
-    /// A registry with every built-in importer: `bruno`, `curl`, `grpc`, `har`, `http`,
-    /// `openapi` and `postman`.
+    /// A registry with every built-in importer: `bruno`, `curl`, `dataset`, `grpc`, `har`,
+    /// `http`, `openapi` and `postman`.
     #[must_use]
     pub fn builtin() -> Self {
         let mut registry = Self::new();
         registry.register("bruno", Arc::new(|fetcher| Box::new(BrunoImporter::new(fetcher))));
         registry.register("curl", Arc::new(|_| Box::new(CurlImporter)));
+        registry.register("dataset", Arc::new(|fetcher| Box::new(DatasetImporter::new(fetcher))));
         registry.register("grpc", Arc::new(|_| Box::new(GrpcImporter)));
         registry.register("har", Arc::new(|_| Box::new(HarImporter)));
         registry.register("http", Arc::new(|_| Box::new(HttpImporter)));
@@ -112,7 +116,7 @@ mod tests {
         assert_eq!(format!("{:?}", registry()), r#"ImporterRegistry { kinds: ["fake"] }"#);
         assert_eq!(
             ImporterRegistry::builtin().names().collect::<Vec<_>>(),
-            ["bruno", "curl", "grpc", "har", "http", "openapi", "postman"]
+            ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]
         );
     }
 }

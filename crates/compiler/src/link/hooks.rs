@@ -1,4 +1,4 @@
-//! Hook files (D172). Each `function:` reference names a hook file, relative to the file holding
+//! Hook files (D172). Each `script:` reference names a hook file, relative to the file holding
 //! it, and one of its exports. The files the references reach, through relative imports too,
 //! become `Program::hooks`; the ones not given yet are wanted, so the caller reads them and
 //! compiles again.
@@ -44,13 +44,13 @@ pub struct Hooks {
     pub wanted: Vec<SourcePath>,
 }
 
-/// Links every `function:` reference in `project`.
+/// Links every `script:` reference in `project`.
 pub fn link(project: &Project<'_>, (entries, files): (&[CacheEntry], &SourceFiles), world: &World<'_>) -> Hooks {
     let mut linker = Linker::new((entries, files), world.assets);
     for source in &project.sources {
         let overlay =
             source.kind != FileKind::Config && world.callback_files.iter().any(|path| path.as_str() == source.path);
-        for (node, redact) in functions(source) {
+        for (node, redact) in scripts(source) {
             let place = match (redact, overlay) {
                 (true, _) => Place::Redact,
                 (false, true) => Place::Overlay,
@@ -66,9 +66,9 @@ pub fn link(project: &Project<'_>, (entries, files): (&[CacheEntry], &SourceFile
     linker.finish()
 }
 
-/// Every `function` value in `source`: of an action, a request hook, a custom check or a
+/// Every `script` value in `source`: of an action, a request hook, a custom check or a
 /// redact rule.
-fn functions<'a>(source: &Source<'a>) -> Vec<(&'a Node, bool)> {
+fn scripts<'a>(source: &Source<'a>) -> Vec<(&'a Node, bool)> {
     let mut holders = project::actions(source);
     holders.extend(["tests", "apis"].iter().flat_map(|key| project::list(source.root, key)));
     holders.push(source.root);
@@ -80,13 +80,13 @@ fn functions<'a>(source: &Source<'a>) -> Vec<(&'a Node, bool)> {
     plain.chain(rules.iter().flat_map(references).map(|node| (node, true))).collect()
 }
 
-/// The `function` values `holder` itself holds.
+/// The `script` values `holder` itself holds.
 fn references(holder: &Node) -> Vec<&Node> {
     let expects = [holder.get("expect"), holder.get("poll").and_then(|poll| poll.get("until"))];
     let custom = expects.into_iter().flatten().map(|expect| project::list(expect, "custom"));
     let lists = HOOK_LISTS.iter().map(|key| project::list(holder, key)).chain(custom);
-    let items = lists.flatten().filter_map(|item| item.get("function"));
-    holder.get("function").into_iter().chain(items).collect()
+    let items = lists.flatten().filter_map(|item| item.get("script"));
+    holder.get("script").into_iter().chain(items).collect()
 }
 
 /// Where a path leads.
@@ -105,7 +105,7 @@ enum Found<'a> {
     Outside,
 }
 
-/// One `function: path#export`.
+/// One `script: path#export`.
 struct Reference<'r, 'a> {
     source: &'r Source<'a>,
     node: &'r Node,
@@ -168,7 +168,7 @@ impl<'a> Linker<'a> {
         Some(Found::Wanted)
     }
 
-    /// Checks one `function` value: its file (V2004, V2008) and its export (V2005).
+    /// Checks one `script` value: its file (V2004, V2008) and its export (V2005).
     fn reference(&mut self, source: &Source<'_>, node: &Node) {
         let Some(written) = node.as_str() else { return };
         let (file, export) = written.split_once('#').unwrap_or((written, ""));

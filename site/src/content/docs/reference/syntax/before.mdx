@@ -60,7 +60,7 @@ export function seedUser(input: unknown) {
 tests:
   - id: getsSeededUser
     before:
-      - function: ../../hooks/seed.ts#seedUser
+      - script: ../../hooks/seed.ts#seedUser
         saves: [userId, userEmail]
     call: sample#getUser
 ```
@@ -72,7 +72,7 @@ tests:
 | `before` | list of actions | — | no | Runs before the test's `call` or `steps`, for every instance. |
 | `after` | list of actions | — | no | Runs after the test-level `save`, even if the test failed or was blocked. |
 
-Each entry is an action: [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/reference/syntax/test/), [`function`](/vc-rs/reference/syntax/function/) or [`command`](/vc-rs/reference/syntax/command/), with that action's keys.
+Each entry is an action: [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/reference/syntax/test/), [`script`](/vc-rs/reference/syntax/script/) or [`command`](/vc-rs/reference/syntax/command/), with that action's keys.
 
 ## Examples
 

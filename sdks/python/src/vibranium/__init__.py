@@ -3,7 +3,15 @@ hand-written files, and a project that compiles and runs them through `vc sdk se
 
 from vibranium._abort import Abort, Cancelled
 from vibranium._actions import Action, CallAction, OtherAction, call, command, fn, reuse
-from vibranium._api import ApiBuilder, ApiType, HttpMethod, api
+from vibranium._api import (
+    AiFormat,
+    ApiBuilder,
+    ApiType,
+    HttpMethod,
+    PluginFormat,
+    api,
+    plugin_format,
+)
 from vibranium._callback import Callback, CallbackContext, CallbackEntry
 from vibranium._checks import (
     BodyPath,
@@ -11,22 +19,45 @@ from vibranium._checks import (
     CheckLike,
     CheckSubject,
     Expect,
+    ai,
     body,
     body_equals,
     body_size,
     cel,
     check,
     custom,
+    embedding,
     error,
     errors,
+    exit_code,
     header,
+    judge,
     messages,
+    plugin_score,
+    rate,
     replace,
     schema,
+    score,
     status,
     status_message,
+    stderr,
+    stdout,
     timing,
     trailer,
+)
+from vibranium._conversation import (
+    ToolCall,
+    ToolEntry,
+    ToolError,
+    ToolResult,
+    ToolResults,
+    conversed_of,
+    tool_call,
+    tool_error,
+    tool_names,
+    tool_result,
+    tool_results,
+    transcript_of,
 )
 from vibranium._diagnostics import CompileError, Diagnostic, Fix, Label, Location, format_diagnostic
 from vibranium._emit import emit_yaml
@@ -40,6 +71,7 @@ from vibranium._errors import (
 )
 from vibranium._events import RunEvent
 from vibranium._files import (
+    AbortMetric,
     ApiFileBuilder,
     BuiltFile,
     FileBuilder,
@@ -57,7 +89,7 @@ from vibranium._matchers import Format, JsonType, Matchable, Matcher, is_
 from vibranium._node import UNSET, Plain, Unset, Valueish
 from vibranium._paths import BUILD_ROOT, file_id, overlay_path
 from vibranium._project import Project, RunHandle, project
-from vibranium._request import receive, send
+from vibranium._request import receive, send, sim_user
 from vibranium._results import (
     AddedFile,
     CallOptions,
@@ -77,6 +109,15 @@ from vibranium._results import (
 )
 from vibranium._sidecar import CONTRACT_VERSION
 from vibranium._site import CallSite, format_site
+from vibranium._summary import (
+    Baseline,
+    OverallEntry,
+    Summary,
+    SummaryEntry,
+    summary_gate,
+    summary_of,
+    summary_stat,
+)
 from vibranium._testcase import TestBuilder, test
 from vibranium._values import (
     Template,
@@ -94,6 +135,7 @@ from vibranium._values import (
     run,
     secret,
     step,
+    tool,
     v,
 )
 
@@ -102,11 +144,14 @@ __all__ = [
     "CONTRACT_VERSION",
     "UNSET",
     "Abort",
+    "AbortMetric",
     "Action",
     "AddedFile",
+    "AiFormat",
     "ApiBuilder",
     "ApiFileBuilder",
     "ApiType",
+    "Baseline",
     "BodyPath",
     "BuiltFile",
     "CallAction",
@@ -140,8 +185,10 @@ __all__ = [
     "Matcher",
     "OptionError",
     "OtherAction",
+    "OverallEntry",
     "Plain",
     "Plan",
+    "PluginFormat",
     "Project",
     "ProjectOptions",
     "RpcError",
@@ -156,14 +203,22 @@ __all__ = [
     "SelectOptions",
     "SetValue",
     "SidecarError",
+    "Summary",
+    "SummaryEntry",
     "Template",
     "TestBuilder",
     "TestFileBuilder",
+    "ToolCall",
+    "ToolEntry",
+    "ToolError",
+    "ToolResult",
+    "ToolResults",
     "Totals",
     "Unset",
     "Valueish",
     "VarsFileBuilder",
     "VersionMismatchError",
+    "ai",
     "api",
     "api_file",
     "body",
@@ -173,13 +228,16 @@ __all__ = [
     "cel",
     "check",
     "command",
+    "conversed_of",
     "custom",
     "dataset",
+    "embedding",
     "emit_yaml",
     "env",
     "error",
     "errors",
     "example",
+    "exit_code",
     "expr",
     "fake",
     "file",
@@ -193,10 +251,14 @@ __all__ = [
     "is_",
     "item",
     "iteration",
+    "judge",
     "load_file",
     "messages",
     "overlay_path",
+    "plugin_format",
+    "plugin_score",
     "project",
+    "rate",
     "receive",
     "replace",
     "request",
@@ -204,14 +266,28 @@ __all__ = [
     "reuse",
     "run",
     "schema",
+    "score",
     "secret",
     "send",
+    "sim_user",
     "status",
     "status_message",
+    "stderr",
+    "stdout",
     "step",
+    "summary_gate",
+    "summary_of",
+    "summary_stat",
     "test",
     "test_file",
     "timing",
+    "tool",
+    "tool_call",
+    "tool_error",
+    "tool_names",
+    "tool_result",
+    "tool_results",
     "trailer",
+    "transcript_of",
     "v",
 ]

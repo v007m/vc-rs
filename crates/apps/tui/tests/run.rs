@@ -201,3 +201,122 @@ fn every_test_ending_as_counts_as_finished(mut tui: Tui, feed: Vec<RunFeed>, sta
     let (finished, planned) = counts.split_once('/').unwrap_or_default();
     assert!(status.starts_with("running ") && planned != "0" && finished == planned, "{status}");
 }
+
+/// D1341: a summary that comes after its test's instances shows under the chosen test's checks,
+/// and a failed one is counted on the status line.
+#[tokio::test]
+async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    let mut feed = feed_of(&engine().unwrap(), ask).await.unwrap();
+    let failed = feed.iter().find_map(|item| match item {
+        RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. })
+            if result.status == TestStatus::Failed =>
+        {
+            Some(result.clone())
+        }
+        _ => None,
+    });
+    let at = feed.len().saturating_sub(1);
+    let event = Event::SummaryFinished { summary: Box::new(summary(&failed.unwrap())) };
+    feed.insert(at, RunFeed::Event(Sequenced { seq: 999, event }));
+    for item in feed {
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
+    let shown = screen(&tui, (120, 30));
+    assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
+    for line in
+        ["✕ summary  1 instance", "grounded  n  4 rows · 4 samples", "passRate  0.50 [0.15, 0.85] ✕ ≥0.9", "expected"]
+    {
+        assert!(shown.contains(line), "{line} in\n{shown}");
+    }
+}
+
+/// A failed summary of `failed`'s test: one entry, its pass rate under its gate.
+fn summary(failed: &vc_engine::TestResult) -> vc_engine::SummaryResult {
+    use serde_json::{Number, json};
+    use vc_engine::{
+        CellSummary, EntrySummary, Failure, Gate, GateVerdict, Judged, Reducer, SampleCounts, Stat, SummaryResult,
+        SummaryStatus,
+    };
+    let number = |value: f64| Number::from_f64(value);
+    let stat = Stat {
+        reducer: Reducer::PassRate,
+        value: number(0.5),
+        lo: number(0.15),
+        hi: number(0.85),
+        se: None,
+        n_eff: None,
+        k: None,
+        df: None,
+        pairs: None,
+        r: None,
+    };
+    let counts = SampleCounts { rows: 4, samples: 4, ..SampleCounts::default() };
+    let entry = EntrySummary { label: "grounded".into(), counts, stats: vec![stat], groups: vec![], shares: vec![] };
+    let gate = Gate {
+        target: "scores.grounded.passRate".into(),
+        expected: json!({"$gte": 0.9}),
+        judged: Judged::Point,
+        actual: number(0.5),
+        verdict: GateVerdict::Fail,
+        code: Some("V5150".into()),
+    };
+    let cell =
+        CellSummary { cell: None, label: String::new(), entries: vec![entry], metrics: vec![], gates: vec![gate] };
+    SummaryResult {
+        test: failed.test,
+        status: SummaryStatus::Failed,
+        cells: vec![cell],
+        failure: Some(Failure::new("summary.scores.grounded.passRate: expected {\"$gte\":0.9}, got 0.50 (V5150)")),
+        planned: 1,
+        ran: 1,
+        scope: vc_engine::SummaryScope::default(),
+    }
+}
+
+/// The feed with `transcript` before each test instance that ran an action finishes, in the
+/// frame of the instance's first action.
+fn conversed(items: Vec<RunFeed>, transcript: &vc_engine::Transcript) -> Vec<RunFeed> {
+    let mut started = std::collections::HashMap::new();
+    let mut out = Vec::new();
+    for item in items {
+        if let RunFeed::Event(Sequenced { event: Event::ActionStarted { action, owner }, .. }) = &item {
+            started.entry(*owner).or_insert(*action);
+        }
+        if let RunFeed::Event(Sequenced { event: Event::TestFinished { result }, seq }) = &item {
+            let owner = result.instance.map(OwnerKey::Instance);
+            if let Some((owner, action)) = owner.and_then(|owner| Some((owner, *started.get(&owner)?))) {
+                let event = Event::Conversed { action, owner, transcript: Box::new(transcript.clone()) };
+                out.push(RunFeed::Event(Sequenced { seq: *seq, event }));
+            }
+        }
+        out.push(item);
+    }
+    out
+}
+
+#[tokio::test]
+async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_its_tool_rows() {
+    let transcript = serde_json::from_value(serde_json::json!({
+        "stopped": "answered", "elapsedMs": 900, "opening": "where is 4411",
+        "turns": [{"exchange": 0, "text": "", "finishReason": "tool_calls", "model": null, "elapsedMs": 400,
+                   "firstTokenMs": null, "usage": {}, "cost": null, "user": null,
+                   "tools": [{"id": "c1", "name": "lookup", "args": {}, "result": "shipped", "error": null,
+                              "kind": "result", "exchange": null}]}],
+        "usage": {}, "cost": null, "user": null,
+    }))
+    .unwrap();
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    for item in conversed(feed_of(&engine().unwrap(), ask).await.unwrap(), &transcript) {
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down]);
+    let shown = screen(&tui, SIZE);
+    assert!(shown.contains("Conversation · "), "{shown}");
+    assert!(shown.contains("1 turn · 1 tool call (lookup) · answered · 900ms"), "{shown}");
+    assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
+    assert_eq!(press(&mut tui, &[KeyCode::Enter]), None);
+}

@@ -11,10 +11,10 @@ use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, auth, exchange, expect, expect_status, grpc, http_retry, read};
-use crate::link::fakes;
+use super::{Build, Built, ai, auth, exchange, expect_status, grpc, http_retry, read, summary};
 use crate::link::project;
 use crate::link::project::Source;
+use crate::link::{ai_budget, ai_prices, fakes};
 use crate::shapes;
 
 impl<'a> Build<'_, 'a> {
@@ -40,6 +40,8 @@ impl<'a> Build<'_, 'a> {
             redact_fields: redact.map(|redact| read::texts(redact, "fields")).unwrap_or_default(),
             history: root.get("history").map(|history| Self::history(source, history)).unwrap_or_default(),
             hooks: root.get("limits").map(Self::hooks).unwrap_or_default(),
+            ai_prices: ai_prices::read(root),
+            ai_budget: ai_budget::read(root),
             ..Config::default()
         };
         let config = self.alerts_and_plugins(source, config)?;
@@ -129,7 +131,7 @@ impl<'a> Build<'_, 'a> {
     }
 
     fn api(&mut self, source: &Source<'a>, node: &Node, group: FileId) -> Built<Option<Api>> {
-        let rules = self.rules.get(project::protocol(source.root, node))?;
+        let rules = self.rules.get(self.project.protocol(source.root, node))?;
         let (Some(id), Some(path)) = (project::text(node, "id"), rules.path(source, node)) else { return Ok(None) };
         let id = ApiId::new(self.sym(&source.full(id))?);
         let cleanup = self.cleanup(source, node)?;
@@ -163,6 +165,7 @@ impl<'a> Build<'_, 'a> {
             hooks: hooks(source, node),
             deprecated: read::flag(shapes::api(), node, "deprecated"),
             operation_id: read::owned(node, "operationId"),
+            ai: ai::spec(self.project, source, node),
             span: node.span,
         }))
     }
@@ -211,7 +214,7 @@ impl<'a> Build<'_, 'a> {
             after,
             body,
             vars: self.vars(source, node)?,
-            expect: expect::read(source, Self::checks_of(node), Origin::Test(id)),
+            expect: self.expect(source, Self::checks_of(node), Origin::Test(id))?,
             examples: self
                 .rows(source, node.get("examples"))
                 .map(Examples::Data)
@@ -222,6 +225,8 @@ impl<'a> Build<'_, 'a> {
             skip: read::skip(node),
             allow_failure: read::allow_failure(node),
             standalone: !read::flag(shapes::test(), node, "reuseOnly"),
+            matrix: summary::matrix(node),
+            summary: self.summary(source, node)?,
             span: node.span,
         }))
     }

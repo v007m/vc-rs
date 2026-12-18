@@ -5,12 +5,13 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::io::{AsyncRead, AsyncReadExt as _};
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
-use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
+use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec, RunningProcess};
 
 /// How much is read from a stream at a time.
 const CHUNK: usize = 8 * 1024;
@@ -26,7 +27,8 @@ const DRAIN: Duration = Duration::from_millis(200);
 /// the run open. That process lives on while vc runs, a detached task reading and discarding
 /// what it writes; once vc exits, it dies of `SIGPIPE` at its next write. On unix the program leads a process group
 /// of its own, and a timeout, or dropping the run, kills the whole group; elsewhere it kills the
-/// program. The folder of the running `vc` goes on the end of the program's `PATH` when it is not
+/// program. A spec [confined](CommandSpec::confined) to a folder runs only when its `cwd`, links
+/// resolved, lies inside it ([`CommandError::Escaped`]). The folder of the running `vc` goes on the end of the program's `PATH` when it is not
 /// there yet, so a line calling `vc` finds it though `vc` was started by its path; a `vc` already
 /// on `PATH` is still the one found.
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,7 +46,8 @@ impl ProcessRunner {
 #[async_trait]
 impl CommandRunner for ProcessRunner {
     async fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, CommandError> {
-        let mut child = command(spec).spawn().map_err(|error| not_run(spec, &error))?;
+        let confined = crate::confine::inside(spec)?;
+        let mut child = command(spec, confined.as_deref()).spawn().map_err(|error| not_run(spec, &error))?;
         let mut group = Group { leader: child.id(), running: true };
         let collected = tokio::time::timeout(spec.timeout, collect(&mut child, spec.output_cap))
             .await
@@ -52,16 +55,20 @@ impl CommandRunner for ProcessRunner {
         group.running = false;
         collected.map_err(|error| not_run(spec, &error))
     }
+
+    async fn spawn(&self, spec: &CommandSpec) -> Result<Arc<dyn RunningProcess>, CommandError> {
+        crate::background::spawn(spec)
+    }
 }
 
-fn command(spec: &CommandSpec) -> Command {
+pub fn command(spec: &CommandSpec, confined: Option<&Path>) -> Command {
     let mut command = Command::new(&spec.program);
     command.args(&spec.args).envs(spec.env.iter().cloned()).kill_on_drop(true);
     if let Some(path) = running_folder().and_then(|folder| path_ending_in(&folder, spec)) {
         command.env("PATH", path);
     }
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    if let Some(cwd) = &spec.cwd {
+    if let Some(cwd) = confined.or(spec.cwd.as_deref()) {
         command.current_dir(cwd);
     }
     #[cfg(unix)]
@@ -90,7 +97,7 @@ fn path_ending_in(folder: &Path, spec: &CommandSpec) -> Option<OsString> {
     std::env::join_paths(folders).ok()
 }
 
-fn not_run(spec: &CommandSpec, error: &std::io::Error) -> CommandError {
+pub fn not_run(spec: &CommandSpec, error: &std::io::Error) -> CommandError {
     match error.kind() {
         ErrorKind::NotFound => CommandError::NotFound { program: spec.program.clone() },
         _ => CommandError::Failed { program: spec.program.clone(), reason: error.to_string() },

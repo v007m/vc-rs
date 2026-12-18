@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::{
     Action, ActionId, Api, ApiGroup, AuthDef, Config, Dataset, GeneratorDef, HookModules, LoadScenario, ModelError,
-    Profile, Program, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile,
+    Profile, Program, Rubric, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile,
 };
 
 /// Accumulates a [`Program`]; nothing can change it after [`ProgramBuilder::freeze`].
@@ -117,6 +117,11 @@ impl ProgramBuilder {
     /// first.
     pub fn descriptor(&mut self, path: String, encoded: Vec<u8>) {
         self.program.descriptors.entry(path).or_insert(encoded);
+    }
+
+    /// Adds a rubric a `judge` score grades against (D1236), keeping the first by ID.
+    pub fn rubric(&mut self, rubric: Rubric) {
+        self.program.rubrics.entry(rubric.id.clone()).or_insert(rubric);
     }
 
     /// The finished program, shared read-only from here on.

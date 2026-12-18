@@ -1,16 +1,21 @@
 //! Action executors (strategies), one per kind of action, chosen by the [`ActionExecutors`]
 //! registry.
 
+mod ai;
 mod auth;
+mod background;
 mod cached;
 mod call;
+mod call_parts;
 mod command;
+mod converse;
+mod cx;
 mod descriptors;
 mod encode;
 #[cfg_attr(not(test), expect(dead_code, reason = "the stream driver uses it from the next PR (#92, #93)"))]
 mod exchange;
 mod flight;
-mod function;
+mod format_read;
 mod graphql;
 mod grpc;
 mod grpc_wire;
@@ -24,6 +29,7 @@ mod looping;
 mod media;
 mod multipart;
 mod path;
+mod plugin;
 mod protocol;
 mod provides;
 mod reflection;
@@ -31,6 +37,7 @@ mod reflection_list;
 mod request;
 mod retrying;
 mod reuse;
+mod script;
 mod sink;
 mod sse;
 mod stream;
@@ -45,31 +52,29 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use vc_interfaces::{AuthProvider, CachedCleanup};
+use vc_interfaces::CachedCleanup;
 use vc_model::{Action, ActionId, ActionKind, Failure, OwnerKey, Program};
 
-use crate::{
-    ActionReport, ExecutorError, Frame, MaskRules, PipelineParts, Redactor, RunInputs, RunValues, Saved, Schemas,
-};
+use crate::{ActionReport, ExecutorError, Frame, PipelineParts, Saved};
 
 pub use auth::{
     AuthKey, ClientCerts, Lease, NoAuth, ProbedAuth, TokenCache, chosen_auth, probe_auth, probe_origin,
     steps as auth_steps,
 };
 pub use cached::{CacheEvent, CachedExecutor, RunCache};
-pub use call::{CallExecutor, called};
+pub use call::{CallExecutor, Nested, Prepared, Reply, called};
 pub use command::{CommandExecutor, CommandShell};
+pub use cx::ActionCx;
 pub use descriptors::Descriptors;
-pub use function::FunctionExecutor;
+pub use hooks::RuleHooks;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};
 pub use protocol::ProtocolRuntimes;
 pub use reflection_list::reflected_descriptors;
-pub use reuse::{TestExecutor, body_actions};
-pub use sink::{CleanupCollector, CleanupSink};
-
-pub use hooks::RuleHooks;
 pub use request::encode;
+pub use reuse::{TestExecutor, body_actions};
+pub use script::ScriptExecutor;
+pub use sink::{CleanupCollector, CleanupSink};
 
 /// How long an action may run when neither it nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -88,8 +93,8 @@ pub enum ActionKindTag {
     Call,
     /// `test:` reuse.
     Test,
-    /// `function:` a hook export.
-    Function,
+    /// `script:` a hook export.
+    Script,
     /// `command:` a shell command.
     Command,
     /// A request written in place (flow auth steps).
@@ -103,7 +108,7 @@ impl ActionKindTag {
         match kind {
             ActionKind::Call(_) => Self::Call,
             ActionKind::Test(_) => Self::Test,
-            ActionKind::Function(_) => Self::Function,
+            ActionKind::Script(_) => Self::Script,
             ActionKind::Command(_) => Self::Command,
             ActionKind::Inline(_) => Self::Inline,
         }
@@ -115,7 +120,7 @@ impl ActionKindTag {
         match self {
             Self::Call => "call",
             Self::Test => "test",
-            Self::Function => "function",
+            Self::Script => "script",
             Self::Command => "command",
             Self::Inline => "inline",
         }
@@ -196,106 +201,6 @@ impl fmt::Debug for ActionRequest {
     }
 }
 
-/// What every action of a run shares: the immutable program, the executor registry and the
-/// run's values.
-#[non_exhaustive]
-pub struct ActionCx {
-    /// The compiled program.
-    pub program: Arc<Program>,
-    /// The executors, by kind.
-    pub executors: Arc<ActionExecutors>,
-    /// The var definitions with the active profiles applied, the pipes and the run's inputs.
-    pub values: RunValues,
-    /// Masks what must not leave the executor, built from the config's `redact` and told every
-    /// secret value.
-    pub redactor: Arc<Redactor>,
-    /// Obtains credentials for each auth type.
-    auth: Arc<dyn AuthProvider>,
-    /// The run's credentials, fetched once per auth and set of vars.
-    tokens: Arc<TokenCache>,
-    /// The cross-run cache, when the run has one.
-    cache: Option<RunCache>,
-    /// The JSON Schemas the program's `body.schema` checks name, compiled once for the run (D201).
-    schemas: Schemas,
-    /// The client certificates the run loaded, by `http.tls.clients` ID (D390).
-    client_certs: Arc<ClientCerts>,
-    /// The descriptors of each `.proto` the program compiled, decoded once for the run (D825).
-    descriptors: Descriptors,
-}
-
-impl ActionCx {
-    /// What the actions of a run of `program` share, given `inputs`.
-    #[must_use]
-    pub fn new(program: Arc<Program>, executors: Arc<ActionExecutors>, inputs: RunInputs) -> Self {
-        let redactor = Redactor::for_config(&program.config);
-        redactor.hide_values(inputs.secrets.iter().map(|(_, secret)| secret.expose()));
-        let values = RunValues::new(&program, inputs);
-        let (auth, tokens) = (Arc::new(NoAuth), Arc::new(TokenCache::default()));
-        let schemas = Schemas::compile(&program);
-        let (redactor, client_certs) = (Arc::new(redactor), Arc::default());
-        let descriptors = Descriptors::decode(&program);
-        Self { program, executors, values, redactor, auth, tokens, cache: None, schemas, client_certs, descriptors }
-    }
-
-    /// The same context obtaining credentials through `provider` (the auth registry).
-    #[must_use]
-    pub fn with_auth(self, provider: Arc<dyn AuthProvider>) -> Self {
-        Self { auth: provider, ..self }
-    }
-
-    /// The provider this context obtains credentials through, for a context made like it.
-    #[must_use]
-    pub fn auth(&self) -> Arc<dyn AuthProvider> {
-        Arc::clone(&self.auth)
-    }
-
-    /// The same context keeping `cache:`d results in `cache` between runs, made and expired at
-    /// the time its clock gives as each action runs.
-    #[must_use]
-    pub fn with_cache(self, cache: RunCache) -> Self {
-        Self { cache: Some(cache), ..self }
-    }
-
-    /// The same context making the config's `redact.rules` through `rules`: how a run adds a
-    /// rule kind beyond `regex` and `cel` (a `function:` rule, M4). The secrets stay hidden.
-    #[must_use]
-    pub fn with_mask_rules(self, rules: &MaskRules) -> Self {
-        let redactor = Arc::new(self.redactor.with_rules(rules.for_config(&self.program.config)));
-        Self { redactor, ..self }
-    }
-
-    /// The same context presenting the client certificates in `certs`, the identities the run
-    /// loaded for its profiles; a call whose auth names another fails (V5114).
-    #[must_use]
-    pub fn with_client_certs(self, certs: ClientCerts) -> Self {
-        Self { client_certs: Arc::new(certs), ..self }
-    }
-
-    /// The client certificates the run loaded.
-    #[must_use]
-    pub fn client_certs(&self) -> &ClientCerts {
-        &self.client_certs
-    }
-
-    /// The run's compiled JSON Schemas, by the key each `body.schema` check names.
-    #[must_use]
-    pub const fn schemas(&self) -> &Schemas {
-        &self.schemas
-    }
-
-    /// The run's decoded `.proto` descriptors, by the file each `grpc` api names.
-    #[must_use]
-    pub const fn descriptors(&self) -> &Descriptors {
-        &self.descriptors
-    }
-
-    /// The action behind `id`.
-    #[must_use]
-    pub fn action(&self, id: ActionId) -> Option<&Action> {
-        self.program.actions.get(usize::try_from(id.index()).ok()?)
-    }
-}
-
 /// The action executors by kind (a registry filled at start-up).
 #[derive(Clone, Default)]
 pub struct ActionExecutors {
@@ -316,16 +221,16 @@ impl ActionExecutors {
     }
 
     /// `call:` and inline requests through the request pipeline built from `parts`, and `test:`
-    /// reuse, both through the cross-run cache ([`CachedExecutor`]), and `function:` through the
+    /// reuse, both through the cross-run cache ([`CachedExecutor`]), and `script:` through the
     /// parts' hook runner. `command:` needs a runner, so the engine adds a [`CommandExecutor`].
     #[must_use]
     pub fn standard(parts: PipelineParts) -> Self {
-        let functions = FunctionExecutor::new(parts.hook_runner.clone());
+        let scripts = ScriptExecutor::new(parts.hook_runner.clone());
         Self::new()
             .with(ActionKindTag::Inline, Arc::new(InlineExecutor::new(parts.clone())))
             .with(ActionKindTag::Call, Arc::new(CachedExecutor::new(Arc::new(CallExecutor::new(parts)))))
             .with(ActionKindTag::Test, Arc::new(CachedExecutor::new(Arc::new(TestExecutor))))
-            .with(ActionKindTag::Function, Arc::new(functions))
+            .with(ActionKindTag::Script, Arc::new(scripts))
     }
 
     /// The registry with `executor` running actions of `kind`.

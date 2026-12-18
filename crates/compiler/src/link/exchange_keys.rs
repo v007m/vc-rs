@@ -23,7 +23,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
         let apis = project::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
-        let apis = apis.map(|api| (api, project::protocol(source.root, api)));
+        let apis = apis.map(|api| (api, project.protocol(source.root, api)));
         for (node, protocol) in apis.chain(protocol_keys::calls(project, source)) {
             diagnostics.extend(written(node, protocol));
         }

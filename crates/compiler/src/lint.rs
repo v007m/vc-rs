@@ -1,6 +1,7 @@
 //! The lint stage: lifecycle rules (V3xxx) over a linked project whose program was built. Each
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
+mod ai;
 mod allow_reasons;
 mod body_paths;
 mod body_schemas;
@@ -21,18 +22,21 @@ mod header_names;
 mod item_ids;
 mod jwt_keys;
 mod load_ranges;
-mod load_thresholds;
 mod lone_keys;
+mod loop_setup;
+mod metric_thresholds;
 mod names;
 mod path_encode;
 mod placeholders;
 mod redact_rules;
+mod scores;
 mod shared_writes;
 mod sigv4_scopes;
 mod sigv4_secrets;
 mod skip_reasons;
 mod source_headers;
 mod status_kinds;
+mod tag_ns;
 mod test_cache;
 #[cfg(test)]
 mod tests;
@@ -89,8 +93,8 @@ impl LintRegistry {
             Box::new(deprecated_calls::DeprecatedCalls),
             Box::new(lone_keys::LoneKeys),
             Box::new(load_ranges::LoadRanges),
-            Box::new(load_thresholds::ThresholdMatchers),
-            Box::new(load_thresholds::ThresholdUnits),
+            Box::new(metric_thresholds::ThresholdMatchers),
+            Box::new(metric_thresholds::ThresholdUnits),
             Box::new(header_names::HeaderNames),
             Box::new(redact_rules::RedactRules),
             Box::new(body_schemas::BodySchemas),
@@ -113,6 +117,7 @@ impl LintRegistry {
             Box::new(item_ids::ApiIds),
             Box::new(names::FileNames),
             Box::new(names::Labels),
+            Box::new(tag_ns::NamespacedTags),
             Box::new(urls::ApiUrls),
             Box::new(placeholders::PathPlaceholders),
             Box::new(path_encode::PathEncode),
@@ -123,6 +128,11 @@ impl LintRegistry {
             Box::new(sigv4_secrets::Sigv4Secrets),
             Box::new(jwt_keys::JwtKeys),
             Box::new(graphql_names::GraphqlNames),
+            Box::new(ai::UnknownPrices),
+            Box::new(ai::StreamsOverHttp),
+            Box::new(scores::IdleThresholds),
+            Box::new(scores::SelfJudges),
+            Box::new(loop_setup::LoopSetup),
         ];
         Self { lints }
     }
@@ -149,7 +159,7 @@ impl<'a> LintCx<'_, 'a> {
     fn method(&self, source: &Source<'_>, node: &Node) -> Option<Method> {
         let call = link::text(node, "call")?;
         let item = *self.project.apis.get(&source.resolve(call))?;
-        let protocol = link::protocol(self.project.source(item).root, item.node);
+        let protocol = self.project.protocol(self.project.source(item).root, item.node);
         Some(self.rules.get(protocol).ok()?.method(item.node))
     }
 }

@@ -21,6 +21,7 @@ impl<V: Visit> Walker<'_, V> {
             BodySpec::Json(value) => self.value(value),
             BodySpec::Graphql(graphql) => self.value(&graphql.variables),
             BodySpec::Jsonrpc(jsonrpc) => self.values(&jsonrpc.params),
+            BodySpec::Plugin(plugin) => self.value(&plugin.block),
             BodySpec::Text(template) | BodySpec::File(template) | BodySpec::Base64(template) => {
                 self.template(template);
             }
@@ -69,6 +70,7 @@ impl<V: Visit> Walker<'_, V> {
                 }
             }
             Matcher::Status(_) => {}
+            Matcher::Score(spec) => spec.values().for_each(|value| self.value(value)),
         }
     }
 

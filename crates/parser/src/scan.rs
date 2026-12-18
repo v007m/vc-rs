@@ -34,6 +34,12 @@ impl<'t> Cursor<'t> {
         Self { text, file, pos: Pos::new(1, 1, offset) }
     }
 
+    /// A cursor at `start` in `text`, which ends where the scan must stop: a line of a larger
+    /// text, read with the larger text's positions.
+    pub const fn at(file: SourceFileId, text: &'t str, start: Pos) -> Self {
+        Self { text, file, pos: start }
+    }
+
     /// Where the cursor is.
     pub const fn pos(&self) -> Pos {
         self.pos

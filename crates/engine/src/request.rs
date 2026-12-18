@@ -84,6 +84,9 @@ pub struct RunRequest {
     pub no_cache: bool,
     /// `--strict`: every failure fails the run, whatever `allowFailure` says (D248).
     pub strict: bool,
+    /// `--by-tag`: the tag namespaces to roll the run's instances up by, such as `owasp` or
+    /// `acme-pii` (D1452); the report's [`crate::RunReport::by_tag`] holds one rollup each.
+    pub by_tag: Vec<String>,
     /// A check run (D517, D670): no history entry, no report files or reporter plugins and no
     /// alerts; the watch still gets every event. `false` for `vc run`.
     pub unrecorded: bool,

@@ -44,6 +44,9 @@ use tower::Service;
 use vc_interfaces::{Clock, HookRunner, SendContext, StreamMode, StreamTransport, Transport, TransportError};
 use vc_model::{Exchange, RenderedRequest};
 
+use crate::ai::PluginFormats;
+use crate::score::ModelScoring;
+
 pub use host_limit::{HostLimit, HostLimits};
 pub use open_stream::{OpenStream, Opening};
 pub use retry::{Attempted, HttpRetryPolicy, Jittered, NoRetry, Retried, Retry, RetryOn, RetryPolicy};
@@ -120,11 +123,16 @@ pub struct PipelineParts {
     /// Tells the time a request is signed at. With none, an auth that signs fails with V5114,
     /// as an auth type this host cannot run (D455).
     pub clock: Option<Arc<dyn Clock>>,
-    /// Runs hooks (D172): request hooks, custom checks and `function:` actions. With none, any
+    /// Runs hooks (D172): request hooks, custom checks and `script:` actions. With none, any
     /// hook that runs fails with V5115.
     pub hook_runner: Option<Arc<dyn HookRunner>>,
     /// Opens `sse` and `websocket` streams. With none, a stream call fails with a plain message.
     pub streams: Option<Arc<dyn StreamTransport>>,
+    /// What a call's model scores ask their apis with (D1232). With none, each is `error`.
+    pub models: Option<ModelScoring>,
+    /// The format plugins that read an `ai` api's answers (D1432); with none, a call whose
+    /// format a plugin adds fails with V5118 before it is sent.
+    pub formats: Arc<PluginFormats>,
 }
 
 impl PipelineParts {
@@ -133,7 +141,9 @@ impl PipelineParts {
     pub fn new(transport: Arc<dyn Transport>, limits: HostLimits) -> Self {
         let (retry, auth, hooks, sign) =
             (Arc::new(NoRetry), Arc::new(Unchanged), Arc::new(Unchanged), Arc::new(Unchanged));
-        Self { transport, limits, retry, auth, hooks, sign, clock: None, hook_runner: None, streams: None }
+        let (clock, hook_runner, streams, models) = (None, None, None, None);
+        let formats = Arc::default();
+        Self { transport, limits, retry, auth, hooks, sign, clock, hook_runner, streams, models, formats }
     }
 
     /// These parts, signing requests at the time `clock` tells.
@@ -146,6 +156,18 @@ impl PipelineParts {
     #[must_use]
     pub fn with_streams(self, streams: Arc<dyn StreamTransport>) -> Self {
         Self { streams: Some(streams), ..self }
+    }
+
+    /// These parts, scoring with a model through `models` (D1232).
+    #[must_use]
+    pub fn with_models(self, models: ModelScoring) -> Self {
+        Self { models: Some(models), ..self }
+    }
+
+    /// These parts, reading answers with the format plugins in `formats` (D1432).
+    #[must_use]
+    pub fn with_formats(self, formats: PluginFormats) -> Self {
+        Self { formats: Arc::new(formats), ..self }
     }
 
     /// These parts, running hooks with `runner`.

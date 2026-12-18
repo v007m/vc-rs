@@ -89,7 +89,7 @@ profiles:
 
 - An api's own `headers` win over `defaults.headers` for the same name.
 - Auth headers come from [`auth`](/vc-rs/reference/config/auth/). Do not put tokens here.
-- `authorization`, `cookie` and `set-cookie` are always masked in output.
+- `authorization`, `cookie`, `set-cookie`, `x-api-key` and `x-goog-api-key` are always masked in output.
 - `vc check` does not flag a number as a header value. Quote values so they stay text.
 
 ## Related

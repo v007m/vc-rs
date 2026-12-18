@@ -18,11 +18,11 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 `callback:<id>` names a function that lives in the TypeScript or Python test runner that built the file. The SDK
-writes it where a `path#export` function goes (a `function:` action, a `custom` check, a `beforeRequest` or
+writes it where a `path#export` script goes (a `script:` action, a `custom` check, a `beforeRequest` or
 `afterResponse` entry) and sends the file to `vc sdk serve`, which calls the runner back when the hook runs. Only such
 an overlay file may hold one: in a file on disk, `.vibranium/build/` included, in the config, or in a `redact` rule
 (redaction also runs for reports after the runner has gone) nothing could answer it. The id is 1 to 64 letters, digits,
-`_`, `.` or `-`. Name a hook file's function instead, or run the test from its SDK.
+`_`, `.` or `-`. Name a hook file's export instead, or run the test from its SDK.
 
 ## Wrong
 
@@ -38,7 +38,7 @@ tests:
   - id: createsUser
     name: Creates a user
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: users#createUser
 ```
 
@@ -56,7 +56,7 @@ tests:
   - id: createsUser
     name: Creates a user
     before:
-      - function: ../../hooks/users.ts#makeUser
+      - script: ../../hooks/users.ts#makeUser
     call: users#createUser
 ```
 

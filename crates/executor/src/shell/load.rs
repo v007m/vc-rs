@@ -72,7 +72,7 @@ impl ProgramIterations {
     /// [`ExecutorError::SharedFailed`] when a shared action fails or is cut; the cleanups its
     /// earlier actions registered have run then.
     pub async fn prepare(cx: Arc<ActionCx>, plan: Arc<Plan>, setup: IterationSetup) -> Result<Self, ExecutorError> {
-        let scripts = script::scripts(&cx.program, &plan)?;
+        let scripts = script::unsampled(script::scripts(&cx.program, &plan)?);
         cx.executors.check(&cx.program, script::roots(&plan, &scripts))?;
         let crew = Crew {
             bus: RedactingSink::new(setup.bus.clone(), Arc::clone(&cx.redactor)),
@@ -169,7 +169,7 @@ impl ProgramIterations {
     async fn clean(&self, owner: OwnerKey) {
         let cleanups = self.cleanups.get(&owner).map_or(&[][..], Vec::as_slice);
         for (index, cleanup) in cleanups.iter().enumerate().rev() {
-            let job = self.job(owner, cleanup.action).cleaning(&cleanup.vars);
+            let job = self.job(owner, cleanup.action).cleaning(cleanup);
             if self.crew.clean(job, &self.cancel).await == Ran::Aborted {
                 let cleanups = cleanups[..=index].iter().rev().map(|cleanup| cleanup.action).collect();
                 return self.crew.bus.publish(Event::CleanupsAbandoned { owner, cleanups }).await;
@@ -210,3 +210,7 @@ impl Iterations for ProgramIterations {
 #[cfg(test)]
 #[path = "load_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "loop_tests.rs"]
+mod loop_tests;

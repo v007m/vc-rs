@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ActionId, AllowFailure, FileId, TestId};
+use crate::{ActionId, AllowFailure, FileId, SummaryScope, TestId};
 
 /// A test instance, as its position in the plan: one test, example row and repeat (D103).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -75,6 +75,8 @@ pub struct Instance {
     pub example_row: Option<u32>,
     /// Which `repeat` this is, from 0.
     pub repeat_index: u32,
+    /// The `matrix` cell, from 0, when the test has a matrix (D1315).
+    pub cell: Option<u32>,
     /// The shared lifecycle actions the instance reads saved values from.
     pub needs: Needs,
 }
@@ -139,6 +141,26 @@ pub struct Plan {
     /// The planned tests that run more than once a row (`repeat` or `--repeat` over 1), so every
     /// instance's label names its repeat, even when `:n` picks only the first.
     pub repeated: BTreeSet<TestId>,
+    /// The label of each matrix cell, by test and cell index from 0: `model=gpt-6 · temperature=0`
+    /// (D1315).
+    pub cell_names: BTreeMap<(TestId, u32), String>,
+    /// The planned tests with a `summary`, reduced once their instances end (D1318).
+    pub summaries: BTreeMap<TestId, PlannedSummary>,
+}
+
+/// A planned test's summary: whether its gates can be judged, and the test it waits for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct PlannedSummary {
+    /// The `baseline` test, when it is planned too and in full (not picked by `:n`): the summary
+    /// is reduced after it.
+    pub baseline: Option<TestId>,
+    /// Whether the plan picks only some of the test's instances (`:n`, or `--var` narrowing its
+    /// cells), so its gates are not judged (D1320), and how many it has in all (D1347).
+    pub scope: SummaryScope,
 }
 
 impl Plan {
@@ -166,8 +188,14 @@ mod tests {
         let mut table = StringTable::new();
         let file = FileId::new(table.intern("users.crud").unwrap());
         let test = TestId::new(table.intern("users.crud#getsUser").unwrap());
-        let instance =
-            |n| Instance { id: InstanceId::new(n), test, example_row: None, repeat_index: n, needs: Needs::default() };
+        let instance = |n| Instance {
+            id: InstanceId::new(n),
+            test,
+            example_row: None,
+            repeat_index: n,
+            cell: None,
+            needs: Needs::default(),
+        };
         let planned = |instances| PlannedFile {
             id: file,
             before_all: Vec::new(),

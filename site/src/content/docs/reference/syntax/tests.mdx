@@ -89,6 +89,8 @@ A test file lives at `services/<service>/<area>.test.yaml`. Its file ID is `<ser
 | [`skip`](/vc-rs/reference/syntax/skip/) | reason, or reason + `until` | — | no | Skip with a reason |
 | [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) | reason, or reason + `until` | the file's | no | Run it, but a failure does not fail the run |
 | [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/) | boolean | `false` | no | `true`: runs only when reused with `test:` |
+| `matrix` | map of lists | — | no | One instance per cell: each var's literal values, crossed with the rows. See [`matrix`](/vc-rs/reference/syntax/matrix/) |
+| `summary` | object | measured with `matrix` | no | Run-level reducers over the test's scores, gated where a matcher is written. See [`summary`](/vc-rs/reference/syntax/summary/) |
 
 Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/), [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
 
@@ -249,10 +251,11 @@ error[V2201]: a test needs `call` or `steps`
 | [V2003](/vc-rs/reference/diagnostics/v2003/) | `call` names an api that does not exist |
 | [V2201](/vc-rs/reference/diagnostics/v2201/) | Both or neither of `call` and `steps` |
 | [V4001](/vc-rs/reference/diagnostics/v4001/) | The test ID is not camelCase |
-| [V5108](/vc-rs/reference/diagnostics/v5108/) | A reused test saves a var that `vc check` could not see, such as one a `function:` step in it returns, and its step does not declare it in `saves` |
+| [V5108](/vc-rs/reference/diagnostics/v5108/) | A reused test saves a var that `vc check` could not see, such as one a `script:` step in it returns, and its step does not declare it in `saves` |
 
 ## Related
 
 - [`apis`](/vc-rs/reference/syntax/apis/), [`call`](/vc-rs/reference/syntax/call/), [`steps`](/vc-rs/reference/syntax/steps/), [`test`](/vc-rs/reference/syntax/test/)
 - [`expect`](/vc-rs/reference/syntax/expect/), [`tags`](/vc-rs/reference/syntax/tags/), [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/)
+- [`matrix`](/vc-rs/reference/syntax/matrix/), [`summary`](/vc-rs/reference/syntax/summary/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

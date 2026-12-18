@@ -25,6 +25,9 @@ use crate::parts::{Piece, RUN_START_ROOTS};
 /// What a var only a save sets needs.
 const SAVED: &str = "a save, which runs after it is read";
 
+/// What a test's `matrix` var needs: its cell binds it after the rows are read (D1314).
+const CELL: &str = "its matrix cell, which is bound only after the rows are read";
+
 /// The message of V2105 when the `$file` path of `examples` holds a template.
 const FILE_TEMPLATED: &str = "the `$file` path of `examples` holds a template";
 
@@ -49,17 +52,18 @@ const RUN_START_VAR_HELP: &str =
 type Readable = fn(&Reference, &PipeRegistry) -> bool;
 
 /// How the vars a template read before the run are followed: which roots they may read, the
-/// profile whose `vars` they are looked up in (`""` for the base ones alone), and the vars
-/// already followed, each with the level its lookup starts at.
+/// profile whose `vars` they are looked up in (`""` for the base ones alone), the test's
+/// `matrix` vars, and the vars already followed, each with the level its lookup starts at.
 struct Follow<'f> {
     readable: Readable,
     profile: &'f str,
+    cells: Vec<&'f str>,
     seen: HashSet<(String, usize)>,
 }
 
 impl<'f> Follow<'f> {
     fn new(readable: Readable, profile: &'f str) -> Self {
-        Self { readable, profile, seen: HashSet::new() }
+        Self { readable, profile, cells: Vec::new(), seen: HashSet::new() }
     }
 }
 
@@ -84,6 +88,8 @@ impl Checker<'_, '_> {
         }
         let found = refs(source, rows.span);
         let mut follow = Follow::new(row_readable, "");
+        let cells = test.get("matrix").map(Node::entries).unwrap_or_default();
+        follow.cells = cells.iter().map(|cell| cell.key.as_str()).collect();
         let needed = found.into_iter().find_map(|reference| {
             let needed = self.needed((reference, 0), scope, &mut follow)?;
             Some((var_name(reference)?.to_owned(), needed))
@@ -124,7 +130,8 @@ impl Checker<'_, '_> {
     }
 
     /// What the var `reference` names needs that is not there before the run, looked up from the
-    /// level `from` out and followed through the vars its definition reads; `None` for another
+    /// level `from` out and followed through the vars its definition reads (a `matrix` var of the
+    /// test, at the innermost level, has no value then); `None` for another
     /// root, one no level sets (V2101 says so), one only a save sets read with `default`, which
     /// then gives its default, or one already followed. A defined var read with `default` is
     /// still followed, since the rows render its definition.
@@ -145,6 +152,9 @@ impl Checker<'_, '_> {
             Origin::Unset => None,
             Origin::Saved if self.takes_missing(reference) => None,
             Origin::Saved => Some(Needed { var: name.to_owned(), root: SAVED.to_owned() }),
+            Origin::Defined { at: 0, .. } if follow.cells.contains(&name) => {
+                Some(Needed { var: name.to_owned(), root: CELL.to_owned() })
+            }
             Origin::Defined { value, at } => self.defined((name, value, at), scope, follow),
         }
     }

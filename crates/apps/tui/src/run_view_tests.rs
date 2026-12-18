@@ -2,10 +2,10 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
 use ratatui::widgets::Widget;
-use vc_engine::TestStatus;
+use vc_engine::{TagRollup, TagRow, TestStatus, Totals};
 
-use super::{detail_pane, file_row, first_shown, test_row};
-use crate::run_model::{FileGroup, Finished};
+use super::{check_lines, detail_pane, file_row, first_shown, tags_pane, test_row};
+use crate::run_model::{CheckLine, FileGroup, Finished};
 
 /// A failed test whose ID, label and location carry an OSC title sequence and a bell.
 fn hostile() -> Finished {
@@ -17,6 +17,7 @@ fn hostile() -> Finished {
         location: Some("services/users/crud.test.yaml\u{1b}[2J:4".to_owned()),
         reason: None,
         checks: Vec::new(),
+        conversations: Vec::new(),
     }
 }
 
@@ -31,7 +32,7 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     assert_eq!(text(&file_row(&group)), "▾ users·]0;x  ✕ 1 ");
     assert_eq!(text(&test_row(&test)), "  ✕ a·]0;owned·");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
-    detail_pane(Some(&test)).render(buffer.area, &mut buffer);
+    detail_pane(Some(&test), None, false).render(buffer.area, &mut buffer);
     let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
     assert!(!shown.contains(['\u{1b}', '\u{7}']), "{shown}");
     for cleaned in ["a·]0;owned·", "users.crud#a·]0;owned·", "crud.test.yaml·[2J:4"] {
@@ -45,4 +46,66 @@ fn only_the_rows_in_view_are_drawn_the_chosen_one_last_when_it_is_below_the_firs
     assert_eq!(first_shown(Some(9), 10), 0, "in view on the first screen");
     assert_eq!(first_shown(Some(10), 10), 1);
     assert_eq!(first_shown(Some(500), 20), 481, "the chosen row is the last of the 20 shown");
+}
+
+#[test]
+fn a_score_check_shows_its_value_after_its_label_and_its_reason_under_it() {
+    let check = CheckLine {
+        passed: false,
+        label: "scores.citesPolicy".to_owned(),
+        line: Some(9),
+        detail: Some("expected {\"$gte\":0.75}, got 0.5 (2 of 4 terms)".to_owned()),
+        score: Some("0.50".to_owned()),
+        unknown: false,
+        critique: None,
+    };
+    let lines: Vec<String> = check_lines(&check).iter().map(text).collect();
+    assert_eq!(lines, ["✕ scores.citesPolicy 0.50 :9", "    expected {\"$gte\":0.75}, got 0.5 (2 of 4 terms)"]);
+    let measured = CheckLine { passed: true, detail: None, score: Some("0.82 measured".to_owned()), ..check };
+    assert_eq!(check_lines(&measured).iter().map(text).collect::<Vec<_>>(), ["✓ scores.citesPolicy 0.82 measured :9"]);
+}
+
+#[test]
+fn an_unknown_score_is_marked_and_a_held_judge_score_shows_its_critique() {
+    let unknown = CheckLine {
+        passed: true,
+        label: "scores.grounded".to_owned(),
+        line: Some(12),
+        detail: None,
+        score: Some("unknown".to_owned()),
+        unknown: true,
+        critique: Some("unknown: the run's judge budget is spent: 2 of 2 calls (judges#strict)".to_owned()),
+    };
+    let lines = check_lines(&unknown);
+    let shown: Vec<String> = lines.iter().map(text).collect();
+    assert_eq!(
+        shown,
+        ["? scores.grounded unknown :12", "    unknown: the run's judge budget is spent: 2 of 2 calls (judges#strict)"]
+    );
+    assert_eq!(lines[0].spans[0].style, crate::theme::WARN, "the mark is a warning's");
+    let cached = CheckLine {
+        unknown: false,
+        score: Some("1.00 cached".to_owned()),
+        critique: Some("pass: polite and plain. (judges#strict)".to_owned()),
+        ..unknown
+    };
+    let shown: Vec<String> = check_lines(&cached).iter().map(text).collect();
+    assert_eq!(shown, ["✓ scores.grounded 1.00 cached :12", "    pass: polite and plain. (judges#strict)"]);
+}
+
+#[test]
+fn a_finished_runs_tags_show_before_a_test_is_chosen_with_their_titles() {
+    let totals = Totals { passed: 2, failed: 1, ..Totals::default() };
+    let row =
+        TagRow { tag: "owasp-llm01".to_owned(), title: Some("Prompt Injection\u{1b}[2J".to_owned()), tests: 2, totals };
+    let rollups = [TagRollup { namespace: "owasp".to_owned(), rows: vec![row] }];
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 90, 6));
+    tags_pane(&rollups).render(buffer.area, &mut buffer);
+    let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
+    assert!(!shown.contains('\u{1b}'), "{shown}");
+    for part in
+        [" Tags ", "by tag (owasp)", "owasp-llm01 Prompt Injection·[2J  2 tests · 3 instances · 2 passed · 1 failed"]
+    {
+        assert!(shown.contains(part), "{part} in {shown}");
+    }
 }

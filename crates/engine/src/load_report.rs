@@ -1,12 +1,14 @@
 //! What `vc load` asks for, watches and reports.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::mpsc;
-use vc_loadtest::{Breach, Ending, Latencies, LoadOutcome, Tally, Unit};
+use vc_loadtest::{Breach, Ending, Latencies, LoadOutcome};
 use vc_model::{Event, Program, RunStatus};
 
 use crate::Interrupts;
 use crate::load::exit;
+use crate::load_ai::LoadAi;
+use crate::load_test_report::{LoadTestReport, figures};
 
 /// What `vc load <scenario>` runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -76,8 +78,8 @@ pub struct LoadBreach {
     pub test: Option<String>,
     /// The value the run measured, in `unit`, not rounded.
     pub actual: f64,
-    /// The metric's unit: `ms` for latencies, `share` (0 to 1) for `errorRate`, `perSecond`
-    /// for `rps`.
+    /// The metric's unit: `ms` for latencies and token timings, `share` (0 to 1) for
+    /// `errorRate`, `perSecond` for `rps`, `iterations` and `outputTokens`, `usd` for `cost`.
     pub unit: String,
     /// The threshold, as its matcher renders it in `unit`: `{"$lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
@@ -135,62 +137,6 @@ impl ErrorKind {
     }
 }
 
-/// One mix test's iterations over the whole run.
-#[derive(Clone, Debug, Default, PartialEq)]
-#[non_exhaustive]
-pub struct LoadTestReport {
-    /// The test's full ID: `checkout.flow#buysOneItem`.
-    pub test: String,
-    /// Its iterations.
-    pub iterations: u64,
-    /// Those that failed.
-    pub errors: u64,
-    /// Its requests per second.
-    pub rps: f64,
-    /// Its iterations per second.
-    pub iterations_per_second: f64,
-    /// Its median latency, in ms.
-    pub p50_ms: f64,
-    /// Its 90th percentile latency, in ms.
-    pub p90_ms: f64,
-    /// Its 95th percentile latency, in ms.
-    pub p95_ms: f64,
-    /// Its 99th percentile latency, in ms.
-    pub p99_ms: f64,
-    /// Its slowest iteration, in ms.
-    pub max_ms: f64,
-}
-
-impl LoadTestReport {
-    fn new(test: String, tally: &Tally, seconds: u64) -> Self {
-        let [p50_ms, p90_ms, p95_ms, p99_ms, max_ms] = quantiles(tally.latencies());
-        let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.requests(), seconds));
-        let iterations_per_second = rate(tally.count(), seconds);
-        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
-    }
-
-    /// `test users.crud#getsUser · 120 iterations · 40.0 rps · 2 errors · p50 … · max 9.1 ms`.
-    fn line(&self) -> String {
-        let (test, iterations, rps, errors) = (&self.test, self.iterations, self.rps, self.errors);
-        let ips = self.iterations_per_second;
-        let (p50, p90, p95, p99, max) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms, self.max_ms);
-        format!(
-            "test {test} · {} ({ips:.1}/s) · {rps:.1} rps · {} · p50 {p50:.1} ms · \
-             p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {max:.1} ms",
-            counted(iterations, "iteration"),
-            counted(errors, "error"),
-        )
-    }
-
-    fn json(&self) -> Value {
-        let ms = |value: f64| Unit::MS.round(value);
-        json!({"test": self.test, "iterations": self.iterations, "errors": self.errors,
-               "rps": Unit::PER_SECOND.round(self.rps),
-               "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
-               "p95Ms": ms(self.p95_ms), "p99Ms": ms(self.p99_ms), "maxMs": ms(self.max_ms)})
-    }
-}
-
 /// What a load run did, over the whole run.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -224,6 +170,8 @@ pub struct LoadReport {
     pub p99_ms: f64,
     /// The slowest iteration, in ms.
     pub max_ms: f64,
+    /// The run's calls to `ai` apis, when it made any.
+    pub ai: Option<LoadAi>,
     /// The thresholds the whole run breached.
     pub breaches: Vec<LoadBreach>,
     /// Each mix test that ran, in test order.
@@ -270,6 +218,7 @@ impl LoadReport {
                 self.max_ms
             ),
         ];
+        lines.extend(self.ai.iter().map(LoadAi::line));
         lines.extend(self.breaches.iter().map(LoadBreach::line));
         lines.extend(self.test_lines());
         lines.extend(self.blocked.iter().map(|blocked| vc_diagnostics::coded_line("error", blocked)));
@@ -290,6 +239,8 @@ impl LoadReport {
         for name in names {
             let numbers = self.tests.iter().find(|test| test.test == name);
             lines.push(numbers.map_or_else(|| format!("test {name}"), LoadTestReport::line));
+            lines.extend(numbers.and_then(|test| test.ai.as_ref()).map(|ai| format!("  {}", ai.line())));
+            lines.extend(numbers.iter().flat_map(|test| &test.scores).map(|score| format!("  {}", score.line())));
             let kinds = self.error_kinds.iter().filter(|kind| kind.test.as_deref().unwrap_or_default() == name);
             lines.extend(kinds.map(ErrorKind::line));
         }
@@ -307,22 +258,17 @@ impl LoadReport {
             json!({"api": kind.api, "test": kind.test, "status": kind.status, "code": kind.code,
                    "count": kind.count})
         };
-        let ms = |value: f64| Unit::MS.round(value);
-        json!({
-            "scenario": self.scenario,
-            "name": self.name,
-            "ending": self.ending.as_str(),
-            "exit": self.exit,
-            "seconds": self.seconds,
-            "iterations": self.iterations,
-            "errors": self.errors,
-            "rps": Unit::PER_SECOND.round(self.rps),
-            "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second),
-            "p50Ms": ms(self.p50_ms),
-            "p90Ms": ms(self.p90_ms),
-            "p95Ms": ms(self.p95_ms),
-            "p99Ms": ms(self.p99_ms),
-            "maxMs": ms(self.max_ms),
+        let mut report = Map::from_iter([
+            ("scenario".to_owned(), json!(self.scenario)),
+            ("name".to_owned(), json!(self.name)),
+            ("ending".to_owned(), json!(self.ending.as_str())),
+            ("exit".to_owned(), json!(self.exit)),
+            ("seconds".to_owned(), json!(self.seconds)),
+        ]);
+        let latencies = [self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms, self.max_ms];
+        report.extend(figures((self.iterations, self.errors), (self.rps, self.iterations_per_second), latencies));
+        let rest = json!({
+            "ai": self.ai.as_ref().map(LoadAi::json),
             "breaches": self.breaches.iter().map(breach).collect::<Vec<_>>(),
             "tests": self.tests.iter().map(LoadTestReport::json).collect::<Vec<_>>(),
             "errorKinds": self.error_kinds.iter().map(kind).collect::<Vec<_>>(),
@@ -330,7 +276,11 @@ impl LoadReport {
             "runId": self.run_id,
             "seed": self.seed,
             "notices": self.notices,
-        })
+        });
+        if let Value::Object(rest) = rest {
+            report.extend(rest);
+        }
+        Value::Object(report)
     }
 }
 
@@ -342,6 +292,7 @@ pub fn fill(report: &mut LoadReport, program: &Program, outcome: &LoadOutcome) -
     report.rps = rate(all.requests(), seconds);
     report.iterations_per_second = rate(all.count(), seconds);
     [report.p50_ms, report.p90_ms, report.p95_ms, report.p99_ms, report.max_ms] = quantiles(all.latencies());
+    report.ai = LoadAi::of(all.ai(), seconds);
     let name = |test: vc_model::TestId| program.str(test.sym()).unwrap_or_default().to_owned();
     report.tests =
         outcome.totals.tests().map(|(test, tally)| LoadTestReport::new(name(test), tally, seconds)).collect();
@@ -367,7 +318,7 @@ fn breach(program: &Program, breach: &Breach) -> LoadBreach {
 }
 
 /// The p50, p90, p95 and p99 of `latencies` and their max, in ms.
-fn quantiles(latencies: &Latencies) -> [f64; 5] {
+pub fn quantiles(latencies: &Latencies) -> [f64; 5] {
     let at = |quantile| latencies.quantile_ms(quantile);
     [at(0.5), at(0.9), at(0.95), at(0.99), latencies.max_ms()]
 }

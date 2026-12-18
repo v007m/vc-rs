@@ -191,6 +191,9 @@ mod tests {
         assert!(other.root.is_some() && other.diagnostics.is_empty() && other.kind.is_none() && other.parts.is_empty());
         let rows = run("datasets/cities.csv", "city\nUlm\n");
         assert!(rows.root.is_some_and(|root| root.items().len() == 1) && rows.diagnostics.is_empty());
+        let lines = run("datasets/questions.jsonl", "{\"q\": \"a\"}\n{\"q\": \"b\"}\n");
+        assert!(lines.root.is_some_and(|root| root.items().len() == 2) && lines.diagnostics.is_empty());
+        assert_eq!(codes(&run("datasets/questions.jsonl", "{\"q\": 1}\n[1]\n")), [Code::V1002]);
     }
 
     /// The exports and V1013 come from oxc, the `hooks` feature.

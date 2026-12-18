@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal, Self, TypeAlias
+from typing import Literal, NewType, Self, TypeAlias
 
 from vibranium._callback import InlineFunction, hook_ref
 from vibranium._matchers import Matcher
@@ -14,15 +14,37 @@ from vibranium._site import capture_site
 HttpMethod: TypeAlias = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 ApiType: TypeAlias = Literal["http", "graphql", "sse", "websocket", "grpc", "jsonrpc"]
 HookRef: TypeAlias = str | InlineFunction
+AiFormat: TypeAlias = Literal[
+    "openai-chat", "openai-responses", "anthropic", "gemini", "custom", "openai-embeddings"
+]
+
+PluginFormat = NewType("PluginFormat", str)
+"""A format a format plugin adds, by the name its manifest gives it (D1442)."""
+
+
+def plugin_format(name: str) -> PluginFormat:
+    """A format plugin's format for `ai`: `api("ask").ai(plugin_format("gemini-array"))`.
+
+    Any name passes here; `vc check` knows it once `vc plugin add` records the plugin (V2302
+    before).
+    """
+    return PluginFormat(name)
 
 
 def fn_list(refs: Sequence[HookRef]) -> Valueish:
     """`beforeRequest`/`afterResponse` entries: hook references, or inline functions (D340)."""
-    return [{"function": hook_ref(ref)} for ref in refs]
+    return [{"script": hook_ref(ref)} for ref in refs]
 
 
 def _opt(value: Valueish | None) -> Valueish:
     return UNSET if value is None else value
+
+
+def ai_block(
+    format: AiFormat | PluginFormat | None, price: str | None, paths: ValueMap | None
+) -> Valueish:
+    """An `ai` block: the answer's format, its price key, and a `custom` body's `paths`."""
+    return {"format": _opt(format), "price": _opt(price), "paths": _opt(paths)}
 
 
 class ApiBuilder(RequestNode):
@@ -111,6 +133,18 @@ class ApiBuilder(RequestNode):
     def sse(self, *, reconnect: bool | None = None) -> Self:
         """This api's `sse` options, over the file's."""
         return self._with("sse", {"reconnect": _opt(reconnect)})
+
+    def ai(
+        self,
+        format: AiFormat | PluginFormat | Literal[False] | None = None,
+        *,
+        price: str | None = None,
+        paths: ValueMap | None = None,
+    ) -> Self:
+        """How a model's answer is read, key by key over the file's; `ai(False)` reads none."""
+        if format is False:
+            return self._with("ai", False)
+        return self._with("ai", ai_block(format, price, paths))
 
 
 def api(api_id: str, name: str | None = None) -> ApiBuilder:

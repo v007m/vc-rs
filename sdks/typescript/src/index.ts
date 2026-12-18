@@ -13,6 +13,7 @@ export {
   example,
   item,
   iteration,
+  tool,
   step,
   response,
   request,
@@ -35,11 +36,16 @@ export {
   header,
   trailer,
   statusMessage,
+  exitCode,
+  stdout,
+  stderr,
   timing,
+  rate,
   bodySize,
   error,
   errors,
   messages,
+  ai,
   bodyEquals,
   schema,
   cel,
@@ -48,18 +54,61 @@ export {
   check,
 } from './builders/checks.js';
 export {
+  type Count,
+  type EmbeddingEntry,
+  type JudgeEntry,
+  type PluginScoreEntry,
+  type ScoreEntry,
+  type Scorer,
+  embedding,
+  judge,
+  pluginScore,
+  score,
+} from './builders/scores.js';
+export {
+  type Baseline,
+  type Matrix,
+  type OverallEntry,
+  type Scalar,
+  type Summary,
+  type SummaryEntry,
+  type SummaryGate,
+  type SummaryMetric,
+} from './builders/summary.js';
+export {
   type ValueMap,
   type Auth,
   type Retry,
   type Poll,
+  type Loop,
+  type SimUser,
+  simUser,
+  type ToolAnswer,
+  type Tools,
   send,
   receive,
 } from './builders/request.js';
-export { Action, CallAction, OtherAction, call, reuse, fn, command } from './builders/actions.js';
+export {
+  Action,
+  CallAction,
+  OtherAction,
+  type Background,
+  type CommandOptions,
+  type Ready,
+  call,
+  reuse,
+  fn,
+  command,
+} from './builders/actions.js';
 export { type StepDefaults, TestBuilder, test } from './builders/test.js';
 export {
   type HttpMethod,
   type ApiType,
+  type AiFormat,
+  type PluginFormat,
+  pluginFormat,
+  type AiPaths,
+  type AiBlock,
   type HttpRetry,
   type GraphqlOperation,
   ApiBuilder,
@@ -75,6 +124,7 @@ export {
   type GrpcService,
   type SseOptions,
   type LoadMetric,
+  type AbortMetric,
   type Thresholds,
   type MixEntry,
   type Stage,
@@ -101,6 +151,13 @@ export {
   CompileError,
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
+export { type StatAt, summaryGate, summaryOf, summaryStat } from './engine/summaries.js';
+export {
+  type ConversationAt,
+  conversedOf,
+  toolNames,
+  transcriptOf,
+} from './engine/conversations.js';
 export { type SelectOptions, type PlannedInstance, type PlanResult } from './engine/plan.js';
 export { OptionError } from './engine/errors.js';
 export {

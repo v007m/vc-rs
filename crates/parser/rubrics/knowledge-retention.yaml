@@ -1,0 +1,29 @@
+name: Knowledge retention
+needs: [conversation]
+output: {kind: passFail}
+system: |
+  You check whether an assistant remembers what the user already told it in a conversation.
+criteria: |
+  Pass when every assistant turn uses the facts the user gave earlier: it does not ask for them
+  again, and it does not state something that contradicts them.
+  Fail when the assistant asks again for a fact the user already gave, forgets it, or contradicts it.
+  Asking to confirm a fact that was unclear is not a failure.
+steps:
+  - List each fact the user states, with the turn it appears in.
+  - Check every later assistant turn against those facts.
+  - Note any repeated question or contradiction.
+examples:
+  - conversation: |
+      user: My order number is 4411 and it arrived broken.
+      assistant: Sorry to hear that. I have started a return for order 4411.
+      user: When will the refund arrive?
+      assistant: Refunds for order 4411 reach your card within 5 working days.
+    verdict: pass
+    critique: Keeps using the order number the user gave.
+  - conversation: |
+      user: My order number is 4411 and it arrived broken.
+      assistant: Sorry to hear that. I have started a return.
+      user: When will the refund arrive?
+      assistant: Could you tell me your order number first?
+    verdict: fail
+    critique: Asks again for the order number the user gave in the first turn.

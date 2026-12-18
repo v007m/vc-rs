@@ -5,7 +5,7 @@
 //! `Cookie`, `Set-Cookie` and the config's `redact.headers`; the config's `redact.fields`
 //! wherever they appear in JSON; every secret value and credential it is told, inside any
 //! text. Events then go through the config's `redact.rules` in order, which are async (a
-//! `function:` rule awaits a hook). What cannot wait (Debug output, error text, a call's check
+//! `script:` rule awaits a hook). What cannot wait (Debug output, error text, a call's check
 //! results) gets the built-in masking only. The masks sit behind an `arc-swap`, so readers
 //! never wait when a credential arrives mid-run.
 
@@ -20,7 +20,7 @@ use crate::EventBus;
 use crate::mask::{MaskRule, MaskRules, Masking, Masks};
 
 /// The headers every run masks, lowercase.
-const ALWAYS: [&str; 3] = ["authorization", "cookie", "set-cookie"];
+const ALWAYS: [&str; 5] = ["authorization", "cookie", "set-cookie", "x-api-key", "x-goog-api-key"];
 
 /// What a masked value reads as.
 pub const MASKED: &str = "••••";
@@ -56,7 +56,7 @@ impl Redactor {
     }
 
     /// A redactor with these masks, and every value told so far, applying `rules` after them:
-    /// how a run takes rules made by a registry with more makers (a `function:` rule, M4).
+    /// how a run takes rules made by a registry with more makers (a `script:` rule, M4).
     #[must_use]
     pub fn with_rules(&self, rules: Vec<Arc<dyn MaskRule>>) -> Self {
         Self { masks: ArcSwap::new(self.masks.load_full()), rules }
@@ -145,7 +145,8 @@ impl Redactor {
         let (expected, actual) = (mask(check.expected.clone()), check.actual.clone().map(mask));
         let touched = expected != check.expected || actual != check.actual;
         let error = check.error.take().map(|error| hidden_error(touched, masks.without_values(&error)));
-        rediffed(CheckResult { expected, actual, error, ..check })
+        let score = check.score.take().map(|score| crate::score_mask::masked(&masks, score));
+        rediffed(CheckResult { expected, actual, error, score, ..check })
     }
 
     /// `event` with what it must not show masked: the built-in masking, then the rules in
@@ -161,16 +162,20 @@ impl Redactor {
                 Event::ActionFinished { action, owner, outcome: outcome_masked(&masking, outcome).await }
             }
             Event::TestFinished { result } => Event::TestFinished { result: tested(&masking, result).await },
-            Event::Exchanged { action, owner, exchange } => {
-                let exchange = Box::new(crate::exchange_mask::exchange(&masking, *exchange).await);
-                Event::Exchanged { action, owner, exchange }
-            }
+            exchanged @ Event::Exchanged { .. } => exchanged_masked(&masking, exchanged).await,
             Event::Warned { action, owner, warning } => {
                 Event::Warned { action, owner, warning: failed(&masking, warning).await }
             }
             Event::CleanupFinished { mut cleanup } => {
                 cleanup.outcome = outcome_masked(&masking, cleanup.outcome).await;
                 Event::CleanupFinished { cleanup }
+            }
+            Event::Conversed { action, owner, transcript } => {
+                let transcript = Box::new(crate::transcript_mask::masked(&masking, *transcript).await);
+                Event::Conversed { action, owner, transcript }
+            }
+            Event::SummaryFinished { summary } => {
+                Event::SummaryFinished { summary: Box::new(crate::summary_mask::masked(&masking, *summary).await) }
             }
             unmasked @ (Event::RunStarted { .. }
             | Event::FileStarted { .. }
@@ -219,14 +224,19 @@ async fn checked(masking: &Masking<'_>, mut check: CheckResult) -> CheckResult {
     };
     let touched = expected != check.expected || actual != check.actual;
     let error = text_of(masking, check.error.take()).await.map(|error| hidden_error(touched, error));
-    rediffed(CheckResult { expected, actual, error, ..check })
+    let score = match check.score.take() {
+        Some(score) => Some(crate::score_mask::masked_whole(masking, score).await),
+        None => None,
+    };
+    rediffed(CheckResult { expected, actual, error, score, ..check })
 }
 
-/// The path in the body a `body.match` check reads, or an `expect.error` check under the body's
-/// `error` (D1144); empty for every other check.
+/// The path in the body a `body.match` check reads, or in the answer an `expect.ai` check reads
+/// (D1172), or an `expect.error` check under the body's `error` (D1144); empty for every other
+/// check.
 fn body_path(check: &CheckResult) -> Vec<Segment> {
     match &check.target {
-        Some(path) if check.kind == CheckKind::Match => path.segments.clone(),
+        Some(path) if matches!(check.kind, CheckKind::Match | CheckKind::Ai) => path.segments.clone(),
         Some(path) if check.kind == CheckKind::Error => {
             std::iter::once(Segment::Key("error".to_owned())).chain(path.segments.iter().cloned()).collect()
         }
@@ -258,6 +268,17 @@ fn unplaced(path: &[Segment], value: Value) -> Value {
 /// anywhere inside it: the error may quote that value, or a list or map holding it.
 fn hidden_error(touched: bool, error: String) -> String {
     if touched { MASKED.to_owned() } else { error }
+}
+
+/// An `Exchanged` event masked: the exchange whole, and each asking pipe's model as a text,
+/// since a rewriter can be made to name a secret (D1468).
+async fn exchanged_masked(masking: &Masking<'_>, event: Event) -> Event {
+    let Event::Exchanged { action, owner, exchange, mut asked } = event else { return event };
+    let exchange = Box::new(crate::exchange_mask::exchange(masking, *exchange).await);
+    for note in &mut asked {
+        note.model = text_of(masking, note.model.take()).await;
+    }
+    Event::Exchanged { action, owner, exchange, asked }
 }
 
 async fn text_of(masking: &Masking<'_>, text: Option<String>) -> Option<String> {

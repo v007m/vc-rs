@@ -1,0 +1,73 @@
+---
+title: "How vc evaluates AI"
+description: "Testing a model or an app built on one: a target, a dataset, scorers and a summary, and which of them vc has today."
+sidebar: { order: 1 }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A chat endpoint is an HTTP api like any other: you send JSON and get JSON back, or a stream of events. vc tests it with the same files, checks, data and load runs it uses for the rest of your apis. What is different is the answer: it is text, it varies from run to run, and it costs money. This section covers how vc reads such an answer and checks it.
+
+## The shape of an evaluation
+
+Evaluation tools for language models (Inspect, promptfoo, LangSmith, DeepEval, MLflow, OpenAI's graders) differ in names but share one structure. An evaluation crosses four parts:
+
+| Part | What it is | In vc |
+| --- | --- | --- |
+| **Target** | The thing being asked: a model's api, or your service that calls one | An api in an `*.api.yaml` file, with an [`ai` block](/vc-rs/reference/syntax/ai/) that says how to read the answer |
+| **Dataset** | The cases to ask it, each with inputs and, often, what a good answer looks like | A test's [`examples`](/vc-rs/reference/syntax/examples/) or a [dataset](/vc-rs/reference/data/datasets/) file |
+| **Scorers** | Checks that turn one answer into a verdict, and often a score from 0 to 1 | [`expect`](/vc-rs/reference/syntax/expect/) checks on `response.ai`, and [`expect.scores`](/vc-rs/ai/scorers/) for a score, a verdict and a reason |
+| **Summary** | Numbers over every case: a pass rate, a mean score, a cost | A test's [`summary`](/vc-rs/reference/syntax/summary/): statistics with confidence intervals, gated where you write a limit |
+
+Each case's result is keyed by the target, the case and the check, so a failing answer can be traced back to the row that produced it.
+
+Two rules carry over from those tools. The expected answer is for the checks only: it is never sent to the target unless a template in the request uses it. And a check that cannot reach a verdict, because a judge model could not tell or the judge budget was spent, is reported as unknown, not as a failure.
+
+## What vc does today
+
+Reading and checking a model's answer:
+
+- **One answer shape for every provider.** An api with an `ai` block reads the OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Gemini answer shapes, or any JSON body through paths you give. Every call fills [`response.ai`](/vc-rs/ai/llm-apis/#what-responseai-holds) with the answer's text, tool calls, finish reason, model, token usage and cost.
+- **Checks on the answer.** [`expect.ai`](/vc-rs/reference/syntax/expect/) matches any part of it with the usual [matchers](/vc-rs/reference/matchers/): a word the text must contain, a pattern, the tool the model called and its arguments, a cost limit.
+- **Speed.** On a streamed answer, the time to the first token, the time to the first answer token after any reasoning, and the time per token; on any answer, the output tokens per second. See [Speed](/vc-rs/ai/llm-apis/#speed).
+- **Cost.** The answer's token counts at the model's prices, in USD, from a built-in price table that you can extend or override in the [config](/vc-rs/reference/config/ai/).
+- **Scorers.** [`expect.scores`](/vc-rs/ai/scorers/) gives each answer a score from 0 to 1, a verdict and a reason, with nine scorers that need no model: text match, numbers, a multiple-choice answer, string similarity, tool calls and their order, instructions on the answer's form, a refusal and a leaked secret. An entry with a threshold gates the test; one without is measured and reported.
+- **Judges.** A [`judge`](/vc-rs/ai/llm-as-judge/) score asks another model, named as an api in your project, to grade the answer against a rubric: one of 20 presets or your own. It reads a reference answer, compares two answers in both orders, averages samples or weighs the verdict by its logprobs, and gives `unknown` rather than guess. An `embedding` score measures how close the answer is to a reference text. A run budget caps the calls, a verdict cache makes reruns free and stable, and secrets are masked before any prompt is sent.
+- **Summaries.** A test's [`summary`](/vc-rs/reference/syntax/summary/) reduces its scores over every row and repeat of the run: pass rate and mean with confidence intervals, pass@k and pass^k, scores grouped by a dataset column, the spread of a model's choices, a judge's agreement with labels you wrote by hand, cost and latency percentiles. A summary with a limit fails the run when the limit is missed. See [Statistics for evals](/vc-rs/ai/statistics/).
+- **Side-by-side runs.** A [`matrix`](/vc-rs/reference/syntax/matrix/) runs the same dataset over several models, prompts or settings, reports each in its own column, and compares them as pairs, against a cell or another test.
+- **Agents.** A [`loop`](/vc-rs/reference/syntax/loop/) talks with a model in turns, answering each tool it calls from [`tools`](/vc-rs/reference/syntax/tools/): a fixed result, an error, or a call to one of your apis, which the profile must allow when it changes data. Check the calls and their order, the state the agent leaves, its cost and how reliably it succeeds. A [simulated user](/vc-rs/ai/agents-and-rag/#a-simulated-user), a second model playing the person from a scenario with its own budget, carries a conversation over several messages; see [Agents and RAG](/vc-rs/ai/agents-and-rag/).
+- **Safety and behaviour.** Tags for the usual risk taxonomies (OWASP, MITRE ATLAS, NIST AI 600-1, AILuminate) with a rollup by tag, pipes that rewrite a prompt (`toBase64`, `rot13`, `leet`, `paraphrase`, `shuffleChoices`), [`vc import dataset`](/vc-rs/reference/cli/import/) for public corpora, and a starter suite from `vc new suite safety`. vc ships no attack prompts of its own. See [Safety evals](/vc-rs/ai/safety/) and [Behaviour evals](/vc-rs/ai/behaviour/).
+- **Load.** [Load thresholds](/vc-rs/reference/load/thresholds/#thresholds-on-a-models-answers) on first-token time, time per token, output tokens per second and total cost.
+
+So you can already pin a model's answers with exact checks and scores, run them over a dataset, gate the run on how often they pass, compare models side by side, test an agent's tool calls and the state it leaves, and hold a deployment to its latency and cost budget under load.
+
+## What is not built
+
+- **Generated and adaptive attacks.** vc runs the attacks you write or import; generating them with a model, and multi-turn attacks that change course on each answer, are left to plugins.
+- **Calibration and log-probability choices.** A model's stated confidence is not scored against its accuracy, and a multiple-choice answer is read from its text, not from token probabilities.
+
+<Aside>
+Pick checks and gating scores that hold for every good answer, such as a word that must appear or a tool that must be called, rather than the exact text. Score the rest as measured entries, and add a threshold once you know what a good answer scores.
+</Aside>
+
+## Where to go next
+
+- [LLM apis](/vc-rs/ai/llm-apis/): calling a chat endpoint, the `ai` block, `response.ai`, timings, rate and cost.
+- [Scorers](/vc-rs/ai/scorers/): scoring an answer, gates and measured entries, and each scorer.
+- [LLM as a judge](/vc-rs/ai/llm-as-judge/): judge apis, rubrics, modes, biases, cost, the verdict cache and security.
+- [Statistics for evals](/vc-rs/ai/statistics/): samples, confidence intervals, pass@k and pass^k, comparing models, groups and judge agreement.
+- [Agents and RAG](/vc-rs/ai/agents-and-rag/): tool calls, trajectories, final state, multi-turn, MCP, indirect injection and grounding.
+- [Safety evals](/vc-rs/ai/safety/): refusal and over-refusal, injection, leakage, transforms, taxonomies as tags and the starter suite.
+- [Behaviour evals](/vc-rs/ai/behaviour/): moral choices, bias, sycophancy, consistency, instruction following and running a benchmark.
+- [`ai` block reference](/vc-rs/reference/syntax/ai/)
+- [Prices](/vc-rs/reference/config/ai/)
+
+## Sources
+
+- [Inspect: datasets](https://inspect.aisi.org.uk/datasets.html) and [scorers](https://inspect.aisi.org.uk/scorers.html), the UK AI Security Institute's evaluation framework
+- [promptfoo: assertions and metrics](https://www.promptfoo.dev/docs/configuration/expected-outputs/), including weights, thresholds and measure-only checks
+- [promptfoo: test cases](https://www.promptfoo.dev/docs/configuration/test-cases/) and the [HTTP provider](https://www.promptfoo.dev/docs/providers/http/)
+- [LangSmith: evaluation concepts](https://docs.langchain.com/langsmith/evaluation-concepts), on reference outputs kept from the app under test
+- [DeepEval: test cases](https://deepeval.com/docs/evaluation-test-cases)
+- [MLflow: GenAI evaluation](https://mlflow.org/docs/latest/genai/eval-monitor/)
+- [OpenAI: graders](https://developers.openai.com/api/docs/guides/graders)

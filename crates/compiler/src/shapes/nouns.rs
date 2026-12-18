@@ -24,6 +24,10 @@ const CLEANUP_HELP: &str = "a test's own call always cleans up; write the call a
 /// Why `retry` is not a key of an api (R5.10).
 const API_RETRY_HELP: &str = "a test's `retry` goes on the test; the transport retry is `http.retry`";
 
+/// Why a key is not one of a `tools` entry's: a map result is written under `result:`.
+const TOOL_HELP: &str = "a tool's answer is one of `result`, `results`, `call` and `error`; a map result goes under \
+    `result:`, as in `lookupOrder: {result: {status: shipped}}`";
+
 const NOUNS: &[Noun] = &[
     plain("config", "the config"),
     plain("api", "an api file"),
@@ -58,6 +62,11 @@ const NOUNS: &[Noun] = &[
     plain("history", "`history`"),
     plain("alert", "an alert"),
     plain("schedule", "a schedule"),
+    plain("configAi", "`ai`"),
+    plain("aiPrice", "a model's price in `ai.prices`"),
+    plain("aiBudget", "`ai.budget`"),
+    plain("userBudget", "`ai.budget.users`"),
+    plain("paraphraseBudget", "`ai.budget.paraphrase`"),
     plain("plugin", "a plugin"),
     plain("redact", "`redact`"),
     plain("redactRule", "a redact rule"),
@@ -74,6 +83,10 @@ const NOUNS: &[Noun] = &[
     plain("jsonrpc", "`jsonrpc`"),
     plain("sse", "`sse`"),
     plain("grpc", "`grpc`"),
+    plain("aiBlock", "`ai`"),
+    plain("aiPaths", "`ai.paths`"),
+    plain("aiToolCalls", "`ai.paths.toolCalls`"),
+    plain("aiUsage", "`ai.paths.usage`"),
     Noun { title: "apiEntry", phrase: "an api", any_key: None, keys: &[("retry", API_RETRY_HELP)] },
     plain("generator", "a generator"),
     plain("expect", "`expect`"),
@@ -85,13 +98,19 @@ const NOUNS: &[Noun] = &[
         keys: &[],
     },
     plain("timing", "`expect.timing`"),
-    plain("function", "a function"),
+    plain("rate", "`expect.rate`"),
+    plain("scoreEntry", "an `expect.scores` entry"),
+    plain("countRange", "a count range"),
+    plain("script", "a script"),
     plain("authUse", "an auth override"),
     plain("skip", "`skip`"),
     plain("allowFailure", "`allowFailure`"),
     plain("retry", "`retry`"),
     plain("poll", "`poll`"),
     plain("cache", "`cache`"),
+    plain("command", "`command`"),
+    plain("background", "`background`"),
+    plain("ready", "`ready`"),
     plain("cleanup", "`cleanup`"),
     plain("profileVars", "a file's profile override"),
     plain("request", "a request"),
@@ -99,6 +118,13 @@ const NOUNS: &[Noun] = &[
     plain("http", "`http`"),
     plain("httpRetry", "`http.retry`"),
     plain("backoff", "`backoff`"),
+    plain("summary", "a test's `summary`"),
+    plain("summaryEntry", "a `summary` entry"),
+    plain("summaryDistribution", "`distribution`"),
+    plain("summaryBaseline", "`summary.baseline`"),
+    plain("agentLoop", "`loop`"),
+    plain("simUser", "`loop.user`"),
+    Noun { title: "tool", phrase: "a `tools` entry", any_key: Some(TOOL_HELP), keys: &[] },
 ];
 
 fn find(title: &str) -> Option<&'static Noun> {

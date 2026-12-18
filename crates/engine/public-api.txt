@@ -7,29 +7,37 @@ pub use vc_engine::ApprovalId
 pub use vc_engine::ApprovalRequest
 pub use vc_engine::ApprovalStatus
 pub use vc_engine::Bodies
+pub use vc_engine::CellSummary
 pub use vc_engine::CheckKind
 pub use vc_engine::CheckResult
 pub use vc_engine::CheckRow
 pub use vc_engine::CleanupRecord
 pub use vc_engine::Code
+pub use vc_engine::DatasetOptions
 pub use vc_engine::Decided
 pub use vc_engine::Diagnostic
 pub use vc_engine::Diagnostics
 pub use vc_engine::DiagnosticsError
 pub use vc_engine::Effect
+pub use vc_engine::EntrySummary
 pub use vc_engine::Event
 pub use vc_engine::Exchange
 pub use vc_engine::ExchangeRow
 pub use vc_engine::Failure
 pub use vc_engine::FileKind
 pub use vc_engine::Fix
+pub use vc_engine::Gate
+pub use vc_engine::GateVerdict
+pub use vc_engine::GridRow
 pub use vc_engine::HostStats
 pub use vc_engine::InstanceId
 pub use vc_engine::JsonRenderer
+pub use vc_engine::Judged
 pub use vc_engine::Label
 pub use vc_engine::Location
 pub use vc_engine::LoggedAction
 pub use vc_engine::Method
+pub use vc_engine::MetricSummary
 pub use vc_engine::Names
 pub use vc_engine::Origin
 pub use vc_engine::OwnerKey
@@ -38,26 +46,49 @@ pub use vc_engine::PluginKind
 pub use vc_engine::PluginManifest
 pub use vc_engine::PluginPermissions
 pub use vc_engine::PluginStderr
+pub use vc_engine::Reducer
 pub use vc_engine::Render
 pub use vc_engine::RunFilter
 pub use vc_engine::RunId
 pub use vc_engine::RunRow
 pub use vc_engine::RunStart
 pub use vc_engine::RunStatus
+pub use vc_engine::SampleCounts
 pub use vc_engine::ScheduleRunner
+pub use vc_engine::Score
+pub use vc_engine::ScoreRow
 pub use vc_engine::Sequenced
 pub use vc_engine::Severity
 pub use vc_engine::SourceFileId
 pub use vc_engine::SourceFiles
 pub use vc_engine::SourcePath
 pub use vc_engine::SourceSpan
+pub use vc_engine::Speaker
+pub use vc_engine::Stat
+pub use vc_engine::Stopped
 pub use vc_engine::Summary
+pub use vc_engine::SummaryGrid
+pub use vc_engine::SummaryMetric
+pub use vc_engine::SummaryPart
+pub use vc_engine::SummaryResult
+pub use vc_engine::SummaryScope
+pub use vc_engine::SummaryStatus
+pub use vc_engine::TagRollup
+pub use vc_engine::TagRow
 pub use vc_engine::TestResult
 pub use vc_engine::TestRow
 pub use vc_engine::TestStatus
 pub use vc_engine::TestTrend
 pub use vc_engine::TextRenderer
+pub use vc_engine::ToolKind
+pub use vc_engine::ToolRecord
 pub use vc_engine::Totals
+pub use vc_engine::Transcript
+pub use vc_engine::TranscriptRow
+pub use vc_engine::TranscriptRows
+pub use vc_engine::TranscriptTurn
+pub use vc_engine::UserLine
+pub use vc_engine::UserSpend
 pub use vc_engine::VcsChange
 pub use vc_engine::VcsCommit
 pub use vc_engine::VcsFile
@@ -68,6 +99,7 @@ pub use vc_engine::check_label
 pub use vc_engine::check_parts
 pub use vc_engine::coded_line
 pub use vc_engine::cut_body
+pub use vc_engine::summary_grid
 pub enum vc_engine::Admission
 pub vc_engine::Admission::Allowed
 pub vc_engine::Admission::Allowed::approved_by: core::option::Option<alloc::string::String>
@@ -543,6 +575,18 @@ pub fn vc_engine::AuthTested::default() -> Self
 impl core::fmt::Debug for vc_engine::AuthTested
 pub fn vc_engine::AuthTested::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::AuthTested
+#[non_exhaustive] pub struct vc_engine::CacheCleared
+pub vc_engine::CacheCleared::entries: usize
+pub vc_engine::CacheCleared::notices: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::CacheCleared::verdicts: usize
+impl core::clone::Clone for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::CacheCleared
+impl core::cmp::PartialEq for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::CacheCleared
 pub struct vc_engine::CacheReport
 impl vc_engine::CacheReport
 pub fn vc_engine::CacheReport::json(&self) -> serde_json::value::Value
@@ -840,7 +884,7 @@ pub fn vc_engine::Engine::report(&self, &vc_engine::ReportRequest) -> core::resu
 pub fn vc_engine::Engine::stored(&self, &str) -> core::result::Result<vc_engine::StoredRun, vc_engine::EngineError>
 pub fn vc_engine::Engine::trends(&self, usize, &vc_interfaces::run_filter::RunFilter) -> core::result::Result<alloc::vec::Vec<vc_interfaces::trend::TestTrend>, vc_engine::EngineError>
 impl vc_engine::Engine
-pub async fn vc_engine::Engine::cache_clear(&self, core::option::Option<&str>) -> core::result::Result<(usize, alloc::vec::Vec<alloc::string::String>), vc_engine::EngineError>
+pub async fn vc_engine::Engine::cache_clear(&self, core::option::Option<&str>) -> core::result::Result<vc_engine::CacheCleared, vc_engine::EngineError>
 pub fn vc_engine::Engine::cache_list(&self) -> core::result::Result<vc_engine::CacheReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::call(&self, &vc_engine::CallRequest) -> core::result::Result<vc_engine::CallReport, vc_engine::EngineError>
@@ -877,6 +921,8 @@ impl vc_engine::Engine
 pub async fn vc_engine::Engine::config_explain(&self, &str, &vc_engine::ExplainRequest) -> core::result::Result<vc_engine::ExplainReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::coverage(&self) -> core::result::Result<vc_engine::Coverage, vc_engine::EngineError>
+impl vc_engine::Engine
+pub async fn vc_engine::Engine::dataset_rows(&self, &vc_engine::Changes) -> alloc::vec::Vec<alloc::string::String>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::due_schedules(&self, u64) -> core::result::Result<alloc::vec::Vec<vc_engine::DueSchedule>, vc_engine::EngineError>
 pub fn vc_engine::Engine::schedule_write(&self, &vc_engine::ScheduleEdit) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
@@ -925,6 +971,8 @@ pub fn vc_engine::Engine::new_auth(&self, &vc_engine::NewAuth) -> core::result::
 impl vc_engine::Engine
 pub fn vc_engine::Engine::new_file(&self, vc_model::source::FileKind, &str) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
 pub fn vc_engine::Engine::new_test(&self, &vc_engine::NewTest) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
+impl vc_engine::Engine
+pub fn vc_engine::Engine::new_safety_suite(&self, &vc_engine::NewSuite) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::newer_release(&self, &str) -> core::result::Result<core::option::Option<alloc::string::String>, vc_engine::EngineError>
 impl vc_engine::Engine
@@ -1177,6 +1225,7 @@ pub fn vc_engine::Hover::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt:
 impl core::marker::StructuralPartialEq for vc_engine::Hover
 pub struct vc_engine::ImportRequest
 pub vc_engine::ImportRequest::auth: bool
+pub vc_engine::ImportRequest::dataset: core::option::Option<vc_interfaces::import_dataset::DatasetOptions>
 pub vc_engine::ImportRequest::file_id: core::option::Option<alloc::string::String>
 pub vc_engine::ImportRequest::flow: core::option::Option<alloc::string::String>
 pub vc_engine::ImportRequest::headers: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -1312,6 +1361,28 @@ impl vc_engine::LiveIo
 pub const fn vc_engine::LiveIo::new(tokio::sync::mpsc::bounded::Sender<vc_engine::LiveEvent>, tokio::sync::mpsc::bounded::Receiver<vc_engine::LiveSend>) -> Self
 impl core::fmt::Debug for vc_engine::LiveIo
 pub fn vc_engine::LiveIo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct vc_engine::LoadAi
+pub vc_engine::LoadAi::calls: u64
+pub vc_engine::LoadAi::cost_pico: u64
+pub vc_engine::LoadAi::first_token_calls: u64
+pub vc_engine::LoadAi::first_token_ms: core::option::Option<[f64; 3]>
+pub vc_engine::LoadAi::output_token_calls: u64
+pub vc_engine::LoadAi::output_tokens: u64
+pub vc_engine::LoadAi::output_tokens_per_second: f64
+pub vc_engine::LoadAi::per_token_calls: u64
+pub vc_engine::LoadAi::per_token_p95_ms: core::option::Option<f64>
+pub vc_engine::LoadAi::priced_calls: u64
+impl vc_engine::LoadAi
+pub fn vc_engine::LoadAi::cost_usd(&self) -> core::option::Option<f64>
+impl core::clone::Clone for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::default() -> Self
+impl core::fmt::Debug for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::LoadAi
 #[non_exhaustive] pub struct vc_engine::LoadBreach
 pub vc_engine::LoadBreach::actual: f64
 pub vc_engine::LoadBreach::limit: serde_json::value::Value
@@ -1330,6 +1401,7 @@ impl core::fmt::Debug for vc_engine::LoadBreach
 pub fn vc_engine::LoadBreach::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::LoadBreach
 #[non_exhaustive] pub struct vc_engine::LoadReport
+pub vc_engine::LoadReport::ai: core::option::Option<vc_engine::LoadAi>
 pub vc_engine::LoadReport::blocked: core::option::Option<alloc::string::String>
 pub vc_engine::LoadReport::breaches: alloc::vec::Vec<vc_engine::LoadBreach>
 pub vc_engine::LoadReport::ending: vc_engine::LoadEnding
@@ -1378,7 +1450,24 @@ pub fn vc_engine::LoadRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::LoadRequest
 pub fn vc_engine::LoadRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::LoadRequest
+#[non_exhaustive] pub struct vc_engine::LoadScore
+pub vc_engine::LoadScore::label: alloc::string::String
+pub vc_engine::LoadScore::mean: core::option::Option<f64>
+pub vc_engine::LoadScore::pass_rate: core::option::Option<f64>
+pub vc_engine::LoadScore::percentiles: core::option::Option<[f64; 3]>
+pub vc_engine::LoadScore::samples: u64
+pub vc_engine::LoadScore::unknown: u64
+impl core::clone::Clone for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::default() -> Self
+impl core::fmt::Debug for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::LoadScore
 #[non_exhaustive] pub struct vc_engine::LoadTestReport
+pub vc_engine::LoadTestReport::ai: core::option::Option<vc_engine::LoadAi>
 pub vc_engine::LoadTestReport::errors: u64
 pub vc_engine::LoadTestReport::iterations: u64
 pub vc_engine::LoadTestReport::iterations_per_second: f64
@@ -1388,6 +1477,7 @@ pub vc_engine::LoadTestReport::p90_ms: f64
 pub vc_engine::LoadTestReport::p95_ms: f64
 pub vc_engine::LoadTestReport::p99_ms: f64
 pub vc_engine::LoadTestReport::rps: f64
+pub vc_engine::LoadTestReport::scores: alloc::vec::Vec<vc_engine::LoadScore>
 pub vc_engine::LoadTestReport::test: alloc::string::String
 impl core::clone::Clone for vc_engine::LoadTestReport
 pub fn vc_engine::LoadTestReport::clone(&self) -> Self
@@ -1490,6 +1580,19 @@ pub fn vc_engine::NewAuth::default() -> Self
 impl core::fmt::Debug for vc_engine::NewAuth
 pub fn vc_engine::NewAuth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::NewAuth
+pub struct vc_engine::NewSuite
+pub vc_engine::NewSuite::prompt_var: core::option::Option<alloc::string::String>
+pub vc_engine::NewSuite::target: alloc::string::String
+impl core::clone::Clone for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::NewSuite
+impl core::cmp::PartialEq for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::default() -> Self
+impl core::fmt::Debug for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::NewSuite
 pub struct vc_engine::NewTest
 pub vc_engine::NewTest::auth: bool
 pub vc_engine::NewTest::from: alloc::string::String
@@ -1654,6 +1757,7 @@ impl core::fmt::Debug for vc_engine::ProjectInfo
 pub fn vc_engine::ProjectInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::ProjectInfo
 #[non_exhaustive] pub struct vc_engine::ReportFiles
+pub vc_engine::ReportFiles::by_tag: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_engine::ReportFiles::files: alloc::vec::Vec<std::path::PathBuf>
 pub vc_engine::ReportFiles::notices: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::ReportFiles::run: u64
@@ -1680,6 +1784,7 @@ impl core::fmt::Debug for vc_engine::ReportFlags
 pub fn vc_engine::ReportFlags::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::ReportFlags
 pub struct vc_engine::ReportRequest
+pub vc_engine::ReportRequest::by_tag: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::ReportRequest::files: vc_engine::ReportFlags
 pub vc_engine::ReportRequest::run: alloc::string::String
 impl core::clone::Clone for vc_engine::ReportRequest
@@ -1726,12 +1831,15 @@ impl core::fmt::Debug for vc_engine::RunComparison
 pub fn vc_engine::RunComparison::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::RunComparison
 #[non_exhaustive] pub struct vc_engine::RunReport
+pub vc_engine::RunReport::by_tag: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_engine::RunReport::exit: u8
 pub vc_engine::RunReport::generated: bool
 pub vc_engine::RunReport::html_report: core::option::Option<std::path::PathBuf>
 pub vc_engine::RunReport::notices: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::RunReport::rollups: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_engine::RunReport::run: core::option::Option<u64>
 pub vc_engine::RunReport::seed: u64
+pub vc_engine::RunReport::summaries: alloc::vec::Vec<vc_model::summary_result::SummaryResult>
 impl core::clone::Clone for vc_engine::RunReport
 pub fn vc_engine::RunReport::clone(&self) -> Self
 impl core::cmp::Eq for vc_engine::RunReport
@@ -1743,6 +1851,7 @@ impl core::marker::StructuralPartialEq for vc_engine::RunReport
 pub struct vc_engine::RunRequest
 pub vc_engine::RunRequest::agent: core::option::Option<alloc::string::String>
 pub vc_engine::RunRequest::bail: bool
+pub vc_engine::RunRequest::by_tag: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::RunRequest::color: bool
 pub vc_engine::RunRequest::concurrency: core::option::Option<u32>
 pub vc_engine::RunRequest::console: core::option::Option<alloc::string::String>
@@ -1869,7 +1978,7 @@ pub fn vc_engine::ScheduleSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for vc_engine::ScheduleSpec
 #[non_exhaustive] pub struct vc_engine::SchemaFile
 pub vc_engine::SchemaFile::file_name: alloc::string::String
-pub vc_engine::SchemaFile::kind: vc_model::source::FileKind
+pub vc_engine::SchemaFile::name: &'static str
 pub vc_engine::SchemaFile::text: alloc::string::String
 impl core::clone::Clone for vc_engine::SchemaFile
 pub fn vc_engine::SchemaFile::clone(&self) -> Self
@@ -1977,10 +2086,37 @@ pub fn vc_engine::SkipRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::SkipRequest
 pub fn vc_engine::SkipRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::SkipRequest
+pub struct vc_engine::StoredConversation
+pub vc_engine::StoredConversation::action: alloc::string::String
+pub vc_engine::StoredConversation::owner: alloc::string::String
+pub vc_engine::StoredConversation::transcript: vc_model::transcript::Transcript
+impl core::clone::Clone for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredConversation
+impl core::cmp::PartialEq for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredConversation
+pub struct vc_engine::StoredFailure
+pub vc_engine::StoredFailure::action: core::option::Option<alloc::string::String>
+pub vc_engine::StoredFailure::code: core::option::Option<alloc::string::String>
+pub vc_engine::StoredFailure::message: alloc::string::String
+impl core::clone::Clone for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredFailure
+impl core::cmp::PartialEq for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredFailure
 pub struct vc_engine::StoredRun
 impl vc_engine::StoredRun
+pub fn vc_engine::StoredRun::by_tag(&self) -> &[vc_model::tag_rollup::TagRollup]
+pub fn vc_engine::StoredRun::conversations(&self) -> &[vc_engine::StoredConversation]
 pub fn vc_engine::StoredRun::json(&self) -> serde_json::value::Value
 pub const fn vc_engine::StoredRun::run(&self) -> &vc_interfaces::history::RunRow
+pub fn vc_engine::StoredRun::summaries(&self) -> &[vc_engine::StoredSummary]
 pub fn vc_engine::StoredRun::tests(&self) -> &[vc_interfaces::history_rows::TestRow]
 pub fn vc_engine::StoredRun::text(&self) -> alloc::string::String
 impl core::clone::Clone for vc_engine::StoredRun
@@ -1990,6 +2126,22 @@ pub fn vc_engine::StoredRun::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::StoredRun
 pub fn vc_engine::StoredRun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::StoredRun
+pub struct vc_engine::StoredSummary
+pub vc_engine::StoredSummary::cells: alloc::vec::Vec<vc_model::summary_result::CellSummary>
+pub vc_engine::StoredSummary::failure: core::option::Option<vc_engine::StoredFailure>
+pub vc_engine::StoredSummary::planned: u32
+pub vc_engine::StoredSummary::ran: u32
+pub vc_engine::StoredSummary::scope: vc_model::summary_result::SummaryScope
+pub vc_engine::StoredSummary::status: vc_model::summary_result::SummaryStatus
+pub vc_engine::StoredSummary::test: alloc::string::String
+impl core::clone::Clone for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredSummary
+impl core::cmp::PartialEq for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredSummary
 #[non_exhaustive] pub struct vc_engine::SyncReport
 pub vc_engine::SyncReport::changes: vc_engine::Changes
 pub vc_engine::SyncReport::conflicts: usize

@@ -6,6 +6,7 @@ use vc_model::{
 };
 
 use crate::collect::StepRecord;
+use crate::score_view::ScoreView;
 use crate::view::{CheckView, CleanupView, FailureView, OwnerView, StepView};
 
 /// `{"kind": "file", "file": "users.crud"}`.
@@ -29,6 +30,7 @@ pub fn check(names: &Names, check: &CheckResult) -> CheckView {
         code: check.code.clone(),
         origin: origin(names, check.origin),
         location: names.location(check.span),
+        score: check.score.as_ref().map(ScoreView::of),
     }
 }
 
@@ -82,9 +84,10 @@ pub fn cleanup(names: &Names, cleanup: &CleanupRecord) -> CleanupView {
 /// received when it received any (D429); headers, bodies and messages stay in the history and
 /// the HTML and CTRF reports.
 pub fn exchange(exchange: &Exchange) -> Value {
+    let (method, url) = exchange.request.shown();
     let mut encoded = json!({
-        "method": exchange.request.method.as_str(),
-        "url": exchange.request.uri.to_string(),
+        "method": method,
+        "url": url,
         "status": exchange.response.status.as_u16(),
         "ms": u64::try_from(exchange.timing.total.as_millis()).unwrap_or(u64::MAX),
     });
@@ -103,6 +106,7 @@ pub fn totals(totals: Totals) -> Value {
         "flaky": totals.flaky,
         "skipped": totals.skipped,
         "allowedFailures": totals.allowed_failures,
+        "summariesFailed": totals.summaries_failed,
     })
 }
 

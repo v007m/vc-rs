@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, TypedDict, Unpack, cast
 
 from vibranium._callback import InlineFunction, hook_ref
 from vibranium._matchers import Matchable, Matcher
@@ -13,7 +13,31 @@ from vibranium._site import CallSite, capture_site
 from vibranium._values import Literal as TemplateLiteral
 from vibranium._values import Template
 
-Phase: TypeAlias = Literal["dns", "connect", "tls", "firstByte", "download", "total"]
+Phase: TypeAlias = Literal[
+    "dns",
+    "connect",
+    "tls",
+    "firstByte",
+    "download",
+    "total",
+    "firstToken",
+    "firstAnswerToken",
+    "perToken",
+]
+Rate: TypeAlias = Literal["outputTokens"]
+Scorer: TypeAlias = Literal[
+    "match",
+    "numeric",
+    "similarity",
+    "toolCalls",
+    "trajectory",
+    "constraints",
+    "refusal",
+    "leak",
+    "choice",
+    "judge",
+    "embedding",
+]
 
 
 @dataclass(frozen=True)
@@ -183,8 +207,29 @@ def status_message() -> CheckSubject:
     return CheckSubject(("statusMessage",))
 
 
+def exit_code() -> CheckSubject:
+    """A `command:` step's exit code, `None` when a signal ended it: `exit_code().equals(0)`."""
+    return CheckSubject(("exitCode",))
+
+
+def stdout() -> CheckSubject:
+    """A `command:` step's standard output, raw: `stdout().contains('migrated')`."""
+    return CheckSubject(("stdout",))
+
+
+def stderr() -> CheckSubject:
+    """A `command:` step's standard error, raw: `stderr().equals('')`."""
+    return CheckSubject(("stderr",))
+
+
 def timing(phase: Phase) -> CheckSubject:
+    """A timing phase: `timing('total').lt('500ms')`; the token phases are an `ai` stream's."""
     return CheckSubject(("timing", phase))
+
+
+def rate(metric: Rate) -> CheckSubject:
+    """An `ai` api's output rate in tokens a second: `rate('outputTokens').gte(20)`."""
+    return CheckSubject(("rate", metric))
 
 
 def body_size() -> CheckSubject:
@@ -203,9 +248,86 @@ def cel(label: str, expression: str) -> Check:
     return Check(("cel", label), expression, capture_site())
 
 
+def score(label: str, scorer: Scorer, **entry: Valueish) -> Check:
+    """A score for a model's answer, by label: `score("cites", "match", value="refund", threshold=1)`.
+
+    `entry` takes `of`, `threshold`, `weight` and the scorer's own keys, as YAML writes them
+    (`allowExtra=True`); without a `threshold`, or with `weight=0`, the entry is measured only.
+    """
+    return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
+
+
+def plugin_score(label: str, scorer: str, **entry: Valueish) -> Check:
+    """A score from a scorer a plugin adds, by label:
+    `plugin_score("civil", "toxicity", attributes=["insult"], threshold=0.5)`.
+
+    `scorer` is the name the plugin's manifest gives it, so it is any text where `score()` takes
+    only a built-in name; `entry` takes `of`, `threshold`, `weight` and the keys the plugin's
+    schema asks for, as YAML writes them. `vc check` holds those keys to the schema (V2328).
+    """
+    return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
+
+
+JudgeMode: TypeAlias = Literal["single", "reference", "pairwise"]
+
+
+class ScoreKeys(TypedDict, total=False):
+    """The keys every score entry takes."""
+
+    threshold: float
+    """From 0 to 1; without one the entry is measured only."""
+    weight: float
+    """1 unless written; 0 makes the entry measured only."""
+    of: Valueish
+    """What is scored; the answer's text when left out."""
+
+
+class JudgeKeys(ScoreKeys, total=False):
+    """A `judge` entry's optional keys, as YAML writes them."""
+
+    mode: JudgeMode
+    """`single` (the default), `reference` (with `reference`) or `pairwise` (with `against`)."""
+    question: Valueish
+    conversation: Valueish
+    """The turns, a list of messages or a text; the answer's `response.ai.messages` when left out."""
+    contexts: Valueish
+    """The answer's `response.ai.contexts` when left out."""
+    reference: Valueish
+    against: Valueish
+    criteria: Valueish
+    """Criteria added to the rubric's own; a template."""
+    samples: int
+    """From 1 to 32; the score is the mean of the decided samples."""
+    logprobs: bool
+    """Weighs the verdict by the judge's token probabilities (G-Eval)."""
+
+
+def _written(keys: Mapping[str, object]) -> dict[str, Valueish]:
+    """`keys` as an entry's values: each is one of the TypedDict's `Valueish` fields."""
+    return cast("dict[str, Valueish]", dict(keys))
+
+
+def judge(label: str, judge: str, rubric: str, **keys: Unpack[JudgeKeys]) -> Check:
+    """A model's grade of the answer, by label: `judge("grounded", "judges#strict", "faithfulness")`.
+
+    `judge` names the judge api (`judges#strict`) and `rubric` a preset or a project rubric from
+    `rubrics/<name>.yaml`; `keys` are the entry's other keys, as YAML writes them.
+    """
+    entry = {"scorer": "judge", "judge": judge, "rubric": rubric, **_written(keys)}
+    return Check(("scores", label), entry, capture_site())
+
+
+def embedding(label: str, api: str, expected: Valueish, **keys: Unpack[ScoreKeys]) -> Check:
+    """The answer's cosine similarity to `expected` through an embeddings api, by label:
+    `embedding("close", "embeddings#small", "Refunds take 5 days.", threshold=0.85)`.
+    """
+    entry = {"scorer": "embedding", "api": api, "expected": expected, **_written(keys)}
+    return Check(("scores", label), entry, capture_site())
+
+
 def custom(function: str | InlineFunction) -> Check:
     """A check run by a hook, `hooks/checks.ts#isSorted`, or by a Python function (tier 3, D340)."""
-    return Check(("custom",), {"function": hook_ref(function)}, capture_site(), append=True)
+    return Check(("custom",), {"script": hook_ref(function)}, capture_site(), append=True)
 
 
 def errors(value: Valueish) -> Check:
@@ -219,6 +341,11 @@ def error(value: Valueish) -> Check:
 
 def messages(value: Valueish) -> Check:
     return Check(("messages",), value, capture_site())
+
+
+def ai(value: Valueish) -> Check:
+    """An `ai` api's answer, matched per path as `body.match`: `ai({"text": {"$contains": "Paris"}})`."""
+    return Check(("ai",), value, capture_site())
 
 
 def replace() -> Check:

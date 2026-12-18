@@ -11,7 +11,7 @@ pub struct RunEvent {
     /// event, so neither shares an event's number.
     #[prost(uint64, tag="1")]
     pub seq: u64,
-    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17")]
+    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19")]
     pub kind: ::core::option::Option<run_event::Kind>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -50,6 +50,10 @@ pub mod run_event {
         Report(super::RunReport),
         #[prost(message, tag="17")]
         RunPlanned(super::RunPlanned),
+        #[prost(message, tag="18")]
+        SummaryFinished(super::SummaryFinished),
+        #[prost(message, tag="19")]
+        Conversed(super::Conversed),
     }
 }
 /// An action of the compiled program.
@@ -133,6 +137,9 @@ pub struct PlannedInstance {
     pub example_row: ::core::option::Option<u32>,
     #[prost(uint32, tag="5")]
     pub repeat_index: u32,
+    /// The `matrix` cell, from 0, when the test has a matrix (D1315).
+    #[prost(uint32, optional, tag="6")]
+    pub cell: ::core::option::Option<u32>,
 }
 /// A file's `beforeAll` is about to run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -177,8 +184,19 @@ pub struct Exchanged {
     #[prost(message, optional, tag="3")]
     pub exchange: ::core::option::Option<super::super::results::v1::Exchange>,
 }
+/// A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+/// `history.bodies` as the exchanges' bodies do: sent only with `all`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Conversed {
+    #[prost(message, optional, tag="1")]
+    pub action: ::core::option::Option<ActionRef>,
+    #[prost(message, optional, tag="2")]
+    pub owner: ::core::option::Option<Owner>,
+    #[prost(message, optional, tag="3")]
+    pub transcript: ::core::option::Option<super::super::results::v1::Transcript>,
+}
 /// A call's check was evaluated.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CheckEvaluated {
     #[prost(message, optional, tag="1")]
     pub action: ::core::option::Option<ActionRef>,
@@ -226,6 +244,13 @@ pub struct TestFinished {
     /// for a test skipped before it was planned.
     #[prost(uint32, optional, tag="2")]
     pub instance: ::core::option::Option<u32>,
+}
+/// A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+/// test's; its place among other tests' events is not fixed.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryFinished {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<super::super::results::v1::Summary>,
 }
 /// The run ended.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -287,7 +312,7 @@ pub struct Missed {
     pub count: u64,
 }
 /// How the run ended, as `vc run` reports it; always the last message.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RunReport {
     /// The exit code `vc run` would have: 0 pass, 1 fail or blocked, 2 nothing ran, 130 cancelled.
     #[prost(uint32, tag="1")]
@@ -305,6 +330,13 @@ pub struct RunReport {
     /// the file (D320).
     #[prost(string, optional, tag="5")]
     pub html_report: ::core::option::Option<::prost::alloc::string::String>,
+    /// Each summarised test's summary, in the order they were reduced (D1323).
+    #[prost(message, repeated, tag="6")]
+    pub summaries: ::prost::alloc::vec::Vec<super::super::results::v1::Summary>,
+    /// The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+    /// `RunRequest.by_tag` names. Display only, never a gate.
+    #[prost(message, repeated, tag="7")]
+    pub by_tag: ::prost::alloc::vec::Vec<super::super::results::v1::TagRollup>,
 }
 /// Which tests or apis to act on, as `vc run` selects them.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -590,6 +622,11 @@ pub struct RunRequest {
     /// handle with `failed_precondition`.
     #[prost(string, tag="16")]
     pub program: ::prost::alloc::string::String,
+    /// `--by-tag`: namespaces (`owasp`, `acme-pii`) the report's `by_tag` rolls up besides the
+    /// known ones present (D1452). One that is not lower kebab-case words fails the run before it
+    /// starts.
+    #[prost(string, repeated, tag="17")]
+    pub by_tag: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CancelRequest {
@@ -702,6 +739,9 @@ pub struct LoadReport {
     /// Iterations per second; `rps` counts requests.
     #[prost(double, tag="21")]
     pub iterations_per_second: f64,
+    /// The whole run's calls to `ai` apis; absent when it made none (D1191, D1394).
+    #[prost(message, optional, tag="22")]
+    pub ai: ::core::option::Option<LoadAi>,
 }
 /// A threshold the run breached.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -715,7 +755,7 @@ pub struct LoadBreach {
     /// The value measured, in `unit`, not rounded.
     #[prost(double, tag="3")]
     pub actual: f64,
-    /// `ms`, `share` (0 to 1) or `perSecond`.
+    /// `ms`, `share` (0 to 1), `perSecond` or `usd`.
     #[prost(string, tag="4")]
     pub unit: ::prost::alloc::string::String,
     /// The threshold as JSON, in `unit`: `{"$lt":30.0}`.
@@ -751,6 +791,65 @@ pub struct LoadTestReport {
     /// Iterations per second; `rps` counts requests.
     #[prost(double, tag="10")]
     pub iterations_per_second: f64,
+    /// Its calls to `ai` apis; absent when it made none (D1191, D1394).
+    #[prost(message, optional, tag="11")]
+    pub ai: ::core::option::Option<LoadAi>,
+    /// Each `expect.scores` label, by label, under `expect: all` (D1393).
+    #[prost(message, repeated, tag="12")]
+    pub scores: ::prost::alloc::vec::Vec<LoadScore>,
+}
+/// A load run's calls to `ai` apis, each model turn one call (D1191, D1363). A number no call had
+/// is absent; each `…_calls` says how many calls had it.
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct LoadAi {
+    #[prost(uint64, tag="1")]
+    pub calls: u64,
+    #[prost(double, optional, tag="2")]
+    pub first_token_p50_ms: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="3")]
+    pub first_token_p95_ms: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub first_token_p99_ms: ::core::option::Option<f64>,
+    #[prost(uint64, tag="5")]
+    pub first_token_calls: u64,
+    #[prost(double, optional, tag="6")]
+    pub per_token_p95_ms: ::core::option::Option<f64>,
+    #[prost(uint64, tag="7")]
+    pub per_token_calls: u64,
+    #[prost(uint64, optional, tag="8")]
+    pub output_tokens: ::core::option::Option<u64>,
+    #[prost(double, optional, tag="9")]
+    pub output_tokens_per_second: ::core::option::Option<f64>,
+    #[prost(uint64, tag="10")]
+    pub output_token_calls: u64,
+    /// In USD.
+    #[prost(double, optional, tag="11")]
+    pub cost: ::core::option::Option<f64>,
+    #[prost(uint64, tag="12")]
+    pub priced_calls: u64,
+}
+/// One score label over a load run's iterations (D1393). A number no sample had is absent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct LoadScore {
+    #[prost(string, tag="1")]
+    pub label: ::prost::alloc::string::String,
+    /// The iterations that scored it.
+    #[prost(uint64, tag="2")]
+    pub samples: u64,
+    #[prost(double, optional, tag="3")]
+    pub mean: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub p50: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="5")]
+    pub p95: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="6")]
+    pub p99: ::core::option::Option<f64>,
+    /// Passes over passes, fails and errors; absent when every sample was `unknown`.
+    #[prost(double, optional, tag="7")]
+    pub pass_rate: ::core::option::Option<f64>,
+    /// A judge or embedding score is always `unknown` under load (D1250).
+    #[prost(uint64, tag="8")]
+    pub unknown: u64,
 }
 /// Failed iterations of one kind.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1676,6 +1775,31 @@ pub struct GetRunResponse {
     pub run: ::core::option::Option<super::super::results::v1::Run>,
     #[prost(message, repeated, tag="2")]
     pub tests: ::prost::alloc::vec::Vec<super::super::results::v1::Test>,
+    /// Each summarised test's summary, from the run's report snapshot, in the order the run reduced
+    /// them (D1340); none for a run that kept no snapshot.
+    #[prost(message, repeated, tag="3")]
+    pub summaries: ::prost::alloc::vec::Vec<super::super::results::v1::Summary>,
+    /// Each looped call's conversation, from the same snapshot, in the order their actions ended
+    /// (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
+    #[prost(message, repeated, tag="4")]
+    pub conversations: ::prost::alloc::vec::Vec<StoredConversation>,
+    /// The run's rollup by tag, from the same snapshot (D1452): each known namespace its tests'
+    /// tags are in, then each one the run named.
+    #[prost(message, repeated, tag="5")]
+    pub by_tag: ::prost::alloc::vec::Vec<super::super::results::v1::TagRollup>,
+}
+/// A looped call's conversation in a stored run.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StoredConversation {
+    /// The action, as reports name it.
+    #[prost(string, tag="1")]
+    pub action: ::prost::alloc::string::String,
+    /// The frame it ran in: its test instance's label as `GetRunResponse.tests` gives it, a file's
+    /// ID for a `beforeAll` or `afterAll`, or `run`.
+    #[prost(string, tag="2")]
+    pub owner: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub transcript: ::core::option::Option<super::super::results::v1::Transcript>,
 }
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
 pub struct CompareRunsRequest {
@@ -2345,6 +2469,12 @@ pub struct PluginManifest {
     /// What it asks to reach.
     #[prost(message, optional, tag="6")]
     pub permissions: ::core::option::Option<PluginPermissions>,
+    /// The scorers a scorer plugin adds (D1395), by name.
+    #[prost(string, repeated, tag="7")]
+    pub scorers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The response formats a format plugin adds (D1427), by name.
+    #[prost(string, repeated, tag="8")]
+    pub formats: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PluginPermissions {
@@ -2357,6 +2487,10 @@ pub struct PluginPermissions {
     /// Project files it may read.
     #[prost(string, repeated, tag="3")]
     pub files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Whether a scorer plugin's inputs pass `redact.rules` (D1401): absent or true unless the
+    /// manifest asks, or the lock grants, `redacted: false`. Secrets are masked either way.
+    #[prost(bool, optional, tag="4")]
+    pub redacted: ::core::option::Option<bool>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PluginAddRequest {

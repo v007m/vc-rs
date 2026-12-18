@@ -1,7 +1,10 @@
 use vc_interfaces::{Row, TestRow};
-use vc_model::{Event, Names, TestStatus};
+use vc_model::{Event, Names, SummaryStatus, TestStatus};
 
+use crate::conversation_view::ConversationView;
+use crate::summary_testing;
 use crate::testing::{self, Capture};
+use crate::view::OwnerView;
 
 /// The scripted run with one exchange before every finished action.
 fn with_exchanges(events: Vec<Event>) -> Vec<Event> {
@@ -9,7 +12,7 @@ fn with_exchanges(events: Vec<Event>) -> Vec<Event> {
     for event in events {
         if let Event::ActionFinished { action, owner, .. } = &event {
             let exchange = Box::new(testing::exchange("{\"email\":\"x\"}", "{\"id\":1}"));
-            out.push(Event::Exchanged { action: *action, owner: *owner, exchange });
+            out.push(Event::Exchanged { action: *action, owner: *owner, exchange, asked: Vec::new() });
         }
         out.push(event);
     }
@@ -93,7 +96,7 @@ fn keeps_the_config_s_project_for_the_reports() {
     let mut named = (*program).clone();
     named.config.project = Some("shop".to_owned());
     let context = crate::ReporterContext::new(std::sync::Arc::new(named), plan, capture);
-    let snapshot = crate::Recorder::new(&context).finish(crate::RunFacts::of(7, &testing::summary()));
+    let snapshot = crate::Recorder::new(&context).finish(crate::RunFacts::of(7, &testing::summary()), Vec::new());
     assert_eq!(snapshot.project(), "shop");
     assert_eq!(testing::snapshot().project(), "vibranium", "no `project`, the fallback");
 }
@@ -123,4 +126,50 @@ fn a_load_run_s_failed_exchange_is_named_and_cut_as_a_failed_test_s() {
         let unnamed = crate::failed_exchange(&names, None, &testing::exchange("{}", ""));
         assert_eq!((unnamed.action.as_str(), unnamed.api_id), ("", None));
     }
+}
+
+#[test]
+fn a_summary_is_a_row_of_its_own_beside_the_instances() {
+    let (capture, _captured) = Capture::new();
+    let context = testing::context(capture);
+    let program = context.program();
+    let statuses =
+        [SummaryStatus::Failed, SummaryStatus::Passed, SummaryStatus::AllowedFailure, SummaryStatus::Partial];
+    let events: Vec<Event> = statuses.into_iter().map(|status| summary_testing::finished(&program, status)).collect();
+    let (rows, _) = testing::record(&context, &events);
+    let tests = tests(&rows);
+    let summary = tests[0];
+    assert!(summary.summary, "it is marked a summary (D1322)");
+    assert_eq!(
+        (summary.test_id.as_str(), summary.label.as_deref()),
+        ("users.crud#listsUsers", Some("users.crud#listsUsers › summary"))
+    );
+    assert_eq!((summary.example_row, summary.cell, summary.status), (None, None, Some(TestStatus::Failed)));
+    assert!(summary.message.as_deref().is_some_and(|message| message.contains("V5150")), "{summary:?}");
+    let statuses: Vec<Option<TestStatus>> = tests.iter().map(|test| test.status).collect();
+    let expected = [TestStatus::Failed, TestStatus::Passed, TestStatus::AllowedFailure, TestStatus::Skipped].map(Some);
+    assert_eq!(statuses, expected);
+    assert!(tests[3].reason.is_some() && tests[3].message.is_none(), "a partial summary says why it was skipped");
+}
+
+#[test]
+fn snapshots_each_conversation_with_its_texts_kept_as_its_bodies_are() {
+    let (capture, _captured) = Capture::new();
+    let context = testing::context(capture);
+    let events = crate::conversation_testing::conversed(testing::script(&context.program(), context.plan()));
+    let (_, snapshot) = testing::record(&context, &events);
+    let conversations = &snapshot.conversations;
+    assert_eq!(conversations.len(), 2, "{conversations:?}");
+    let of = |wanted: u32| {
+        let ran =
+            |view: &&ConversationView| matches!(view.owner, OwnerView::Instance { instance } if instance == wanted);
+        conversations.iter().find(ran).expect("the test's conversation")
+    };
+    let (passed, failed) = (of(0), of(1));
+    assert_eq!((passed.transcript.opening.as_deref(), passed.transcript.turns[1].text.as_str()), (None, ""));
+    assert_eq!(passed.transcript.turns[0].tools[0].name, "lookupOrder", "names stay");
+    assert_eq!(failed.transcript.turns[1].text, "Your order 4411 is processing.", "a failed test keeps its texts");
+    assert_eq!(failed.transcript.stopped, vc_model::Stopped::Max);
+    let again = crate::RunSnapshot::from_json(&snapshot.to_json().unwrap()).unwrap();
+    assert_eq!(again.conversations, snapshot.conversations, "it reads back");
 }

@@ -81,7 +81,7 @@ Click **Run…** in the top bar, press ⌘R anywhere in Runs, or search for **Ru
 - **Profile**, **Concurrency** and **Stop at the first failure**.
 - **More options**: **Layer profiles** on top, run only tests **Changed since** a commit, set a **Seed**, **Repeat** the run, **Strict** (allowed failures fail the run), **Report files**, and **Copy** the same run as a `vc` command.
 
-The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight.
+The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight. A test with a `summary` (every `matrix` test has one) adds a table under **Summaries** once all its instances have run: a column per matrix cell, a row per statistic with its gate's mark, and why it failed; a failed summary shows `1 summary failed` beside the run's outcome. The HTML report shows the same tables. A finished test whose step runs a tool `loop` adds a **Conversation** tab beside Checks and Exchanges: the step, its turns and tool calls, a chip saying why it stopped, the opening and each model turn as a chat, with time, token and cost chips, and each tool call folded, opening to its arguments and result. The HTML report shows it under the test's exchanges. A run opened from the history does not show it yet.
 
 <Screenshot
   src="web/live"
@@ -150,7 +150,7 @@ To start a load run, click **Runs** › **Load run** in the sidebar, pick a scen
   caption="A load run halfway through, on its way up to 20 users."
 />
 
-Once the run ends, **Charts** and **Report** switch views. **Report** shows the whole run: its verdict, each threshold, the iterations that failed, and the figures per test. **Run again** starts the same scenario again, and **New run** puts the run away to pick another scenario.
+Once the run ends, **Charts** and **Report** switch views. **Report** shows the whole run: its verdict, each threshold, the iterations that failed, and the figures per test. A run that called a model adds **Model calls** (first-token times, output tokens and cost), and a scenario with `expect: all` whose tests have [scores](/vc-rs/reference/syntax/scores/) adds **Scores**, each label's mean, percentiles and pass rate per test ([Scores under load](/vc-rs/reference/load/metrics/#scores)). **Run again** starts the same scenario again, and **New run** puts the run away to pick another scenario.
 
 A load run opened later from **All runs** (filter by **Load**) shows only its verdict, under **No charts for this run**: the history keeps a load run's verdict, not its ticks. **Run again** starts its scenario again and opens **Load run** to show it live; **Back** returns to the stored run. See [Load testing](/vc-rs/walkthroughs/load-testing/).
 

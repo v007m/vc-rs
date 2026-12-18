@@ -1,18 +1,22 @@
 //! What follows a test's ID in an instance's label (D316): ` › <row name>` for an example row
-//! with a name, then `[row n, repeat m]`, numbered from 1. The row is numbered when it has no
-//! name or shares it with another row of the test; the repeat on every instance of a test that
-//! repeats. The run's reporters, `vc plan` and the history all label instances this way.
+//! with a name, then `[model=gpt-6, row n, repeat m]`, numbered from 1. The matrix cell comes
+//! first (D1315); the row is numbered when it has no name or shares it with another row of the
+//! test; the repeat on every instance of a test that repeats. The run's reporters, `vc plan` and the history all label instances this way.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::sync::Arc;
 
-use crate::{InstanceId, Plan, TestId, one_line};
+use crate::{Instance, InstanceId, Plan, TestId, one_line};
+
+/// An instance's matrix cell label, example row and repeat.
+type Slot = (Option<Arc<str>>, Option<u32>, u32);
 
 /// The labels of a plan's instances.
 #[derive(Clone, Debug, Default)]
 pub struct InstanceLabels {
-    /// Each instance's example row and repeat.
-    slots: HashMap<InstanceId, (Option<u32>, u32)>,
+    /// Each instance's cell label, example row and repeat.
+    slots: HashMap<InstanceId, Slot>,
     /// The tests that repeat.
     repeated: HashSet<TestId>,
     /// The name of each example row that has one.
@@ -28,7 +32,9 @@ impl InstanceLabels {
     #[must_use]
     pub fn new(plan: &Plan) -> Self {
         let instances = plan.files.iter().flat_map(|file| &file.instances);
-        let slots = instances.clone().map(|i| (i.id, (i.example_row, i.repeat_index))).collect();
+        let cells: BTreeMap<(TestId, u32), Arc<str>> =
+            plan.cell_names.iter().map(|(&cell, name)| (cell, Arc::from(one_line(name)))).collect();
+        let slots = instances.clone().map(|i| (i.id, slot(i, &cells))).collect();
         let repeat = instances.filter(|i| i.repeat_index > 0).map(|i| i.test);
         let repeated = repeat.chain(plan.repeated.iter().copied()).collect();
         let row_names = plan.row_names.iter().map(|(&row, name)| (row, one_line(name).into_owned())).collect();
@@ -39,18 +45,20 @@ impl InstanceLabels {
     /// The example row and repeat of `instance`, when the plan has it.
     #[must_use]
     pub fn slot(&self, instance: InstanceId) -> Option<(Option<u32>, u32)> {
-        self.slots.get(&instance).copied()
+        self.slots.get(&instance).map(|&(_, row, repeat)| (row, repeat))
     }
 
     /// What follows `test`'s ID in `instance`'s label: ` › Oslo [repeat 2]`; empty for an
     /// instance of no row that does not repeat, or none at all.
     #[must_use]
     pub fn suffix(&self, test: TestId, instance: Option<InstanceId>) -> String {
-        let Some((row, repeat)) = instance.and_then(|id| self.slot(id)) else { return String::new() };
+        let Some((cell, row, repeat)) = instance.and_then(|id| self.slots.get(&id)) else { return String::new() };
+        let (row, repeat) = (*row, *repeat);
         let named = row.and_then(|row| self.row_names.get(&(test, row)));
         let mut out = named.map(|name| format!(" › {name}")).unwrap_or_default();
         let numbered = row.filter(|r| named.is_none() || self.shared.contains(&(test, *r)));
-        out.push_str(&instance_marks(numbered, self.repeated.contains(&test).then_some(repeat)));
+        let repeat = self.repeated.contains(&test).then_some(repeat);
+        out.push_str(&marks(cell.as_deref(), numbered, repeat));
         out
     }
 }
@@ -59,14 +67,25 @@ impl InstanceLabels {
 /// empty when neither is.
 #[must_use]
 pub fn instance_marks(row: Option<u32>, repeat: Option<u32>) -> String {
+    marks(None, row, repeat)
+}
+
+/// ` [model=gpt-6, row 2, repeat 3]`: [`instance_marks`] after a matrix cell's label.
+fn marks(cell: Option<&str>, row: Option<u32>, repeat: Option<u32>) -> String {
     let row = row.map(|r| format!("row {}", u64::from(r) + 1));
     let repeat = repeat.map(|r| format!("repeat {}", u64::from(r) + 1));
-    let marks: Vec<String> = row.into_iter().chain(repeat).collect();
+    let marks: Vec<String> = cell.map(str::to_owned).into_iter().chain(row).chain(repeat).collect();
     let mut out = String::new();
     if !marks.is_empty() {
         let _ = write!(out, " [{}]", marks.join(", "));
     }
     out
+}
+
+/// `instance`'s slot, its cell labelled from `cells`.
+fn slot(instance: &Instance, cells: &BTreeMap<(TestId, u32), Arc<str>>) -> Slot {
+    let cell = instance.cell.and_then(|cell| cells.get(&(instance.test, cell))).cloned();
+    (cell, instance.example_row, instance.repeat_index)
 }
 
 /// The rows of `names` whose `name` another row of the same test gives too.

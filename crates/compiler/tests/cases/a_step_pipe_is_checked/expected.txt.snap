@@ -7,7 +7,7 @@ error[V2308]: unknown pipe `zzf`
   |
 7 |           a: "${step.first.body | zzf}"
   |                                   ^^^
-  = help: the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`
+  = help: the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `leet`, `lower`, `number`, `paraphrase`, `random`, `rot13`, `shuffle`, `shuffleChoices`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`
 
 error[V2308]: pipe `take` takes 1 argument, not 0
  --> services/sample/crud.test.yaml:8:37

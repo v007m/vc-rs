@@ -143,6 +143,7 @@ impl Fixture {
             hooks,
             deprecated: false,
             operation_id: None,
+            ai: None,
             span: span(),
         };
         self.program.apis.insert(id, api);
@@ -170,6 +171,8 @@ impl Fixture {
             skip: None,
             allow_failure: None,
             standalone: false,
+            matrix: None,
+            summary: None,
             span: span(),
         };
         self.program.tests.insert(id, test);
@@ -277,6 +280,7 @@ impl Fixture {
                 test,
                 example_row: None,
                 repeat_index,
+                cell: None,
                 needs: needs.clone(),
             })
             .collect();

@@ -13,11 +13,13 @@
 //! manifest's permissions where the OS can: Landlock on Linux, through `vc` run again as the
 //! launcher ([`launch`]), and Seatbelt on macOS.
 
+mod answer;
 mod confine;
 #[cfg(target_os = "linux")]
 mod confine_linux;
 #[cfg(target_os = "macos")]
 mod confine_macos;
+mod executor;
 mod folder;
 mod found;
 mod host;
@@ -29,6 +31,7 @@ mod stderr_log;
 mod store;
 
 pub use confine::{Confiner, LAUNCHER_ARG, launch};
+pub use executor::{PluginTransport, SEND_METHOD};
 pub use found::entry_found;
 pub use host::{DATA_ENV, PROTOCOL_VERSION, StdioPluginHost};
 pub use stderr_log::{LOG_LIMIT, STDERR_LOG};

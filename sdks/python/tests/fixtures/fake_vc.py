@@ -19,6 +19,38 @@ import time
 from pathlib import Path
 from typing import Any
 
+SUMMARY = {
+    "test": "a.b#summarised",
+    "status": "SUMMARY_STATUS_FAILED",
+    "cells": [
+        {
+            "label": "",
+            "entries": [{"label": "fits", "stats": [{"reducer": "passRate", "value": 0.5}]}],
+            "gates": [{"target": "scores.fits.passRate", "verdict": "GATE_VERDICT_FAIL"}],
+        }
+    ],
+}
+"""The summary a run of `summarised` reduces: one cell whose gate failed."""
+
+CONVERSED = {
+    "action": {"index": 3, "label": "chat"},
+    "owner": {"label": "a.b#asks", "instance": 0},
+    "transcript": {
+        "stopped": "answered",
+        "elapsedMs": "40",
+        "opening": "where is 4411",
+        "turns": [
+            {
+                "text": "",
+                "finishReason": "tool_calls",
+                "tools": [{"name": "lookupOrder", "args": '{"q":"4411"}', "result": '"shipped"'}],
+            },
+            {"text": "done: shipped", "finishReason": "stop"},
+        ],
+    },
+}
+"""The conversation a run of `looped` reports: `lookupOrder`, then the answer."""
+
 MODE = os.environ.get("FAKE_VC_MODE", "")
 MOST_PINNED = 64
 MOST_CALLS = 64
@@ -458,6 +490,15 @@ def event_sender(request_id: Any, params: dict[str, Any]) -> Any:
     return event
 
 
+def _second_event(ids: list[str]) -> dict[str, Any]:
+    """A run's second event: `summarised` reduces a summary, `looped` reports a conversation."""
+    if "summarised" in ids:
+        return {"summaryFinished": {"summary": SUMMARY}}
+    if "looped" in ids:
+        return {"conversed": CONVERSED}
+    return {"futureKind": {"x": 1}}
+
+
 def run(request_id: Any, params: dict[str, Any]) -> None:
     if params.get("program"):
         try:
@@ -485,9 +526,11 @@ def run(request_id: Any, params: dict[str, Any]) -> None:
 
         hanging[params.get("handle", "")] = finish
         return
-    event(2, {"futureKind": {"x": 1}})
-    status = "RUN_STATUS_FAILED" if "fails" in ids else "RUN_STATUS_PASSED"
-    event(3, {"runFinished": {"status": status, "totals": {"passed": 2}}})
+    summarised = "summarised" in ids
+    event(2, _second_event(ids))
+    status = "RUN_STATUS_FAILED" if "fails" in ids or summarised else "RUN_STATUS_PASSED"
+    totals = {"passed": 2, "summariesFailed": 1} if summarised else {"passed": 2}
+    event(3, {"runFinished": {"status": status, "totals": totals}})
     event(4, {"report": {"exit": 0, "seed": "7", "notices": []}})
     if "rejects" in ids:
         send({"id": request_id, "error": engine_error("invalid_argument", "no test rejects").error})

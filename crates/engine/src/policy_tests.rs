@@ -181,7 +181,7 @@ fn an_always_allow_never_skips_code() {
     let queue = MemoryApprovals::new();
     let engine = agent_engine(&queue);
     always_allow(&queue, Effect::Delete);
-    let code = vec!["users#create: function `hooks.ts#seed`".to_owned()];
+    let code = vec!["users#create: script `hooks.ts#seed`".to_owned()];
     let call = AgentCall { code: code.clone(), ..sends(&["staging"], &[Effect::Delete]) };
     let asked =
         Permission::Ask { profile: "staging".into(), effects: vec![Effect::Delete], runs: false, writes: false, code };

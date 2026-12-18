@@ -1,10 +1,11 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
+use crate::{AgentLoop, Matrix, Summary};
 use crate::{
-    AllowFailure, ApiId, AuthRef, BodySpec, CacheSpec, Duration, Examples, ExchangeItem, Expect, FileId, HookRef,
-    Lifecycle, Loop, Method, Owner, Poll, Retry, SaveSpec, Skip, SourceSpan, Sym, Tag, Template, TestId, VarDefs,
-    VarName,
+    AllowFailure, ApiId, AuthRef, BodySpec, CacheSpec, CommandStep, Duration, Examples, ExchangeItem, Expect, FileId,
+    HookRef, Lifecycle, Loop, Method, Owner, Poll, Retry, SaveSpec, Skip, SourceSpan, Sym, Tag, Template, TestId,
+    VarDefs, VarName,
 };
 
 /// One test file: what its tests share.
@@ -71,6 +72,10 @@ pub struct Test {
     pub allow_failure: Option<AllowFailure>,
     /// Not `reuseOnly`; true when not written.
     pub standalone: bool,
+    /// `matrix` (D1314).
+    pub matrix: Option<Matrix>,
+    /// `summary` (D1300), or the measured-only summary a `matrix` implies (D1317).
+    pub summary: Option<Box<Summary>>,
     /// The whole item.
     pub span: SourceSpan,
 }
@@ -125,7 +130,7 @@ pub struct Action {
     pub timeout: Option<Duration>,
     /// `keep`: skip the api's cleanup.
     pub keep: bool,
-    /// `provides`: the names a `function:` or `test:` action says it saves (D128).
+    /// `provides`: the names a `script:` or `test:` action says it saves (D128).
     pub provides: Vec<VarName>,
     /// The names a resolved `test:` action is seen to save (D282). V5108 counts them as declared;
     /// V5109 does not require them, since a reused test may save them only on some paths.
@@ -134,6 +139,12 @@ pub struct Action {
     pub cache: Option<CacheSpec>,
     /// `repeat` or `forEach`.
     pub repeat: Option<Loop>,
+    /// `loop` with its `tools`: a conversation with a model (D1350).
+    pub agent_loop: Option<Box<AgentLoop>>,
+    /// Whether a template its request can render holds an asking pipe (`paraphrase`), so the
+    /// call renders, asks and renders again (D1448); the compiler sets it.
+    #[serde(default)]
+    pub asks: bool,
     /// The whole entry.
     pub span: SourceSpan,
 }
@@ -162,6 +173,8 @@ impl Action {
             implied: Vec::new(),
             cache: None,
             repeat: None,
+            agent_loop: None,
+            asks: false,
             span,
         }
     }
@@ -178,10 +191,10 @@ pub enum ActionKind {
     Call(ApiId),
     /// `test:` reuse another test's calls.
     Test(TestId),
-    /// `function:` a hook export.
-    Function(HookRef),
-    /// `command:` a shell command.
-    Command(Template),
+    /// `script:` a hook export.
+    Script(HookRef),
+    /// `command:` a shell line or an argument list (D1149).
+    Command(Box<CommandStep>),
     /// A request written in place, in flow auth steps only.
     Inline(Box<InlineRequest>),
 }
@@ -208,11 +221,14 @@ pub struct InlineRequest {
 #[cfg(test)]
 mod tests {
     use super::{ActionKind, TestBody};
-    use crate::{ActionId, Template};
+    use crate::{ActionId, CommandStep, Template};
 
     #[test]
     fn bodies_and_kinds_compare_by_value() {
         assert_ne!(TestBody::Call(ActionId::new(0)), TestBody::Steps(vec![ActionId::new(0)]));
-        assert_eq!(ActionKind::Command(Template::default()), ActionKind::Command(Template::default()));
+        assert_eq!(
+            ActionKind::Command(Box::default()),
+            ActionKind::Command(Box::new(CommandStep::shell(Template::default())))
+        );
     }
 }

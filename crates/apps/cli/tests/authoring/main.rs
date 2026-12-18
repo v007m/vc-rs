@@ -9,11 +9,13 @@
 
 mod build;
 mod call;
+mod chapter;
 mod completion;
 mod config;
 mod demo;
 mod demo_grpc;
 mod demo_routes;
+mod demo_scorer_chapter;
 mod demo_tutorial;
 mod demo_walkthroughs;
 mod explain;
@@ -24,6 +26,7 @@ mod fix_expect;
 mod fix_graphql;
 mod fix_grpc;
 mod fmt;
+mod format_chapter;
 mod init;
 mod new;
 mod new_auth;

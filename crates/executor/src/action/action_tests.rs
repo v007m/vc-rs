@@ -4,7 +4,7 @@ use vc_diagnostics::Code;
 use vc_interfaces::{Transport, TransportError};
 use vc_model::{
     ActionId, ActionKind, ActionOutcome, Check, CheckKind, Event, Failure, HookRef, Loop, Matcher, Origin, OwnerKey,
-    RedactRule, StatusPattern, Template,
+    RedactRule, StatusPattern,
 };
 use vc_testkit::FakeTransport;
 
@@ -206,7 +206,7 @@ async fn test_reuse_marks_the_exchanges_of_the_step_that_failed() {
 #[tokio::test]
 async fn an_action_without_an_executor_fails() {
     let mut fixture = Fixture::new();
-    let hook = fixture.action(ActionKind::Function(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
+    let hook = fixture.action(ActionKind::Script(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
     let report = execute(fixture, ActionExecutors::new(), hook).await;
     assert_eq!(failure(&report).map(|failure| failure.action), Some(Some(hook)));
 }
@@ -214,7 +214,7 @@ async fn an_action_without_an_executor_fails() {
 #[tokio::test]
 async fn the_check_follows_cleanups_and_reuse_to_every_reachable_action() {
     let mut fixture = Fixture::new();
-    let command = fixture.action(ActionKind::Command(Template { parts: vec![] }));
+    let command = fixture.action(ActionKind::Command(Box::default()));
     let create = fixture.creating("/users", command);
     let reused = fixture.test(vec![create], None);
     let reuse = fixture.action(ActionKind::Test(reused));
@@ -233,12 +233,12 @@ fn kind_tags_name_their_keys() {
     let tags = [
         ActionKindTag::Call,
         ActionKindTag::Test,
-        ActionKindTag::Function,
+        ActionKindTag::Script,
         ActionKindTag::Command,
         ActionKindTag::Inline,
     ];
     let names: Vec<_> = tags.iter().map(ToString::to_string).collect();
-    assert_eq!(names, ["call", "test", "function", "command", "inline"]);
+    assert_eq!(names, ["call", "test", "script", "command", "inline"]);
     assert_eq!(
         format!("{:?}", ActionExecutors::new().with(ActionKindTag::Test, Arc::new(super::TestExecutor))),
         "{Test}"

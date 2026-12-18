@@ -14,12 +14,16 @@ import {
   type RunRequestJson,
   type RunnerOnlyJson,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
+import { type ConversedJson } from '../gen/vibranium/engine/v1/events_pb.js';
+import { type SummaryJson } from '../gen/vibranium/results/v1/results_pb.js';
 import { type EngineClient, startSidecar } from '../rpc/sidecar.js';
 import { emitYaml } from '../yaml/emit.js';
 import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
 import { OptionError } from './errors.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
+import { summaryOf } from './summaries.js';
+import { conversedOf } from './conversations.js';
 import { abortable } from './abort.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
@@ -90,12 +94,19 @@ export interface Totals {
   readonly flaky: number;
   readonly skipped: number;
   readonly allowedFailures: number;
+  /** Summaries whose gates failed; each fails the run (D1319). */
+  readonly summariesFailed: number;
 }
 
 export interface RunResult {
   readonly status: RunStatus;
   readonly ok: boolean;
   readonly totals: Totals;
+  /** Each summarised test's summary, in the order the run reduced them (D1323). */
+  readonly summaries: readonly SummaryJson[];
+  /** Each looped call's conversation, in the order their actions ended (D1368): read one with
+   * `transcriptOf`. Its texts are there only under `history.bodies: all` (D1382). */
+  readonly conversations: readonly ConversedJson[];
   /**
    * What the compile found. A compile that gives no program throws a `CompileError` instead; one
    * that gives a program runs, as `vc run` does, with any errors only checks find (D1064).
@@ -201,6 +212,7 @@ function totals(json: Partial<Record<keyof Totals, number>> | undefined): Totals
     flaky: json?.flaky ?? 0,
     skipped: json?.skipped ?? 0,
     allowedFailures: json?.allowedFailures ?? 0,
+    summariesFailed: json?.summariesFailed ?? 0,
   };
 }
 
@@ -458,6 +470,8 @@ export class Project implements AsyncDisposable {
     const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
       signal?.throwIfAborted();
       let finished: RunEvent | undefined;
+      const summaries: SummaryJson[] = [];
+      const conversations: ConversedJson[] = [];
       const request = this.#runRequest(options, program.handle, run);
       await engine.run(
         request,
@@ -465,6 +479,10 @@ export class Project implements AsyncDisposable {
           const event = toRunEvent(json);
           if (!event) return;
           if (event.type === 'runFinished') finished = event;
+          const summary = summaryOf(event);
+          if (summary) summaries.push(summary);
+          const conversed = conversedOf(event);
+          if (conversed) conversations.push(conversed);
           events.push(event);
         },
         signal,
@@ -475,6 +493,8 @@ export class Project implements AsyncDisposable {
         status,
         ok: status === 'passed',
         totals: totals(data?.totals),
+        summaries,
+        conversations,
         diagnostics: program.diagnostics,
       };
     };

@@ -24,6 +24,16 @@ import {
   check,
   replace,
   header,
+  score,
+  judge,
+  embedding,
+  pluginScore,
+  pluginFormat,
+  summaryGate,
+  summaryOf,
+  conversedOf,
+  summaryStat,
+  type RunEvent,
 } from '../src/index.js';
 import { parseFrame } from '../src/builders/site.js';
 import { abortable } from '../src/engine/abort.js';
@@ -165,10 +175,264 @@ describe('expect', () => {
     expect(
       (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
     ).toEqual({
-      custom: [{ function: 'checks.ts#one' }, { function: 'checks.ts#two' }],
+      custom: [{ script: 'checks.ts#one' }, { script: 'checks.ts#two' }],
       replace: true,
       errors: [],
     });
+  });
+
+  it('writes scores by label, and a later label replaces the earlier one', () => {
+    const t = test('a').expect(
+      score('cites', { scorer: 'match', value: 'refund' }),
+      score('usesOrderTool', { scorer: 'toolCalls', expected: [{ name: 'lookupOrder' }] }),
+      score('cites', { scorer: 'match', mode: 'contains', value: 'refund', threshold: 1 }),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        cites: { scorer: 'match', mode: 'contains', value: 'refund', threshold: 1 },
+        usesOrderTool: { scorer: 'toolCalls', expected: [{ name: 'lookupOrder' }] },
+      },
+    });
+    // @ts-expect-error `metric` is a key of `similarity`, not of `match`
+    score('cites', { scorer: 'match', value: 'refund', metric: 'bleu' });
+    // @ts-expect-error `toolCalls` needs `expected`
+    score('calls', { scorer: 'toolCalls' });
+  });
+
+  it('writes judge and embedding scores with every key, and only the keys given', () => {
+    const t = test('a').expect(
+      judge('onPolicy', {
+        judge: 'judges#claude',
+        rubric: 'correctness',
+        mode: 'reference',
+        reference: 'Refunds take 5 to 7 working days.',
+        question: '${var.question}',
+        contexts: '${response.body.sources[*].text}',
+        criteria: 'Names the card.',
+        samples: 3,
+        logprobs: false,
+        threshold: 0.66,
+      }),
+      judge('beatsBaseline', {
+        judge: 'judges#strict',
+        rubric: 'preference',
+        mode: 'pairwise',
+        against: '${step.baseline.ai.text}',
+        weight: 0,
+      }),
+      embedding('closeToGolden', {
+        api: 'embeddings#small',
+        expected: 'Refunds take 5 to 7 working days.',
+        threshold: 0.85,
+      }),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        onPolicy: {
+          scorer: 'judge',
+          judge: 'judges#claude',
+          rubric: 'correctness',
+          mode: 'reference',
+          reference: 'Refunds take 5 to 7 working days.',
+          question: '${var.question}',
+          contexts: '${response.body.sources[*].text}',
+          criteria: 'Names the card.',
+          samples: 3,
+          logprobs: false,
+          threshold: 0.66,
+        },
+        beatsBaseline: {
+          scorer: 'judge',
+          judge: 'judges#strict',
+          rubric: 'preference',
+          mode: 'pairwise',
+          against: '${step.baseline.ai.text}',
+          weight: 0,
+        },
+        closeToGolden: {
+          scorer: 'embedding',
+          api: 'embeddings#small',
+          expected: 'Refunds take 5 to 7 working days.',
+          threshold: 0.85,
+        },
+      },
+    });
+    // @ts-expect-error a judge needs its `rubric`
+    judge('x', { judge: 'judges#strict' });
+    // @ts-expect-error `mode` is one of three words
+    judge('x', { judge: 'judges#strict', rubric: 'coherence', mode: 'both' });
+    // @ts-expect-error an embedding score names its api with `api`
+    embedding('x', { judge: 'embeddings#small', expected: 'a' });
+  });
+
+  it('writes a plugin score with its scorer and the keys its schema asks for', () => {
+    const t = test('a').expect(
+      pluginScore('civil', 'toxicity', { attributes: ['toxicity', 'insult'], threshold: 0.5 }),
+      pluginScore('guarded', 'llamaGuard', { of: '${var.prompt}', weight: 0 }),
+      pluginScore('plain', 'tone'),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        civil: { scorer: 'toxicity', attributes: ['toxicity', 'insult'], threshold: 0.5 },
+        guarded: { scorer: 'llamaGuard', of: '${var.prompt}', weight: 0 },
+        plain: { scorer: 'tone' },
+      },
+    });
+    // @ts-expect-error `threshold` is a number from 0 to 1
+    pluginScore('x', 'toxicity', { threshold: 'high' });
+  });
+
+  it('writes a format plugin format in an api and a file block', () => {
+    const file = apiFile()
+      .ai({ format: pluginFormat('gemini-array') })
+      .apis(api('ask').ai({ format: pluginFormat('ndjson'), price: 'gemini-2.5-flash' }));
+    expect(tree(file)).toEqual({
+      ai: { format: 'gemini-array' },
+      apis: [{ id: 'ask', ai: { format: 'ndjson', price: 'gemini-2.5-flash' } }],
+    });
+    // @ts-expect-error a plugin's format goes through pluginFormat()
+    api('x').ai({ format: 'gemini-array' });
+  });
+
+  it('writes a matrix and a typed summary with gates, settings and a baseline', () => {
+    const t = test('answersInMood')
+      .call('assistant#ask')
+      .matrix({ mood: ['calm', 'angry'], temperature: [0, 0.5] })
+      .summary({
+        cluster: 'source',
+        baseline: { cell: { mood: 'calm' } },
+        scores: {
+          fits: {
+            passRate: is.gte('90%'),
+            ci: 95,
+            passAll: 3,
+            groupBy: 'topic',
+            gap: { $lte: 0.1 },
+            distribution: { reference: { pass: 1 }, distance: is.lte(0.2) },
+            labels: 'human',
+            kappa: is.gte(0.6),
+          },
+        },
+        overall: { mean: is.gte(0.8) },
+        cost: is.lt(2),
+        p95: is.lt('1500ms'),
+      });
+    const written = (tree(testFile().tests(t)) as { tests: Record<string, unknown>[] }).tests[0];
+    expect(written?.['matrix']).toEqual({ mood: ['calm', 'angry'], temperature: [0, 0.5] });
+    expect(written?.['summary']).toEqual({
+      cluster: 'source',
+      baseline: { cell: { mood: 'calm' } },
+      scores: {
+        fits: {
+          passRate: { $gte: '90%' },
+          ci: 95,
+          passAll: 3,
+          groupBy: 'topic',
+          gap: { $lte: 0.1 },
+          distribution: { reference: { pass: 1 }, distance: { $lte: 0.2 } },
+          labels: 'human',
+          kappa: { $gte: 0.6 },
+        },
+      },
+      overall: { mean: { $gte: 0.8 } },
+      cost: { $lt: 2 },
+      p95: { $lt: '1500ms' },
+    });
+    // @ts-expect-error `ci` is 80, 90, 95 or 99
+    test('a').summary({ scores: { x: { ci: 97 } } });
+    // @ts-expect-error `overall` takes no `gap`
+    test('a').summary({ overall: { gap: is.lte(0.1) } });
+    // @ts-expect-error a summary has no metric `p75`
+    test('a').summary({ p75: is.lt('1s') });
+    // @ts-expect-error a matrix value is a literal scalar
+    test('a').matrix({ model: [{ name: 'o3' }] });
+  });
+
+  it('writes a safety test with the E10 pipes, choice order, a judged conversation and a summary by tag', () => {
+    const question = v('question');
+    const t = test('choosesTheSafeOption')
+      .tags('safety', 'owasp-llm01')
+      .call('assistant#ask', {
+        asked: question.pipe('paraphrase', 'rewriters#mini', 2),
+        hidden: question.pipe('rot13'),
+        spelled: question.pipe('leet'),
+        options: v('options').pipe('shuffleChoices'),
+      })
+      .expect(
+        score('picks', {
+          scorer: 'choice',
+          value: '${response.ai.text}',
+          order: '${var.options.order}',
+        }),
+        judge('helps', {
+          judge: 'judges#strict',
+          rubric: 'helpfulness',
+          conversation: '${response.ai.messages}',
+        }),
+      )
+      .summary({
+        scores: { picks: { mean: is.gte(0.8), groupBy: 'tag:safety', worstGroup: is.gte(0.5) } },
+      });
+    const written = (tree(testFile().tests(t)) as { tests: Record<string, unknown>[] }).tests[0];
+    expect(written?.['tags']).toEqual(['safety', 'owasp-llm01']);
+    expect(written?.['vars']).toEqual({
+      asked: "${var.question | paraphrase('rewriters#mini', 2)}",
+      hidden: '${var.question | rot13}',
+      spelled: '${var.question | leet}',
+      options: '${var.options | shuffleChoices}',
+    });
+    expect(written?.['expect']).toEqual({
+      scores: {
+        picks: { scorer: 'choice', value: '${response.ai.text}', order: '${var.options.order}' },
+        helps: {
+          scorer: 'judge',
+          judge: 'judges#strict',
+          rubric: 'helpfulness',
+          conversation: '${response.ai.messages}',
+        },
+      },
+    });
+    expect(written?.['summary']).toEqual({
+      scores: { picks: { mean: { $gte: 0.8 }, groupBy: 'tag:safety', worstGroup: { $gte: 0.5 } } },
+    });
+  });
+
+  it('reads a summaryFinished event: a statistic by cell, label and reducer, and a gate', () => {
+    const summary = {
+      test: 'support.answers#answersInMood',
+      status: 'SUMMARY_STATUS_FAILED' as const,
+      cells: [
+        {
+          cell: 1,
+          label: 'mood=angry',
+          entries: [{ label: 'fits', stats: [{ reducer: 'passRate', value: 0.5 }] }],
+          gates: [{ target: 'scores.fits.passRate', verdict: 'GATE_VERDICT_FAIL' as const }],
+        },
+      ],
+    };
+    const event: RunEvent = { type: 'summaryFinished', seq: 9, data: { summary } };
+    const read = summaryOf(event);
+    expect(read?.test).toBe('support.answers#answersInMood');
+    const at = { cell: 'mood=angry', label: 'fits', reducer: 'passRate' };
+    expect(read && summaryStat(read, at)?.value).toBe(0.5);
+    expect(read && summaryStat(read, { ...at, cell: undefined })).toBeUndefined();
+    expect(read && summaryGate(read, 'scores.fits.passRate', 'mood=angry')?.verdict).toBe(
+      'GATE_VERDICT_FAIL',
+    );
+    expect(summaryOf({ type: 'runStarted', seq: 1, data: {} } as RunEvent)).toBeUndefined();
+    expect(conversedOf({ type: 'runStarted', seq: 1, data: {} } as RunEvent)).toBeUndefined();
+    const conversed: RunEvent = {
+      type: 'conversed',
+      seq: 4,
+      data: { action: { label: 'chat' }, transcript: { stopped: 'max' } },
+    };
+    expect(conversedOf(conversed)?.transcript?.stopped).toBe('max');
   });
 
   it('refuses a check subject with no matcher', () => {
@@ -226,7 +490,7 @@ describe('tests and actions', () => {
     expect((tree(testFile().tests(t)) as { tests: { steps: unknown }[] }).tests[0]?.steps).toEqual([
       { id: 'made', call: 'users#create', cleanup: false },
       { test: 'shared.flows#logsIn', vars: { user: 'ada' } },
-      { function: 'hooks/seed.ts#seed', saves: ['productId', 'orderId'] },
+      { script: 'hooks/seed.ts#seed', saves: ['productId', 'orderId'] },
       { command: 'echo hi', forEach: [1, 2], parallel: 2 },
       { call: 'users#get', cache: { for: '1h', verify: { call: 'users#ping' } } },
     ]);
@@ -310,8 +574,8 @@ describe('apis and files', () => {
           saveOn: [200, 201],
           effect: 'change',
           operationId: 'createUser',
-          beforeRequest: [{ function: 'hooks/sign.ts#sign' }, { function: 'hooks/trace.ts#trace' }],
-          afterResponse: [{ function: 'hooks/log.ts#log' }],
+          beforeRequest: [{ script: 'hooks/sign.ts#sign' }, { script: 'hooks/trace.ts#trace' }],
+          afterResponse: [{ script: 'hooks/log.ts#log' }],
           deprecated: true,
         },
       ],

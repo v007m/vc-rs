@@ -7,12 +7,13 @@ use vc_parser::{Node, ScalarKind, Syntax};
 
 use crate::shapes::{self, Key, Shape, Ty};
 
-/// The JSON Schema of one kind of definition file, for editors (`vc schema export`).
+/// The JSON Schema of one kind of file, for editors (`vc schema export`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FileSchema {
-    /// The kind of file the schema describes.
-    pub kind: FileKind,
+    /// The kind of file the schema describes, as its file is named: `api`, or `rubric` for a
+    /// rubric file, which is not a definition file (D1262).
+    pub name: &'static str,
     /// The schema itself (JSON Schema 2020-12).
     pub schema: Value,
 }
@@ -21,6 +22,9 @@ pub struct FileSchema {
 const DURATION: &str = "^([0-9]+(ms|s|m|h|d))+$";
 /// What a size is written as: a whole number and `b`, `kb`, `mb` or `gb`.
 const SIZE: &str = "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$";
+
+/// An api type a plugin adds: a lowercase word (D1165).
+const TYPE_NAME: &str = "^[a-z][a-z0-9]*$";
 
 /// Where the docs site publishes the schemas (D258); `<kind>.schema.json` is appended.
 const BASE_URL: &str = "https://v007m.github.io/vc-rs/schema/";
@@ -31,22 +35,28 @@ pub fn schema_line(kind: FileKind) -> String {
     format!("# yaml-language-server: $schema={BASE_URL}{}.schema.json", kind.name())
 }
 
-/// One schema per [`FileKind`], in [`FileKind::ALL`] order.
+/// The name of a rubric file's schema (D1262).
+const RUBRIC: &str = "rubric";
+
+/// One schema per [`FileKind`], in [`FileKind::ALL`] order, then the rubric file's.
 #[must_use]
 pub fn schemas() -> Vec<FileSchema> {
-    FileKind::ALL.into_iter().map(|kind| FileSchema { kind, schema: schema_of(kind) }).collect()
+    let kinds = FileKind::ALL.into_iter().map(|kind| (kind.name(), shapes::root(kind)));
+    kinds
+        .chain([(RUBRIC, shapes::rubric_file())])
+        .map(|(name, root)| FileSchema { name, schema: schema_of(name, root) })
+        .collect()
 }
 
-fn schema_of(kind: FileKind) -> Value {
-    let root = shapes::root(kind);
+fn schema_of(name: &str, root: &'static Shape) -> Value {
     let mut defs = Map::new();
     for shape in reachable_defs(root) {
         defs.insert(shape.title.to_owned(), object(shape));
     }
     let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": format!("{BASE_URL}{}.schema.json", kind.name()),
-        "title": format!("Vibranium {} file", kind.name()),
+        "$id": format!("{BASE_URL}{name}.schema.json"),
+        "title": format!("Vibranium {name} file"),
     });
     merge(&mut schema, object(root));
     if let Some(Value::Object(properties)) = schema.get_mut("properties") {
@@ -112,7 +122,10 @@ fn of_type(ty: Ty) -> Value {
         Ty::Int => json!({ "type": "integer" }),
         Ty::Bool => json!({ "type": "boolean" }),
         Ty::False => json!({ "const": false }),
-        Ty::Enum(words) => json!({ "enum": words }),
+        Ty::Pluggable(words, naming) if naming.open => {
+            json!({ "anyOf": [{ "enum": words }, { "type": "string", "pattern": TYPE_NAME }] })
+        }
+        Ty::Enum(words) | Ty::Pluggable(words, _) => json!({ "enum": words }),
         Ty::Schema => json!({ "type": "object" }),
         Ty::Status => json!({ "type": ["integer", "string", "array", "object"] }),
         Ty::Date => json!({ "type": "string", "format": "date" }),
@@ -141,7 +154,7 @@ fn fits(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Int => kind == Some(ScalarKind::Int),
         Ty::Bool => kind == Some(ScalarKind::Bool),
-        Ty::Enum(words) => node.as_str().is_some_and(|text| words.contains(&text)),
+        Ty::Enum(words) | Ty::Pluggable(words, _) => node.as_str().is_some_and(|text| words.contains(&text)),
         Ty::Duration => node.as_str().is_some_and(|text| vc_template::parse_duration(text, span).is_ok()),
         Ty::Size => node.as_str().is_some_and(|text| vc_template::parse_size(text, span).is_ok()),
         Ty::List(item) => node.as_scalar().is_none() && node.items().iter().all(|node| fits(*item, node)),

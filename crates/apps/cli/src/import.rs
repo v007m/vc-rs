@@ -7,6 +7,7 @@ use std::path::Path;
 use clap::Args;
 use vc_engine::{Engine, ImportRequest, Keep, SyncMode, SyncReport, SyncRequest, SyncSide};
 
+use crate::import_dataset::DatasetArgs;
 use crate::project::Located;
 use crate::stdout;
 use crate::{Outcome, changes, project};
@@ -14,7 +15,8 @@ use crate::{Outcome, changes, project};
 /// `vc import …`.
 #[derive(Args)]
 pub struct ImportArgs {
-    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno`, `http` or `grpc`.
+    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno`, `http`, `grpc` or
+    /// `dataset` (rows for `examples:`, from a file or a Hugging Face dataset folder).
     kind: String,
     /// The URL or path of the spec or recording, the folder of a Bruno collection, or for
     /// `grpc` a `.proto` in the project or a server's `grpc://host:port` to ask by reflection.
@@ -42,6 +44,8 @@ pub struct ImportArgs {
     headers: Vec<String>,
     #[command(flatten)]
     recording: RecordingArgs,
+    #[command(flatten)]
+    dataset: DatasetArgs,
     /// Prints the plan and the diff of every file without writing.
     #[arg(long)]
     dry_run: bool,
@@ -113,6 +117,10 @@ pub fn import(args: &ImportArgs, project: Option<&Path>) -> anyhow::Result<Outco
         Ok(headers) => headers,
         Err(outcome) => return Ok(outcome),
     };
+    let dataset = match args.dataset.options(&args.kind, args.file_id.as_ref()) {
+        Ok(dataset) => dataset,
+        Err(outcome) => return Ok(outcome),
+    };
     let request = ImportRequest {
         kind: args.kind.clone(),
         source,
@@ -127,7 +135,11 @@ pub fn import(args: &ImportArgs, project: Option<&Path>) -> anyhow::Result<Outco
         headers,
         flow: args.recording.flow.clone(),
         keep: Keep { hosts: args.recording.include_hosts.clone(), assets: args.recording.keep_static },
+        dataset,
     };
+    if args.dry_run && request.dataset.is_some() {
+        return crate::import_dataset::previewed(&located.engine, &request);
+    }
     if args.dry_run {
         return previewed(&located.engine, &request);
     }

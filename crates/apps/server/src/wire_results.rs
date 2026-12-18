@@ -4,7 +4,10 @@
 
 use vc_contracts::millis;
 use vc_contracts::results::v1 as results;
-use vc_engine::{ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, TestResult, check_parts, cut_body};
+use vc_engine::{
+    ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, SummaryResult, TestResult, Transcript,
+    check_parts, cut_body,
+};
 
 use crate::wire_diagnostics;
 
@@ -19,11 +22,12 @@ pub fn exchange(names: &Names, action: ActionId, exchange: &Exchange) -> results
     let max = (history.bodies == Bodies::All).then(|| history.max_body());
     let (request_body, request_cut) = max.map_or((None, false), |max| cut_body(&request.body, max));
     let (response_body, response_cut) = max.map_or((None, false), |max| cut_body(&response.body, max));
+    let (method, url) = request.shown();
     results::Exchange {
         action: names.action(action),
         api: names.api_of(action),
-        method: request.method.as_str().to_owned(),
-        url: request.uri.to_string(),
+        method: method.to_owned(),
+        url,
         status: Some(u32::from(response.status.as_u16())),
         timing: Some(exchange.timing.into()),
         request_headers: headers(request.headers.iter()),
@@ -34,7 +38,17 @@ pub fn exchange(names: &Names, action: ActionId, exchange: &Exchange) -> results
         wire_size: response.wire_size,
         connection_reused: exchange.connection.reused,
         protocol: results::Protocol::from(exchange.connection.protocol).into(),
+        asked: Vec::new(),
     }
+}
+
+/// A looped call's conversation (D1368). Its texts, arguments and results are sent only with
+/// `history.bodies: all`, as an exchange's bodies are: they hold what the bodies hold (D1367).
+pub fn transcript(bodies: Bodies, transcript: &Transcript) -> results::Transcript {
+    if bodies == Bodies::All {
+        return results::Transcript::from(transcript);
+    }
+    results::Transcript::from(&transcript.clone().without_texts())
 }
 
 /// Header pairs as they were sent; a value that is not UTF-8 is shown lossily.
@@ -59,6 +73,7 @@ pub fn check(names: &Names, check: &CheckResult) -> results::Check {
         diff: check.diff.clone(),
         error: check.error.clone(),
         code: check.code.clone(),
+        score: check.score.as_ref().map(results::Score::from),
     }
 }
 
@@ -90,6 +105,22 @@ pub fn test(names: &Names, result: &TestResult) -> results::Test {
         reason: result.reason.clone(),
         checks: Vec::new(),
         exchanges: Vec::new(),
+        cell: names.cell(result),
+    }
+}
+
+/// A test's summary (D1323), its group and category names masked as the run sent them.
+pub fn summary(names: &Names, summary: &SummaryResult) -> results::Summary {
+    results::Summary {
+        test: names.test(summary.test).to_owned(),
+        status: results::SummaryStatus::from(summary.status).into(),
+        cells: summary.cells.iter().map(results::CellSummary::from).collect(),
+        failure: summary.failure.as_ref().map(|found| failure(names, found)),
+        planned: summary.planned,
+        ran: summary.ran,
+        total: summary.scope.total,
+        picked: summary.scope.picked,
+        narrowed: summary.scope.narrowed,
     }
 }
 

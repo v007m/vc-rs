@@ -34,6 +34,119 @@ describe('CheckList', () => {
     expect(text(held)).toContain('body.id held');
     expect(text(held)).not.toContain('expected');
   });
+
+  it('shows a score beside its label, marks a measured one and gives the reason', () => {
+    render(CheckList, {
+      checks: [
+        {
+          label: 'citesPolicy',
+          passed: false,
+          expected: '{"$gte":1}',
+          actual: '0',
+          score: { value: 0, verdict: 'fail', gates: true, reason: 'no "refund"' },
+        },
+        {
+          label: 'closeToReference',
+          passed: true,
+          expected: '{"$gte":0.75}',
+          score: { value: 0.8237, verdict: 'pass', gates: false },
+        },
+        {
+          label: 'brokenRef',
+          passed: false,
+          expected: '{"$gte":1}',
+          score: { verdict: 'error', gates: true },
+        },
+      ],
+    });
+    const [gate, measured, broken] = within(
+      screen.getByRole('list', { name: 'Checks' }),
+    ).getAllByRole('listitem');
+    expect(text(gate)).toContain('citesPolicy failed score 0.00, fail');
+    expect(text(gate)).toContain('no "refund"');
+    expect(text(measured)).toContain('score 0.82 measured, pass');
+    expect(text(broken)).toContain('score error, error');
+  });
+
+  it("marks an unknown score, a cached one, and shows a judge's model and each sample", () => {
+    const critique = 'x'.repeat(1200);
+    render(CheckList, {
+      checks: [
+        {
+          label: 'grounded',
+          passed: true,
+          expected: '{"$gte":1}',
+          score: { verdict: 'unknown', gates: true, reason: 'unknown: budget spent' },
+        },
+        {
+          label: 'friendly',
+          passed: true,
+          expected: '{"$gte":1}',
+          score: {
+            value: 1,
+            verdict: 'pass',
+            gates: true,
+            reason: critique,
+            cached: true,
+            model: {
+              api: 'judges#strict',
+              model: 'gpt-4.1-mini',
+              rubric: 'supportTone',
+              rubricHash: 'b3:9f2c41d0a7e3',
+              samples: [
+                { verdict: 'pass', critique: 'Polite.' },
+                { verdict: '', critique: undefined },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const list = screen.getByRole('list', { name: 'Checks' });
+    const [unknown, cached] = within(list).getAllByRole('listitem');
+    expect(text(unknown)).toContain('? grounded held score unknown, unknown');
+    expect(text(cached)).toContain('score 1.00 cached, pass');
+    expect(text(cached)).toContain('judges#strict · gpt-4.1-mini · supportTone · b3:9f2c41d0a7e3');
+    expect(text(cached)).toContain(`${'x'.repeat(1000)}…`);
+    expect(text(cached)).not.toContain('x'.repeat(1001));
+    if (cached === undefined) throw new Error('no cached score listed');
+    const samples = within(cached).getByRole('list', { name: 'Samples' });
+    expect(within(samples).getAllByRole('listitem').map(text)).toEqual([
+      'pass: Polite.',
+      'undecided',
+    ]);
+  });
+});
+
+describe('CheckList plugin scores', () => {
+  it("shows a plugin score's plugin, categories and own verdict", () => {
+    render(CheckList, {
+      checks: [
+        {
+          label: 'civil',
+          passed: false,
+          expected: '{"$gte":0.5}',
+          score: {
+            value: 0.12,
+            verdict: 'fail',
+            gates: true,
+            reason: 'insult 0.88 (plugin toxicity)',
+            cached: false,
+            plugin: {
+              id: 'toxicity',
+              version: '0.1.0',
+              categories: ['insult', 'toxicity'],
+              verdict: 'fail',
+            },
+          },
+        },
+      ],
+    });
+    const list = screen.getByRole('list', { name: 'Checks' });
+    const [civil] = within(list).getAllByRole('listitem');
+    expect(text(civil)).toContain('insult 0.88 (plugin toxicity)');
+    expect(text(civil)).toContain('plugin toxicity@0.1.0 · insult, toxicity · said fail');
+  });
 });
 
 describe('ExchangeView', () => {

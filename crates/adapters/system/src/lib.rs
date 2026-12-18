@@ -32,11 +32,13 @@ mod clock;
 pub use clock::SystemClock;
 
 host! {
+    mod background;
     mod bin;
     mod browser;
     mod command;
     mod compile_cache;
     mod config_sources;
+    mod confine;
     mod environment;
     mod git;
     mod git_pane;

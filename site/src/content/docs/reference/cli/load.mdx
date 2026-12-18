@@ -19,7 +19,7 @@ $ vc load [OPTIONS] <SCENARIO>
 | `<SCENARIO>` | file ID | | The load file's ID: `checkout.peak` for `load/checkout/peak.load.yaml` |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value over every other config layer |
-| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's and saved values |
+| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's and saved values. On a test's `matrix` var it runs only the cells with that value, and a value no cell has exits 2 |
 | `--seed` | `<N>` | a fresh one | The seed for the mix picks and generated data. The report gives the seed of a run; pass it to run with the same data |
 | `--json` | | | Prints the final report as JSON on stdout, with no live line |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
@@ -63,7 +63,7 @@ test sample.basics#createsUser · 1880 iterations (376.0/s) · 752.0 rps · 0 er
 test sample.extra#echoesBody · 5639 iterations (1127.8/s) · 1127.8 rps · 0 errors · p50 1.6 ms · p90 2.4 ms · p95 2.6 ms · p99 3.2 ms · max 7.0 ms
 ```
 
-The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
+The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency. A mix test's `summary` is not reduced in a load run: a warning says `<test>'s summary is not judged in a load run` once for each such test.
 
 ### A breached threshold
 
@@ -183,8 +183,10 @@ error: no load scenario has the ID `sample.nope`
 | `p50Ms`, `p90Ms`, `p95Ms`, `p99Ms`, `maxMs` | Latency in milliseconds |
 | `errors` | How many iterations failed |
 | `errorKinds[]` | `{api, test, status, code, count}` for each kind of error: the test that failed, the api of the call that failed (`null` when none did, as for a `command` action), the status it got and the diagnostic code |
-| `tests[]` | `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` for each test of the mix |
-| `breaches[]` | `{metric, test, actual, unit, limit, limitValue}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, `limit` is the matcher as written (`{"$lt": "1ms"}`, or `{"$lt": "1%"}` for an `errorRate`, with its percent sign), and `limitValue` is the same matcher in the unit of `actual` (`{"$lt": 1.0}`, in milliseconds) |
+| `ai` | When the mix called an api with an `ai` block: `{calls, firstTokenP50Ms, firstTokenP95Ms, firstTokenP99Ms, firstTokenCalls, perTokenP95Ms, perTokenCalls, outputTokens, outputTokensPerSecond, outputTokenCalls, cost, pricedCalls}`, each number `null` when no call had it and each `…Calls` how many did; `null` otherwise (see [Metrics](/vc-rs/reference/load/metrics/#answers-from-a-model)) |
+| `tests[]` | `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs, ai, scores}` for each test of the mix |
+| `tests[].scores` | Under `expect: all`, each score label as `{label, samples, mean, p50, p95, p99, passRate, unknown}`, a number no sample had as `null`; empty otherwise. See [Scores](/vc-rs/reference/load/metrics/#scores) |
+| `breaches[]` | `{metric, test, actual, unit, limit, limitValue}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1), `perSecond` or `usd`, `limit` is the matcher as written (`{"$lt": "1ms"}`, or `{"$lt": "1%"}` for an `errorRate`, with its percent sign), and `limitValue` is the same matcher in the unit of `actual` (`{"$lt": 1.0}`, in milliseconds) |
 | `blocked` | Why the scenario could not start, or `null` |
 | `notices[]` | Warnings raised during the run |
 

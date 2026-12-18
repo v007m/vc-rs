@@ -7,7 +7,7 @@ use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath,
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
 use crate::link::DataWanted;
 use crate::parts::Tools;
-use crate::{CompileCache, link, stage};
+use crate::{CompileCache, PluginFormats, PluginScorers, PluginTypes, link, stage};
 
 /// What one compile needs: the project's files, the cache the previous compile returned, and
 /// what the files cannot say themselves (today's date, the project's other files).
@@ -29,6 +29,13 @@ pub struct CompileInput {
     /// The files that may hold `callback:<id>` functions: an SDK's overlay files (D1071). A
     /// callback anywhere else is V2325.
     pub callback_files: BTreeSet<SourcePath>,
+    /// The api types the project's plugins add (D1165); a `type` none adds is V2302.
+    pub plugin_types: PluginTypes,
+    /// The scorers the project's scorer plugins add (D1399); a `scorer` none adds is V2302.
+    pub plugin_scorers: PluginScorers,
+    /// The response formats the project's format plugins add (D1431); an `ai.format` none adds
+    /// is V2302.
+    pub plugin_formats: PluginFormats,
 }
 
 /// What one compile produced.
@@ -49,7 +56,7 @@ pub struct Compiled {
     /// outside one only while its canonical path stays under its root, else V1012) and compiles
     /// again with them; until then their rows are unchecked and read at run time.
     pub data_wanted: Vec<DataWanted>,
-    /// The hook files the project's `function:` references reach, directly or through relative
+    /// The hook files the project's `script:` references reach, directly or through relative
     /// imports, that were not in [`CompileInput::files`] (D172). The engine reads them and
     /// compiles again with them, until none is wanted; until then their exports are unchecked
     /// and [`Program::hooks`] lacks them.
@@ -92,6 +99,9 @@ pub fn compile(input: CompileInput) -> Compiled {
         assets: input.assets.as_ref(),
         secrets: declared.as_ref(),
         callback_files: &input.callback_files,
+        plugin_types: &input.plugin_types,
+        plugin_scorers: &input.plugin_scorers,
+        plugin_formats: &input.plugin_formats,
     };
     let linked = link::link(&entries, &files, &world);
     let stages = linked.stages;

@@ -12,6 +12,8 @@ pub const MATCHER_ARG: Code = Code::V2306;
 pub const PIPE_TYPE: Code = Code::V2304;
 /// A root not available at that spot (D125).
 pub const ROOT_UNAVAILABLE: Code = Code::V2105;
+/// `${prompt…}` outside the request of an api a model score names (D1234).
+pub const PROMPT_ROOT: Code = Code::V2221;
 /// `${item}`, `${example}` or `${iteration}` outside its block (D137).
 pub const LOOP_ROOT: Code = Code::V2102;
 /// An invalid duration or size.

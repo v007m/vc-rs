@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use vc_model::{Program, TemplateValue, VarName};
+use vc_model::{AiBudget, PoolBudget, Program, TemplateValue, VarName};
 
 use crate::config_values::shown_unless_secret;
 use crate::explain::{CONFIG, ExplainReport, Explainer, VARS, did_you_mean};
@@ -35,6 +35,12 @@ const SETTINGS: &[Setting] = &[
     ("reports.dir", Some(reporting::REPORTS_DIR), reports_dir),
     ("reports.formats", Some("ctrf"), formats),
     ("reports.html.layout", Some("folder"), html_layout),
+    ("ai.budget.calls", Some("1000"), budget_calls),
+    ("ai.budget.cost", None, budget_cost),
+    ("ai.budget.users.calls", Some("2000"), users_calls),
+    ("ai.budget.users.cost", None, users_cost),
+    ("ai.budget.paraphrase.calls", Some("1000"), paraphrase_calls),
+    ("ai.budget.paraphrase.cost", None, paraphrase_cost),
 ];
 
 /// One value a key was set to, and where.
@@ -184,6 +190,39 @@ fn formats(program: &Program) -> Option<String> {
 
 fn html_layout(program: &Program) -> Option<String> {
     program.config.html_single_file.then(|| "single".to_owned())
+}
+
+/// The config's `ai.budget.calls`, when it is not the built-in count.
+fn budget_calls(program: &Program) -> Option<String> {
+    let calls = program.config.ai_budget.calls;
+    (calls != AiBudget::DEFAULT_CALLS).then(|| calls.to_string())
+}
+
+/// The config's `ai.budget.cost`, in USD.
+fn budget_cost(program: &Program) -> Option<String> {
+    program.config.ai_budget.cost.map(vc_executor::usd_text)
+}
+
+/// The config's `ai.budget.users.calls`, when it is not the built-in count.
+fn users_calls(program: &Program) -> Option<String> {
+    let calls = program.config.ai_budget.users.calls;
+    (calls != PoolBudget::USER_CALLS).then(|| calls.to_string())
+}
+
+/// The config's `ai.budget.users.cost`, in USD.
+fn users_cost(program: &Program) -> Option<String> {
+    program.config.ai_budget.users.cost.map(vc_executor::usd_text)
+}
+
+/// The config's `ai.budget.paraphrase.calls`, when it is not the built-in count.
+fn paraphrase_calls(program: &Program) -> Option<String> {
+    let calls = program.config.ai_budget.paraphrase.calls;
+    (calls != PoolBudget::PARAPHRASE_CALLS).then(|| calls.to_string())
+}
+
+/// The config's `ai.budget.paraphrase.cost`, in USD.
+fn paraphrase_cost(program: &Program) -> Option<String> {
+    program.config.ai_budget.paraphrase.cost.map(vc_executor::usd_text)
 }
 
 /// `20s`, or `250ms` when it is not whole seconds.

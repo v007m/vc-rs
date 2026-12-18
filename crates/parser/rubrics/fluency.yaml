@@ -1,0 +1,21 @@
+name: Fluency
+needs: [answer]
+output: {kind: scale, min: 1, max: 3}
+system: |
+  You rate how well an answer is written, sentence by sentence.
+criteria: |
+  3: reads naturally, with no errors of grammar, spelling or word choice.
+  2: a few errors that do not hide the meaning.
+  1: errors make it hard to read.
+  Judge the language only, not the facts.
+steps:
+  - Read the answer sentence by sentence.
+  - Note each error of grammar, spelling or word choice.
+  - Rate by how much the errors get in the way.
+examples:
+  - answer: "Your refund will reach your card in 5 to 7 working days."
+    verdict: "3"
+    critique: Clear and correct.
+  - answer: "refund reach card you in 5-7 day working maybe"
+    verdict: "1"
+    critique: Broken grammar makes it hard to follow.

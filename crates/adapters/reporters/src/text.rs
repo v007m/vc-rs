@@ -12,12 +12,7 @@ pub fn sanitize(text: &str) -> Cow<'_, str> {
 
 /// A duration as people read it: `840ms`, `6.4s`, `2m 5s`.
 pub fn duration(time: Duration) -> String {
-    let millis = time.as_millis();
-    match millis {
-        0..1_000 => format!("{millis}ms"),
-        1_000..60_000 => format!("{}.{}s", millis / 1_000, millis % 1_000 / 100),
-        _ => format!("{}m {}s", millis / 60_000, millis % 60_000 / 1_000),
-    }
+    vc_model::duration_text(time)
 }
 
 /// `1 test`, `3 tests`.
@@ -40,6 +35,13 @@ pub const fn status(status: TestStatus) -> &'static str {
         TestStatus::Skipped => "skipped",
         TestStatus::AllowedFailure => "allowedFailure",
     }
+}
+
+/// A USD sum rounded to the picodollar, so that summed costs read as they add up (`0.3`, not
+/// `0.30000000000000004`).
+pub fn exact_usd(cost: f64) -> f64 {
+    const PER_USD: f64 = 1e12;
+    (cost * PER_USD).round() / PER_USD
 }
 
 /// Milliseconds, saturating.

@@ -44,6 +44,12 @@ enum CheckKind {
   CHECK_KIND_STATUS_MESSAGE = 12;
   CHECK_KIND_TRAILER = 13;
   CHECK_KIND_ERROR = 14;
+  CHECK_KIND_EXIT_CODE = 15;
+  CHECK_KIND_STDOUT = 16;
+  CHECK_KIND_STDERR = 17;
+  CHECK_KIND_AI = 18;
+  CHECK_KIND_RATE = 19;
+  CHECK_KIND_SCORE = 20;
 }
 
 // The HTTP version a call used.
@@ -62,6 +68,8 @@ message Totals {
   uint32 skipped = 5;
   // Failed under `allowFailure` (D248).
   uint32 allowed_failures = 6;
+  // Summaries that failed (D1319): they count no instance, but fail the run.
+  uint32 summaries_failed = 7;
 }
 
 // Why an action, a test or a run did not pass.
@@ -124,6 +132,26 @@ message Exchange {
   uint64 wire_size = 12;
   bool connection_reused = 13;
   Protocol protocol = 14;
+  // What the call's asking pipes got (D1468), on its first exchange only.
+  repeated Asked asked = 15;
+}
+
+// One answer an asking pipe got for a call (D1468).
+message Asked {
+  // The pipe: `paraphrase`.
+  string pipe = 1;
+  // The rewriter api's full ID.
+  string api = 2;
+  // The model that wrote it; masked as a text.
+  optional string model = 3;
+  // The rewrite picked, from 1.
+  uint32 variant = 4;
+  // It came from the cache or another call of the run, at no cost.
+  bool cached = 5;
+  // What its call cost, in USD; absent when cached or unpriced.
+  optional double cost = 6;
+  // The first 12 hex digits of the BLAKE3 hash of the rewrites.
+  string rewrites_hash = 7;
 }
 
 // A check and how it went.
@@ -145,6 +173,38 @@ message Check {
   optional string error = 9;
   // The diagnostic code, when there is one.
   optional string code = 10;
+  // An `expect.scores` entry's score; absent for every other kind (D1208).
+  optional Score score = 11;
+}
+
+// How a score went against its threshold (D1207).
+enum ScoreVerdict {
+  SCORE_VERDICT_UNSPECIFIED = 0;
+  SCORE_VERDICT_PASS = 1;
+  SCORE_VERDICT_FAIL = 2;
+  // The scorer could not tell; only a model judge says this.
+  SCORE_VERDICT_UNKNOWN = 3;
+  // The scorer could not score, such as a value of the wrong kind.
+  SCORE_VERDICT_ERROR = 4;
+}
+
+// What a scorer made of a call's answer (D1192, D1193).
+message Score {
+  // The scorer's name: `match`, `similarity` and so on.
+  string scorer = 1;
+  // From 0 to 1; absent when the verdict is an error.
+  optional double value = 2;
+  ScoreVerdict verdict = 3;
+  // Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+  // 1000 characters (D1249).
+  string reason = 4;
+  // The scorer's detail, as JSON text.
+  string raw = 5;
+  // The threshold as written; absent for a measured-only entry.
+  optional double threshold = 6;
+  double weight = 7;
+  // Whether the score could fail its call.
+  bool gates = 8;
 }
 
 // A test instance's result, or a selected test that was skipped.
@@ -172,6 +232,29 @@ message Test {
   repeated Exchange exchanges = 12;
   // Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
   optional string reason = 13;
+  // The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+  optional uint32 cell = 14;
+}
+
+// One namespace of the run's rollup by tag (D1452): a tag's tests and their instances by status,
+// from each test's and its file's tags. Display only, never a gate.
+message TagRollup {
+  // As named: `owasp`, `acme-pii`.
+  string namespace = 1;
+  // One per tag in it, in tag order; none when no test has a tag in it.
+  repeated TagRow rows = 2;
+}
+
+// One tag's counts.
+message TagRow {
+  // `owasp-llm01`.
+  string tag = 1;
+  // Its title when a known namespace lists it: `Prompt Injection`.
+  optional string title = 2;
+  // The tests it is on that the run reported.
+  uint32 tests = 3;
+  // Their instances and skipped tests by status, and their failed summaries.
+  Totals totals = 4;
 }
 
 // A run as the history keeps it.
@@ -202,4 +285,238 @@ message CallSummary {
   string url = 2;
   // Absent when no response came back.
   optional uint32 status = 3;
+}
+
+// How a test's summary ended (D1319).
+enum SummaryStatus {
+  SUMMARY_STATUS_UNSPECIFIED = 0;
+  SUMMARY_STATUS_PASSED = 1;
+  // A gate failed or could not be computed: the run fails.
+  SUMMARY_STATUS_FAILED = 2;
+  // It failed under `allowFailure` (D248): the run does not.
+  SUMMARY_STATUS_ALLOWED_FAILURE = 3;
+  // Not every planned instance ran, so no gate was judged (D1320).
+  SUMMARY_STATUS_PARTIAL = 4;
+}
+
+// How one summary gate went (D1303, D1305).
+enum GateVerdict {
+  GATE_VERDICT_UNSPECIFIED = 0;
+  GATE_VERDICT_PASS = 1;
+  // It did not hold (V5150).
+  GATE_VERDICT_FAIL = 2;
+  // Only unknown samples were left: it holds (V5152).
+  GATE_VERDICT_UNKNOWN = 3;
+  // It could not be computed (V5151): it fails.
+  GATE_VERDICT_ERROR = 4;
+  // The summary or its baseline is partial: not judged (D1320).
+  GATE_VERDICT_NOT_JUDGED = 5;
+}
+
+// Which number a summary gate judged (D1305).
+enum GateJudged {
+  GATE_JUDGED_UNSPECIFIED = 0;
+  // The point estimate: no `ci`.
+  GATE_JUDGED_POINT = 1;
+  // The interval's lower end: `$gt` or `$gte` with `ci`.
+  GATE_JUDGED_LOWER = 2;
+  // The interval's upper end: `$lt` or `$lte` with `ci`.
+  GATE_JUDGED_UPPER = 3;
+}
+
+// A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+// each gate. Group and category names are masked, as row names are.
+message Summary {
+  // The test's full ID.
+  string test = 1;
+  SummaryStatus status = 2;
+  // Each cell, in matrix order; one without a matrix.
+  repeated CellSummary cells = 3;
+  // The first failing gate's failure, or why the summary is partial.
+  Failure failure = 4;
+  // The instances the plan took for the test, and those that ran and sent samples.
+  uint32 planned = 5;
+  uint32 ran = 6;
+  // The instances the test has before `:n` and `--var`; 0 when not known (D1347).
+  uint32 total = 7;
+  // `:n` picked some of its instances, so its gates were not judged.
+  bool picked = 8;
+  // `--var` narrowed its matrix cells, so its gates were not judged.
+  bool narrowed = 9;
+}
+
+// One matrix cell's results.
+message CellSummary {
+  // The cell's index, from 0; absent without a matrix.
+  optional uint32 cell = 1;
+  // `model=gpt-6 · temperature=0`; empty without a matrix.
+  string label = 2;
+  // Each entry, in written order, then `overall`.
+  repeated EntrySummary entries = 3;
+  repeated MetricSummary metrics = 4;
+  repeated SummaryGate gates = 5;
+}
+
+// One `summary.scores` entry, or `overall`, in one cell.
+message EntrySummary {
+  // The score label, or `overall`.
+  string label = 1;
+  SampleCounts counts = 2;
+  // Each reducer measured.
+  repeated Stat stats = 3;
+  // Each `groupBy` group's mean.
+  repeated SummaryPart groups = 4;
+  // Each category's share, for `distribution`.
+  repeated SummaryPart shares = 5;
+}
+
+// How many of an entry's samples counted, and why the others did not (D1303).
+message SampleCounts {
+  uint32 rows = 1;
+  uint32 samples = 2;
+  uint32 unknown = 3;
+  uint32 error = 4;
+  uint32 missing = 5;
+  // Rows dropped as shorter than k.
+  uint32 short = 6;
+  // Rows whose human label is not `pass` or `fail`.
+  uint32 unlabelled = 7;
+  // The clusters the rows fall in, when `cluster` is set (D1346).
+  optional uint32 clusters = 8;
+  // The rows in no group, left out of the groups, when `groupBy` is set (D1453).
+  optional uint32 ungrouped = 9;
+  // The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+  optional uint32 overlapping = 10;
+}
+
+// One reducer's value, with its interval when it has one (D1304).
+message Stat {
+  // The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+  string reducer = 1;
+  // Absent when no data was left.
+  optional double value = 2;
+  optional double lo = 3;
+  optional double hi = 4;
+  optional double se = 5;
+  // The effective sample size of a share's interval.
+  optional double n_eff = 6;
+  // The k of pass@k and pass^k.
+  optional uint32 k = 7;
+  // The degrees of freedom of a t interval.
+  optional uint32 df = 8;
+  // The pairs `diff` rests on (D1310).
+  optional uint32 pairs = 9;
+  // Pearson's r between the target's and the baseline's row means, for `diff`.
+  optional double r = 10;
+}
+
+// A group's mean, or a category's share.
+message SummaryPart {
+  string name = 1;
+  Stat stat = 2;
+  // The registry's title when the name is a tag of a known namespace: `Prompt Injection` (D1452).
+  optional string title = 3;
+}
+
+// One summary metric in one cell (D1313).
+message MetricSummary {
+  // `cost`, `p95`, `firstTokenP95` and so on.
+  string metric = 1;
+  // USD for `cost`, milliseconds for a latency; absent when no call had a value.
+  optional double value = 2;
+  // The calls with a value, of every call counted.
+  uint32 calls = 3;
+  uint32 of = 4;
+}
+
+// One summary gate and how it went.
+message SummaryGate {
+  // Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+  string target = 1;
+  // The matcher as written, as JSON text: `{"$gte":0.9}`.
+  string expected = 2;
+  GateJudged judged = 3;
+  // The number judged; absent when it could not be computed.
+  optional double actual = 4;
+  GateVerdict verdict = 5;
+  // V5150, V5151 or V5152, when it did not simply pass.
+  optional string code = 6;
+}
+
+// A looped call's conversation (D1368): each model turn, the tools it called and what they gave
+// back, and the totals. Texts, arguments, results and errors are masked, and they are empty when
+// the run keeps no bodies for it (`history.bodies`, D1367); the stop word, names, counts, usage
+// and cost stay.
+message Transcript {
+  // Why it stopped: `answered`, `until`, `max`, `error`, `user` or `turns`.
+  string stopped = 1;
+  // From the first send to the last answer, tools included, in milliseconds.
+  uint64 elapsed_ms = 2;
+  // The last user text of the first request.
+  optional string opening = 3;
+  // One per model call, in order.
+  repeated TranscriptTurn turns = 4;
+  // Each token count summed over the turns, as `response.ai.usage` holds it, as JSON text.
+  string usage = 5;
+  // The turns' cost summed; absent when any turn's is (D1355).
+  optional double cost = 6;
+  // What the simulated user spent; never added to the totals above.
+  optional UserSpend user = 7;
+}
+
+// One model turn of a conversation.
+message TranscriptTurn {
+  // Its exchange's position among the action's exchanges, from 0.
+  uint32 exchange = 1;
+  // The answer's text.
+  string text = 2;
+  optional string finish_reason = 3;
+  // The model that answered.
+  optional string model = 4;
+  // The exchange's total time.
+  uint64 elapsed_ms = 5;
+  // The time to the first answer token of a streamed turn.
+  optional uint64 first_token_ms = 6;
+  // The turn's `response.ai.usage`, as JSON text.
+  string usage = 7;
+  // Absent when it could not be priced.
+  optional double cost = 8;
+  // The tools it called, in call order.
+  repeated ToolRecord tools = 9;
+  // The simulated user's reply to this answer.
+  optional UserLine user = 10;
+}
+
+// One tool call of a conversation and what the model was sent back.
+message ToolRecord {
+  // The provider's call id, or `vc_<turn>_<n>` when it sent none.
+  string id = 1;
+  string name = 2;
+  // Its arguments, as JSON text: an object, or a string when they were not JSON.
+  string args = 3;
+  // What the model was sent, as JSON text.
+  string result = 4;
+  // Why the model got an error result; absent when it got a result.
+  optional string error = 5;
+  // The entry that answered it: `result`, `results`, `call` or `error`; absent for a tool no
+  // entry answers (D1360).
+  optional string kind = 6;
+  // The exchange of a `call:` tool's request, among the action's exchanges.
+  optional uint32 exchange = 7;
+}
+
+// A simulated user's reply.
+message UserLine {
+  string text = 1;
+  // Its `usage`, as JSON text.
+  string usage = 2;
+  optional double cost = 3;
+}
+
+// What a conversation's simulated user spent.
+message UserSpend {
+  uint32 turns = 1;
+  // Its token counts summed, as JSON text.
+  string usage = 2;
+  optional double cost = 3;
 }

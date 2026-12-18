@@ -1,4 +1,4 @@
-//! Hooks (D172): a `beforeRequest` hook signs the request, a `function:` step saves a value, a
+//! Hooks (D172): a `beforeRequest` hook signs the request, a `script:` step saves a value, a
 //! custom check judges the response, and a hook past its time or memory budget is stopped and
 //! reported with its TypeScript line. With `limits.hookThreads: 2` (D325), a hook never waits behind
 //! another that is still running.
@@ -11,7 +11,7 @@ use crate::{CONFIG, Project, SCRIPTED, events, of_kind};
 const SIGNED: (&str, &str) = (
     "services/signed/signed.api.yaml",
     concat!(
-        "baseUrl: ${var.baseUrl}\nbeforeRequest:\n  - function: ../../hooks/sign.ts#sign\n",
+        "baseUrl: ${var.baseUrl}\nbeforeRequest:\n  - script: ../../hooks/sign.ts#sign\n",
         "apis:\n  - id: echo\n    method: POST\n    path: /echo\n",
     ),
 );
@@ -50,9 +50,9 @@ async fn hooks_sign_the_request_save_values_and_judge_the_response() {
     let server = MockServer::start().await.unwrap();
     let test = concat!(
         "tests:\n  - id: sendsSignedOrder\n    steps:\n",
-        "      - function: ../../hooks/seed.ts#seed\n        saves: [orderId]\n",
+        "      - script: ../../hooks/seed.ts#seed\n        saves: [orderId]\n",
         "      - call: signed#echo\n        body: {orderId: '${var.orderId}'}\n",
-        "        expect:\n          custom:\n            - function: ../../hooks/checks.ts#echoed\n",
+        "        expect:\n          custom:\n            - script: ../../hooks/checks.ts#echoed\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
     );
     let files = [CONFIG, SIGNED, SIGN, NAMES, SEED, CHECKS, ("services/signed/flow.test.yaml", test)];
@@ -61,7 +61,7 @@ async fn hooks_sign_the_request_save_values_and_judge_the_response() {
     assert_eq!(server.stats().await.unwrap().count("POST /echo"), 1);
 }
 
-/// The spin has the default 200 ms; the hog is a `function:` step whose own `timeout` (D192) is
+/// The spin has the default 200 ms; the hog is a `script:` step whose own `timeout` (D192) is
 /// long enough that only its memory budget can stop it, however loaded the machine is.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_hook_past_its_time_or_memory_budget_is_stopped_with_its_line() {
@@ -70,8 +70,8 @@ async fn a_hook_past_its_time_or_memory_budget_is_stopped_with_its_line() {
     let hog = "export function hog(): boolean {\n  const kept: number[][] = [];\n  for (;;) {\n    kept.push(new Array(1 << 16).fill(7));\n  }\n}\n";
     let test = concat!(
         "tests:\n  - id: spins\n    call: signed#echo\n",
-        "    expect:\n      custom:\n        - function: ../../hooks/spin.ts#spin\n",
-        "  - id: hogs\n    steps:\n      - function: ../../hooks/hog.ts#hog\n        timeout: 10s\n",
+        "    expect:\n      custom:\n        - script: ../../hooks/spin.ts#spin\n",
+        "  - id: hogs\n    steps:\n      - script: ../../hooks/hog.ts#hog\n        timeout: 10s\n",
     );
     let files = [
         CONFIG,
@@ -107,7 +107,7 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
     );
     let test = concat!(
         "tests:\n  - id: signsWithTheKey\n    steps:\n",
-        "      - function: ../../hooks/sign.ts#seed\n        saves: [keyed]\n",
+        "      - script: ../../hooks/sign.ts#seed\n        saves: [keyed]\n",
         "      - call: signed#echo\n        body: {keyed: '${var.keyed}'}\n",
         "        expect:\n          body: {match: {body.keyed: 'yes'}}\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
@@ -127,7 +127,7 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
     assert!(!said.contains(SIGN_KEY), "{said}");
 }
 
-/// A value a reused test saves is declared by the `test:` step (D282); one a `function:` step
+/// A value a reused test saves is declared by the `test:` step (D282); one a `script:` step
 /// saves without `saves` is still V5108 when it is read (the file's `vars` let `vc check` pass).
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_undeclared_function_save_is_v5108_when_read() {
@@ -140,7 +140,7 @@ async fn only_an_undeclared_function_save_is_v5108_when_read() {
         "      - call: signed#echo\n        body: {orderId: '${var.madeId}'}\n",
         "        expect:\n          body: {match: {body.orderId: o-1}}\n",
         "  - id: readsAnUndeclaredSeed\n    steps:\n",
-        "      - function: ../../hooks/seed.ts#seed\n",
+        "      - script: ../../hooks/seed.ts#seed\n",
         "      - call: signed#echo\n        body: {orderId: '${var.orderId}'}\n",
     );
     let files = [CONFIG, SIGNED, SIGN, NAMES, SEED, ("services/signed/declared.test.yaml", test)];
@@ -158,7 +158,7 @@ async fn a_hook_that_calls_console_log_fails_its_call_because_hooks_have_no_cons
     let api = concat!(
         "baseUrl: ${var.baseUrl}\n",
         "apis:\n  - id: logged\n    method: GET\n    path: /echo\n",
-        "    afterResponse:\n      - function: ../../hooks/log.ts#logStatus\n",
+        "    afterResponse:\n      - script: ../../hooks/log.ts#logStatus\n",
     );
     let log = "export function logStatus({ response }: { response: { status: number } }) {\n  console.log(response.status);\n}\n";
     let test = "tests:\n  - id: logsTheStatus\n    call: logged#logged\n";
@@ -187,9 +187,9 @@ async fn with_two_hook_threads_a_hook_never_waits_for_a_busy_one() {
         "export function ok() {\n  return {};\n}\n",
     );
     let test = concat!(
-        "tests:\n  - id: spins\n    steps:\n      - function: ../../hooks/busy.ts#spin\n        timeout: 10s\n",
+        "tests:\n  - id: spins\n    steps:\n      - script: ../../hooks/busy.ts#spin\n        timeout: 10s\n",
         "  - id: answers\n    steps:\n      - call: scripted#slow\n        vars: {ms: 500}\n",
-        "      - function: ../../hooks/busy.ts#ok\n        timeout: 10s\n",
+        "      - script: ../../hooks/busy.ts#ok\n        timeout: 10s\n",
     );
     let files = [
         ("vibranium.config.yaml", config),

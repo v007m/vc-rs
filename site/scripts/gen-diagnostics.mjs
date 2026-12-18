@@ -58,9 +58,17 @@ const ON_DISK = new Set(['V2011', 'V2012', 'V3107', 'V3108']);
  */
 const RESERVED = new Set([]);
 
+/**
+ * The codes about what an installed plugin's manifest asks for and `vibranium.lock` grants, as
+ * `INSTALLED` in `crates/engine/tests/explain.rs`, V5142, a run-time check of the same grant, and
+ * V5157 and V5158, a scorer or format plugin's answer: a page's project cannot hold them, so both
+ * examples are left out of the docs check, and the engine's e2e tests report the code.
+ */
+const INSTALLED = new Set(['V2326', 'V2327', 'V2328', 'V5142', 'V5157', 'V5158']);
+
 /** A V1–V3 code is reported by `vc check`, so `explain.rs` holds its wrong example to it. */
 const checked = (code) =>
-  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code) && !RESERVED.has(code);
+  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code) && !RESERVED.has(code) && !INSTALLED.has(code);
 
 /**
  * The info words that mark a block of a V1–V3 wrong example for the docs check
@@ -68,7 +76,7 @@ const checked = (code) =>
  * and makes the example report that code.
  */
 const wrongTag = (code) =>
-  checked(code) || code === 'V4001' ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) ? ' skip' : '';
+  checked(code) || code === 'V4001' ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) || INSTALLED.has(code) ? ' skip' : '';
 
 /**
  * The codes whose right example uses config keys the parser does not read yet (`http.tls`,
@@ -77,7 +85,7 @@ const wrongTag = (code) =>
 const UNPARSED = new Set(['V5127']);
 
 /** The info word for a block of a right example: a pending or unparsed code's is left out of the check. */
-const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) || RESERVED.has(code) ? ' skip' : '');
+const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) || RESERVED.has(code) || INSTALLED.has(code) ? ' skip' : '');
 
 const readIf = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 

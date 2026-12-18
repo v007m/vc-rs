@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use crate::{
     Action, Api, ApiGroup, ApiId, AuthDef, AuthId, Config, Dataset, DatasetId, FileId, GeneratorDef, HookModules,
-    LoadScenario, Profile, ProfileId, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile, TestId,
+    LoadScenario, Profile, ProfileId, Rubric, RubricId, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile,
+    TestId,
 };
 
 /// Everything `vc check` produced, frozen and shared read-only as `Arc<Program>`.
@@ -44,7 +45,7 @@ pub struct Program {
     pub datasets: IndexMap<DatasetId, Dataset>,
     /// `generators`.
     pub generators: IndexMap<Sym, GeneratorDef>,
-    /// Every hook file a `function:`, hook or custom check refers to, with its imports (D172).
+    /// Every hook file a `script:`, hook or custom check refers to, with its imports (D172).
     pub hooks: HookModules,
     /// The JSON Schemas `body.schema` checks name (D201): a schema file's whole document by its
     /// project path, or one written inline by `<file>:<line>:<column>`. A check's key may add a
@@ -55,6 +56,9 @@ pub struct Program {
     /// `FileDescriptorSet`, imports included, by the file's project path.
     #[serde(default)]
     pub descriptors: IndexMap<String, Vec<u8>>,
+    /// The rubrics the program's `judge` scores grade against, presets included, by ID (D1236).
+    #[serde(default)]
+    pub rubrics: IndexMap<RubricId, Rubric>,
 }
 
 impl Program {

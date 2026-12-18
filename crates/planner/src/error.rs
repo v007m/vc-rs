@@ -49,6 +49,16 @@ pub enum PlanError {
         /// How many instances the test has.
         count: u32,
     },
+    /// `--var` asked for matrix values no cell of a test has (D1316).
+    #[error("no cell of `{test}` has {asked}")]
+    NoSuchCell {
+        /// The test's full ID.
+        test: String,
+        /// The values asked for, `model=claude · temperature=0`.
+        asked: String,
+        /// Every cell's name.
+        cells: Vec<String>,
+    },
     /// A `--tag` expression could not be read.
     #[error("cannot read the tag expression `{expr}`: {reason}")]
     BadTagExpr {
@@ -104,6 +114,7 @@ impl PlanError {
                 Some(format!("run a test that has a `test: {test}` action, or remove `reuseOnly: true`"))
             }
             Self::NoSuchInstance { count, .. } => Some(format!("pick an instance from 1 to {count}")),
+            Self::NoSuchCell { cells, .. } => Some(format!("the cells are {}", cells.join(", "))),
             Self::BadTagExpr { .. } => {
                 Some("`,` means or, `&` means and, `!` excludes: `smoke,checkout & !slow`".into())
             }

@@ -1,0 +1,121 @@
+---
+title: "`matrix`"
+description: "Run one test once per combination of a few literal values, such as two models at two temperatures, crossed with its rows and repeats, and compare the cells side by side."
+sidebar: { order: 244, badge: { text: 'test', variant: 'note' } }
+---
+
+`matrix` runs a test once per combination of a few values: two models, three prompts, two temperatures. Each var lists its values, every combination is a **cell**, and in each cell the var holds that cell's value, so `${var.model}` reads it. The cells cross the test's [`examples`](/vc-rs/reference/syntax/examples/) rows and its [`repeat`](/vc-rs/reference/syntax/repeat/), and a test with a matrix always has a [`summary`](/vc-rs/reference/syntax/summary/), which reports each cell in a column of its own.
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    vars: {model: gpt-4o-mini, temperature: 1}
+    body:
+      model: ${var.model}
+      temperature: ${var.temperature}
+      messages: [{role: user, content: "${var.question}"}]
+```
+
+```yaml title="services/assistant/models.test.yaml"
+tests:
+  - id: answersOnEveryModel
+    name: Answers refund questions on every model
+    call: assistant#ask
+    examples:
+      - {question: How long do refunds take?}
+      - {question: Can I get a refund in cash?}
+    repeat: 3
+    matrix:
+      model: [gpt-4o-mini, gpt-4.1-mini]
+      temperature: [0, 1]
+    expect:
+      scores:
+        mentionsDays: {scorer: match, mode: contains, value: days}
+```
+
+Two models at two temperatures make four cells; with two rows and three repeats that is 24 instances. `vc plan` names each one by its cell:
+
+```console
+$ vc plan assistant.models
+plan  1 test (24 instances) in 1 file · profile dev
+assistant.models
+  assistant.models#answersOnEveryModel [model=gpt-4o-mini · temperature=0, row 1, repeat 1]
+  assistant.models#answersOnEveryModel [model=gpt-4o-mini · temperature=0, row 1, repeat 2]
+  ...
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `matrix` | map of var name to a list of values | none | no | Written on a test only. One cell per combination, the first var outermost. |
+| `matrix.<var>` | list of literal text, numbers or booleans | none | yes | At least one value, each written once. A template is [V2302](/vc-rs/reference/diagnostics/v2302/); a map or list as a value, an empty list or a value written twice is [V2223](/vc-rs/reference/diagnostics/v2223/). |
+
+At most 8 vars and 64 cells; more is [V2223](/vc-rs/reference/diagnostics/v2223/).
+
+## Examples
+
+**Two prompts on one model.** A var need not be a model: here the cells compare two instructions, and the summary judges the second against the first as its [`baseline`](/vc-rs/reference/syntax/summary/).
+
+```yaml title="services/assistant/prompts.test.yaml"
+tests:
+  - id: givesTimesInWorkingDays
+    call: assistant#ask
+    examples:
+      - {question: How long do refunds take?}
+      - {question: When is my card charged?}
+    repeat: 5
+    matrix:
+      instruction: [Answer briefly., Answer in working days.]
+    body:
+      messages: [{role: user, content: "${var.instruction} ${var.question}"}]
+    expect:
+      scores:
+        saysWorkingDays: {scorer: match, mode: contains, value: working days}
+    summary:
+      baseline: {cell: {instruction: Answer briefly.}}
+      scores:
+        saysWorkingDays: {diff: {$gte: 0}}
+```
+
+**One cell from the command line.** `--var` on a matrix var runs only the cells with that value, so you can try one model without editing the file. The value is text, as `--var` always is, so a number cell narrowed this way sends `"0"`, not `0`. A summary over some cells is partial: it is shown, and its gates are not judged.
+
+```console
+$ vc run assistant.models --var model=gpt-4.1-mini
+```
+
+## How it behaves
+
+- **A cell's values are test vars.** Each cell binds its values at the test's own `vars` level: they beat the api's, the file's and the config's vars, and `--var` beats them. A value keeps its type, so `temperature: [0, 1]` sends numbers.
+- **Order.** Instances count rows outermost, then cells, then repeats. `:n` in a selector counts the same way, so `answersOnEveryModel:4` is row 1, cell 2, repeat 1. Picking instances by number makes the summary partial.
+- **Not in `examples`.** An `examples` template is read before the run, when no cell is bound yet, so it cannot read a matrix var ([V2105](/vc-rs/reference/diagnostics/v2105/)).
+- **A summary always.** A matrix test with no `summary` still reports one: every score label, measured in each cell, with no gates.
+- **Load runs.** `vc load` runs a matrix test's first cell, or the one `--var` picks, and does not reduce its summary.
+- **Names.** A matrix var that is also in the test's own `vars` is [V2223](/vc-rs/reference/diagnostics/v2223/); one that hides an `examples` column warns [V4019](/vc-rs/reference/diagnostics/v4019/).
+
+## Common errors
+
+A value written twice is [V2223](/vc-rs/reference/diagnostics/v2223/), with a fix that deletes it:
+
+```yaml wrong V2223 title="services/assistant/twice.test.yaml"
+tests:
+  - id: comparesModels
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    matrix:
+      model: [gpt-4o-mini, gpt-4o-mini]
+```
+
+A template as a value is [V2302](/vc-rs/reference/diagnostics/v2302/): `vc check` must know every cell before the run.
+
+## Related
+
+- [`summary`](/vc-rs/reference/syntax/summary/): the statistics over each cell, and how cells are compared
+- [Statistics for evals](/vc-rs/ai/statistics/): comparing models, with worked examples
+- [`examples`](/vc-rs/reference/syntax/examples/), [`repeat`](/vc-rs/reference/syntax/repeat/), [`vars`](/vc-rs/reference/syntax/vars/)
+- [`vc run`](/vc-rs/reference/cli/run/): `--var`, `:n` and `--failed` on a matrix test

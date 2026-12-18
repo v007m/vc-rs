@@ -100,6 +100,7 @@ export function kindOf(path: string): Kind | undefined {
   if (path.endsWith('.api.yaml')) return 'api';
   if (path.endsWith('.test.yaml')) return 'test';
   if (path.endsWith('.load.yaml')) return 'load';
+  if (/^rubrics\/[^/]+\.yaml$/.test(path)) return 'rubric';
   return undefined;
 }
 

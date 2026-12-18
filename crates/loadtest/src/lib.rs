@@ -11,11 +11,13 @@
 //! and the recording of their [`Sample`]s. It sends each closed [`Second`] to a channel and does
 //! no other I/O.
 
+mod ai_tally;
 mod error;
 mod latency;
 mod mix;
 mod record;
 mod run;
+mod score_tally;
 mod stage;
 #[cfg(test)]
 mod test_support;
@@ -24,11 +26,13 @@ mod unit;
 mod user;
 mod window;
 
+pub use ai_tally::{AiTally, Counted};
 pub use error::LoadError;
 pub use latency::Latencies;
 pub use mix::Mix;
 pub use record::{Interval, Recorder, Sample, Tally};
 pub use run::{Ending, Failed, LoadOutcome, LoadParts, Matching, Second, run_load};
+pub use score_tally::{ScoreTallies, ScoreTally, merge_scores, record_scores};
 pub use stage::{StageCommand, StageController, StageInput};
 pub use threshold::{Breach, aborts, breaches};
 pub use unit::Unit;

@@ -29,7 +29,8 @@
 //!   writer stores redacted rows and the report snapshot, the reader answers `vc history`,
 //!   `vc report` and `vc run --failed` (D167, D170).
 //! - [`CacheStore`]: the cross-run cache in `.vibranium/cache.db`, what a `cache:`d action
-//!   saved and the cleanups that undo it, encrypted at rest by the store.
+//!   saved and the cleanups that undo it, encrypted at rest by the store; [`VerdictStore`]: the
+//!   verdicts of model scores in the same file, sealed and keyed by the store's secret (D1245).
 //! - [`FileWatcher`]: the batches of saved project files `vc watch` re-runs on (D180).
 //! - [`HookRunner`]: runs a hook function in a sandbox within a time and memory [`Budget`] (D172).
 //! - [`Importer`]: reads a foreign file (an `OpenAPI` spec, a HAR file) into an [`ImportDraft`];
@@ -76,11 +77,14 @@ mod history_rows;
 mod hooks;
 mod host;
 mod import;
+mod import_dataset;
 mod import_grpc;
 mod keychain;
 mod listen;
 mod notifier;
 mod plugin;
+mod plugin_format;
+mod plugin_scorer;
 mod plugin_store;
 mod random;
 mod reporter;
@@ -94,6 +98,7 @@ mod transport;
 mod trend;
 mod vcs;
 mod vcs_pane;
+mod verdict_store;
 mod watch;
 mod yml_names;
 
@@ -109,7 +114,7 @@ pub use auth::{ActionRunner, AuthError, AuthProvider, AuthRequest, Credentials, 
 pub use browser::{Browser, BrowserError};
 pub use cache::{CompileCacheError, CompileCacheStore};
 pub use clock::{Clock, unix_millis, utc_date};
-pub use command::{CommandError, CommandOutput, CommandRunner, CommandSpec};
+pub use command::{CommandError, CommandOutput, CommandRunner, CommandSpec, RunningProcess};
 pub use config::{ConfigEntry, ConfigSource, ConfigSourceError};
 pub use environment::Environment;
 pub use fetch::{FetchError, SpecFetcher, resolve_reference};
@@ -118,21 +123,24 @@ pub use held_sources::{MemorySources, secret_schema};
 pub use history::{
     HistoryError, HistoryReader, HistoryWriter, IntervalRow, Row, RunEnd, RunId, RunRef, RunRow, RunStart,
 };
-pub use history_rows::{CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, TestRow, TimingRow};
+pub use history_rows::{CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, ScoreRow, TestRow, TimingRow};
 pub use hooks::{Budget, HookCall, HookError, HookOutput, HookRunner, Limit};
 pub use host::{HostProbe, HostSample};
 pub use import::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftFlow, DraftGroup, DraftStep, DraftTest, ImportDraft,
     ImportError, ImportNote, ImportOptions, ImportSource, Importer, RecordingFilter, SecretFinding,
 };
+pub use import_dataset::{DatasetOptions, DraftDataset};
 pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
 pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal};
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{
-    CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, PERMISSION_DENIED, PluginError, PluginHost, PluginKind,
-    PluginManifest, PluginPermissions, PluginStderr,
+    CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, NOT_REDACTED, PERMISSION_DENIED, PLUGIN_PARAMS_CAP,
+    PluginError, PluginHost, PluginKind, PluginManifest, PluginPermissions, PluginStderr, PluginType,
 };
+pub use plugin_format::PluginFormat;
+pub use plugin_scorer::{PluginScorer, SCORER_THRESHOLD, SCORER_TIMEOUT};
 pub use plugin_store::{
     Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError,
 };
@@ -151,5 +159,6 @@ pub use transport::{CertChoice, CertId, SendContext, SentCert, Transport, Transp
 pub use trend::{ApiTrend, TestTrend, api_trends};
 pub use vcs::{Vcs, VcsError, checked_ref};
 pub use vcs_pane::{VcsChange, VcsCommit, VcsFile, VcsStatus, without_credentials};
+pub use verdict_store::{VerdictKey, VerdictStore};
 pub use watch::{FileWatcher, WatchError};
 pub use yml_names::add_warnings as add_yml_warnings;

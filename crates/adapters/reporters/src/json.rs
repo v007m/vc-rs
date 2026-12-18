@@ -3,10 +3,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
-use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, TestResult, TestStatus};
+use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, SummaryStatus, TestResult, TestStatus};
 
 use crate::collect::Collector;
 use crate::failure::BLOCKED;
+use crate::judges::JudgeTally;
+use crate::paraphrases::{self, ParaphraseTally};
+use crate::plugin_scores::PluginTally;
+use crate::summary_view::{self, SummaryView};
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
 
@@ -19,6 +23,7 @@ pub struct JsonReporter {
     teardown: Teardown,
     destination: Arc<dyn Destination>,
     collector: Collector,
+    summaries: Vec<SummaryStatus>,
 }
 
 impl JsonReporter {
@@ -26,25 +31,41 @@ impl JsonReporter {
     pub fn new(context: &ReporterContext) -> Self {
         let names = Names::new(context.program(), context.plan());
         let teardown = Teardown::new(context.plan(), &names);
-        Self { names, teardown, destination: context.destination(), collector: Collector::new(context.clock()) }
+        let (destination, collector) = (context.destination(), Collector::new(context.clock()));
+        Self { names, teardown, destination, collector, summaries: Vec::new() }
     }
 
     fn line(&self, value: &Value) -> Result<(), ReportError> {
         self.destination.print(&format!("{value}\n"))
     }
 
-    /// The `summary` line for `run`, with this reporter's names.
+    /// The `summary` line for `run`, with this reporter's names, and the run's `judges` when it
+    /// had a model score (D1294) and `pluginScores` when it had a plugin score (D1412).
     #[must_use]
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
         let setup = self.teardown.setup_failures(&self.collector.lifecycle);
-        with(summary(&self.names, run), json!({"teardownFailures": failures, "setupFailures": setup}))
+        let summaries = summary_view::counts(&self.summaries);
+        let mut more = json!({"teardownFailures": failures, "setupFailures": setup, "summaries": summaries});
+        let totals = [
+            ("judges", JudgeTally::of_collected(&self.collector).to_json()),
+            ("pluginScores", PluginTally::of_collected(&self.collector).to_json()),
+            ("paraphrases", ParaphraseTally::of_collected(&self.collector).to_json()),
+            ("byTag", (!run.by_tag.is_empty()).then(|| json!(run.by_tag))),
+        ];
+        if let Some(more) = more.as_object_mut() {
+            more.extend(totals.into_iter().filter_map(|(key, totals)| Some((key.to_owned(), totals?))));
+        }
+        with(summary(&self.names, run), more)
     }
 
     /// `event` as its line, after the collector has seen it (a `testFinished` line reads the
     /// test it collected).
     pub fn event(&mut self, event: &Event) -> Value {
         self.collector.take(event);
+        if let Event::SummaryFinished { summary } = event {
+            self.summaries.push(summary.status);
+        }
         self.encode(event)
     }
 
@@ -56,22 +77,6 @@ impl JsonReporter {
             Event::FileFinished { file, totals } => {
                 ("fileFinished", json!({"file": names.file(*file), "totals": encode::totals(*totals)}))
             }
-            Event::ActionStarted { action, owner } => ("actionStarted", self.action(*action, *owner)),
-            Event::ActionFinished { action, owner, outcome } => {
-                let (status, failure) = encode::outcome(names, outcome);
-                let fields = with(self.action(*action, *owner), json!({"status": status, "failure": failure}));
-                ("actionFinished", fields)
-            }
-            Event::Exchanged { action, owner, exchange } => {
-                ("exchanged", with(self.action(*action, *owner), encode::exchange(exchange)))
-            }
-            Event::CheckEvaluated { action, owner, check } => {
-                let fields = with(self.action(*action, *owner), json!({"check": encode::check(names, check)}));
-                ("checkEvaluated", fields)
-            }
-            Event::Warned { action, owner, warning } => {
-                ("warned", with(self.action(*action, *owner), json!({"warning": encode::failure(names, warning)})))
-            }
             Event::CleanupFinished { cleanup } => {
                 ("cleanupFinished", json!({"cleanup": encode::cleanup(names, cleanup)}))
             }
@@ -80,12 +85,47 @@ impl JsonReporter {
                 ("cleanupsAbandoned", json!({"owner": encode::owner(names, *owner), "cleanups": cleanups}))
             }
             Event::TestFinished { .. } => ("testFinished", self.test()),
+            Event::SummaryFinished { summary } => {
+                ("summaryFinished", serde_json::to_value(SummaryView::of(names, summary)).unwrap_or_default())
+            }
             Event::RunFinished { status, totals } => {
                 ("runFinished", json!({"status": encode::run_status(*status), "totals": encode::totals(*totals)}))
             }
             tick @ Event::LoadTick { .. } => ("loadTick", encode::tick(tick)),
+            acted => self.acted(acted),
         };
         with(json!({"event": kind}), fields)
+    }
+
+    /// An event about one action: its kind and fields, the action and its owner first.
+    fn acted(&self, event: &Event) -> (&'static str, Value) {
+        let names = &self.names;
+        let (kind, action, owner, fields) = match event {
+            Event::ActionStarted { action, owner } => ("actionStarted", action, owner, json!({})),
+            Event::ActionFinished { action, owner, outcome } => {
+                let (status, failure) = encode::outcome(names, outcome);
+                ("actionFinished", action, owner, json!({"status": status, "failure": failure}))
+            }
+            Event::Exchanged { action, owner, exchange, asked } => {
+                let mut fields = encode::exchange(exchange);
+                if !asked.is_empty() {
+                    fields["asked"] = paraphrases::asked_json(asked);
+                }
+                ("exchanged", action, owner, fields)
+            }
+            Event::Conversed { action, owner, transcript } => {
+                let transcript = serde_json::to_value(transcript).unwrap_or_default();
+                ("conversed", action, owner, json!({"transcript": transcript}))
+            }
+            Event::CheckEvaluated { action, owner, check } => {
+                ("checkEvaluated", action, owner, json!({"check": encode::check(names, check)}))
+            }
+            Event::Warned { action, owner, warning } => {
+                ("warned", action, owner, json!({"warning": encode::failure(names, warning)}))
+            }
+            _ => return ("unknown", json!({})),
+        };
+        (kind, with(self.action(*action, *owner), fields))
     }
 
     fn action(&self, action: ActionId, owner: OwnerKey) -> Value {

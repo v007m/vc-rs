@@ -81,6 +81,8 @@ impl Fixture {
             cache: None,
             poll: None,
             repeat: None,
+            agent_loop: None,
+            asks: false,
             retry: None,
             timeout: None,
             keep: false,
@@ -119,6 +121,8 @@ impl Fixture {
             skip: None,
             allow_failure: None,
             standalone: true,
+            matrix: None,
+            summary: None,
             span: span(),
         };
         self.program.tests.insert(id, test);
@@ -140,8 +144,14 @@ impl Fixture {
 
     /// A plan running one instance of `test`.
     pub fn plan_of(&self, test: TestId) -> Plan {
-        let instance =
-            Instance { id: InstanceId::new(0), test, example_row: None, repeat_index: 0, needs: Needs::default() };
+        let instance = Instance {
+            id: InstanceId::new(0),
+            test,
+            example_row: None,
+            repeat_index: 0,
+            cell: None,
+            needs: Needs::default(),
+        };
         let file = PlannedFile {
             id: self.file,
             before_all: vec![],
@@ -197,6 +207,7 @@ fn list(group: FileId, id: ApiId) -> Api {
         cleanup: None,
         deprecated: false,
         operation_id: None,
+        ai: None,
         span: span(),
     }
 }

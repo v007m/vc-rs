@@ -63,7 +63,7 @@ tests:
 
 ## Syntax
 
-`call` takes an api ID: `<fileId>#<id>`, such as `sample#listUsers`. A test entry needs exactly one of `call` or [`steps`](/vc-rs/reference/syntax/steps/). An action (a step, or an entry in `before`, `after` or a lifecycle block) needs exactly one of `call`, [`test`](/vc-rs/reference/syntax/test/), [`function`](/vc-rs/reference/syntax/function/) or [`command`](/vc-rs/reference/syntax/command/).
+`call` takes an api ID: `<fileId>#<id>`, such as `sample#listUsers`. A test entry needs exactly one of `call` or [`steps`](/vc-rs/reference/syntax/steps/). An action (a step, or an entry in `before`, `after` or a lifecycle block) needs exactly one of `call`, [`test`](/vc-rs/reference/syntax/test/), [`script`](/vc-rs/reference/syntax/script/) or [`command`](/vc-rs/reference/syntax/command/).
 
 These keys sit next to `call` and override or extend the api for this one call:
 
@@ -265,3 +265,4 @@ See [V2003](/vc-rs/reference/diagnostics/v2003/) and [V2201](/vc-rs/reference/di
 - [test](/vc-rs/reference/syntax/test/): reuse a whole test as one action
 - [apis](/vc-rs/reference/syntax/apis/): what a call sends
 - [expect](/vc-rs/reference/syntax/expect/) and [save](/vc-rs/reference/syntax/save/)
+- [loop](/vc-rs/reference/syntax/loop/) and [tools](/vc-rs/reference/syntax/tools/): talk with a model in turns

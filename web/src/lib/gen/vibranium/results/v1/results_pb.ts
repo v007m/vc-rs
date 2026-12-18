@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vibranium/results/v1/results.proto.
  */
 export const file_vibranium_results_v1_results: GenFile = /*@__PURE__*/
-  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSJzCgZUb3RhbHMSDgoGcGFzc2VkGAEgASgNEg4KBmZhaWxlZBgCIAEoDRIPCgdibG9ja2VkGAMgASgNEg0KBWZsYWt5GAQgASgNEg8KB3NraXBwZWQYBSABKA0SGAoQYWxsb3dlZF9mYWlsdXJlcxgGIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMiswMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbEIGCgRfYXBpQgkKB19zdGF0dXMiqAIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQFCCQoHX3RhcmdldEIJCgdfYWN0dWFsQgcKBV9kaWZmQggKBl9lcnJvckIHCgVfY29kZSK8AwoEVGVzdBIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIYCgtleGFtcGxlX3JvdxgDIAEoDUgAiAEBEhQKDHJlcGVhdF9pbmRleBgEIAEoDRIwCgZzdGF0dXMYBSABKA4yIC52aWJyYW5pdW0ucmVzdWx0cy52MS5UZXN0U3RhdHVzEhAKCGF0dGVtcHRzGAYgASgNEhMKC2R1cmF0aW9uX21zGAcgASgBEi4KB2ZhaWx1cmUYCCABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlEhcKCmJsb2NrZWRfYnkYCSABKAlIAYgBARIYCgtza2lwX3JlYXNvbhgKIAEoCUgCiAEBEisKBmNoZWNrcxgLIAMoCzIbLnZpYnJhbml1bS5yZXN1bHRzLnYxLkNoZWNrEjEKCWV4Y2hhbmdlcxgMIAMoCzIeLnZpYnJhbml1bS5yZXN1bHRzLnYxLkV4Y2hhbmdlEhMKBnJlYXNvbhgNIAEoCUgDiAEBQg4KDF9leGFtcGxlX3Jvd0INCgtfYmxvY2tlZF9ieUIOCgxfc2tpcF9yZWFzb25CCQoHX3JlYXNvbiLDAwoDUnVuEgoKAmlkGAEgASgEEgwKBGtpbmQYAiABKAkSEgoKc3RhcnRlZF9tcxgDIAEoBBIYCgtmaW5pc2hlZF9tcxgEIAEoBEgAiAEBEhAKCHByb2ZpbGVzGAUgAygJEhAKCHNlbGVjdG9yGAYgASgJEhEKBHNlZWQYByABKARIAYgBARIXCgpnaXRfY29tbWl0GAggASgJSAKIAQESFwoKZ2l0X2JyYW5jaBgJIAEoCUgDiAEBEhIKCnZjX3ZlcnNpb24YCiABKAkSLwoGc3RhdHVzGAsgASgOMh8udmlicmFuaXVtLnJlc3VsdHMudjEuUnVuU3RhdHVzEiwKBnRvdGFscxgMIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFscxI0CgRjYWxsGA0gASgLMiEudmlicmFuaXVtLnJlc3VsdHMudjEuQ2FsbFN1bW1hcnlIBIgBARIVCghzY2hlZHVsZRgOIAEoCUgFiAEBQg4KDF9maW5pc2hlZF9tc0IHCgVfc2VlZEINCgtfZ2l0X2NvbW1pdEINCgtfZ2l0X2JyYW5jaEIHCgVfY2FsbEILCglfc2NoZWR1bGUiSgoLQ2FsbFN1bW1hcnkSDgoGbWV0aG9kGAEgASgJEgsKA3VybBgCIAEoCRITCgZzdGF0dXMYAyABKA1IAIgBAUIJCgdfc3RhdHVzKsMBCgpUZXN0U3RhdHVzEhsKF1RFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFgoSVEVTVF9TVEFUVVNfUEFTU0VEEAESFgoSVEVTVF9TVEFUVVNfRkFJTEVEEAISFwoTVEVTVF9TVEFUVVNfQkxPQ0tFRBADEhUKEVRFU1RfU1RBVFVTX0ZMQUtZEAQSFwoTVEVTVF9TVEFUVVNfU0tJUFBFRBAFEh8KG1RFU1RfU1RBVFVTX0FMTE9XRURfRkFJTFVSRRAGKm8KCVJ1blN0YXR1cxIaChZSVU5fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFQoRUlVOX1NUQVRVU19QQVNTRUQQARIVChFSVU5fU1RBVFVTX0ZBSUxFRBACEhgKFFJVTl9TVEFUVVNfQ0FOQ0VMTEVEEAMq7QIKCUNoZWNrS2luZBIaChZDSEVDS19LSU5EX1VOU1BFQ0lGSUVEEAASFQoRQ0hFQ0tfS0lORF9TVEFUVVMQARIVChFDSEVDS19LSU5EX0hFQURFUhACEhUKEUNIRUNLX0tJTkRfU0NIRU1BEAMSFAoQQ0hFQ0tfS0lORF9NQVRDSBAEEhUKEUNIRUNLX0tJTkRfRVFVQUxTEAUSEwoPQ0hFQ0tfS0lORF9TSVpFEAYSFQoRQ0hFQ0tfS0lORF9USU1JTkcQBxISCg5DSEVDS19LSU5EX0NFTBAIEhUKEUNIRUNLX0tJTkRfQ1VTVE9NEAkSFQoRQ0hFQ0tfS0lORF9FUlJPUlMQChIXChNDSEVDS19LSU5EX01FU1NBR0VTEAsSHQoZQ0hFQ0tfS0lORF9TVEFUVVNfTUVTU0FHRRAMEhYKEkNIRUNLX0tJTkRfVFJBSUxFUhANEhQKEENIRUNLX0tJTkRfRVJST1IQDipMCghQcm90b2NvbBIYChRQUk9UT0NPTF9VTlNQRUNJRklFRBAAEhIKDlBST1RPQ09MX0hUVFAxEAESEgoOUFJPVE9DT0xfSFRUUDIQAmIGcHJvdG8z");
+  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSKNAQoGVG90YWxzEg4KBnBhc3NlZBgBIAEoDRIOCgZmYWlsZWQYAiABKA0SDwoHYmxvY2tlZBgDIAEoDRINCgVmbGFreRgEIAEoDRIPCgdza2lwcGVkGAUgASgNEhgKEGFsbG93ZWRfZmFpbHVyZXMYBiABKA0SGAoQc3VtbWFyaWVzX2ZhaWxlZBgHIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMi3wMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbBIqCgVhc2tlZBgPIAMoCzIbLnZpYnJhbml1bS5yZXN1bHRzLnYxLkFza2VkQgYKBF9hcGlCCQoHX3N0YXR1cyKUAQoFQXNrZWQSDAoEcGlwZRgBIAEoCRILCgNhcGkYAiABKAkSEgoFbW9kZWwYAyABKAlIAIgBARIPCgd2YXJpYW50GAQgASgNEg4KBmNhY2hlZBgFIAEoCBIRCgRjb3N0GAYgASgBSAGIAQESFQoNcmV3cml0ZXNfaGFzaBgHIAEoCUIICgZfbW9kZWxCBwoFX2Nvc3Qi4wIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQESLwoFc2NvcmUYCyABKAsyGy52aWJyYW5pdW0ucmVzdWx0cy52MS5TY29yZUgFiAEBQgkKB190YXJnZXRCCQoHX2FjdHVhbEIHCgVfZGlmZkIICgZfZXJyb3JCBwoFX2NvZGVCCAoGX3Njb3JlIswBCgVTY29yZRIOCgZzY29yZXIYASABKAkSEgoFdmFsdWUYAiABKAFIAIgBARIzCgd2ZXJkaWN0GAMgASgOMiIudmlicmFuaXVtLnJlc3VsdHMudjEuU2NvcmVWZXJkaWN0Eg4KBnJlYXNvbhgEIAEoCRILCgNyYXcYBSABKAkSFgoJdGhyZXNob2xkGAYgASgBSAGIAQESDgoGd2VpZ2h0GAcgASgBEg0KBWdhdGVzGAggASgIQggKBl92YWx1ZUIMCgpfdGhyZXNob2xkItgDCgRUZXN0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2V4YW1wbGVfcm93GAMgASgNSACIAQESFAoMcmVwZWF0X2luZGV4GAQgASgNEjAKBnN0YXR1cxgFIAEoDjIgLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRlc3RTdGF0dXMSEAoIYXR0ZW1wdHMYBiABKA0SEwoLZHVyYXRpb25fbXMYByABKAESLgoHZmFpbHVyZRgIIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUSFwoKYmxvY2tlZF9ieRgJIAEoCUgBiAEBEhgKC3NraXBfcmVhc29uGAogASgJSAKIAQESKwoGY2hlY2tzGAsgAygLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sSMQoJZXhjaGFuZ2VzGAwgAygLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuRXhjaGFuZ2USEwoGcmVhc29uGA0gASgJSAOIAQESEQoEY2VsbBgOIAEoDUgEiAEBQg4KDF9leGFtcGxlX3Jvd0INCgtfYmxvY2tlZF9ieUIOCgxfc2tpcF9yZWFzb25CCQoHX3JlYXNvbkIHCgVfY2VsbCJKCglUYWdSb2xsdXASEQoJbmFtZXNwYWNlGAEgASgJEioKBHJvd3MYAiADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5UYWdSb3cicAoGVGFnUm93EgsKA3RhZxgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEg0KBXRlc3RzGAMgASgNEiwKBnRvdGFscxgEIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFsc0IICgZfdGl0bGUiwwMKA1J1bhIKCgJpZBgBIAEoBBIMCgRraW5kGAIgASgJEhIKCnN0YXJ0ZWRfbXMYAyABKAQSGAoLZmluaXNoZWRfbXMYBCABKARIAIgBARIQCghwcm9maWxlcxgFIAMoCRIQCghzZWxlY3RvchgGIAEoCRIRCgRzZWVkGAcgASgESAGIAQESFwoKZ2l0X2NvbW1pdBgIIAEoCUgCiAEBEhcKCmdpdF9icmFuY2gYCSABKAlIA4gBARISCgp2Y192ZXJzaW9uGAogASgJEi8KBnN0YXR1cxgLIAEoDjIfLnZpYnJhbml1bS5yZXN1bHRzLnYxLlJ1blN0YXR1cxIsCgZ0b3RhbHMYDCABKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5Ub3RhbHMSNAoEY2FsbBgNIAEoCzIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLkNhbGxTdW1tYXJ5SASIAQESFQoIc2NoZWR1bGUYDiABKAlIBYgBAUIOCgxfZmluaXNoZWRfbXNCBwoFX3NlZWRCDQoLX2dpdF9jb21taXRCDQoLX2dpdF9icmFuY2hCBwoFX2NhbGxCCwoJX3NjaGVkdWxlIkoKC0NhbGxTdW1tYXJ5Eg4KBm1ldGhvZBgBIAEoCRILCgN1cmwYAiABKAkSEwoGc3RhdHVzGAMgASgNSACIAQFCCQoHX3N0YXR1cyL9AQoHU3VtbWFyeRIMCgR0ZXN0GAEgASgJEjMKBnN0YXR1cxgCIAEoDjIjLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnlTdGF0dXMSMAoFY2VsbHMYAyADKAsyIS52aWJyYW5pdW0ucmVzdWx0cy52MS5DZWxsU3VtbWFyeRIuCgdmYWlsdXJlGAQgASgLMh0udmlicmFuaXVtLnJlc3VsdHMudjEuRmFpbHVyZRIPCgdwbGFubmVkGAUgASgNEgsKA3JhbhgGIAEoDRINCgV0b3RhbBgHIAEoDRIOCgZwaWNrZWQYCCABKAgSEAoIbmFycm93ZWQYCSABKAgi1QEKC0NlbGxTdW1tYXJ5EhEKBGNlbGwYASABKA1IAIgBARINCgVsYWJlbBgCIAEoCRIzCgdlbnRyaWVzGAMgAygLMiIudmlicmFuaXVtLnJlc3VsdHMudjEuRW50cnlTdW1tYXJ5EjQKB21ldHJpY3MYBCADKAsyIy52aWJyYW5pdW0ucmVzdWx0cy52MS5NZXRyaWNTdW1tYXJ5EjAKBWdhdGVzGAUgAygLMiEudmlicmFuaXVtLnJlc3VsdHMudjEuU3VtbWFyeUdhdGVCBwoFX2NlbGwi4gEKDEVudHJ5U3VtbWFyeRINCgVsYWJlbBgBIAEoCRIyCgZjb3VudHMYAiABKAsyIi52aWJyYW5pdW0ucmVzdWx0cy52MS5TYW1wbGVDb3VudHMSKQoFc3RhdHMYAyADKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TdGF0EjEKBmdyb3VwcxgEIAMoCzIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnlQYXJ0EjEKBnNoYXJlcxgFIAMoCzIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnlQYXJ0IvUBCgxTYW1wbGVDb3VudHMSDAoEcm93cxgBIAEoDRIPCgdzYW1wbGVzGAIgASgNEg8KB3Vua25vd24YAyABKA0SDQoFZXJyb3IYBCABKA0SDwoHbWlzc2luZxgFIAEoDRINCgVzaG9ydBgGIAEoDRISCgp1bmxhYmVsbGVkGAcgASgNEhUKCGNsdXN0ZXJzGAggASgNSACIAQESFgoJdW5ncm91cGVkGAkgASgNSAGIAQESGAoLb3ZlcmxhcHBpbmcYCiABKA1IAogBAUILCglfY2x1c3RlcnNCDAoKX3VuZ3JvdXBlZEIOCgxfb3ZlcmxhcHBpbmci/QEKBFN0YXQSDwoHcmVkdWNlchgBIAEoCRISCgV2YWx1ZRgCIAEoAUgAiAEBEg8KAmxvGAMgASgBSAGIAQESDwoCaGkYBCABKAFIAogBARIPCgJzZRgFIAEoAUgDiAEBEhIKBW5fZWZmGAYgASgBSASIAQESDgoBaxgHIAEoDUgFiAEBEg8KAmRmGAggASgNSAaIAQESEgoFcGFpcnMYCSABKA1IB4gBARIOCgFyGAogASgBSAiIAQFCCAoGX3ZhbHVlQgUKA19sb0IFCgNfaGlCBQoDX3NlQggKBl9uX2VmZkIECgJfa0IFCgNfZGZCCAoGX3BhaXJzQgQKAl9yImMKC1N1bW1hcnlQYXJ0EgwKBG5hbWUYASABKAkSKAoEc3RhdBgCIAEoCzIaLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN0YXQSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUiWAoNTWV0cmljU3VtbWFyeRIOCgZtZXRyaWMYASABKAkSEgoFdmFsdWUYAiABKAFIAIgBARINCgVjYWxscxgDIAEoDRIKCgJvZhgEIAEoDUIICgZfdmFsdWUi0QEKC1N1bW1hcnlHYXRlEg4KBnRhcmdldBgBIAEoCRIQCghleHBlY3RlZBgCIAEoCRIwCgZqdWRnZWQYAyABKA4yIC52aWJyYW5pdW0ucmVzdWx0cy52MS5HYXRlSnVkZ2VkEhMKBmFjdHVhbBgEIAEoAUgAiAEBEjIKB3ZlcmRpY3QYBSABKA4yIS52aWJyYW5pdW0ucmVzdWx0cy52MS5HYXRlVmVyZGljdBIRCgRjb2RlGAYgASgJSAGIAQFCCQoHX2FjdHVhbEIHCgVfY29kZSLwAQoKVHJhbnNjcmlwdBIPCgdzdG9wcGVkGAEgASgJEhIKCmVsYXBzZWRfbXMYAiABKAQSFAoHb3BlbmluZxgDIAEoCUgAiAEBEjMKBXR1cm5zGAQgAygLMiQudmlicmFuaXVtLnJlc3VsdHMudjEuVHJhbnNjcmlwdFR1cm4SDQoFdXNhZ2UYBSABKAkSEQoEY29zdBgGIAEoAUgBiAEBEjIKBHVzZXIYByABKAsyHy52aWJyYW5pdW0ucmVzdWx0cy52MS5Vc2VyU3BlbmRIAogBAUIKCghfb3BlbmluZ0IHCgVfY29zdEIHCgVfdXNlciLYAgoOVHJhbnNjcmlwdFR1cm4SEAoIZXhjaGFuZ2UYASABKA0SDAoEdGV4dBgCIAEoCRIaCg1maW5pc2hfcmVhc29uGAMgASgJSACIAQESEgoFbW9kZWwYBCABKAlIAYgBARISCgplbGFwc2VkX21zGAUgASgEEhsKDmZpcnN0X3Rva2VuX21zGAYgASgESAKIAQESDQoFdXNhZ2UYByABKAkSEQoEY29zdBgIIAEoAUgDiAEBEi8KBXRvb2xzGAkgAygLMiAudmlicmFuaXVtLnJlc3VsdHMudjEuVG9vbFJlY29yZBIxCgR1c2VyGAogASgLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuVXNlckxpbmVIBIgBAUIQCg5fZmluaXNoX3JlYXNvbkIICgZfbW9kZWxCEQoPX2ZpcnN0X3Rva2VuX21zQgcKBV9jb3N0QgcKBV91c2VyIqIBCgpUb29sUmVjb3JkEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEYXJncxgDIAEoCRIOCgZyZXN1bHQYBCABKAkSEgoFZXJyb3IYBSABKAlIAIgBARIRCgRraW5kGAYgASgJSAGIAQESFQoIZXhjaGFuZ2UYByABKA1IAogBAUIICgZfZXJyb3JCBwoFX2tpbmRCCwoJX2V4Y2hhbmdlIkMKCFVzZXJMaW5lEgwKBHRleHQYASABKAkSDQoFdXNhZ2UYAiABKAkSEQoEY29zdBgDIAEoAUgAiAEBQgcKBV9jb3N0IkUKCVVzZXJTcGVuZBINCgV0dXJucxgBIAEoDRINCgV1c2FnZRgCIAEoCRIRCgRjb3N0GAMgASgBSACIAQFCBwoFX2Nvc3QqwwEKClRlc3RTdGF0dXMSGwoXVEVTVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJURVNUX1NUQVRVU19QQVNTRUQQARIWChJURVNUX1NUQVRVU19GQUlMRUQQAhIXChNURVNUX1NUQVRVU19CTE9DS0VEEAMSFQoRVEVTVF9TVEFUVVNfRkxBS1kQBBIXChNURVNUX1NUQVRVU19TS0lQUEVEEAUSHwobVEVTVF9TVEFUVVNfQUxMT1dFRF9GQUlMVVJFEAYqbwoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIVChFSVU5fU1RBVFVTX1BBU1NFRBABEhUKEVJVTl9TVEFUVVNfRkFJTEVEEAISGAoUUlVOX1NUQVRVU19DQU5DRUxMRUQQAyrzAwoJQ2hlY2tLaW5kEhoKFkNIRUNLX0tJTkRfVU5TUEVDSUZJRUQQABIVChFDSEVDS19LSU5EX1NUQVRVUxABEhUKEUNIRUNLX0tJTkRfSEVBREVSEAISFQoRQ0hFQ0tfS0lORF9TQ0hFTUEQAxIUChBDSEVDS19LSU5EX01BVENIEAQSFQoRQ0hFQ0tfS0lORF9FUVVBTFMQBRITCg9DSEVDS19LSU5EX1NJWkUQBhIVChFDSEVDS19LSU5EX1RJTUlORxAHEhIKDkNIRUNLX0tJTkRfQ0VMEAgSFQoRQ0hFQ0tfS0lORF9DVVNUT00QCRIVChFDSEVDS19LSU5EX0VSUk9SUxAKEhcKE0NIRUNLX0tJTkRfTUVTU0FHRVMQCxIdChlDSEVDS19LSU5EX1NUQVRVU19NRVNTQUdFEAwSFgoSQ0hFQ0tfS0lORF9UUkFJTEVSEA0SFAoQQ0hFQ0tfS0lORF9FUlJPUhAOEhgKFENIRUNLX0tJTkRfRVhJVF9DT0RFEA8SFQoRQ0hFQ0tfS0lORF9TVERPVVQQEBIVChFDSEVDS19LSU5EX1NUREVSUhAREhEKDUNIRUNLX0tJTkRfQUkQEhITCg9DSEVDS19LSU5EX1JBVEUQExIUChBDSEVDS19LSU5EX1NDT1JFEBQqTAoIUHJvdG9jb2wSGAoUUFJPVE9DT0xfVU5TUEVDSUZJRUQQABISCg5QUk9UT0NPTF9IVFRQMRABEhIKDlBST1RPQ09MX0hUVFAyEAIqkQEKDFNjb3JlVmVyZGljdBIdChlTQ09SRV9WRVJESUNUX1VOU1BFQ0lGSUVEEAASFgoSU0NPUkVfVkVSRElDVF9QQVNTEAESFgoSU0NPUkVfVkVSRElDVF9GQUlMEAISGQoVU0NPUkVfVkVSRElDVF9VTktOT1dOEAMSFwoTU0NPUkVfVkVSRElDVF9FUlJPUhAEKqUBCg1TdW1tYXJ5U3RhdHVzEh4KGlNVTU1BUllfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVU1VNTUFSWV9TVEFUVVNfUEFTU0VEEAESGQoVU1VNTUFSWV9TVEFUVVNfRkFJTEVEEAISIgoeU1VNTUFSWV9TVEFUVVNfQUxMT1dFRF9GQUlMVVJFEAMSGgoWU1VNTUFSWV9TVEFUVVNfUEFSVElBTBAEKqgBCgtHYXRlVmVyZGljdBIcChhHQVRFX1ZFUkRJQ1RfVU5TUEVDSUZJRUQQABIVChFHQVRFX1ZFUkRJQ1RfUEFTUxABEhUKEUdBVEVfVkVSRElDVF9GQUlMEAISGAoUR0FURV9WRVJESUNUX1VOS05PV04QAxIWChJHQVRFX1ZFUkRJQ1RfRVJST1IQBBIbChdHQVRFX1ZFUkRJQ1RfTk9UX0pVREdFRBAFKm4KCkdhdGVKdWRnZWQSGwoXR0FURV9KVURHRURfVU5TUEVDSUZJRUQQABIVChFHQVRFX0pVREdFRF9QT0lOVBABEhUKEUdBVEVfSlVER0VEX0xPV0VSEAISFQoRR0FURV9KVURHRURfVVBQRVIQA2IGcHJvdG8z");
 
 /**
  * Test instances by status.
@@ -53,6 +53,13 @@ export type Totals = Message<"vibranium.results.v1.Totals"> & {
    * @generated from field: uint32 allowed_failures = 6;
    */
   allowedFailures: number;
+
+  /**
+   * Summaries that failed (D1319): they count no instance, but fail the run.
+   *
+   * @generated from field: uint32 summaries_failed = 7;
+   */
+  summariesFailed: number;
 };
 
 /**
@@ -294,6 +301,13 @@ export type Exchange = Message<"vibranium.results.v1.Exchange"> & {
    * @generated from field: vibranium.results.v1.Protocol protocol = 14;
    */
   protocol: Protocol;
+
+  /**
+   * What the call's asking pipes got (D1468), on its first exchange only.
+   *
+   * @generated from field: repeated vibranium.results.v1.Asked asked = 15;
+   */
+  asked: Asked[];
 };
 
 /**
@@ -302,6 +316,69 @@ export type Exchange = Message<"vibranium.results.v1.Exchange"> & {
  */
 export const ExchangeSchema: GenMessage<Exchange> = /*@__PURE__*/
   messageDesc(file_vibranium_results_v1_results, 5);
+
+/**
+ * One answer an asking pipe got for a call (D1468).
+ *
+ * @generated from message vibranium.results.v1.Asked
+ */
+export type Asked = Message<"vibranium.results.v1.Asked"> & {
+  /**
+   * The pipe: `paraphrase`.
+   *
+   * @generated from field: string pipe = 1;
+   */
+  pipe: string;
+
+  /**
+   * The rewriter api's full ID.
+   *
+   * @generated from field: string api = 2;
+   */
+  api: string;
+
+  /**
+   * The model that wrote it; masked as a text.
+   *
+   * @generated from field: optional string model = 3;
+   */
+  model?: string | undefined;
+
+  /**
+   * The rewrite picked, from 1.
+   *
+   * @generated from field: uint32 variant = 4;
+   */
+  variant: number;
+
+  /**
+   * It came from the cache or another call of the run, at no cost.
+   *
+   * @generated from field: bool cached = 5;
+   */
+  cached: boolean;
+
+  /**
+   * What its call cost, in USD; absent when cached or unpriced.
+   *
+   * @generated from field: optional double cost = 6;
+   */
+  cost?: number | undefined;
+
+  /**
+   * The first 12 hex digits of the BLAKE3 hash of the rewrites.
+   *
+   * @generated from field: string rewrites_hash = 7;
+   */
+  rewritesHash: string;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Asked.
+ * Use `create(AskedSchema)` to create a new message.
+ */
+export const AskedSchema: GenMessage<Asked> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 6);
 
 /**
  * A check and how it went.
@@ -372,6 +449,13 @@ export type Check = Message<"vibranium.results.v1.Check"> & {
    * @generated from field: optional string code = 10;
    */
   code?: string | undefined;
+
+  /**
+   * An `expect.scores` entry's score; absent for every other kind (D1208).
+   *
+   * @generated from field: optional vibranium.results.v1.Score score = 11;
+   */
+  score?: Score | undefined;
 };
 
 /**
@@ -379,7 +463,74 @@ export type Check = Message<"vibranium.results.v1.Check"> & {
  * Use `create(CheckSchema)` to create a new message.
  */
 export const CheckSchema: GenMessage<Check> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 6);
+  messageDesc(file_vibranium_results_v1_results, 7);
+
+/**
+ * What a scorer made of a call's answer (D1192, D1193).
+ *
+ * @generated from message vibranium.results.v1.Score
+ */
+export type Score = Message<"vibranium.results.v1.Score"> & {
+  /**
+   * The scorer's name: `match`, `similarity` and so on.
+   *
+   * @generated from field: string scorer = 1;
+   */
+  scorer: string;
+
+  /**
+   * From 0 to 1; absent when the verdict is an error.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * @generated from field: vibranium.results.v1.ScoreVerdict verdict = 3;
+   */
+  verdict: ScoreVerdict;
+
+  /**
+   * Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+   * 1000 characters (D1249).
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * The scorer's detail, as JSON text.
+   *
+   * @generated from field: string raw = 5;
+   */
+  raw: string;
+
+  /**
+   * The threshold as written; absent for a measured-only entry.
+   *
+   * @generated from field: optional double threshold = 6;
+   */
+  threshold?: number | undefined;
+
+  /**
+   * @generated from field: double weight = 7;
+   */
+  weight: number;
+
+  /**
+   * Whether the score could fail its call.
+   *
+   * @generated from field: bool gates = 8;
+   */
+  gates: boolean;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Score.
+ * Use `create(ScoreSchema)` to create a new message.
+ */
+export const ScoreSchema: GenMessage<Score> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 8);
 
 /**
  * A test instance's result, or a selected test that was skipped.
@@ -469,6 +620,13 @@ export type Test = Message<"vibranium.results.v1.Test"> & {
    * @generated from field: optional string reason = 13;
    */
   reason?: string | undefined;
+
+  /**
+   * The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+   *
+   * @generated from field: optional uint32 cell = 14;
+   */
+  cell?: number | undefined;
 };
 
 /**
@@ -476,7 +634,78 @@ export type Test = Message<"vibranium.results.v1.Test"> & {
  * Use `create(TestSchema)` to create a new message.
  */
 export const TestSchema: GenMessage<Test> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 7);
+  messageDesc(file_vibranium_results_v1_results, 9);
+
+/**
+ * One namespace of the run's rollup by tag (D1452): a tag's tests and their instances by status,
+ * from each test's and its file's tags. Display only, never a gate.
+ *
+ * @generated from message vibranium.results.v1.TagRollup
+ */
+export type TagRollup = Message<"vibranium.results.v1.TagRollup"> & {
+  /**
+   * As named: `owasp`, `acme-pii`.
+   *
+   * @generated from field: string namespace = 1;
+   */
+  namespace: string;
+
+  /**
+   * One per tag in it, in tag order; none when no test has a tag in it.
+   *
+   * @generated from field: repeated vibranium.results.v1.TagRow rows = 2;
+   */
+  rows: TagRow[];
+};
+
+/**
+ * Describes the message vibranium.results.v1.TagRollup.
+ * Use `create(TagRollupSchema)` to create a new message.
+ */
+export const TagRollupSchema: GenMessage<TagRollup> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 10);
+
+/**
+ * One tag's counts.
+ *
+ * @generated from message vibranium.results.v1.TagRow
+ */
+export type TagRow = Message<"vibranium.results.v1.TagRow"> & {
+  /**
+   * `owasp-llm01`.
+   *
+   * @generated from field: string tag = 1;
+   */
+  tag: string;
+
+  /**
+   * Its title when a known namespace lists it: `Prompt Injection`.
+   *
+   * @generated from field: optional string title = 2;
+   */
+  title?: string | undefined;
+
+  /**
+   * The tests it is on that the run reported.
+   *
+   * @generated from field: uint32 tests = 3;
+   */
+  tests: number;
+
+  /**
+   * Their instances and skipped tests by status, and their failed summaries.
+   *
+   * @generated from field: vibranium.results.v1.Totals totals = 4;
+   */
+  totals?: Totals | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.TagRow.
+ * Use `create(TagRowSchema)` to create a new message.
+ */
+export const TagRowSchema: GenMessage<TagRow> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 11);
 
 /**
  * A run as the history keeps it.
@@ -568,7 +797,7 @@ export type Run = Message<"vibranium.results.v1.Run"> & {
  * Use `create(RunSchema)` to create a new message.
  */
 export const RunSchema: GenMessage<Run> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 8);
+  messageDesc(file_vibranium_results_v1_results, 12);
 
 /**
  * What an `adhoc` run sent and got: a History row (D542). The URL is masked.
@@ -599,7 +828,720 @@ export type CallSummary = Message<"vibranium.results.v1.CallSummary"> & {
  * Use `create(CallSummarySchema)` to create a new message.
  */
 export const CallSummarySchema: GenMessage<CallSummary> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 9);
+  messageDesc(file_vibranium_results_v1_results, 13);
+
+/**
+ * A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+ * each gate. Group and category names are masked, as row names are.
+ *
+ * @generated from message vibranium.results.v1.Summary
+ */
+export type Summary = Message<"vibranium.results.v1.Summary"> & {
+  /**
+   * The test's full ID.
+   *
+   * @generated from field: string test = 1;
+   */
+  test: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.SummaryStatus status = 2;
+   */
+  status: SummaryStatus;
+
+  /**
+   * Each cell, in matrix order; one without a matrix.
+   *
+   * @generated from field: repeated vibranium.results.v1.CellSummary cells = 3;
+   */
+  cells: CellSummary[];
+
+  /**
+   * The first failing gate's failure, or why the summary is partial.
+   *
+   * @generated from field: vibranium.results.v1.Failure failure = 4;
+   */
+  failure?: Failure | undefined;
+
+  /**
+   * The instances the plan took for the test, and those that ran and sent samples.
+   *
+   * @generated from field: uint32 planned = 5;
+   */
+  planned: number;
+
+  /**
+   * @generated from field: uint32 ran = 6;
+   */
+  ran: number;
+
+  /**
+   * The instances the test has before `:n` and `--var`; 0 when not known (D1347).
+   *
+   * @generated from field: uint32 total = 7;
+   */
+  total: number;
+
+  /**
+   * `:n` picked some of its instances, so its gates were not judged.
+   *
+   * @generated from field: bool picked = 8;
+   */
+  picked: boolean;
+
+  /**
+   * `--var` narrowed its matrix cells, so its gates were not judged.
+   *
+   * @generated from field: bool narrowed = 9;
+   */
+  narrowed: boolean;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Summary.
+ * Use `create(SummarySchema)` to create a new message.
+ */
+export const SummarySchema: GenMessage<Summary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 14);
+
+/**
+ * One matrix cell's results.
+ *
+ * @generated from message vibranium.results.v1.CellSummary
+ */
+export type CellSummary = Message<"vibranium.results.v1.CellSummary"> & {
+  /**
+   * The cell's index, from 0; absent without a matrix.
+   *
+   * @generated from field: optional uint32 cell = 1;
+   */
+  cell?: number | undefined;
+
+  /**
+   * `model=gpt-6 · temperature=0`; empty without a matrix.
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * Each entry, in written order, then `overall`.
+   *
+   * @generated from field: repeated vibranium.results.v1.EntrySummary entries = 3;
+   */
+  entries: EntrySummary[];
+
+  /**
+   * @generated from field: repeated vibranium.results.v1.MetricSummary metrics = 4;
+   */
+  metrics: MetricSummary[];
+
+  /**
+   * @generated from field: repeated vibranium.results.v1.SummaryGate gates = 5;
+   */
+  gates: SummaryGate[];
+};
+
+/**
+ * Describes the message vibranium.results.v1.CellSummary.
+ * Use `create(CellSummarySchema)` to create a new message.
+ */
+export const CellSummarySchema: GenMessage<CellSummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 15);
+
+/**
+ * One `summary.scores` entry, or `overall`, in one cell.
+ *
+ * @generated from message vibranium.results.v1.EntrySummary
+ */
+export type EntrySummary = Message<"vibranium.results.v1.EntrySummary"> & {
+  /**
+   * The score label, or `overall`.
+   *
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.SampleCounts counts = 2;
+   */
+  counts?: SampleCounts | undefined;
+
+  /**
+   * Each reducer measured.
+   *
+   * @generated from field: repeated vibranium.results.v1.Stat stats = 3;
+   */
+  stats: Stat[];
+
+  /**
+   * Each `groupBy` group's mean.
+   *
+   * @generated from field: repeated vibranium.results.v1.SummaryPart groups = 4;
+   */
+  groups: SummaryPart[];
+
+  /**
+   * Each category's share, for `distribution`.
+   *
+   * @generated from field: repeated vibranium.results.v1.SummaryPart shares = 5;
+   */
+  shares: SummaryPart[];
+};
+
+/**
+ * Describes the message vibranium.results.v1.EntrySummary.
+ * Use `create(EntrySummarySchema)` to create a new message.
+ */
+export const EntrySummarySchema: GenMessage<EntrySummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 16);
+
+/**
+ * How many of an entry's samples counted, and why the others did not (D1303).
+ *
+ * @generated from message vibranium.results.v1.SampleCounts
+ */
+export type SampleCounts = Message<"vibranium.results.v1.SampleCounts"> & {
+  /**
+   * @generated from field: uint32 rows = 1;
+   */
+  rows: number;
+
+  /**
+   * @generated from field: uint32 samples = 2;
+   */
+  samples: number;
+
+  /**
+   * @generated from field: uint32 unknown = 3;
+   */
+  unknown: number;
+
+  /**
+   * @generated from field: uint32 error = 4;
+   */
+  error: number;
+
+  /**
+   * @generated from field: uint32 missing = 5;
+   */
+  missing: number;
+
+  /**
+   * Rows dropped as shorter than k.
+   *
+   * @generated from field: uint32 short = 6;
+   */
+  short: number;
+
+  /**
+   * Rows whose human label is not `pass` or `fail`.
+   *
+   * @generated from field: uint32 unlabelled = 7;
+   */
+  unlabelled: number;
+
+  /**
+   * The clusters the rows fall in, when `cluster` is set (D1346).
+   *
+   * @generated from field: optional uint32 clusters = 8;
+   */
+  clusters?: number | undefined;
+
+  /**
+   * The rows in no group, left out of the groups, when `groupBy` is set (D1453).
+   *
+   * @generated from field: optional uint32 ungrouped = 9;
+   */
+  ungrouped?: number | undefined;
+
+  /**
+   * The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+   *
+   * @generated from field: optional uint32 overlapping = 10;
+   */
+  overlapping?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SampleCounts.
+ * Use `create(SampleCountsSchema)` to create a new message.
+ */
+export const SampleCountsSchema: GenMessage<SampleCounts> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 17);
+
+/**
+ * One reducer's value, with its interval when it has one (D1304).
+ *
+ * @generated from message vibranium.results.v1.Stat
+ */
+export type Stat = Message<"vibranium.results.v1.Stat"> & {
+  /**
+   * The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+   *
+   * @generated from field: string reducer = 1;
+   */
+  reducer: string;
+
+  /**
+   * Absent when no data was left.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * @generated from field: optional double lo = 3;
+   */
+  lo?: number | undefined;
+
+  /**
+   * @generated from field: optional double hi = 4;
+   */
+  hi?: number | undefined;
+
+  /**
+   * @generated from field: optional double se = 5;
+   */
+  se?: number | undefined;
+
+  /**
+   * The effective sample size of a share's interval.
+   *
+   * @generated from field: optional double n_eff = 6;
+   */
+  nEff?: number | undefined;
+
+  /**
+   * The k of pass@k and pass^k.
+   *
+   * @generated from field: optional uint32 k = 7;
+   */
+  k?: number | undefined;
+
+  /**
+   * The degrees of freedom of a t interval.
+   *
+   * @generated from field: optional uint32 df = 8;
+   */
+  df?: number | undefined;
+
+  /**
+   * The pairs `diff` rests on (D1310).
+   *
+   * @generated from field: optional uint32 pairs = 9;
+   */
+  pairs?: number | undefined;
+
+  /**
+   * Pearson's r between the target's and the baseline's row means, for `diff`.
+   *
+   * @generated from field: optional double r = 10;
+   */
+  r?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Stat.
+ * Use `create(StatSchema)` to create a new message.
+ */
+export const StatSchema: GenMessage<Stat> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 18);
+
+/**
+ * A group's mean, or a category's share.
+ *
+ * @generated from message vibranium.results.v1.SummaryPart
+ */
+export type SummaryPart = Message<"vibranium.results.v1.SummaryPart"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.Stat stat = 2;
+   */
+  stat?: Stat | undefined;
+
+  /**
+   * The registry's title when the name is a tag of a known namespace: `Prompt Injection` (D1452).
+   *
+   * @generated from field: optional string title = 3;
+   */
+  title?: string | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SummaryPart.
+ * Use `create(SummaryPartSchema)` to create a new message.
+ */
+export const SummaryPartSchema: GenMessage<SummaryPart> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 19);
+
+/**
+ * One summary metric in one cell (D1313).
+ *
+ * @generated from message vibranium.results.v1.MetricSummary
+ */
+export type MetricSummary = Message<"vibranium.results.v1.MetricSummary"> & {
+  /**
+   * `cost`, `p95`, `firstTokenP95` and so on.
+   *
+   * @generated from field: string metric = 1;
+   */
+  metric: string;
+
+  /**
+   * USD for `cost`, milliseconds for a latency; absent when no call had a value.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * The calls with a value, of every call counted.
+   *
+   * @generated from field: uint32 calls = 3;
+   */
+  calls: number;
+
+  /**
+   * @generated from field: uint32 of = 4;
+   */
+  of: number;
+};
+
+/**
+ * Describes the message vibranium.results.v1.MetricSummary.
+ * Use `create(MetricSummarySchema)` to create a new message.
+ */
+export const MetricSummarySchema: GenMessage<MetricSummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 20);
+
+/**
+ * One summary gate and how it went.
+ *
+ * @generated from message vibranium.results.v1.SummaryGate
+ */
+export type SummaryGate = Message<"vibranium.results.v1.SummaryGate"> & {
+  /**
+   * Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * The matcher as written, as JSON text: `{"$gte":0.9}`.
+   *
+   * @generated from field: string expected = 2;
+   */
+  expected: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.GateJudged judged = 3;
+   */
+  judged: GateJudged;
+
+  /**
+   * The number judged; absent when it could not be computed.
+   *
+   * @generated from field: optional double actual = 4;
+   */
+  actual?: number | undefined;
+
+  /**
+   * @generated from field: vibranium.results.v1.GateVerdict verdict = 5;
+   */
+  verdict: GateVerdict;
+
+  /**
+   * V5150, V5151 or V5152, when it did not simply pass.
+   *
+   * @generated from field: optional string code = 6;
+   */
+  code?: string | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SummaryGate.
+ * Use `create(SummaryGateSchema)` to create a new message.
+ */
+export const SummaryGateSchema: GenMessage<SummaryGate> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 21);
+
+/**
+ * A looped call's conversation (D1368): each model turn, the tools it called and what they gave
+ * back, and the totals. Texts, arguments, results and errors are masked, and they are empty when
+ * the run keeps no bodies for it (`history.bodies`, D1367); the stop word, names, counts, usage
+ * and cost stay.
+ *
+ * @generated from message vibranium.results.v1.Transcript
+ */
+export type Transcript = Message<"vibranium.results.v1.Transcript"> & {
+  /**
+   * Why it stopped: `answered`, `until`, `max`, `error`, `user` or `turns`.
+   *
+   * @generated from field: string stopped = 1;
+   */
+  stopped: string;
+
+  /**
+   * From the first send to the last answer, tools included, in milliseconds.
+   *
+   * @generated from field: uint64 elapsed_ms = 2;
+   */
+  elapsedMs: bigint;
+
+  /**
+   * The last user text of the first request.
+   *
+   * @generated from field: optional string opening = 3;
+   */
+  opening?: string | undefined;
+
+  /**
+   * One per model call, in order.
+   *
+   * @generated from field: repeated vibranium.results.v1.TranscriptTurn turns = 4;
+   */
+  turns: TranscriptTurn[];
+
+  /**
+   * Each token count summed over the turns, as `response.ai.usage` holds it, as JSON text.
+   *
+   * @generated from field: string usage = 5;
+   */
+  usage: string;
+
+  /**
+   * The turns' cost summed; absent when any turn's is (D1355).
+   *
+   * @generated from field: optional double cost = 6;
+   */
+  cost?: number | undefined;
+
+  /**
+   * What the simulated user spent; never added to the totals above.
+   *
+   * @generated from field: optional vibranium.results.v1.UserSpend user = 7;
+   */
+  user?: UserSpend | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Transcript.
+ * Use `create(TranscriptSchema)` to create a new message.
+ */
+export const TranscriptSchema: GenMessage<Transcript> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 22);
+
+/**
+ * One model turn of a conversation.
+ *
+ * @generated from message vibranium.results.v1.TranscriptTurn
+ */
+export type TranscriptTurn = Message<"vibranium.results.v1.TranscriptTurn"> & {
+  /**
+   * Its exchange's position among the action's exchanges, from 0.
+   *
+   * @generated from field: uint32 exchange = 1;
+   */
+  exchange: number;
+
+  /**
+   * The answer's text.
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * @generated from field: optional string finish_reason = 3;
+   */
+  finishReason?: string | undefined;
+
+  /**
+   * The model that answered.
+   *
+   * @generated from field: optional string model = 4;
+   */
+  model?: string | undefined;
+
+  /**
+   * The exchange's total time.
+   *
+   * @generated from field: uint64 elapsed_ms = 5;
+   */
+  elapsedMs: bigint;
+
+  /**
+   * The time to the first answer token of a streamed turn.
+   *
+   * @generated from field: optional uint64 first_token_ms = 6;
+   */
+  firstTokenMs?: bigint | undefined;
+
+  /**
+   * The turn's `response.ai.usage`, as JSON text.
+   *
+   * @generated from field: string usage = 7;
+   */
+  usage: string;
+
+  /**
+   * Absent when it could not be priced.
+   *
+   * @generated from field: optional double cost = 8;
+   */
+  cost?: number | undefined;
+
+  /**
+   * The tools it called, in call order.
+   *
+   * @generated from field: repeated vibranium.results.v1.ToolRecord tools = 9;
+   */
+  tools: ToolRecord[];
+
+  /**
+   * The simulated user's reply to this answer.
+   *
+   * @generated from field: optional vibranium.results.v1.UserLine user = 10;
+   */
+  user?: UserLine | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.TranscriptTurn.
+ * Use `create(TranscriptTurnSchema)` to create a new message.
+ */
+export const TranscriptTurnSchema: GenMessage<TranscriptTurn> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 23);
+
+/**
+ * One tool call of a conversation and what the model was sent back.
+ *
+ * @generated from message vibranium.results.v1.ToolRecord
+ */
+export type ToolRecord = Message<"vibranium.results.v1.ToolRecord"> & {
+  /**
+   * The provider's call id, or `vc_<turn>_<n>` when it sent none.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Its arguments, as JSON text: an object, or a string when they were not JSON.
+   *
+   * @generated from field: string args = 3;
+   */
+  args: string;
+
+  /**
+   * What the model was sent, as JSON text.
+   *
+   * @generated from field: string result = 4;
+   */
+  result: string;
+
+  /**
+   * Why the model got an error result; absent when it got a result.
+   *
+   * @generated from field: optional string error = 5;
+   */
+  error?: string | undefined;
+
+  /**
+   * The entry that answered it: `result`, `results`, `call` or `error`; absent for a tool no
+   * entry answers (D1360).
+   *
+   * @generated from field: optional string kind = 6;
+   */
+  kind?: string | undefined;
+
+  /**
+   * The exchange of a `call:` tool's request, among the action's exchanges.
+   *
+   * @generated from field: optional uint32 exchange = 7;
+   */
+  exchange?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.ToolRecord.
+ * Use `create(ToolRecordSchema)` to create a new message.
+ */
+export const ToolRecordSchema: GenMessage<ToolRecord> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 24);
+
+/**
+ * A simulated user's reply.
+ *
+ * @generated from message vibranium.results.v1.UserLine
+ */
+export type UserLine = Message<"vibranium.results.v1.UserLine"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * Its `usage`, as JSON text.
+   *
+   * @generated from field: string usage = 2;
+   */
+  usage: string;
+
+  /**
+   * @generated from field: optional double cost = 3;
+   */
+  cost?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.UserLine.
+ * Use `create(UserLineSchema)` to create a new message.
+ */
+export const UserLineSchema: GenMessage<UserLine> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 25);
+
+/**
+ * What a conversation's simulated user spent.
+ *
+ * @generated from message vibranium.results.v1.UserSpend
+ */
+export type UserSpend = Message<"vibranium.results.v1.UserSpend"> & {
+  /**
+   * @generated from field: uint32 turns = 1;
+   */
+  turns: number;
+
+  /**
+   * Its token counts summed, as JSON text.
+   *
+   * @generated from field: string usage = 2;
+   */
+  usage: string;
+
+  /**
+   * @generated from field: optional double cost = 3;
+   */
+  cost?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.UserSpend.
+ * Use `create(UserSpendSchema)` to create a new message.
+ */
+export const UserSpendSchema: GenMessage<UserSpend> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 26);
 
 /**
  * How a test instance ended.
@@ -768,6 +1710,36 @@ export enum CheckKind {
    * @generated from enum value: CHECK_KIND_ERROR = 14;
    */
   ERROR = 14,
+
+  /**
+   * @generated from enum value: CHECK_KIND_EXIT_CODE = 15;
+   */
+  EXIT_CODE = 15,
+
+  /**
+   * @generated from enum value: CHECK_KIND_STDOUT = 16;
+   */
+  STDOUT = 16,
+
+  /**
+   * @generated from enum value: CHECK_KIND_STDERR = 17;
+   */
+  STDERR = 17,
+
+  /**
+   * @generated from enum value: CHECK_KIND_AI = 18;
+   */
+  AI = 18,
+
+  /**
+   * @generated from enum value: CHECK_KIND_RATE = 19;
+   */
+  RATE = 19,
+
+  /**
+   * @generated from enum value: CHECK_KIND_SCORE = 20;
+   */
+  SCORE = 20,
 }
 
 /**
@@ -803,4 +1775,180 @@ export enum Protocol {
  */
 export const ProtocolSchema: GenEnum<Protocol> = /*@__PURE__*/
   enumDesc(file_vibranium_results_v1_results, 3);
+
+/**
+ * How a score went against its threshold (D1207).
+ *
+ * @generated from enum vibranium.results.v1.ScoreVerdict
+ */
+export enum ScoreVerdict {
+  /**
+   * @generated from enum value: SCORE_VERDICT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCORE_VERDICT_PASS = 1;
+   */
+  PASS = 1,
+
+  /**
+   * @generated from enum value: SCORE_VERDICT_FAIL = 2;
+   */
+  FAIL = 2,
+
+  /**
+   * The scorer could not tell; only a model judge says this.
+   *
+   * @generated from enum value: SCORE_VERDICT_UNKNOWN = 3;
+   */
+  UNKNOWN = 3,
+
+  /**
+   * The scorer could not score, such as a value of the wrong kind.
+   *
+   * @generated from enum value: SCORE_VERDICT_ERROR = 4;
+   */
+  ERROR = 4,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.ScoreVerdict.
+ */
+export const ScoreVerdictSchema: GenEnum<ScoreVerdict> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 4);
+
+/**
+ * How a test's summary ended (D1319).
+ *
+ * @generated from enum vibranium.results.v1.SummaryStatus
+ */
+export enum SummaryStatus {
+  /**
+   * @generated from enum value: SUMMARY_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SUMMARY_STATUS_PASSED = 1;
+   */
+  PASSED = 1,
+
+  /**
+   * A gate failed or could not be computed: the run fails.
+   *
+   * @generated from enum value: SUMMARY_STATUS_FAILED = 2;
+   */
+  FAILED = 2,
+
+  /**
+   * It failed under `allowFailure` (D248): the run does not.
+   *
+   * @generated from enum value: SUMMARY_STATUS_ALLOWED_FAILURE = 3;
+   */
+  ALLOWED_FAILURE = 3,
+
+  /**
+   * Not every planned instance ran, so no gate was judged (D1320).
+   *
+   * @generated from enum value: SUMMARY_STATUS_PARTIAL = 4;
+   */
+  PARTIAL = 4,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.SummaryStatus.
+ */
+export const SummaryStatusSchema: GenEnum<SummaryStatus> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 5);
+
+/**
+ * How one summary gate went (D1303, D1305).
+ *
+ * @generated from enum vibranium.results.v1.GateVerdict
+ */
+export enum GateVerdict {
+  /**
+   * @generated from enum value: GATE_VERDICT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: GATE_VERDICT_PASS = 1;
+   */
+  PASS = 1,
+
+  /**
+   * It did not hold (V5150).
+   *
+   * @generated from enum value: GATE_VERDICT_FAIL = 2;
+   */
+  FAIL = 2,
+
+  /**
+   * Only unknown samples were left: it holds (V5152).
+   *
+   * @generated from enum value: GATE_VERDICT_UNKNOWN = 3;
+   */
+  UNKNOWN = 3,
+
+  /**
+   * It could not be computed (V5151): it fails.
+   *
+   * @generated from enum value: GATE_VERDICT_ERROR = 4;
+   */
+  ERROR = 4,
+
+  /**
+   * The summary or its baseline is partial: not judged (D1320).
+   *
+   * @generated from enum value: GATE_VERDICT_NOT_JUDGED = 5;
+   */
+  NOT_JUDGED = 5,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.GateVerdict.
+ */
+export const GateVerdictSchema: GenEnum<GateVerdict> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 6);
+
+/**
+ * Which number a summary gate judged (D1305).
+ *
+ * @generated from enum vibranium.results.v1.GateJudged
+ */
+export enum GateJudged {
+  /**
+   * @generated from enum value: GATE_JUDGED_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The point estimate: no `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_POINT = 1;
+   */
+  POINT = 1,
+
+  /**
+   * The interval's lower end: `$gt` or `$gte` with `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_LOWER = 2;
+   */
+  LOWER = 2,
+
+  /**
+   * The interval's upper end: `$lt` or `$lte` with `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_UPPER = 3;
+   */
+  UPPER = 3,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.GateJudged.
+ */
+export const GateJudgedSchema: GenEnum<GateJudged> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 7);
 

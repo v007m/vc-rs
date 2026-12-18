@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use vc_diagnostics::Code;
 use vc_model::{Exchange, RenderedRequest, Size};
 
-use crate::AuthError;
+use crate::{AuthError, PluginError};
 
 /// Sends one rendered request and returns the exchange with its timings.
 ///
@@ -195,12 +195,38 @@ pub enum TransportError {
         /// The certificate that was sent, if any.
         sent: SentCert,
     },
+    /// An executor plugin failed the call: it answered an error, stopped or broke the protocol
+    /// (V5118), or cannot be confined (V5119).
+    #[error("{0}")]
+    Plugin(PluginError),
+    /// An executor plugin's `executor/send` answer is not a response (V5141).
+    #[error("plugin `{plugin}`'s `executor/send` answer is not a response: {reason}")]
+    NotAResponse {
+        /// The plugin's ID.
+        plugin: String,
+        /// What is wrong with the answer.
+        reason: String,
+    },
+    /// The rendered request holds the value of a secret the lock does not grant the plugin
+    /// (V5142); nothing is sent. It names the secret, never its value.
+    #[error(
+        "the request to plugin `{plugin}` holds the value of secret `{secret}`, which `vibranium.lock` does not \
+         grant it; nothing was sent: list `{secret}` under the plugin's `permissions.secrets` and run `vc plugin \
+         add` again, or leave it out of the request"
+    )]
+    Ungranted {
+        /// The plugin's ID.
+        plugin: String,
+        /// The secret's name.
+        secret: String,
+    },
 }
 
 impl TransportError {
     /// The diagnostic code a failed step reports: V5104 for a timeout, the [`AuthError`]'s code
     /// for credentials, V5127 for a refused client certificate, V5134 for a gRPC server without
-    /// HTTP/2 and V5105 for the rest.
+    /// HTTP/2, the [`PluginError`]'s code for a plugin's failure, V5141 for a plugin's answer that
+    /// is not a response, V5142 for a secret its plugin is not granted and V5105 for the rest.
     #[must_use]
     pub const fn code(&self) -> Code {
         match self {
@@ -208,6 +234,9 @@ impl TransportError {
             Self::Credentials(error) => error.code(),
             Self::ClientCertRejected { .. } => Code::V5127,
             Self::NoHttp2 { .. } => Code::V5134,
+            Self::Plugin(error) => error.code(),
+            Self::NotAResponse { .. } => Code::V5141,
+            Self::Ungranted { .. } => Code::V5142,
             _ => Code::V5105,
         }
     }
@@ -221,7 +250,7 @@ mod tests {
     use vc_model::Size;
 
     use super::{CertChoice, CertId, SendContext, SentCert, TransportError};
-    use crate::AuthError;
+    use crate::{AuthError, PluginError};
 
     #[test]
     fn a_timeout_is_v5104_and_everything_else_v5105() {
@@ -280,6 +309,26 @@ mod tests {
             rejected(SentCert::Off).to_string(),
             format!("{failed}client certificates are off for this call (`clientCert: none`)")
         );
+    }
+
+    #[test]
+    fn a_plugin_s_failures_keep_their_codes_and_never_show_a_secret_s_value() {
+        let crashed = PluginError::Crashed { plugin: "kv".into(), reason: "exit 1".into() };
+        assert_eq!(TransportError::Plugin(crashed.clone()).code(), Code::V5118);
+        assert_eq!(TransportError::Plugin(crashed).to_string(), "plugin `kv` stopped: exit 1");
+        let unconfined = PluginError::Unconfined { plugin: "kv".into(), reason: "no sandbox".into() };
+        assert_eq!(TransportError::Plugin(unconfined).code(), Code::V5119);
+        let shapeless = TransportError::NotAResponse { plugin: "kv".into(), reason: "`status` is not a number".into() };
+        assert_eq!(shapeless.code(), Code::V5141);
+        assert_eq!(
+            shapeless.to_string(),
+            "plugin `kv`'s `executor/send` answer is not a response: `status` is not a number"
+        );
+        let ungranted = TransportError::Ungranted { plugin: "kv".into(), secret: "DB_PASSWORD".into() };
+        assert_eq!(ungranted.code(), Code::V5142);
+        assert!(ungranted.to_string().starts_with(
+            "the request to plugin `kv` holds the value of secret `DB_PASSWORD`, which `vibranium.lock` does not grant"
+        ));
     }
 
     #[test]

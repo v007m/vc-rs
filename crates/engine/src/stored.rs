@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use vc_adapter_reporters::{RunSnapshot, millis};
 use vc_interfaces::{ApiTrend, FindingRow, RunFilter, RunRow, TestRow, TestTrend};
-use vc_model::{Date, Program, TestStatus, instance_marks, one_line, printable};
+use vc_model::{Date, Program, TagRollup, TestStatus, instance_marks, one_line, printable};
 
 use crate::history::history_error;
 use crate::load::LOAD_KIND;
@@ -16,6 +16,7 @@ use crate::load_findings;
 use crate::load_report::counted;
 use crate::reporting::{self, Chosen};
 use crate::settings::{Named, Settings, Sourced};
+use crate::stored_parts::{SnapshotParts, StoredConversation, StoredSummary};
 use crate::{Engine, EngineError, ReportFlags};
 
 /// Milliseconds in a day, for the start times.
@@ -35,6 +36,8 @@ pub struct ReportRequest {
     /// `--format` (`html` when empty), `--out` (over `.vibranium/reports/<run>/`) and
     /// `--single-file`.
     pub files: ReportFlags,
+    /// `--by-tag`: the namespaces to roll the run's instances up by (D1452, D1498).
+    pub by_tag: Vec<String>,
 }
 
 /// The report files `vc report` wrote.
@@ -47,6 +50,8 @@ pub struct ReportFiles {
     pub files: Vec<PathBuf>,
     /// Why a format wrote nothing, one line each.
     pub notices: Vec<String>,
+    /// The rollup of each namespace `--by-tag` names, in the order given.
+    pub by_tag: Vec<TagRollup>,
 }
 
 /// The stored runs, newest first, as `vc history` lists them.
@@ -55,12 +60,14 @@ pub struct HistoryReport {
     runs: Vec<RunRow>,
 }
 
-/// One stored run and its tests, or a load run's findings (D322), as `vc history show` prints it.
+/// One stored run and its tests, or a load run's findings (D322), as `vc history show` prints it,
+/// with the summaries and conversations its snapshot keeps.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoredRun {
     run: RunRow,
     tests: Vec<TestRow>,
     findings: Vec<FindingRow>,
+    parts: SnapshotParts,
 }
 
 impl Engine {
@@ -104,7 +111,8 @@ impl Engine {
         let reader = self.history_reader();
         let tests = reader.tests(run.id).map_err(|error| history_error(&error))?;
         let findings = reader.findings(run.id).map_err(|error| history_error(&error))?;
-        Ok(StoredRun { run, tests, findings })
+        let parts = self.snapshot_parts(&run);
+        Ok(StoredRun { run, tests, findings, parts })
     }
 
     /// Writes the report files `request` names for a stored run, from its snapshot.
@@ -112,20 +120,23 @@ impl Engine {
     /// # Errors
     ///
     /// [`EngineError::History`] when the run is not stored, is a load run, has no snapshot or
-    /// the history cannot be read, and [`EngineError::Reporter`] for a name that is not a report format.
+    /// the history cannot be read, [`EngineError::Reporter`] for a name that is not a report
+    /// format, and [`EngineError::Setting`] for a `--by-tag` that is not a tag namespace.
     pub fn report(&self, request: &ReportRequest) -> Result<ReportFiles, EngineError> {
         let which = if request.run.is_empty() { "last" } else { request.run.as_str() };
         let row = self.stored_run(which)?;
         if row.start.kind == LOAD_KIND {
             return Err(load_run(&row));
         }
-        let snapshot = self.snapshot(&row)?;
+        crate::by_tag::check(&request.by_tag)?;
+        let snapshot = self.snapshot(&row)?.with_named(&request.by_tag);
         let chosen = report_choice(&request.files)?.under(self.root()).flat(request.files.out.is_some());
         let (chosen, withheld) = chosen.confined(self.root());
         let (artifacts, mut notices) = chosen.render(&snapshot, row.id)?;
         notices.extend(withheld);
         let files = artifacts.into_iter().map(|artifact| artifact.path).collect();
-        Ok(ReportFiles { run: row.id.get(), files, notices })
+        let by_tag = snapshot.rollups(&request.by_tag);
+        Ok(ReportFiles { run: row.id.get(), files, notices, by_tag })
     }
 
     /// The report snapshot stored with `row`.
@@ -218,6 +229,24 @@ impl StoredRun {
         &self.tests
     }
 
+    /// Each summarised test's summary, from the run's snapshot (D1340).
+    #[must_use]
+    pub fn summaries(&self) -> &[StoredSummary] {
+        &self.parts.summaries
+    }
+
+    /// Each looped call's conversation, from the run's snapshot (D1382).
+    #[must_use]
+    pub fn conversations(&self) -> &[StoredConversation] {
+        &self.parts.conversations
+    }
+
+    /// The run's rollup by tag, from its snapshot (D1452); none before the snapshot kept one.
+    #[must_use]
+    pub fn by_tag(&self) -> &[TagRollup] {
+        &self.parts.by_tag
+    }
+
     /// The run's line, then a load run's findings, then a line per test that did not pass,
     /// its label and why it did not pass with the characters that would drive a terminal
     /// replaced.
@@ -278,7 +307,8 @@ fn run_json(run: &RunRow) -> Value {
         "finishedMs": run.finished_ms,
         "status": status(run),
         "totals": { "passed": totals.passed, "failed": totals.failed, "blocked": totals.blocked,
-                    "flaky": totals.flaky, "skipped": totals.skipped, "allowedFailures": totals.allowed_failures },
+                    "flaky": totals.flaky, "skipped": totals.skipped, "allowedFailures": totals.allowed_failures,
+                    "summariesFailed": totals.summaries_failed },
         "profiles": run.start.profiles,
         "selector": run.start.selector,
         "seed": run.start.seed,

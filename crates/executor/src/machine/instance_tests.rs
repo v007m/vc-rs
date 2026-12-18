@@ -15,6 +15,7 @@ fn script(retry: Option<Retry>) -> Arc<InstanceScript> {
         after: sim::acts(&[20, 21]),
         retry,
         allow_failure: None,
+        sampled: false,
     })
 }
 
@@ -177,9 +178,9 @@ fn cancelled_before_start_is_skipped() {
 /// Starts the instance and feeds the first body action's report, which registers cleanup 100.
 fn in_body() -> InstanceWorkflow {
     let (workflow, _) = InstanceWorkflow::new(script(Some(retry(2)))).transition(InstanceInput::Start);
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
-    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(sim::passing_with(&[100])));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
+    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(Box::new(sim::passing_with(&[100]))));
     assert_eq!(commands, [InstanceCommand::RunAction(sim::acts(&[11])[0])]);
     workflow
 }
@@ -188,7 +189,7 @@ fn in_body() -> InstanceWorkflow {
 fn cancel_in_flight_lets_the_action_finish_then_runs_cleanups_and_skips() {
     let (workflow, commands) = in_body().transition(InstanceInput::Cancelled);
     assert_eq!(commands.len(), 0);
-    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(sim::passing_with(&[101])));
+    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(Box::new(sim::passing_with(&[101]))));
     assert_eq!(commands, [InstanceCommand::RunCleanup(PendingCleanup::new(sim::acts(&[101])[0]))]);
     let (workflow, _) = workflow.transition(InstanceInput::CleanupDone);
     let (workflow, commands) = workflow.transition(InstanceInput::CleanupDone);
@@ -199,7 +200,7 @@ fn cancel_in_flight_lets_the_action_finish_then_runs_cleanups_and_skips() {
 #[test]
 fn a_failure_reported_after_cancel_is_kept_and_not_retried() {
     let (workflow, _) = in_body().transition(InstanceInput::Cancelled);
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(sim::fail(11)));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(sim::fail(11))));
     let (workflow, commands) = workflow.transition(InstanceInput::CleanupDone);
     assert_eq!(workflow.phase(), InstancePhase::Done(TestStatus::Failed));
     assert!(matches!(&commands[..], [InstanceCommand::Finish(v)] if v.attempts == 1));
@@ -218,9 +219,9 @@ fn a_cut_action_runs_cleanups_and_skips() {
 
 /// Fails the first attempt and returns the workflow waiting to retry.
 fn waiting() -> InstanceWorkflow {
-    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(sim::fail(11)));
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
+    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(Box::new(sim::fail(11))));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
     let (workflow, commands) = workflow.transition(InstanceInput::CleanupDone);
     assert_eq!(commands, [InstanceCommand::Wait(Duration::from_millis(250))]);
     assert_eq!(workflow.phase(), InstancePhase::Waiting);
@@ -245,7 +246,7 @@ fn a_cut_retry_reports_the_earlier_failure() {
 
 #[test]
 fn abort_abandons_cleanups_newest_first_and_finishes_at_once() {
-    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(sim::passing_with(&[101])));
+    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(Box::new(sim::passing_with(&[101]))));
     let (workflow, commands) = workflow.transition(InstanceInput::Abort);
     assert_eq!(commands[0], InstanceCommand::Abandon(sim::acts(&[101, 100])));
     assert!(matches!(&commands[1..], [InstanceCommand::Finish(v)] if v.status == TestStatus::Skipped));
@@ -254,7 +255,7 @@ fn abort_abandons_cleanups_newest_first_and_finishes_at_once() {
 
 #[test]
 fn an_action_aborted_in_flight_abandons_what_it_kept_with_the_rest() {
-    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(sim::passing_with(&[101])));
+    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(Box::new(sim::passing_with(&[101]))));
     let (_, commands) = workflow.transition(InstanceInput::ActionAborted(vec![PendingCleanup::new(sim::act(102))]));
     assert_eq!(commands[0], InstanceCommand::Abandon(sim::acts(&[102, 101, 100])));
     assert!(matches!(&commands[1..], [InstanceCommand::Finish(v)] if v.status == TestStatus::Skipped));
@@ -262,9 +263,9 @@ fn an_action_aborted_in_flight_abandons_what_it_kept_with_the_rest() {
 
 #[test]
 fn abort_during_a_cleanup_keeps_the_verdict_and_abandons_that_cleanup() {
-    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(sim::fail(11)));
-    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
-    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(ActionReport::passed()));
+    let (workflow, _) = in_body().transition(InstanceInput::ActionDone(Box::new(sim::fail(11))));
+    let (workflow, _) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
+    let (workflow, commands) = workflow.transition(InstanceInput::ActionDone(Box::new(ActionReport::passed())));
     assert!(matches!(&commands[..], [InstanceCommand::RunCleanup(_)]));
     let (workflow, commands) = workflow.transition(InstanceInput::Abort);
     assert_eq!(workflow.phase(), InstancePhase::Done(TestStatus::Failed));
@@ -276,9 +277,11 @@ fn abort_during_a_cleanup_keeps_the_verdict_and_abandons_that_cleanup() {
 #[test]
 fn inputs_out_of_place_are_ignored() {
     let pending = InstanceWorkflow::new(script(None));
-    for input in
-        [InstanceInput::ActionDone(ActionReport::passed()), InstanceInput::CleanupDone, InstanceInput::RetryDue]
-    {
+    for input in [
+        InstanceInput::ActionDone(Box::new(ActionReport::passed())),
+        InstanceInput::CleanupDone,
+        InstanceInput::RetryDue,
+    ] {
         let (workflow, commands) = pending.clone().transition(input);
         assert_eq!(commands.len(), 0);
         assert_eq!(workflow.phase(), InstancePhase::Pending);

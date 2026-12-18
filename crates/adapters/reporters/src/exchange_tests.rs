@@ -38,8 +38,10 @@ fn keeps_bodies_as_history_bodies_says() {
 
 fn streamed(texts: &[&str]) -> vc_model::Exchange {
     let mut exchange = sample("", "");
-    let message =
-        |text: &&str| StreamMessage { fields: json!({"text": text}).as_object().cloned().unwrap_or_default() };
+    let message = |text: &&str| StreamMessage {
+        fields: json!({"text": text}).as_object().cloned().unwrap_or_default(),
+        ..StreamMessage::default()
+    };
     exchange.messages = texts.iter().map(message).collect();
     exchange
 }

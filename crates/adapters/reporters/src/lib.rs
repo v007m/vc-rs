@@ -17,26 +17,40 @@
 mod blocks;
 mod collect;
 mod context;
+#[cfg(test)]
+mod conversation_testing;
+mod conversation_view;
 mod ctrf;
 mod destination;
 mod encode;
 mod exchange;
 mod failure;
+mod filing;
 mod folders;
 mod format;
 mod html;
 mod html_data;
 mod json;
+mod judges;
 mod junit;
+mod loop_view;
 #[cfg(test)]
 mod names_tests;
 mod noop;
+mod paraphrases;
 mod plugin;
+mod plugin_scores;
 mod record;
 mod registry;
 mod rows;
 mod sample;
+mod score_view;
+mod snapshot_tags;
 mod spec;
+mod summary_block;
+#[cfg(test)]
+mod summary_testing;
+mod summary_view;
 mod teardown;
 #[cfg(test)]
 mod testing;
@@ -45,6 +59,7 @@ mod view;
 mod xml;
 
 pub use context::{Color, ReporterContext, Stopwatch, SystemStopwatch};
+pub use conversation_view::ConversationView;
 pub use destination::{Destination, FsDestination};
 pub use folders::{RUN_MARKER, mark_run_folder, prune_run_folders, resolves_inside};
 pub use format::{Format, FormatRegistry, HtmlLayout};
@@ -55,5 +70,6 @@ pub use record::{Recorder, failed_exchange, history_exchange};
 pub use registry::{ReporterFactory, ReporterRegistry};
 #[doc(hidden)]
 pub use sample::sample_snapshot;
+pub use summary_view::SummaryView;
 pub use text::millis;
-pub use view::{RunFacts, RunSnapshot};
+pub use view::{FailureView, OwnerView, RunFacts, RunSnapshot};

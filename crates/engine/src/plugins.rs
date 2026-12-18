@@ -96,7 +96,7 @@ impl Engine {
     /// The plugin at `source` fetched and its manifest read; nothing is left behind on an error.
     pub(crate) fn offer(&self, source: &str) -> Result<PluginOffer, Unfetched> {
         let fetched = self.plugins.fetch(source).map_err(Unfetched::Store)?;
-        match plugin_manifest::manifest(&fetched.manifest) {
+        match plugin_manifest::manifest(&fetched.manifest).and_then(|manifest| self.unclashed(manifest)) {
             Ok(manifest) => Ok(PluginOffer {
                 source: source.to_owned(),
                 warnings: warnings(&manifest, &fetched),
@@ -110,6 +110,16 @@ impl Engine {
                 Err(Unfetched::Manifest(reason))
             }
         }
+    }
+
+    /// `manifest`, unless another plugin in `vibranium.lock` adds one of its types (D1165),
+    /// scorers (D1396) or formats (D1428). A lock that cannot be read is left to the approval, which refuses it.
+    fn unclashed(&self, manifest: PluginManifest) -> Result<PluginManifest, String> {
+        let locked = self.locked().map(|(_, locked)| locked).unwrap_or_default();
+        crate::plugin_manifest_types::clash(&manifest.id, &manifest.types, &locked)?;
+        crate::plugin_manifest_scorers::clash(&manifest.id, &manifest.scorers, &locked)?;
+        crate::plugin_manifest_formats::clash(&manifest.id, &manifest.formats, &locked)?;
+        Ok(manifest)
     }
 
     /// Drops a fetched plugin the user turned down.
@@ -339,6 +349,9 @@ fn locked(offer: &PluginOffer) -> Locked {
         source: offer.source.clone(),
         resolved: offer.resolved.clone(),
         integrity: offer.integrity.clone(),
+        types: offer.manifest.types.iter().map(|plugin_type| plugin_type.name.clone()).collect(),
+        scorers: offer.manifest.scorers.iter().map(|scorer| scorer.name.clone()).collect(),
+        formats: offer.manifest.formats.iter().map(|format| format.name.clone()).collect(),
         permissions: offer.manifest.permissions.clone(),
     }
 }

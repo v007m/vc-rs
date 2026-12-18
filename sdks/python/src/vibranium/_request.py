@@ -1,11 +1,13 @@
-"""The keys a request shares: vars, auth, headers, query, body, expect, save, timeout, retry, poll."""
+"""The keys a request shares: vars, auth, headers, query, body, expect, save, timeout, tools,
+retry, poll, repeat and loop."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Self, TypeAlias
 
 from vibranium._checks import CheckLike, checks
+from vibranium._conversation import ToolEntry
 from vibranium._node import UNSET, Node, Unset, Valueish, ValueMap, merged
 
 Auth: TypeAlias = str | ValueMap
@@ -25,6 +27,14 @@ def receive(*expected: Valueish) -> Valueish:
 def reason_until(reason: str, until: str | None = None) -> Valueish:
     """A reason on its own, or with the date it stops applying."""
     return reason if until is None else {"reason": reason, "until": until}
+
+
+def sim_user(
+    api: str, scenario: Valueish, *, turns: int | Unset = UNSET, stop: str | Unset = UNSET
+) -> ValueMap:
+    """`loop.user` (D1371): a model api playing the user from `scenario`, for at most `turns`
+    messages, until it writes `stop`: `sim_user("users#customer", "You want a refund.", turns=6)`."""
+    return {"api": api, "scenario": scenario, "turns": turns, "stop": stop}
 
 
 def _checks_of(items: CheckLike | Sequence[CheckLike]) -> Valueish:
@@ -69,6 +79,13 @@ class RequestNode(Node):
         """The messages of a stream or socket, from `send(…)` and `receive(…)`."""
         return self._with("exchange", list(items))
 
+    def tools(self, values: Mapping[str, ToolEntry] | None = None, /, **more: ToolEntry) -> Self:
+        """How a looped call answers the model's tools, by name (D1357): `tool_result(…)`,
+        `tool_results(…)`, `tool_call('orders#cancel', vars={...})` or `tool_error(…)`; text, a
+        list or `file(…)` is shorthand for `tool_result(…)`. Merged into earlier ones."""
+        entries: dict[str, Valueish] = {**(values or {}), **more}  # type: ignore[dict-item]
+        return self._with("tools", entries, "merge")
+
 
 class RunnableNode(RequestNode):
     """A node that runs: a test or an action."""
@@ -90,3 +107,16 @@ class RunnableNode(RequestNode):
 
     def repeat(self, times: int) -> Self:
         return self._with("repeat", times)
+
+    def loop(
+        self,
+        *,
+        max: int | Unset = UNSET,
+        until: CheckLike | Sequence[CheckLike] | Unset = UNSET,
+        user: ValueMap | Unset = UNSET,
+    ) -> Self:
+        """Talks with the api's model in turns, answering its tools from `tools` (D1350):
+        `loop(max=8)`, `until=[...]` checks that end the conversation early, and a simulated
+        `user=sim_user(...)` that answers each reply (D1371)."""
+        checked: Valueish | Unset = UNSET if isinstance(until, Unset) else _checks_of(until)
+        return self._with("loop", {"max": max, "until": checked, "user": user})

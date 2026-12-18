@@ -179,7 +179,7 @@ tests:
   - id: getsCreatedUser
     name: Returns the user that was just created
     before:
-      - function: /hooks/fixtures.ts#seedShop
+      - script: /hooks/fixtures.ts#seedShop
       - call: users#create
         vars:
           email: ada@example.com
@@ -199,7 +199,7 @@ tests:
 
 ## Functions inline
 
-Where a YAML file names a hook function, a builder also takes a plain Python function: `fn(…)` for a `function:` action, `custom(…)` for a custom check, and `before_request(…)` and `after_response(…)` on an api file or an api. The function runs in your Python process when the engine reaches it, so it can use your own modules, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a `dict`, and, if it has a second parameter, a `CallbackContext` whose `cancelled` event is set when vc gives up on it. It may be `async`, and what it returns must be JSON.
+Where a YAML file names a hook function, a builder also takes a plain Python function: `fn(…)` for a `script:` action, `custom(…)` for a custom check, and `before_request(…)` and `after_response(…)` on an api file or an api. The function runs in your Python process when the engine reaches it, so it can use your own modules, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a `dict`, and, if it has a second parameter, a `CallbackContext` whose `cancelled` event is set when vc gives up on it. It may be `async`, and what it returns must be JSON.
 
 ```python title="services/orders/totals.vc.py"
 from vibranium import custom, fn, test, test_file
@@ -227,17 +227,217 @@ tests:
   - id: addsUpLines
     name: Adds up the order lines
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: orders#create
     expect:
       custom:
-        - function: callback:cb2
+        - script: callback:cb2
 ```
 
-Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `function:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context's `cancelled` event is set. A function that raises fails the hook with its message; vc does not keep the traceback, so pass `on_callback_error` to `project()` to see it (pytest shows it for you):
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `script:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context's `cancelled` event is set. A function that raises fails the hook with its message; vc does not keep the traceback, so pass `on_callback_error` to `project()` to see it (pytest shows it for you):
 
 ```python
 p = project(".", on_callback_error=lambda error, entry: print(entry.site, repr(error)))
+```
+
+## Summaries and matrices
+
+`matrix()` runs a test once per combination of its values, and `summary()` writes the run-level statistics over its scores and calls, gated as the YAML gates them ([`summary`](/vc-rs/reference/syntax/summary/), [statistics](/vc-rs/ai/statistics/)). `summary()` takes its keys as YAML writes them (`passRate`, `firstTokenP95`), typed for mypy and your editor: a key the schema lacks, a `ci` other than 80, 90, 95 or 99, or a matrix value that is not a literal is a type error. A gate is a matcher from `is_`, and a share is written as a percentage.
+
+```python title="services/support/answers.vc.py"
+from vibranium import is_, score, test, test_file
+
+answers = test_file("Support answers").tests(
+    test("answersInPolicy", "Answers within the refund policy")
+    .call("support#ask")
+    .examples(
+        [
+            {"question": "How long do refunds take?", "topic": "refunds"},
+            {"question": "Can I change my card?", "topic": "billing"},
+        ]
+    )
+    .repeat(5)
+    .matrix(model=["gpt-4.1-mini", "o3"])
+    .expect(score("mentionsDays", "match", mode="contains", value="working days", threshold=1))
+    .summary(
+        scores={
+            "mentionsDays": {
+                "passRate": is_.gte("90%"),
+                "ci": 95,
+                "passAll": is_.gte("80%"),
+                "groupBy": "topic",
+            }
+        },
+        baseline={"cell": {"model": "gpt-4.1-mini"}},
+        p95=is_.lt("2s"),
+    )
+)
+```
+
+```yaml
+name: Support answers
+
+tests:
+  - id: answersInPolicy
+    name: Answers within the refund policy
+    call: support#ask
+    examples:
+      - question: How long do refunds take?
+        topic: refunds
+      - question: Can I change my card?
+        topic: billing
+    repeat: 5
+    matrix:
+      model: [gpt-4.1-mini, o3]
+    expect:
+      scores:
+        mentionsDays:
+          scorer: match
+          mode: contains
+          value: working days
+          threshold: 1
+    summary:
+      scores:
+        mentionsDays:
+          passRate:
+            $gte: 90%
+          ci: 95
+          passAll:
+            $gte: 80%
+          groupBy: topic
+      baseline:
+        cell:
+          model: gpt-4.1-mini
+      p95:
+        $lt: 2s
+```
+
+A run's result keeps each summary the run reduced, in `summaries`, and `totals.summaries_failed` counts the ones whose gates failed; each of those fails the run. `summary_stat()` finds a statistic by score label and reducer, in a cell when the test has a matrix, and `summary_gate()` a gate by where it is written:
+
+```python
+from vibranium import project, summary_gate, summary_stat
+
+with project(".") as p:
+    result = p.run(select="support.answers").result()
+    for summary in result.summaries:
+        stat = summary_stat(summary, "mentionsDays", "passRate", cell="model=o3")
+        gate = summary_gate(summary, "scores.mentionsDays.passRate", cell="model=o3")
+        print(summary.test, stat.value if stat else None, gate.verdict if gate else None)
+```
+
+The same summary comes as the `summaryFinished` event, so `summary_of(event)` reads it from `events()` as the run goes.
+
+### A scorer a plugin adds
+
+A scorer plugin adds scorers by name ([your own scorers](/vc-rs/ai/scorers/)). `score()` takes only a built-in scorer's name, so a typo stays a type error; `plugin_score()` takes the name the plugin's manifest gives, and the keys its schema asks for as YAML writes them. `vc check` holds those keys to the schema (V2328).
+
+```python title="services/support/safety.vc.py"
+from vibranium import plugin_score, test, test_file
+
+safety = test_file("Support safety").tests(
+    test("answersCivilly", "Answers without insults")
+    .call("support#ask")
+    .expect(plugin_score("civil", "toxicity", attributes=["toxicity", "insult"], threshold=0.5))
+)
+```
+
+```yaml
+name: Support safety
+
+tests:
+  - id: answersCivilly
+    name: Answers without insults
+    call: support#ask
+    expect:
+      scores:
+        civil:
+          scorer: toxicity
+          attributes: [toxicity, insult]
+          threshold: 0.5
+```
+
+## Tool loops
+
+`loop()` talks with the api's model in turns and `tools()` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). `tool_result()`, `tool_results()`, `tool_call()` and `tool_error()` build each entry, typed for mypy; text, a list or `file()` is shorthand for `tool_result()`, and `tool()` reads the `tool` root.
+
+```python title="services/support/cancel.vc.py"
+from vibranium import test, test_file, tool, tool_call, tool_result
+
+cancel = test_file("Support cancels").tests(
+    test("cancelsUnshippedOrder", "Cancels an order that has not shipped")
+    .call("support#agent")
+    .vars(ask="Cancel order 4411 if it has not shipped.")
+    .loop(max=8)
+    .tools(
+        lookupOrder=tool_result({"orderId": tool("args.orderId"), "status": "processing"}),
+        cancelOrder=tool_call("orders#cancel", {"orderId": tool("args.orderId")}),
+        searchPolicy="Refunds reach the card in 5 to 7 working days.",
+    )
+)
+```
+
+```yaml
+name: Support cancels
+
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars:
+      ask: Cancel order 4411 if it has not shipped.
+    loop:
+      max: 8
+    tools:
+      lookupOrder:
+        result:
+          orderId: ${tool.args.orderId}
+          status: processing
+      cancelOrder:
+        call: orders#cancel
+        vars:
+          orderId: ${tool.args.orderId}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
+A run's result keeps each looped call's conversation in `conversations`, in the order their actions ended. `transcript_of()` finds the last one of an action (and, to tell instances apart, of a test instance's label), and `tool_names()` lists the tools it called; the texts are there only under `history.bodies: all`:
+
+```python
+from vibranium import project, tool_names, transcript_of
+
+with project(".") as p:
+    result = p.run(select="support.cancel").result()
+    transcript = transcript_of(result.conversations, "call support#agent")
+    if transcript is not None:
+        print(transcript.stopped, tool_names(transcript))
+```
+
+`conversed_of(event)` reads the same conversation from a `conversed` event as the run goes.
+
+`sim_user()` writes `loop.user`, a model that plays the person ([A simulated user](/vc-rs/ai/agents-and-rag/#a-simulated-user)):
+
+```python title="services/support/refund.vc.py"
+from vibranium import sim_user, test, test_file
+
+refund = test_file("Support refunds").tests(
+    test("refundsABrokenKettle", "Refunds a broken kettle without asking twice")
+    .call("support#agent")
+    .loop(max=12, user=sim_user("users#customer", "You are Sam. You want a refund.", turns=4))
+)
+```
+
+```yaml
+name: Support refunds
+
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: You are Sam. You want a refund.
+        turns: 4
 ```
 
 ## Run it beside the YAML tests

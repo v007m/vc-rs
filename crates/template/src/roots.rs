@@ -20,6 +20,13 @@ const EVERYWHERE: &[Namespace] = &[
 const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
+    (Namespace::Command, codes::ROOT_UNAVAILABLE, "once a command runs: in its expect and save"),
+    (
+        Namespace::Prompt,
+        codes::PROMPT_ROOT,
+        "only in the request of an api a `judge` or `embedding` score or a `loop.user` names",
+    ),
+    (Namespace::Tool, codes::ROOT_UNAVAILABLE, "only inside a `tools` entry, about the call it answers"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
     (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
@@ -105,6 +112,25 @@ impl Roots {
         self.with(&[Namespace::Response, Namespace::Request])
     }
 
+    /// After a `command:` step: `command`, in its `expect` and `save`, and neither `response` nor
+    /// `request` (D1149).
+    #[must_use]
+    pub fn with_command(self) -> Self {
+        self.with(&[Namespace::Command])
+    }
+
+    /// In the request of an api a model score names: `prompt` (D1234).
+    #[must_use]
+    pub fn with_prompt(self) -> Self {
+        self.with(&[Namespace::Prompt])
+    }
+
+    /// Inside a `tools` entry: `tool`, the call it answers (D1358).
+    #[must_use]
+    pub fn in_tool(self) -> Self {
+        self.with(&[Namespace::Tool])
+    }
+
     /// Inside `forEach`: `item` and `iteration`.
     #[must_use]
     pub fn in_for_each(self) -> Self {
@@ -178,8 +204,8 @@ impl Roots {
 }
 
 impl Roots {
-    /// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is
-    /// not one of its parts, with the close part as a suggested fix when the reference is written plainly.
+    /// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command`, `prompt` or
+    /// `step.<id>` is not one of its parts, with the close part as a suggested fix when the reference is written plainly.
     #[must_use]
     pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
         root_parts::unknown(reference, strings)
@@ -251,10 +277,11 @@ impl Roots {
     }
 }
 
-/// The roots a template starts with. `field` is left out: it is read only in a redact rule.
+/// The roots a template starts with. `field`, `prompt` and `tool` are left out: they are read only
+/// in a redact rule, a model score's api and a `tools` entry.
 fn roots_help() -> String {
-    let field = parse::root_name(Namespace::Field);
-    let roots = parse::root_names().filter(|root| Some(*root) != field).collect::<Vec<_>>().join(", ");
+    let rare = [Namespace::Field, Namespace::Prompt, Namespace::Tool].map(parse::root_name);
+    let roots = parse::root_names().filter(|root| !rare.contains(&Some(*root))).collect::<Vec<_>>().join(", ");
     format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that ID")
 }
 

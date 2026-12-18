@@ -35,7 +35,7 @@ async fn one_attempt(executors: &ActionExecutors, request: &ActionRequest) -> Ac
 /// nothing, as for any cleanup.
 async fn undo(executors: &ActionExecutors, request: &ActionRequest, cleanups: &[PendingCleanup]) {
     for cleanup in cleanups.iter().rev() {
-        let frame = request.frame.cleaning(&cleanup.vars);
+        let frame = request.frame.undoing(cleanup);
         let _ended = executors.once(ActionRequest { action: cleanup.action, frame, ..request.clone() }).await;
     }
 }

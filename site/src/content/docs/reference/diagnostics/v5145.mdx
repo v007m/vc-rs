@@ -1,0 +1,92 @@
+---
+title: "V5145 — A gating score is below its threshold"
+description: "An expect.scores entry with a threshold and a weight that is not 0 gates its call, and its scorer gave the answer a score below that threshold."
+sidebar:
+  label: "V5145 A gating score is below its threshold"
+  order: 5145
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5145` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | — (help: loosen the scorer or `mode`, lower `threshold`, or leave it out to measure only) |
+
+An `expect.scores` entry with a `threshold` and a `weight` that is not 0 gates its call, and its scorer gave the
+answer a score below that threshold. The message reads like any check's, `expected {"$gte":1}, got 0`, followed by
+the scorer's reason, which quotes what was expected and never the answer: `the answer does not match "Paris"`. The
+`match`, `numeric` and `choice` scorers score 1 or 0, so their default threshold is 1; `similarity` scores
+between 0 and 1. When the model is right but says it in other words, pick a looser scorer or `mode`, such as
+`mode: normalised` or `contains`, or lower the threshold. To watch a score without failing on it, leave out
+`threshold` (or set `weight: 0`): the entry is then measured only. Here the model answers "The capital is Paris.",
+which an `exact` match of `Paris` does not take.
+
+## Wrong
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    vars: {question: What is the capital of France?}
+    expect:
+      status: 200
+      scores:
+        namesParis: {scorer: match, value: Paris, threshold: 1}
+```
+
+## Right
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    vars: {question: What is the capital of France?}
+    expect:
+      status: 200
+      scores:
+        namesParis: {scorer: match, mode: contains, caseSensitive: false, value: Paris, threshold: 1}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5145
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

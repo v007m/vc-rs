@@ -106,3 +106,33 @@ fn stores_a_stream_call_s_messages_as_one_lazy_body() {
     assert_eq!(data[format!("bodies/{hash}")], "[{\"id\":\"1\",\"text\":\"1\"}]");
     assert_eq!(exchanges[1].get("messages"), None, "an exchange with no messages has no key");
 }
+
+/// D1326: each summary is in the summary key as the console's grid, ready to show as a table.
+#[test]
+fn keeps_each_summary_as_its_grid_beside_the_run() {
+    let summarised = crate::summary_testing::snapshot(&[vc_model::SummaryStatus::Failed]);
+    let (_, saved) = rendered(HtmlLayout::Single, &summarised);
+    let data = packed_data(&saved[0].1);
+    let summary = &data["summary"]["summaries"][0];
+    assert_eq!((&summary["label"], &summary["status"]), (&"users.crud#listsUsers › summary".into(), &"failed".into()));
+    assert_eq!(summary["head"], "2 cells · 240 instances");
+    assert_eq!(summary["columns"], serde_json::json!(["model=gpt-6", "model=claude-sonnet-5-5"]));
+    let rate = serde_json::json!({"label": "", "measure": "passRate", "values": ["0.93 [0.85, 0.97] ✓ ≥0.9", "0.88 [0.79, 0.97] ✕ ≥0.9 at lower 0.79"]});
+    assert_eq!(summary["rows"][1], rate);
+    assert!(summary["message"].as_str().is_some_and(|message| message.contains("V5150")));
+    assert_eq!(data["summary"]["totals"]["summariesFailed"], 1);
+    let (_, plain) = rendered(HtmlLayout::Single, &testing::snapshot());
+    assert_eq!(packed_data(&plain[0].1)["summary"]["summaries"], serde_json::json!([]));
+}
+
+/// D1368: a test's looped calls carry their transcript and the console's loop line.
+#[test]
+fn keeps_each_looped_call_with_its_test() {
+    let (_, saved) = rendered(HtmlLayout::Single, &crate::conversation_testing::snapshot());
+    let data = packed_data(&saved[0].1);
+    let failed = &data["tests/0"]["1"]["conversations"][0];
+    assert!(failed["headline"].as_str().is_some_and(|line| line.starts_with("2 turns · 2 tool calls")), "{failed}");
+    assert_eq!(failed["transcript"]["stopped"], "max");
+    assert_eq!(failed["transcript"]["turns"][0]["tools"][1]["error"], "unknown tool sendEmail");
+    assert_eq!(data["tests/0"]["2"]["conversations"], serde_json::json!([]));
+}

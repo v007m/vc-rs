@@ -76,11 +76,20 @@ pub enum ArgType {
     Any,
     /// A whole number of zero or more.
     Count,
+    /// Text: `paraphrase`'s api, `'<fileId#apiId>'`.
+    Text,
+    /// A rewrite number from 1 to 5: `paraphrase`'s variant.
+    Variant,
 }
 
 impl ArgType {
     fn accepts(self, value: &Value) -> bool {
-        self == Self::Any || value.as_u64().is_some()
+        match self {
+            Self::Any => true,
+            Self::Count => value.as_u64().is_some(),
+            Self::Text => value.is_string(),
+            Self::Variant => value.as_u64().is_some_and(|variant| (1..=5).contains(&variant)),
+        }
     }
 
     /// The argument kind in the syntax reference's words: `a whole number ≥ 0`.
@@ -89,6 +98,8 @@ impl ArgType {
         match self {
             Self::Any => "any literal",
             Self::Count => "a whole number ≥ 0",
+            Self::Text => "text",
+            Self::Variant => "a rewrite number from 1 to 5",
         }
     }
 }
@@ -131,13 +142,15 @@ pub struct PipeDef {
     pub takes_missing: bool,
     /// Whether it draws from the run's random source, so `--seed` repeats it (`random`).
     pub draws: bool,
+    /// Whether it asks the run for its value before the render (`paraphrase`, D1448).
+    pub asks: bool,
 }
 
 impl PipeDef {
     /// A pipe with `signature` that runs `apply` on values that are present.
     #[must_use]
     pub const fn new(signature: PipeSignature, apply: PipeFn) -> Self {
-        Self { signature, apply, takes_missing: false, draws: false }
+        Self { signature, apply, takes_missing: false, draws: false, asks: false }
     }
 
     /// The same pipe, also run on a missing value, given as `null`.
@@ -151,6 +164,13 @@ impl PipeDef {
     #[must_use]
     pub const fn drawing(mut self) -> Self {
         self.draws = true;
+        self
+    }
+
+    /// The same pipe, marked as asking the run for its value before the render.
+    #[must_use]
+    pub const fn asking(mut self) -> Self {
+        self.asks = true;
         self
     }
 }

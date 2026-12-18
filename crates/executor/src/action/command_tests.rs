@@ -3,13 +3,17 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
+use serde_json::json;
 use vc_diagnostics::Code;
-use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
-use vc_model::{ActionId, ActionKind, ActionOutcome, Failure, OwnerKey};
+use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec, Secret, Secrets};
+use vc_model::{
+    ActionId, ActionKind, ActionOutcome, Check, CheckKind, CommandLine, CommandStep, Failure, Matcher, MatcherArg,
+    MatcherCall, Origin, OwnerKey, TemplateValue,
+};
 use vc_testkit::FakeCommands;
 
 use super::{CommandExecutor, CommandShell, cmd_word, last_lines, posix_word};
-use crate::fixture::Fixture;
+use crate::fixture::{self, Fixture};
 use crate::{ActionExecutors, ActionKindTag, ActionReport, ActionRequest, Frame};
 
 /// A runner that sends each spec it is given down a channel and answers each the same way.
@@ -30,7 +34,7 @@ fn exiting(status: i32, stderr: &str) -> CommandOutput {
 
 async fn run(mut fixture: Fixture, line: &str, runner: Arc<dyn CommandRunner>) -> ActionReport {
     let template = fixture.template(line);
-    let action = fixture.action(ActionKind::Command(template));
+    let action = fixture.action(ActionKind::Command(Box::new(CommandStep::shell(template))));
     execute(fixture, action, runner).await
 }
 
@@ -73,7 +77,7 @@ async fn spec_through(shell: CommandShell) -> CommandSpec {
     let mut fixture = Fixture::new();
     fixture.program.config.vars.values = fixture.vars(&[("userId", "it's")]);
     let template = fixture.template("seed ${var.userId}");
-    let action = fixture.action(ActionKind::Command(template));
+    let action = fixture.action(ActionKind::Command(Box::new(CommandStep::shell(template))));
     let (commands, specs) = runner(Ok(exiting(0, "")));
     let executor = CommandExecutor::new(commands, PathBuf::from("/project"), Vec::new()).with_shell(shell);
     execute_by(fixture, action, executor).await;
@@ -102,7 +106,7 @@ async fn the_action_s_own_timeout_wins_over_the_config_s() {
     let mut fixture = Fixture::new();
     fixture.program.config.defaults.timeout = Some(vc_model::Duration::new(Duration::from_millis(250)));
     let template = fixture.template("true");
-    let action = fixture.action(ActionKind::Command(template));
+    let action = fixture.action(ActionKind::Command(Box::new(CommandStep::shell(template))));
     fixture.action_mut(action).timeout = Some(vc_model::Duration::new(Duration::from_millis(400)));
     let (commands, specs) = runner(Ok(exiting(0, "")));
     execute(fixture, action, commands).await;
@@ -161,6 +165,102 @@ async fn a_fake_var_the_line_draws_is_kept_for_the_instance() {
     assert!(specs.try_recv().unwrap().args[1].contains(&drawn));
 }
 
+/// The step whose `args` are `args`, run in `dir` when one is given.
+fn argv(fixture: &Fixture, args: &[&str], dir: Option<&str>) -> CommandStep {
+    let line = CommandLine::Argv(args.iter().map(|arg| fixture.template(arg)).collect());
+    CommandStep { line, dir: dir.map(|dir| fixture.template(dir)), ..CommandStep::default() }
+}
+
+/// The spec `step` runs as, and the report.
+async fn spec_of(mut fixture: Fixture, step: CommandStep, shell: CommandShell) -> (Option<CommandSpec>, ActionReport) {
+    let action = fixture.action(ActionKind::Command(Box::new(step)));
+    let (commands, specs) = runner(Ok(exiting(0, "")));
+    let executor = CommandExecutor::new(commands, PathBuf::from("/project"), Vec::new()).with_shell(shell);
+    let report = execute_by(fixture, action, executor).await;
+    (specs.try_recv().ok(), report)
+}
+
+#[tokio::test]
+async fn args_run_with_no_shell_each_value_one_argument_in_the_dir_confined_to_the_root() {
+    let mut fixture = Fixture::new();
+    fixture.program.config.vars.values = fixture.vars(&[("userId", "it's; exit 7"), ("path", "tools")]);
+    let step = argv(&fixture, &["seed", "--user", "${var.userId}"], Some("${var.path}/bin"));
+    let (spec, report) = spec_of(fixture, step, CommandShell::POSIX).await;
+    assert_eq!(report.outcome, ActionOutcome::Passed);
+    let spec = spec.unwrap();
+    assert_eq!(
+        (spec.program.as_str(), spec.args.as_slice()),
+        ("seed", ["--user".to_owned(), "it's; exit 7".to_owned()].as_slice())
+    );
+    assert_eq!((spec.cwd, spec.confined), (Some(PathBuf::from("/project/tools/bin")), Some(PathBuf::from("/project"))));
+}
+
+#[tokio::test]
+async fn a_line_with_no_dir_runs_in_the_root_unconfined_and_empty_args_run_nothing() {
+    let fixture = Fixture::new();
+    let step = CommandStep::shell(fixture.template("true"));
+    let (spec, _) = spec_of(fixture, step, CommandShell::POSIX).await;
+    assert_eq!(spec.map(|spec| (spec.cwd, spec.confined)), Some((Some(PathBuf::from("/project")), None)));
+    let fixture = Fixture::new();
+    let (spec, report) = spec_of(fixture, argv(&Fixture::new(), &[], None), CommandShell::POSIX).await;
+    assert_eq!(failure(&report).map(|(code, _)| code), Some(Code::V5111.to_string().as_str()));
+    assert!(spec.is_none());
+}
+
+#[tokio::test]
+async fn a_dir_that_renders_outside_the_root_is_v5140_and_runs_nothing() {
+    for outside in ["../shared", "/etc", "a/../../b"] {
+        let mut fixture = Fixture::new();
+        fixture.program.config.vars.values = fixture.vars(&[("path", outside)]);
+        let step = argv(&fixture, &["ls"], Some("${var.path}"));
+        let (spec, report) = spec_of(fixture, step, CommandShell::POSIX).await;
+        let message = format!("the folder `{outside}` is not inside the project");
+        assert_eq!(failure(&report), Some((Code::V5140.to_string().as_str(), message.as_str())));
+        assert!(spec.is_none(), "{outside}");
+    }
+    let (commands, _) = runner(Err(CommandError::Escaped { dir: "/project/out".into() }));
+    let report = run(Fixture::new(), "ls", commands).await;
+    assert_eq!(failure(&report).map(|(code, _)| code), Some(Code::V5140.to_string().as_str()), "a link leads out");
+}
+
+#[tokio::test]
+async fn a_batch_file_s_args_refuse_what_cmd_acts_on_and_other_programs_take_them_as_they_are() {
+    let mut fixture = Fixture::new();
+    fixture.program.config.vars.values = fixture.vars(&[("name", "a&b")]);
+    let step = argv(&fixture, &["seed.BAT", "${var.name}"], None);
+    let (spec, report) = spec_of(fixture, step, CommandShell::CMD).await;
+    assert_eq!(failure(&report).map(|(code, _)| code), Some(Code::V5111.to_string().as_str()));
+    assert!(spec.is_none());
+    let mut fixture = Fixture::new();
+    fixture.program.config.vars.values = fixture.vars(&[("name", "a&b")]);
+    let step = argv(&fixture, &["seed.exe", "${var.name}"], None);
+    let (spec, _) = spec_of(fixture, step, CommandShell::CMD).await;
+    assert_eq!(spec.map(|spec| spec.args), Some(vec!["a&b".to_owned()]));
+}
+
+#[tokio::test]
+async fn the_step_s_env_goes_last_and_a_value_drawn_from_a_secret_is_hidden() {
+    let mut fixture = Fixture::new();
+    let mut step = CommandStep::shell(fixture.template("true"));
+    step.env = fixture.templates(&[("TOKEN", "${secret.API_KEY | upper}"), ("PLAIN", "pl-${var.name}")]);
+    fixture.program.config.vars.values = fixture.vars(&[("name", "kept")]);
+    let action = fixture.action(ActionKind::Command(Box::new(step)));
+    let mut secrets = Secrets::new();
+    secrets.insert("API_KEY", Secret::new("sx7q-9vlk"));
+    let (commands, specs) = runner(Ok(exiting(0, "")));
+    let executor = CommandExecutor::new(commands, PathBuf::from("/project"), Vec::new());
+    let cx = fixture.cx_with(
+        ActionExecutors::new().with(ActionKindTag::Command, Arc::new(executor)),
+        fixture::inputs(&[]).with_secrets(secrets),
+    );
+    let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    assert_eq!(cx.executors.execute(request).await.outcome, ActionOutcome::Passed);
+    let env = specs.try_recv().unwrap().env;
+    assert_eq!(env[env.len() - 2..], [("TOKEN".into(), "SX7Q-9VLK".into()), ("PLAIN".into(), "pl-kept".into())]);
+    let shown = cx.redactor.text("got SX7Q-9VLK and pl-kept");
+    assert!(!shown.contains("SX7Q-9VLK") && shown.contains("pl-kept"), "{shown}");
+}
+
 #[test]
 fn debug_shows_the_root_and_not_the_env() {
     let (commands, _) = runner(Ok(exiting(0, "")));
@@ -191,4 +291,88 @@ fn the_last_lines_drop_the_final_break() {
     assert_eq!(last_lines("a\nb\n", 5), "a\nb");
     assert_eq!(last_lines("only", 1), "only");
     assert_eq!(last_lines("", 3), "");
+}
+
+/// A check of `kind` written on `action`, holding `matcher`.
+fn checking(action: ActionId, kind: CheckKind, matcher: Matcher) -> Check {
+    Check { kind, target: None, matcher, origin: Origin::Action(action), span: fixture::span() }
+}
+
+/// `$contains: text`.
+fn contains(fixture: &Fixture, text: &str) -> Matcher {
+    let arg = MatcherArg::Value(fixture.value(text));
+    Matcher::All(vec![MatcherCall { name: "contains".into(), arg, span: fixture::span() }])
+}
+
+/// A command answering `output` whose action has `checks` and saves `token` from its stdout.
+async fn judged(output: CommandOutput, checks: impl FnOnce(&Fixture, ActionId) -> Vec<Check>) -> ActionReport {
+    let mut fixture = Fixture::new();
+    let action = fixture.action(ActionKind::Command(Box::new(CommandStep::shell(fixture.template("migrate")))));
+    fixture.action_mut(action).expect.checks = checks(&fixture, action);
+    fixture.action_mut(action).save.values = fixture.vars(&[("token", "${command.stdout | trim}")]);
+    let (commands, _) = runner(Ok(output));
+    execute(fixture, action, commands).await
+}
+
+#[tokio::test]
+async fn its_checks_read_the_result_and_it_saves_from_stdout_once_they_hold() {
+    let report = judged(exiting(0, "warn\n"), |fixture, action| {
+        vec![
+            checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Number(0.into()))),
+            checking(action, CheckKind::Stdout, contains(fixture, "out")),
+            checking(action, CheckKind::Stderr, Matcher::Equals(fixture.value("warn\n"))),
+        ]
+    })
+    .await;
+    assert_eq!(report.outcome, ActionOutcome::Passed);
+    assert!(report.checks.iter().all(|check| check.passed) && report.checks.len() == 3, "{:#?}", report.checks);
+    assert_eq!(report.saved.get("token"), Some(&json!("out")));
+}
+
+#[tokio::test]
+async fn an_exit_code_check_decides_a_nonzero_exit_and_a_failed_check_saves_nothing() {
+    let three = |_: &Fixture, action| {
+        vec![checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Number(3.into())))]
+    };
+    let report = judged(exiting(3, "going down"), three).await;
+    assert_eq!((report.outcome.clone(), report.saved.get("token")), (ActionOutcome::Passed, Some(&json!("out"))));
+    let report = judged(exiting(4, ""), three).await;
+    assert_eq!(failure(&report), Some(("V5101", "expect.exitCode: expected 3, got 4")));
+    assert!(report.saved.is_empty(), "{:?}", report.saved);
+    let unchecked = judged(exiting(3, "going down"), |fixture, action| {
+        vec![checking(action, CheckKind::Stdout, contains(fixture, "out"))]
+    })
+    .await;
+    assert_eq!(failure(&unchecked).map(|(code, _)| code), Some("V5110"));
+    assert!(unchecked.checks.is_empty(), "a nonzero exit with no exit code check judges nothing");
+}
+
+#[tokio::test]
+async fn a_signal_reads_as_a_null_exit_code() {
+    let null = |_: &Fixture, action| vec![checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Null))];
+    let report = judged(CommandOutput::new(None, "out\n"), null).await;
+    assert_eq!(report.outcome, ActionOutcome::Passed, "{:#?}", report.checks);
+}
+
+#[tokio::test]
+async fn a_secret_in_stdout_is_masked_in_a_failed_check_but_saved_as_is() {
+    let mut fixture = Fixture::new();
+    let mut step = CommandStep::shell(fixture.template("echo"));
+    step.env = fixture.templates(&[("TOKEN", "${secret.API_KEY}")]);
+    let action = fixture.action(ActionKind::Command(Box::new(step)));
+    let equals = Matcher::Equals(fixture.value("nope"));
+    fixture.action_mut(action).expect.checks = vec![checking(action, CheckKind::Stdout, equals)];
+    let mut secrets = Secrets::new();
+    secrets.insert("API_KEY", Secret::new("sx7q-9vlk"));
+    let (commands, _) = runner(Ok(CommandOutput::new(Some(0), "key sx7q-9vlk\n")));
+    let executor = CommandExecutor::new(commands, PathBuf::from("/project"), Vec::new());
+    let cx = fixture.cx_with(
+        ActionExecutors::new().with(ActionKindTag::Command, Arc::new(executor)),
+        fixture::inputs(&[]).with_secrets(secrets),
+    );
+    let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    let report = cx.executors.execute(request).await;
+    let (code, message) = failure(&report).unwrap();
+    assert_eq!(code, "V5101");
+    assert!(!message.contains("sx7q-9vlk") && !format!("{:?}", report.checks).contains("sx7q-9vlk"), "{message}");
 }

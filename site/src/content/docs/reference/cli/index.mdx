@@ -95,7 +95,7 @@ thresholds:
 
 | Command | What it does |
 | --- | --- |
-| [`vc new`](/vc-rs/reference/cli/new/) | Adds an api, test or auth definition, or creates an empty definition file |
+| [`vc new`](/vc-rs/reference/cli/new/) | Adds an api, test or auth definition, creates an empty definition file, or writes a starter safety suite |
 | [`vc call`](/vc-rs/reference/cli/call/) | Sends one api and prints the response; can save it as a test |
 | [`vc import`](/vc-rs/reference/cli/import/) | Creates apis from an OpenAPI spec, a gRPC `.proto` or server, a HAR recording, curl commands, a `.http` file, or a Postman or Bruno collection |
 | [`vc sync`](/vc-rs/reference/cli/sync/) | Merges spec changes into api files and keeps your edits |
@@ -172,12 +172,12 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 | `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
 | `--json` | | check, run, watch, plan, list, history, cache list, load, new auth | Prints JSON instead of text (on run and watch, one event per line) |
 
-`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry` (a count), `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
+`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry` (a count), `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, `ai.budget.calls`, `ai.budget.cost`, `ai.budget.users.calls`, `ai.budget.users.cost`, and `vars.<name>`. Anything else stops with exit code 2:
 
 ```console
 $ vc run --set defaults.foo=1
 error: --set: `defaults.foo`: not a setting
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost and vars.<name>
 ```
 
 An old key is read as its new name, with a notice: `vc plan --set defaults.retry.attempts=2` prints ``warning: --set `defaults.retry.attempts` is now `defaults.retry.max`; read as that``. A `VIB_*` or unknown `VC_*` name in the environment or `.env` prints `warning[V4018]` or `warning[V4020]` the same way, on every command.
@@ -193,7 +193,7 @@ An old key is read as its new name, with a notice: `vc plan --set defaults.retry
 | File ID | `sample.extra` | Every test in that file. A bare dotted word is always a file ID |
 | Glob over IDs | `'sample.*'`, `'sample.extra#r*'` | Every ID the glob matches. Quote it so the shell leaves it alone |
 | Path | `services/sample/extra.test.yaml`, `services/users` | The tests in a file, or in every test file under a folder |
-| `-t`, `--tag` | `-t smoke`, `-t '!slow'`, `-t 'smoke,slow'` | Tests with this tag expression. `!` excludes, `,` means or. Repeat `-t` to require every expression |
+| `-t`, `--tag` | `-t smoke`, `-t '!slow'`, `-t 'smoke,slow'`, `-t 'owasp-*'` | Tests with this tag expression. `!` excludes, `,` means or, and a trailing `*` matches a tag's start. Repeat `-t` to require every expression |
 | `-g`, `--grep` | `-g ada` | Tests whose full ID or name contains the text, ignoring case |
 | `--changed [<REF>]` | `--changed`, `--changed origin/master` | Tests in files changed since the git ref, or in uncommitted and untracked files when no ref is given. When no test is touched, `vc run` and `vc plan` print a note and exit 0, and `vc list` warns and exits 0 |
 | `--changed-since <DURATION>` | `--changed-since 7d` | Tests in files committed in the last hours (`h`), days (`d`) or weeks (`w`), at most 10 years, merges included, plus uncommitted and untracked files, and the tests that call apis in them. Not with `--changed`. Needs git 2.37 or later |
@@ -247,6 +247,10 @@ error: no test or test file matches `sample.nope`
 | `VC_REPORTS_DIR` | `reports.dir` |
 | `VC_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
 | `VC_REPORTS_HTML_LAYOUT` | `reports.html.layout`, `folder` or `single` |
+| `VC_AI_BUDGET_CALLS` | `ai.budget.calls`, for example `200` |
+| `VC_AI_BUDGET_COST` | `ai.budget.cost`, in USD, for example `5` |
+| `VC_AI_BUDGET_USERS_CALLS` | `ai.budget.users.calls`, for example `100` |
+| `VC_AI_BUDGET_USERS_COST` | `ai.budget.users.cost`, in USD, for example `2` |
 | `VC_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Proxy settings for requests (lowercase names work too) |
 | `NO_COLOR` | Any non-empty value turns off colored output |

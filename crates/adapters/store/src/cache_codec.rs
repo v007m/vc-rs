@@ -2,12 +2,13 @@ use serde_json::{Map, Value};
 use vc_interfaces::{CachedCleanup, CachedValues};
 use zeroize::Zeroizing;
 
-/// The sealed columns of a cache row. Each value is bound to its row's key and its column, so
+/// The sealed columns of a cache row and a verdict row. Each value is bound to its row's key and its column, so
 /// a sealed value cannot be moved to another row or column and still open.
 #[derive(Clone, Copy, Debug)]
 pub enum Columns {
     Saved,
     Cleanups,
+    Verdict,
 }
 
 impl Columns {
@@ -16,6 +17,7 @@ impl Columns {
         let column: &[u8] = match self {
             Self::Saved => b"saved",
             Self::Cleanups => b"cleanups",
+            Self::Verdict => b"verdict",
         };
         [key.as_slice(), column].concat()
     }

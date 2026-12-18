@@ -17,7 +17,7 @@ fn an_iteration_fails_by_its_test_and_the_action_that_failed_it() {
     let mut strings = StringTable::new();
     let [before, failed] = ["a#before", "a#failed"].map(|name| ApiId::new(strings.intern(name).unwrap()));
     let test = TestId::new(strings.intern("a.f#t").unwrap());
-    let call = |api, status| IterationCall { api: Some(api), status, elapsed: Duration::ZERO };
+    let call = |api, status| IterationCall { api: Some(api), status, elapsed: Duration::ZERO, ai: None };
     let calls = vec![call(before, Some(500)), call(failed, Some(200)), call(before, Some(204))];
     let blamed =
         |failure| IterationReport { calls: calls.clone(), failure: Some(failure), ..IterationReport::default() };

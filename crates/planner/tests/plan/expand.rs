@@ -220,10 +220,10 @@ fn each_instance_needs_the_shared_actions_it_reads() {
 #[test]
 fn a_function_action_is_planned_like_any_other() {
     let each =
-        "name: Hooks\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsAgain\n    call: users#list\n";
+        "name: Hooks\nbeforeEach:\n  - script: hooks/a.ts#reset\ntests:\n  - id: listsAgain\n    call: users#list\n";
     let program = common::project_with(&[("services/users/hooks.test.yaml", each)]);
     let plan = common::try_plan(&program, &common::ids(&["users.hooks"]));
-    assert!(plan.is_ok_and(|plan| plan.files.len() == 1), "a `function:` action no longer stops the plan");
+    assert!(plan.is_ok_and(|plan| plan.files.len() == 1), "a `script:` action no longer stops the plan");
 }
 
 #[test]

@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use vc_model::{ActionId, Event, OwnerKey, Plan, RunStatus, SkippedTest, TestId, TestResult, TestStatus, Totals};
+use vc_model::{ActionId, Event, OwnerKey, Plan, RunStatus, SummaryStatus, TestId, TestStatus, Totals};
 
 use super::{ActionReport, FailedActions, FileEnd, PendingCleanup, SharedActions};
+use crate::summary::{InstanceEnd, SummaryBook, SummaryJob};
 
 /// Where a [`RunOrchestrator`] is; the index is the lifecycle action in flight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +32,7 @@ pub enum RunInput {
     /// Start the run.
     Start,
     /// The lifecycle action in flight finished.
-    ActionDone(ActionReport),
+    ActionDone(Box<ActionReport>),
     /// The lifecycle action in flight was cut off by cancellation, with the cleanups its
     /// finished parts registered.
     ActionCut(Vec<PendingCleanup>),
@@ -39,8 +40,10 @@ pub enum RunInput {
     CleanupDone,
     /// The cleanup in flight was stopped by an abort: it is listed first among the abandoned.
     CleanupAborted,
-    /// An instance ended with this status (for `--bail`).
-    Tested(TestStatus),
+    /// An instance ended: its status (for `--bail`) and what it kept for a summary (D1318).
+    Tested(Box<InstanceEnd>),
+    /// A summary was reduced and published with this status.
+    Summarised(SummaryStatus),
     /// A file finished with these totals and `afterAll` failures.
     FileDone(FileEnd),
     /// A Ctrl-C: the first cancels, the second skips the grace period, the third aborts.
@@ -72,6 +75,8 @@ pub enum RunCommand {
     StartFiles(FailedActions),
     /// Publish this event.
     Emit(Event),
+    /// Reduce this summary, publish it and report [`RunInput::Summarised`] (D1318).
+    Reduce(Box<SummaryJob>),
     /// Cancel the work: no new requests, a grace period for those in flight, then cleanups.
     Cancel,
     /// End the grace period now.
@@ -98,6 +103,10 @@ pub struct RunOrchestrator {
     teardown_failures: usize,
     setup_failures: usize,
     files_left: usize,
+    /// The tests with a summary, and what their instances kept.
+    book: SummaryBook,
+    /// The summaries being reduced: `afterRun` waits for them.
+    reducing: usize,
     interrupts: u8,
     cancelled: bool,
     aborted: bool,
@@ -108,6 +117,8 @@ impl RunOrchestrator {
     #[must_use]
     pub fn new(plan: Arc<Plan>, bail: bool) -> Self {
         Self {
+            book: SummaryBook::new(&plan),
+            reducing: 0,
             plan,
             bail,
             phase: RunPhase::Planned,
@@ -144,13 +155,14 @@ impl RunOrchestrator {
         match (self.phase, input) {
             (Finished(_), _) => {}
             (Planned, RunInput::Start) => self.start(out),
-            (BeforeRun(_) | AfterRun(_), RunInput::ActionDone(report)) => self.action_done(report, out),
+            (BeforeRun(_) | AfterRun(_), RunInput::ActionDone(report)) => self.action_done(*report, out),
             (BeforeRun(_) | AfterRun(_), RunInput::ActionCut(kept)) => self.action_cut(kept, out),
             (Running, RunInput::FileDone(end)) => self.file_done(end, out),
             (CleaningUp, RunInput::CleanupDone) => self.cleaned(false, out),
             (CleaningUp, RunInput::CleanupAborted) => self.cleaned(true, out),
             (Reporting, RunInput::Reported) => self.finish(out),
-            (_, RunInput::Tested(status)) => self.tested(status, out),
+            (_, RunInput::Tested(end)) => self.tested(*end, out),
+            (_, RunInput::Summarised(status)) => self.summarised(status, out),
             (_, RunInput::Interrupt) => self.interrupt(out),
             _ => {}
         }
@@ -222,7 +234,7 @@ impl RunOrchestrator {
         self.phase = RunPhase::Running;
         self.files_left = self.plan.files.len();
         if self.files_left == 0 {
-            return self.after_files(out);
+            return self.files_done(out);
         }
         out.push(RunCommand::StartFiles(self.shared.failed.clone()));
     }
@@ -233,7 +245,7 @@ impl RunOrchestrator {
         self.setup_failures += end.setup_failures;
         self.files_left = self.files_left.saturating_sub(1);
         if self.files_left == 0 {
-            self.after_files(out);
+            self.files_done(out);
         }
     }
 
@@ -272,12 +284,6 @@ impl RunOrchestrator {
         out.push(RunCommand::Report(summary));
     }
 
-    fn tested(&mut self, status: TestStatus, out: &mut Vec<RunCommand>) {
-        if self.bail && matches!(status, TestStatus::Failed | TestStatus::Blocked) {
-            self.cancel(out);
-        }
-    }
-
     fn interrupt(&mut self, out: &mut Vec<RunCommand>) {
         self.interrupts = self.interrupts.saturating_add(1);
         match self.interrupts {
@@ -293,82 +299,15 @@ impl RunOrchestrator {
             out.push(RunCommand::Cancel);
         }
     }
-
-    /// The cleanup in flight ended, `stopped` by an abort or not. After an abort, the cleanups
-    /// left are abandoned, the stopped one first.
-    fn cleaned(&mut self, stopped: bool, out: &mut Vec<RunCommand>) {
-        if stopped {
-            self.abort(out);
-        }
-        let in_flight = self.cleaning.take().filter(|_| stopped);
-        if self.aborted { self.halt(in_flight, out) } else { self.next_cleanup(out) }
-    }
-
-    /// Stops now. A cleanup in flight reports first, so that it is abandoned only if the abort
-    /// stopped it; [`Self::cleaned`] then abandons the rest.
-    fn abort(&mut self, out: &mut Vec<RunCommand>) {
-        if self.aborted {
-            return;
-        }
-        self.cancelled = true;
-        self.aborted = true;
-        out.push(RunCommand::Abort);
-        if self.cleaning.is_none() {
-            self.halt(None, out);
-        }
-    }
-
-    /// Abandons the run's cleanups, `in_flight` first, then finishes once the files have stopped.
-    fn halt(&mut self, in_flight: Option<ActionId>, out: &mut Vec<RunCommand>) {
-        let cleanups = super::abandoned(in_flight, &self.cleanups);
-        self.cleanups.clear();
-        if !cleanups.is_empty() {
-            out.push(RunCommand::Emit(Event::CleanupsAbandoned { owner: OwnerKey::Run, cleanups }));
-        }
-        match self.phase {
-            RunPhase::Running if self.files_left > 0 => {}
-            RunPhase::Reporting => self.finish(out),
-            _ => self.finish_now(out),
-        }
-    }
-
-    /// Finishes without `afterRun`, cleanups or waiting for the subscribers.
-    fn finish_now(&mut self, out: &mut Vec<RunCommand>) {
-        let summary = self.summary();
-        out.push(RunCommand::Emit(Event::RunFinished { status: summary.status, totals: summary.totals }));
-        self.finish(out);
-    }
-
-    fn finish(&mut self, out: &mut Vec<RunCommand>) {
-        let summary = self.summary();
-        self.phase = RunPhase::Finished(summary.status);
-        out.push(RunCommand::Finish(summary));
-    }
-
-    const fn summary(&self) -> RunSummary {
-        let status = if self.interrupts > 0 {
-            RunStatus::Cancelled
-        } else if self.totals.failures() > 0 || self.teardown_failures > 0 || self.setup_failures > 0 {
-            RunStatus::Failed
-        } else {
-            RunStatus::Passed
-        };
-        RunSummary { status, totals: self.totals }
-    }
 }
 
-/// The result reported for a test the plan skips, with its reason.
-pub(super) fn skipped(test: &SkippedTest) -> TestResult {
-    TestResult {
-        test: test.test,
-        instance: None,
-        status: TestStatus::Skipped,
-        attempts: 0,
-        failure: None,
-        reason: Some(test.reason.clone()),
-        duration: std::time::Duration::ZERO,
-    }
-}
+#[path = "run_end.rs"]
+mod end;
+
+#[path = "run_summaries.rs"]
+mod summaries;
+
+pub(super) use end::skipped;
 
 #[cfg(test)]
 #[path = "run_tests.rs"]

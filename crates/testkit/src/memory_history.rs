@@ -151,7 +151,8 @@ impl State {
     fn trends(&self, window: usize, filter: RunFilter) -> Vec<TestTrend> {
         let mut trends: BTreeMap<&str, TestTrend> = BTreeMap::new();
         let runs = self.window(window, filter);
-        let ran = runs.flat_map(|stored| &stored.tests).filter(|test| test.status != Some(TestStatus::Skipped));
+        let instances = runs.flat_map(|stored| &stored.tests).filter(|test| !test.summary);
+        let ran = instances.filter(|test| test.status != Some(TestStatus::Skipped));
         for test in ran {
             let trend = trends
                 .entry(test.test_id.as_str())

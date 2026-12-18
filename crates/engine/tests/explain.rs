@@ -59,6 +59,10 @@ const RESERVED: [Code; 0] = [];
 /// The codes about what an `http.tls` file holds, which a page's project cannot write out.
 const ON_DISK: [Code; 4] = [Code::V2011, Code::V2012, Code::V3107, Code::V3108];
 
+/// The codes about what an installed plugin's manifest asks for and `vibranium.lock` grants, which
+/// a page's project cannot hold: the engine e2e tests report them (`plugin_types`).
+const INSTALLED: [Code; 3] = [Code::V2326, Code::V2327, Code::V2328];
+
 /// Whether `found` is about an `http.tls` file a page's project cannot hold: a `{$file}` that is
 /// not in the project (V2004, D875), or one the run cannot read (V2011).
 fn unheld(found: &Diagnostic) -> bool {
@@ -68,7 +72,8 @@ fn unheld(found: &Diagnostic) -> bool {
 /// The codes whose examples `check` can confirm.
 fn explained() -> impl Iterator<Item = Code> {
     paged().filter(|code| {
-        code.number() < 4000 && !PENDING.contains(code) && !ON_DISK.contains(code) && !RESERVED.contains(code)
+        let held = !ON_DISK.contains(code) && !INSTALLED.contains(code);
+        code.number() < 4000 && held && !PENDING.contains(code) && !RESERVED.contains(code)
     })
 }
 
@@ -214,7 +219,7 @@ fn reports_on(code: Code, section: &str) -> Outcome<Option<Vec<String>>> {
 #[test]
 fn a_v5_pages_projects_check_clean() -> Outcome<()> {
     let (mut found, mut checked) = (Vec::new(), 0);
-    for code in paged().filter(|code| code.number() >= 5000) {
+    for code in paged().filter(|code| code.number() >= 5000 && !RESERVED.contains(code)) {
         for section in ["Wrong", "Right"] {
             let Some(said) = reports_on(code, section)? else { continue };
             checked += 1;

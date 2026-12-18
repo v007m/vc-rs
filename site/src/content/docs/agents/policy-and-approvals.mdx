@@ -72,7 +72,7 @@ profiles:
 - **The agent cannot pick the profile.** It is fixed when `vc mcp` or `vc ui` starts (`--profile`). With several active profiles (`--profile staging,eu`), each field is judged on its own and the strictest profile wins.
 - **The config is off limits.** `write_definition` never writes `vibranium.config.yaml`, since it holds these rules. A person edits it.
 - **Writes are compiled first.** A write that would add an error is refused before any approval is asked, so you never approve a broken file.
-- **Code always asks.** A run or call that reaches a `command:` or `function:` action asks a person every time, even if `run` and every effect in `call` are `allow`, and no "always allow" rule skips that ask. Request hooks (`beforeRequest`, `afterResponse`) do not count as code here.
+- **Code always asks.** A run or call that reaches a `command:` or `script:` action asks a person every time, even if `run` and every effect in `call` are `allow`, and no "always allow" rule skips that ask. Request hooks (`beforeRequest`, `afterResponse`) do not count as code here.
 - **The same rules cover every agent route**: MCP over stdio, MCP over HTTP, and anything else that reaches the engine as an agent. A person running `vc run` or `vc call` in a terminal is never gated.
 
 ### What a run or call reaches
@@ -148,11 +148,11 @@ The person who decided is recorded under your OS user name (`USER` or `USERNAME`
 
 ### What "always allow" covers
 
-Standing rules are stored in `.vibranium/history.db` (table `approval_rules`), one per profile, tool and effect, so a rule given on a `POST` also covers a `PUT` or a gRPC call. They are not written to `vibranium.config.yaml`, so they are not in git. They apply only to calls that write no file and reach no `command:` or `function:` action:
+Standing rules are stored in `.vibranium/history.db` (table `approval_rules`), one per profile, tool and effect, so a rule given on a `POST` also covers a `PUT` or a gRPC call. They are not written to `vibranium.config.yaml`, so they are not in git. They apply only to calls that write no file and reach no `command:` or `script:` action:
 
 - `call_api` and `run_tests` calls that only need effects with a standing rule go through without asking.
 - `write_definition` with `write: ask` asks every time, even after `--always`.
-- A run that reaches a `command:` or `function:` action asks every time.
+- A run that reaches a `command:` or `script:` action asks every time.
 
 For a write, or a run that reaches code, `--always` approves the call once and says so: `✓ approved request #4 once; no rule kept: a write or a run that reaches code asks every time`.
 

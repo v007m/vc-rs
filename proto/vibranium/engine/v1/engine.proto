@@ -395,6 +395,10 @@ message RunRequest {
   // program, not the files on disk. Empty: the project as it is on disk. `vc ui` refuses a
   // handle with `failed_precondition`.
   string program = 16;
+  // `--by-tag`: namespaces (`owasp`, `acme-pii`) the report's `by_tag` rolls up besides the
+  // known ones present (D1452). One that is not lower kebab-case words fails the run before it
+  // starts.
+  repeated string by_tag = 17;
 }
 
 // How far `Cancel` stops a run.
@@ -492,6 +496,8 @@ message LoadReport {
   repeated string notices = 20;
   // Iterations per second; `rps` counts requests.
   double iterations_per_second = 21;
+  // The whole run's calls to `ai` apis; absent when it made none (D1191, D1394).
+  optional LoadAi ai = 22;
 }
 
 // A threshold the run breached.
@@ -502,7 +508,7 @@ message LoadBreach {
   optional string test = 2;
   // The value measured, in `unit`, not rounded.
   double actual = 3;
-  // `ms`, `share` (0 to 1) or `perSecond`.
+  // `ms`, `share` (0 to 1), `perSecond` or `usd`.
   string unit = 4;
   // The threshold as JSON, in `unit`: `{"$lt":30.0}`.
   string limit_json = 5;
@@ -525,6 +531,43 @@ message LoadTestReport {
   double max_ms = 9;
   // Iterations per second; `rps` counts requests.
   double iterations_per_second = 10;
+  // Its calls to `ai` apis; absent when it made none (D1191, D1394).
+  optional LoadAi ai = 11;
+  // Each `expect.scores` label, by label, under `expect: all` (D1393).
+  repeated LoadScore scores = 12;
+}
+
+// A load run's calls to `ai` apis, each model turn one call (D1191, D1363). A number no call had
+// is absent; each `…_calls` says how many calls had it.
+message LoadAi {
+  uint64 calls = 1;
+  optional double first_token_p50_ms = 2;
+  optional double first_token_p95_ms = 3;
+  optional double first_token_p99_ms = 4;
+  uint64 first_token_calls = 5;
+  optional double per_token_p95_ms = 6;
+  uint64 per_token_calls = 7;
+  optional uint64 output_tokens = 8;
+  optional double output_tokens_per_second = 9;
+  uint64 output_token_calls = 10;
+  // In USD.
+  optional double cost = 11;
+  uint64 priced_calls = 12;
+}
+
+// One score label over a load run's iterations (D1393). A number no sample had is absent.
+message LoadScore {
+  string label = 1;
+  // The iterations that scored it.
+  uint64 samples = 2;
+  optional double mean = 3;
+  optional double p50 = 4;
+  optional double p95 = 5;
+  optional double p99 = 6;
+  // Passes over passes, fails and errors; absent when every sample was `unknown`.
+  optional double pass_rate = 7;
+  // A judge or embedding score is always `unknown` under load (D1250).
+  uint64 unknown = 8;
 }
 
 // Failed iterations of one kind.
@@ -1238,6 +1281,25 @@ message GetRunRequest {
 message GetRunResponse {
   vibranium.results.v1.Run run = 1;
   repeated vibranium.results.v1.Test tests = 2;
+  // Each summarised test's summary, from the run's report snapshot, in the order the run reduced
+  // them (D1340); none for a run that kept no snapshot.
+  repeated vibranium.results.v1.Summary summaries = 3;
+  // Each looped call's conversation, from the same snapshot, in the order their actions ended
+  // (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
+  repeated StoredConversation conversations = 4;
+  // The run's rollup by tag, from the same snapshot (D1452): each known namespace its tests'
+  // tags are in, then each one the run named.
+  repeated vibranium.results.v1.TagRollup by_tag = 5;
+}
+
+// A looped call's conversation in a stored run.
+message StoredConversation {
+  // The action, as reports name it.
+  string action = 1;
+  // The frame it ran in: its test instance's label as `GetRunResponse.tests` gives it, a file's
+  // ID for a `beforeAll` or `afterAll`, or `run`.
+  string owner = 2;
+  vibranium.results.v1.Transcript transcript = 3;
 }
 
 message CompareRunsRequest {
@@ -1738,6 +1800,10 @@ message PluginManifest {
   repeated string args = 5;
   // What it asks to reach.
   PluginPermissions permissions = 6;
+  // The scorers a scorer plugin adds (D1395), by name.
+  repeated string scorers = 7;
+  // The response formats a format plugin adds (D1427), by name.
+  repeated string formats = 8;
 }
 
 message PluginPermissions {
@@ -1747,6 +1813,9 @@ message PluginPermissions {
   repeated string secrets = 2;
   // Project files it may read.
   repeated string files = 3;
+  // Whether a scorer plugin's inputs pass `redact.rules` (D1401): absent or true unless the
+  // manifest asks, or the lock grants, `redacted: false`. Secrets are masked either way.
+  optional bool redacted = 4;
 }
 
 message PluginAddRequest {

@@ -2,12 +2,11 @@
 //! `secrets` and `redact` settings.
 
 use indexmap::IndexMap;
-use serde_json::Number;
 use vc_model::{
-    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, Part, RedactRule, SchemaNames, SecretsConfig,
-    Template, TemplateValue,
+    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, RedactRule, SchemaNames, SecretsConfig, Template,
+    TemplateValue,
 };
-use vc_parser::{Node, ScalarKind, Value};
+use vc_parser::Node;
 
 use super::action::Place;
 use super::{Build, Built, read};
@@ -87,8 +86,8 @@ fn redact_rule(source: &Source<'_>, rule: &Node) -> Option<RedactRule> {
     if let Some(regex) = read::owned(rule, "regex") {
         return Some(RedactRule::Regex(regex));
     }
-    if let Some(function) = project::text(rule, "function") {
-        return Some(RedactRule::Function(read::hook(source, function)));
+    if let Some(script) = project::text(rule, "script") {
+        return Some(RedactRule::Script(read::hook(source, script)));
     }
     match source.piece(rule.get("cel")?)? {
         Piece::Cel(program) => Some(RedactRule::Cel(program.clone())),
@@ -105,46 +104,14 @@ pub fn with_secrets(config: Config, source: &Source<'_>, names: &SchemaNames) ->
 fn duration_text(source: &Source<'_>, node: &Node) -> Option<Template> {
     match source.piece(node) {
         Some(Piece::Template(template)) => Some(template.clone()),
-        _ => node.as_scalar().map(|scalar| literal(&scalar.text)),
+        _ => node.as_scalar().map(|scalar| read::literal(&scalar.text)),
     }
 }
 
 /// The type's own keys: every key but the [`OWN_KEYS`], as compiled.
 fn settings(source: &Source<'_>, node: &Node) -> IndexMap<String, TemplateValue> {
     let entries = node.entries().iter().filter(|entry| !OWN_KEYS.contains(&entry.key.as_str()));
-    entries.map(|entry| (entry.key.clone(), setting(source, &entry.value))).collect()
-}
-
-/// The value the compiler lowered at `node`, or the value as written where it lowered nothing.
-fn setting(source: &Source<'_>, node: &Node) -> TemplateValue {
-    match source.piece(node) {
-        Some(Piece::Value(value)) => return value.clone(),
-        Some(Piece::Template(template)) => return TemplateValue::String(template.clone()),
-        _ => {}
-    }
-    match &node.value {
-        Value::Scalar(scalar) => match scalar.kind {
-            ScalarKind::Bool => TemplateValue::Bool(scalar.text.eq_ignore_ascii_case("true")),
-            ScalarKind::Int => scalar.text.parse::<i64>().map_or_else(|_| text(&scalar.text), number),
-            ScalarKind::Null | ScalarKind::Float | ScalarKind::String => text(&scalar.text),
-        },
-        Value::Seq(items) => TemplateValue::List(items.iter().map(|item| setting(source, item)).collect()),
-        Value::Map(entries) => {
-            TemplateValue::Map(entries.iter().map(|entry| (entry.key.clone(), setting(source, &entry.value))).collect())
-        }
-    }
-}
-
-fn number(value: i64) -> TemplateValue {
-    TemplateValue::Number(Number::from(value))
-}
-
-fn text(written: &str) -> TemplateValue {
-    TemplateValue::String(literal(written))
-}
-
-fn literal(written: &str) -> Template {
-    Template { parts: vec![Part::Literal(written.to_owned())] }
+    entries.map(|entry| (entry.key.clone(), read::setting(source, &entry.value))).collect()
 }
 
 #[cfg(test)]

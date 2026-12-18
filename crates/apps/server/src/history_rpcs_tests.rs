@@ -43,6 +43,21 @@ async fn a_stored_run_comes_back_with_its_tests_and_trends() {
 }
 
 #[tokio::test]
+async fn a_stored_run_carries_its_rollup_by_tag() {
+    let (dir, api) = project();
+    let tagged = "tests:\n  - id: listsUsers\n    tags: [owasp-llm07]\n    call: users#list\n";
+    std::fs::write(dir.path().join(crate::engine_fixture::TESTS), tagged).unwrap();
+    api.engine().run(&RunRequest::default(), interrupts().1).await.unwrap();
+    let found = get_run(api, wire::GetRunRequest::default()).await.unwrap();
+    let [rollup] = found.by_tag.as_slice() else { panic!("{found:?}") };
+    let row = &rollup.rows[0];
+    assert_eq!(
+        (rollup.namespace.as_str(), row.tag.as_str(), row.totals.map(|t| t.failed)),
+        ("owasp", "owasp-llm07", Some(1))
+    );
+}
+
+#[tokio::test]
 async fn runs_list_by_kind_with_the_limit_counted_among_them() {
     let (_dir, api) = project();
     for _ in 0..2 {

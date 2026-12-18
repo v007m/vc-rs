@@ -45,12 +45,14 @@ impl<'a> Build<'_, 'a> {
     pub fn action(&mut self, source: &Source<'a>, node: &Node, place: &Place<'_>) -> Built<Option<Action>> {
         let Some(kind) = self.kind(source, node)? else { return Ok(None) };
         let cache = self.cache(source, node, place.owner)?;
+        let tools = self.tools(source, node, place.owner)?;
         let origin = place.test.map_or(self.builder.next_action().map(Origin::Action)?, Origin::Test);
         let defaults = place.defaults.filter(|_| matches!(kind, ActionKind::Call(_)));
         let (request, expect, poll) = self.sent(source, (node, &kind), (origin, defaults))?;
         let vars = if place.test.is_some() { VarDefs::default() } else { self.vars(source, node)? };
         let id = project::text(node, "id").filter(|_| place.test.is_none()).map(|id| self.sym(id)).transpose()?;
         let implied = self.implied(source, (node, &kind))?;
+        let asks = crate::link::asks::reaches(self.project, (source, node), &self.asking);
         Ok(Some(Action {
             id,
             kind,
@@ -71,11 +73,13 @@ impl<'a> Build<'_, 'a> {
             implied,
             cache,
             repeat: self.looping(source, node).filter(|_| place.test.is_none()),
+            agent_loop: self.agent_loop(source, node, (tools, origin))?,
+            asks,
             span: node.span,
         }))
     }
 
-    /// `call`, `test`, `function` or `command`.
+    /// `call`, `test`, `script` or `command`.
     fn kind(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<ActionKind>> {
         if let Some(call) = project::text(node, "call") {
             return Ok(Some(ActionKind::Call(ApiId::new(self.sym(&source.resolve(call))?))));
@@ -83,14 +87,14 @@ impl<'a> Build<'_, 'a> {
         if let Some(test) = project::text(node, "test") {
             return Ok(Some(ActionKind::Test(TestId::new(self.sym(&source.resolve(test))?))));
         }
-        if let Some(function) = project::text(node, "function") {
-            return Ok(Some(ActionKind::Function(read::hook(source, function))));
+        if let Some(script) = project::text(node, "script") {
+            return Ok(Some(ActionKind::Script(read::hook(source, script))));
         }
         if let Some(request) = auth::inline(source, node) {
             return Ok(Some(ActionKind::Inline(Box::new(request))));
         }
-        let command = node.get("command").and_then(|command| read::template(source, command));
-        Ok(command.map(ActionKind::Command))
+        let command = node.get("command").and_then(|command| read::command(source, command));
+        Ok(command.map(|step| ActionKind::Command(Box::new(step))))
     }
 
     /// `cache`: how long the action's saves are reused, and its `verify`, built before the
@@ -123,7 +127,7 @@ impl<'a> Build<'_, 'a> {
             return Ok((Request::default(), Expect::default(), None));
         }
         let request = self.request(source, node, defaults.map(|(_, test)| test))?;
-        let expect = self.checks(source, (node, kind), (origin, defaults));
+        let expect = self.checks(source, (node, kind), (origin, defaults))?;
         Ok((request, expect, node.get("poll").and_then(|poll| poll_of(source, poll, origin))))
     }
 
@@ -143,24 +147,20 @@ impl<'a> Build<'_, 'a> {
         Ok(Request { auth, headers: merged("headers"), query: merged("query"), body, exchange })
     }
 
-    /// The api's checks, then the test's defaults, then the action's own (D123); a `function`,
+    /// The api's checks, then the test's defaults, then the action's own (D123); a `script`,
     /// `command` or inline step has only its own.
     fn checks(
-        &self,
-        source: &Source<'_>,
+        &mut self,
+        source: &Source<'a>,
         (node, kind): (&Node, &ActionKind),
         (origin, defaults): (Origin, Defaults<'_>),
-    ) -> Expect {
-        let own = expect::read(source, node.get("expect"), origin);
-        let api = match kind {
-            ActionKind::Call(api) => self.api_expects.get(api),
-            ActionKind::Test(_) | ActionKind::Function(_) | ActionKind::Command(_) | ActionKind::Inline(_) => {
-                return own;
-            }
-        };
-        let test = defaults.map(|(id, defaults)| expect::read(source, defaults.get("expect"), Origin::Test(id)));
-        let empty = Expect::default();
-        expect::merge(&[api.unwrap_or(&empty), test.as_ref().unwrap_or(&empty), &own])
+    ) -> Built<Expect> {
+        let own = self.expect(source, node.get("expect"), origin)?;
+        let ActionKind::Call(api) = kind else { return Ok(own) };
+        let test = defaults.map(|(id, defaults)| self.expect(source, defaults.get("expect"), Origin::Test(id)));
+        let test = test.transpose()?;
+        let (empty, api) = (Expect::default(), self.api_expects.get(api));
+        Ok(expect::merge(&[api.unwrap_or(&empty), test.as_ref().unwrap_or(&empty), &own]))
     }
 
     /// `provides`: the names the action says it saves (D128).

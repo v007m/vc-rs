@@ -260,7 +260,9 @@ fn the_step_root_needs_an_id() {
 #[test]
 fn every_response_part_reads_cleanly() {
     let roots = Roots::new().with_call();
-    for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"] {
+    for part in
+        ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange", "ai", "rate"]
+    {
         assert!(check(&roots, &format!("${{response.{part}.x}}")).is_ok(), "{part}");
     }
     assert!(check(&roots, "${response}").is_ok());
@@ -311,6 +313,19 @@ fn response_under_a_step_gets_a_drop_fix() {
     assert_eq!(diagnostic.message, "`step.first.bdy` is not a part of a response");
     assert_eq!(diagnostic.fixes[0].edits[0].new_text, "body");
     assert!(roots.check(&reference("${step.first.messages[0].data}", &mut strings), &strings).is_ok());
+}
+
+#[test]
+fn command_reads_its_three_parts_only_after_a_command() {
+    let roots = Roots::new().with_command();
+    for part in ["exitCode", "stdout", "stderr"] {
+        assert!(check(&roots, &format!("${{command.{part}}}")).is_ok(), "{part}");
+    }
+    let unknown = *check(&roots, "${command.stdOut}").unwrap_err();
+    assert_eq!(unknown.message, "`command.stdOut` is not a part of a command's result");
+    let outside = *check(&Roots::new().with_call(), "${command.stdout}").unwrap_err();
+    assert_eq!(outside.help, ["`command` is available once a command runs: in its expect and save"]);
+    assert_eq!(code(&roots, "${response.body}"), Code::V2105);
 }
 
 #[test]
@@ -384,4 +399,20 @@ fn a_root_part_keeps_its_fix_before_a_pipe_unless_the_pipe_is_spaced_wide() {
     assert_eq!(fix.edits[0].range, 11..15);
     let wide = *check(&roots, "${response.Body  |  upper}").unwrap_err();
     assert!(wide.fixes.is_empty(), "the key's bytes are not certain: {:?}", wide.fixes);
+}
+
+#[test]
+fn the_tool_root_is_read_only_inside_a_tools_entry() {
+    let diagnostic = *check(&Roots::new().with_call(), "${tool.args.orderId}").unwrap_err();
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert_eq!(diagnostic.help, ["`tool` is available only inside a `tools` entry, about the call it answers"]);
+    let inside = Roots::new().in_tool();
+    for text in ["${tool.name}", "${tool.id}", "${tool.args.orderId}", "${tool.turn}", "${tool.index}", "${tool.calls}"]
+    {
+        assert!(check(&inside, text).is_ok(), "{text}");
+    }
+    let mut strings = StringTable::new();
+    let wrong = reference("${tool.argz}", &mut strings);
+    let unknown = Roots::unknown_part(&wrong, &strings).map(|found| found.code);
+    assert_eq!(unknown, Some(Code::V2105), "`argz` is not a part of `tool`");
 }

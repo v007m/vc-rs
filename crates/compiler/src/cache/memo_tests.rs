@@ -8,7 +8,10 @@ use vc_model::{ContentHash, Date, FileKind, SourceFile, SourcePath};
 
 use super::LinkKey;
 use crate::cache::{BUILD, Body, MAGIC, Recall, SUM_AT, SUMMED, seal};
-use crate::{CompileCache, CompileInput, Compiled, compile};
+use crate::{
+    CompileCache, CompileInput, Compiled, PluginFormatInput, PluginScorerInput, PluginScorers, PluginTypeInput,
+    PluginTypes, TypeState, compile,
+};
 
 #[path = "../../tests/common/tree.rs"]
 mod tree;
@@ -127,6 +130,9 @@ fn base() -> CompileInput {
         assets: Some(assets),
         secret_schema: Some(source(".env.schema", "API_TOKEN=\n", 3)),
         callback_files: BTreeSet::new(),
+        plugin_types: PluginTypes::new(),
+        plugin_scorers: PluginScorers::new(),
+        plugin_formats: crate::PluginFormats::new(),
     }
 }
 
@@ -189,6 +195,73 @@ fn another_day_misses() {
 fn other_assets_miss() {
     misses(|input| input.assets = Some(BTreeSet::new()));
     misses(|input| input.assets = None);
+}
+
+#[test]
+fn another_plugin_type_misses() {
+    let kv =
+        || PluginTypeInput { plugin: "acme".into(), schema: None, state: TypeState::NotInstalled, secrets: Vec::new() };
+    misses(|input| {
+        input.plugin_types.insert("kv".into(), kv());
+    });
+    let mut first = base();
+    first.plugin_types.insert("kv".into(), kv());
+    let changes: [fn(&mut PluginTypeInput); 4] = [
+        |added| added.state = TypeState::Ready,
+        |added| added.schema = Some(serde_json::json!({"type": "object"})),
+        |added| added.secrets.push("API_TOKEN".into()),
+        |added| added.plugin = "other".into(),
+    ];
+    for change in changes {
+        let mut other = first.clone();
+        other.plugin_types.values_mut().for_each(change);
+        assert_ne!(key(&first), key(&other));
+    }
+}
+
+#[test]
+fn another_plugin_scorer_misses() {
+    let toxicity = || PluginScorerInput {
+        plugin: "guard".into(),
+        schema: None,
+        of: vc_model::PluginScorerOf::Text,
+        state: TypeState::NotInstalled,
+    };
+    misses(|input| {
+        input.plugin_scorers.insert("toxicity".into(), toxicity());
+    });
+    let mut first = base();
+    first.plugin_scorers.insert("toxicity".into(), toxicity());
+    let changes: [fn(&mut PluginScorerInput); 4] = [
+        |added| added.state = TypeState::Ready,
+        |added| added.schema = Some(serde_json::json!({"type": "object"})),
+        |added| added.of = vc_model::PluginScorerOf::Image,
+        |added| added.plugin = "other".into(),
+    ];
+    for change in changes {
+        let mut other = first.clone();
+        other.plugin_scorers.values_mut().for_each(change);
+        assert_ne!(key(&first), key(&other));
+    }
+}
+
+#[test]
+fn another_plugin_format_misses_and_the_unit_cache_is_unchanged() {
+    let reader = || PluginFormatInput { plugin: "geminiArray".into(), state: TypeState::NotInstalled };
+    misses(|input| {
+        input.plugin_formats.insert("gemini-array".into(), reader());
+    });
+    let mut first = base();
+    first.plugin_formats.insert("gemini-array".into(), reader());
+    let changes: [fn(&mut PluginFormatInput); 2] =
+        [|added| added.state = TypeState::Ready, |added| added.plugin = "other".into()];
+    for change in changes {
+        let mut other = first.clone();
+        other.plugin_formats.values_mut().for_each(change);
+        assert_ne!(key(&first), key(&other));
+    }
+    let (plain, with) = (compile(base()), compile(first));
+    assert_eq!(plain.cache.units(), with.cache.units(), "the per-file units do not read plugins");
 }
 
 #[test]

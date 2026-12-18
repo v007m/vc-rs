@@ -19,8 +19,8 @@ pub fn register(tools: &mut Tools) {
     tools.add(Arc::new(WriteDefinition));
 }
 
-/// `run_tests {ids?, tags?, grep?}`: runs the selected tests, with one approval for the run
-/// when the profiles ask.
+/// `run_tests {ids?, tags?, grep?, byTag?}`: runs the selected tests, with one approval for the
+/// run when the profiles ask; the result carries the run's rollup by tag (D1452, D1498).
 struct RunTests;
 
 #[async_trait]
@@ -30,7 +30,8 @@ impl Tool for RunTests {
     }
 
     fn description(&self) -> &'static str {
-        "Runs the selected tests (every test when nothing is selected) and returns each test's status. \
+        "Runs the selected tests (every test when nothing is selected) and returns each test's status, \
+         and the instances per tag of each known tag namespace (owasp, nist600, ...) and each one named in byTag. \
          The project's agent rules may refuse the run or wait for a person to approve it."
     }
 
@@ -41,7 +42,9 @@ impl Tool for RunTests {
     fn schema(&self) -> Value {
         let ids = strings("Test or file IDs to run, such as users.crud or users.crud#getsUser.");
         let grep = json!({"type": "string", "description": "Only tests whose name contains this."});
-        object(json!({ "ids": ids, "tags": strings("Only tests with one of these tags."), "grep": grep }), &[])
+        let by_tag = strings("Tag namespaces to roll the run up by besides the known ones, such as acme-pii.");
+        let tags = strings("Only tests with one of these tags.");
+        object(json!({ "ids": ids, "tags": tags, "grep": grep, "byTag": by_tag }), &[])
     }
 
     async fn call(&self, cx: &Cx, args: &Args) -> Result<Value, McpError> {
@@ -53,12 +56,14 @@ impl Tool for RunTests {
         };
         let plan =
             PlanRequest { select, profiles: cx.profiles.clone(), sets: cx.sets.clone(), ..PlanRequest::default() };
-        let request = RunRequest { plan, agent: Some(cx.agent.clone()), ..RunRequest::default() };
+        let by_tag = texts(args, "byTag")?;
+        let request = RunRequest { plan, agent: Some(cx.agent.clone()), by_tag, ..RunRequest::default() };
         let report = cx.engine.run(&request, interrupts().1).await?;
         let result = report.run.map(|run| cx.engine.stored(&run.to_string())).transpose()?;
         let tests = result.map(|stored| stored.json()["tests"].clone());
+        let (exit, run, seed, notices) = (report.exit, report.run, report.seed, &report.notices);
         Ok(
-            json!({ "exit": report.exit, "run": report.run, "seed": report.seed, "tests": tests, "notices": report.notices }),
+            json!({ "exit": exit, "run": run, "seed": seed, "tests": tests, "notices": notices, "byTag": report.rollups }),
         )
     }
 }

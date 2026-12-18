@@ -1,5 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { Status } from '#lib/results/status.ts';
+import { storedConversation, type Conversation } from '#lib/results/transcript.ts';
 import type { CheckLine, ExchangeLine, TestRow } from '#lib/results/types.ts';
 import {
   checkLine,
@@ -17,9 +18,10 @@ export type Source = Readonly<{ get: (key: string) => Promise<unknown> }>;
 /** The open test: its row and its detail. */
 export type Opened = Readonly<{
   row: TestRow;
-  test: Omit<TestData, 'checks' | 'exchanges'>;
+  test: Omit<TestData, 'checks' | 'exchanges' | 'conversations'>;
   checks: CheckLine[];
   exchanges: ExchangeLine[];
+  conversations: Conversation[];
 }>;
 
 /** `#/test/<label>`: the address of an open test. */
@@ -132,6 +134,9 @@ export class Report {
       },
       checks: (test?.checks ?? []).map(checkLine),
       exchanges: (test?.exchanges ?? []).map((exchange) => exchangeLine(exchange, body)),
+      conversations: (test?.conversations ?? []).map((talk) =>
+        storedConversation(talk.action, talk.transcript),
+      ),
     };
   }
 }

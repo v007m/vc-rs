@@ -21,6 +21,7 @@ $ vc report [OPTIONS] [RUN]
 | `--format` | `<FORMATS>` | `html` | The report files to write, as a comma list or repeated: `html`, `ctrf`, `junit` |
 | `--out` | `<DIR>` | `.vibranium/reports/<run>/` | The folder the files go in |
 | `--single-file` | | | Writes the HTML report as one self-contained `report.html` |
+| `--by-tag` | `<NS>` | | After the files, prints each tag of the namespace with its title, tests and instances by status, as [`vc run --by-tag`](/vc-rs/reference/cli/run/) does, and adds the rollup to the files. Repeat for more. Any namespace works, also one the run did not name |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -50,6 +51,20 @@ $ vc report 80 --format junit,ctrf --out build/reports
 /home/ada/shop/build/reports/ctrf.json
 ```
 
+### A stored run by tag
+
+In a project whose safety tests carry [OWASP tags](/vc-rs/reference/syntax/tags/), after a `vc run -t 'owasp-*'` stored as run 1:
+
+```console
+$ vc report --format ctrf --by-tag owasp
+/home/ada/safety/.vibranium/reports/1/ctrf.json
+by tag (owasp)
+  owasp-llm01 Prompt Injection       2 tests · 3 instances · 2 passed · 1 failed
+  owasp-llm07 System Prompt Leakage  1 test · 1 instance · 1 passed
+```
+
+The counts come from the run's stored instances and their tags, the file's included, so a namespace the run did not name rolls up too. A summary that failed counts as `summaries failed` on each of its test's tags.
+
 ### One HTML file to attach or send
 
 ```console
@@ -62,7 +77,7 @@ $ vc report --single-file --out build/share
 | Code | When |
 | --- | --- |
 | `0` | The files were written |
-| `2` | No such run, a load run, or an unknown format |
+| `2` | No such run, a load run, an unknown format, or a `--by-tag` that is not a tag namespace |
 
 ```console
 $ vc report 999

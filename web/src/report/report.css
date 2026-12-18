@@ -39,8 +39,19 @@ body {
 .muted {
   color: var(--ink2);
 }
-.lifecycle {
+.lifecycle,
+.summaries {
   padding: 12px 20px;
+}
+.summaries {
+  display: grid;
+  gap: 16px;
+}
+.summaries .h2 {
+  margin: 0;
+}
+.failed-line {
+  color: var(--fail);
 }
 .lifecycle ul {
   margin: 6px 0 0;

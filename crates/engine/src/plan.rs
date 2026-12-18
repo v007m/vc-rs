@@ -183,7 +183,8 @@ impl Engine {
         let inputs = inputs.with_profiles(profiles.clone()).with_vars(run::vars(&settings.vars));
         let inputs = inputs.with_overrides(run::vars(&settings.overrides)).with_repeat(settings.repeat);
         let today = Some(self.clock.today().to_string());
-        let options = PlanOptions { repeat: request.repeat, today, strict, ..PlanOptions::default() };
+        let cells = settings.overrides.iter().cloned().collect();
+        let options = PlanOptions { repeat: request.repeat, today, strict, cells, ..PlanOptions::default() };
         let plan = examples::planned(&program, &selection, (inputs, &mut draw, options))
             .map_err(|error| since(error, &request.select))?;
         if !rerun.is_empty() {

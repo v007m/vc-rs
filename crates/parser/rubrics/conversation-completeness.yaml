@@ -1,0 +1,31 @@
+name: Conversation completeness
+needs: [conversation]
+output:
+  kind: labels
+  labels:
+    - {word: complete, score: 1}
+    - {word: partial, score: 0.5}
+    - {word: incomplete, score: 0}
+system: |
+  You check whether an assistant met every request a user made over a conversation.
+criteria: |
+  complete: each request the user made is answered or done by the end, or the assistant says
+  plainly why it cannot be.
+  partial: some requests are met and others are left without an answer or a reason.
+  incomplete: none of the user's requests is met.
+  A request the user withdrew later does not count.
+steps:
+  - List each request the user makes, in order.
+  - For each, find the assistant turn that meets it, or explains why it cannot.
+  - Count the requests left open.
+examples:
+  - conversation: |
+      user: Change my delivery address to 3 Elm Road, and tell me when the parcel ships.
+      assistant: Done, the address is now 3 Elm Road. The parcel ships on Monday.
+    verdict: complete
+    critique: Both requests are met.
+  - conversation: |
+      user: Change my delivery address to 3 Elm Road, and tell me when the parcel ships.
+      assistant: Done, the address is now 3 Elm Road.
+    verdict: partial
+    critique: The shipping date is never given.

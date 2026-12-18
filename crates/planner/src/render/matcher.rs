@@ -21,6 +21,7 @@ fn matcher(matcher: &Matcher, show: Show<'_>) -> String {
         Matcher::StatusOf(value) => show.map_or_else(|| "status".to_owned(), |show| show(value)),
         Matcher::All(calls) => calls.iter().map(|call| self::call(call, show)).collect::<Vec<_>>().join(", "),
         Matcher::Status(patterns) => patterns.iter().map(|pattern| status(*pattern)).collect::<Vec<_>>().join(", "),
+        Matcher::Score(spec) => spec.name().to_owned(),
     }
 }
 
@@ -79,8 +80,29 @@ fn status(pattern: StatusPattern) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{arg, duration, size};
-    use vc_model::{Duration, Matcher, MatcherArg, Path, Segment, Size, TemplateValue};
+    use super::{arg, duration, matcher, size};
+    use vc_model::{
+        Duration, Matcher, MatcherArg, Path, PluginScoreRef, PluginScorerOf, ScoreSpec, ScorerName, Segment, Size,
+        TemplateValue,
+    };
+
+    #[test]
+    fn a_score_shows_its_scorer_s_name_a_plugin_s_included() {
+        let spec = |scorer, plugin| ScoreSpec {
+            scorer,
+            of: TemplateValue::Null,
+            config: indexmap::IndexMap::new(),
+            threshold: None,
+            weight: 1.into(),
+            model: None,
+            plugin,
+        };
+        let shown = |spec| matcher(&Matcher::Score(Box::new(spec)), None);
+        assert_eq!(shown(spec(ScorerName::Match, None)), "match");
+        let toxicity =
+            PluginScoreRef { plugin: "guard".to_owned(), name: "toxicity".to_owned(), of: PluginScorerOf::Text };
+        assert_eq!(shown(spec(ScorerName::Plugin, Some(toxicity))), "toxicity");
+    }
 
     #[test]
     fn units_are_written_out_as_a_file_writes_them() {

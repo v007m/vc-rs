@@ -221,7 +221,7 @@ fn label(program: &Program, action: &Action) -> Option<String> {
     let sym = match &action.kind {
         ActionKind::Call(api) => api.sym(),
         ActionKind::Test(test) => test.sym(),
-        ActionKind::Function(_) | ActionKind::Command(_) | ActionKind::Inline(_) => return None,
+        ActionKind::Script(_) | ActionKind::Command(_) | ActionKind::Inline(_) => return None,
     };
     program.str(sym).map(str::to_owned)
 }

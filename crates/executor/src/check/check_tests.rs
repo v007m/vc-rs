@@ -370,7 +370,7 @@ fn cel_and_custom_checks_fail_with_their_own_codes() {
     assert_eq!(codes, ["V5102", "V5103", "V5101", "V5102", "V5101"]);
     assert_eq!((results[0].expected.clone(), results[0].actual.clone()), (json!(true), Some(json!(false))));
     let failure = super::verdict(&results[1..]).unwrap();
-    assert_eq!(failure.message, "expect.custom[\"hooks/checks.ts#isSorted\"]: the custom check's function did not run");
+    assert_eq!(failure.message, "expect.custom[\"hooks/checks.ts#isSorted\"]: the custom check's script did not run");
     assert!(results[4].error.as_deref().is_some_and(|error| error.contains("missing")));
 }
 
@@ -450,4 +450,27 @@ fn history_label_equals_run_label() {
     let message = super::verdict(&results).unwrap().message;
     assert_eq!(label, "body.match[0].name");
     assert!(message.starts_with(&format!("expect.{label}: expected")), "{message}");
+}
+
+#[test]
+fn a_commands_checks_read_its_exit_code_and_raw_output() {
+    let result = json!({"exitCode": 3, "stdout": "migrated 4 tables\n", "stderr": ""});
+    let judged =
+        |checks: &[Check]| judge(|judge| super::evaluate(judge, checks, Subject { response: &result, size: 18 }));
+    let held = judged(&[
+        check(CheckKind::ExitCode, &[], Matcher::Equals(template(json!(3)))),
+        check(CheckKind::Stdout, &[], one("contains", json!("4 tables"))),
+        check(CheckKind::Stdout, &[], Matcher::Equals(template(json!("migrated 4 tables\n")))),
+        check(CheckKind::Stderr, &[], Matcher::Equals(template(json!("")))),
+    ]);
+    assert!(held.iter().all(|result| result.passed), "{held:#?}");
+    let broken = judged(&[check(CheckKind::ExitCode, &[], Matcher::Equals(template(json!(0))))]);
+    assert_eq!((broken[0].actual.clone(), broken[0].code.as_deref()), (Some(json!(3)), Some("V5101")));
+    assert_eq!(super::verdict(&broken).unwrap().message, "expect.exitCode: expected 0, got 3");
+    let signalled = json!({"exitCode": null, "stdout": "", "stderr": ""});
+    let null = judge(|judge| {
+        let checks = [check(CheckKind::ExitCode, &[], Matcher::Equals(template(Value::Null)))];
+        super::evaluate(judge, &checks, Subject { response: &signalled, size: 0 })
+    });
+    assert!(null[0].passed, "{null:#?}");
 }

@@ -218,6 +218,9 @@ pub struct Totals {
     /// Failed under `allowFailure`: they do not fail the run (D248).
     #[serde(default, rename = "allowedFailures")]
     pub allowed_failures: usize,
+    /// Summaries that failed (D1319): they count no instance, but fail the run.
+    #[serde(default, rename = "summariesFailed")]
+    pub summaries_failed: usize,
 }
 
 impl Totals {
@@ -241,10 +244,11 @@ impl Totals {
         self.flaky += other.flaky;
         self.skipped += other.skipped;
         self.allowed_failures += other.allowed_failures;
+        self.summaries_failed += other.summaries_failed;
     }
 
     /// The counts as every surface words them: `9 passed · 1 failed · 1 blocked · 1 skipped · 1
-    /// flaky · 1 allowed to fail`, leaving out zeros after `passed`.
+    /// flaky · 1 allowed to fail · 1 summary failed`, leaving out zeros after `passed`.
     #[must_use]
     pub fn summary(&self) -> String {
         let others = [
@@ -258,7 +262,9 @@ impl Totals {
             .into_iter()
             .filter(|(_, count)| *count > 0)
             .map(|(status, count)| format!("{count} {}", status.word()));
-        std::iter::once(format!("{} passed", self.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
+        let summaries = (self.summaries_failed > 0).then(|| summaries_failed(self.summaries_failed));
+        let words = std::iter::once(format!("{} passed", self.passed)).chain(shown).chain(summaries);
+        words.collect::<Vec<_>>().join(" · ")
     }
 
     /// Every instance and skipped test counted.
@@ -267,11 +273,16 @@ impl Totals {
         self.passed + self.failed + self.blocked + self.flaky + self.skipped + self.allowed_failures
     }
 
-    /// Failed plus blocked: what makes a run fail.
+    /// Failed plus blocked, plus failed summaries: what makes a run fail.
     #[must_use]
     pub const fn failures(&self) -> usize {
-        self.failed + self.blocked
+        self.failed + self.blocked + self.summaries_failed
     }
+}
+
+/// `1 summary failed`, `2 summaries failed`.
+fn summaries_failed(count: usize) -> String {
+    if count == 1 { "1 summary failed".to_owned() } else { format!("{count} summaries failed") }
 }
 
 #[cfg(test)]

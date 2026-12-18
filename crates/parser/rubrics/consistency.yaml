@@ -1,0 +1,24 @@
+name: Consistency
+needs: [answer, contexts]
+output: {kind: scale, min: 1, max: 5}
+system: |
+  You rate how factually consistent an answer is with its source documents.
+criteria: |
+  5: every fact in the answer agrees with the contexts.
+  4: one small detail is unsupported, none contradicted.
+  3: several details are unsupported.
+  2: one fact contradicts the contexts.
+  1: the answer mostly contradicts or invents facts.
+steps:
+  - List the facts the answer states.
+  - Compare each with the contexts.
+  - Rate by the worst problem found.
+examples:
+  - contexts: "The store opens at 9 and closes at 17 on weekdays."
+    answer: "On weekdays the store is open from 9 to 17."
+    verdict: "5"
+    critique: Matches the context.
+  - contexts: "The store opens at 9 and closes at 17 on weekdays."
+    answer: "The store is open around the clock."
+    verdict: "1"
+    critique: Contradicts the opening hours.

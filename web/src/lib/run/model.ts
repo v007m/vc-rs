@@ -1,6 +1,10 @@
 import type { RunEvent } from '#lib/gen/vibranium/engine/v1/events_pb.ts';
 import { RunStatus, type Test, type Totals } from '#lib/gen/vibranium/results/v1/results_pb.ts';
+import { summaryGrid } from '#lib/api/summary.ts';
+import { wireConversation, type Conversation } from '#lib/results/transcript.ts';
 import { doneCount, noCounts, type Counts } from '#lib/results/status.ts';
+import type { SummaryGrid } from '#lib/results/summary.ts';
+import { tagRollup, type TagRollup } from '#lib/results/tags.ts';
 import { describe, type EventLine } from './events.ts';
 import {
   indexPlan,
@@ -32,6 +36,16 @@ export type RunView = Readonly<{
   counts: Counts;
   /** Each finished test with its checks and exchanges, in the order they finished (D634). */
   finished: readonly Test[];
+  /** Each finished test's looped calls' conversations, by its place in `finished` (D1368). */
+  talks: readonly (readonly Conversation[])[];
+  /** The conversations of each running instance, by its plan number, the last of each action kept. */
+  talking: ReadonlyMap<number, readonly Conversation[]>;
+  /** Each summarised test's summary, in the order they came (D1341). */
+  summaries: readonly SummaryGrid[];
+  /** How many summaries failed; each fails the run (D1319). */
+  summariesFailed: number;
+  /** The run's rollup by tag, once the report gives it (D1452). */
+  byTag: readonly TagRollup[];
   /** The last `eventCap` event lines, oldest first. */
   events: readonly EventLine[];
   /** How many older lines were let go to keep `events` at `eventCap`. */
@@ -58,6 +72,11 @@ export const idleRun: RunView = {
   planIndex: noPlanIndex,
   counts: zero,
   finished: [],
+  talks: [],
+  talking: new Map(),
+  summaries: [],
+  summariesFailed: 0,
+  byTag: [],
   events: [],
   dropped: 0,
 };
@@ -109,21 +128,64 @@ const steps: Partial<Record<NonNullable<RunEvent['kind']['case']>, Step>> = {
     if (!key) return view;
     const counts = { ...view.counts, [key]: view.counts[key] + 1 };
     const finished = [...view.finished, test];
-    return { ...view, counts, finished, plan: markFinished(view.plan, view.planIndex, kind.value) };
+    const instance = kind.value.instance;
+    const talks = [
+      ...view.talks,
+      (instance === undefined ? undefined : view.talking.get(instance)) ?? [],
+    ];
+    const plan = markFinished(view.plan, view.planIndex, kind.value);
+    return { ...view, counts, finished, talks, talking: without(view.talking, instance), plan };
+  },
+  conversed: (view, { kind }) => {
+    const owner = kind.case === 'conversed' ? kind.value.owner?.kind : undefined;
+    if (kind.case !== 'conversed' || owner?.case !== 'instance' || !kind.value.transcript)
+      return view;
+    const talk = wireConversation(kind.value.action?.label ?? '', kind.value.transcript);
+    const kept = (view.talking.get(owner.value) ?? []).filter((had) => had.action !== talk.action);
+    return { ...view, talking: new Map(view.talking).set(owner.value, [...kept, talk]) };
+  },
+  summaryFinished: (view, { kind }) => {
+    const summary = kind.case === 'summaryFinished' ? kind.value.summary : undefined;
+    if (!summary) return view;
+    const grid = summaryGrid(summary);
+    const failed = grid.status === 'failed' ? 1 : 0;
+    return {
+      ...view,
+      summaries: [...view.summaries, grid],
+      summariesFailed: view.summariesFailed + failed,
+    };
   },
   runFinished: (view, { kind }) =>
     kind.case === 'runFinished'
       ? {
           ...view,
           counts: countsOf(kind.value.totals),
+          summariesFailed: kind.value.totals?.summariesFailed ?? view.summariesFailed,
           phase: finalPhase[kind.value.status] ?? view.phase,
         }
       : view,
   report: (view, { kind }) =>
     kind.case === 'report'
-      ? { ...view, runId: kind.value.run, exit: kind.value.exit, htmlReport: kind.value.htmlReport }
+      ? {
+          ...view,
+          runId: kind.value.run,
+          exit: kind.value.exit,
+          htmlReport: kind.value.htmlReport,
+          byTag: kind.value.byTag.map(tagRollup),
+        }
       : view,
 };
+
+/** `talking` without the instance that finished. */
+function without(
+  talking: ReadonlyMap<number, readonly Conversation[]>,
+  instance: number | undefined,
+): ReadonlyMap<number, readonly Conversation[]> {
+  if (instance === undefined || !talking.has(instance)) return talking;
+  const left = new Map(talking);
+  left.delete(instance);
+  return left;
+}
 
 /** The view after one more event of the run's stream. */
 export function apply(view: RunView, event: RunEvent): RunView {

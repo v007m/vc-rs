@@ -22,6 +22,7 @@ const SECTIONS: Array<[prefix: string, label: string]> = [
   ['reference/plugins', 'Plugins and alerts'],
   ['reference/cli', 'CLI'],
   ['guides', 'Guides'],
+  ['ai', 'Evaluating AI'],
   ['agents', 'For AI agents'],
   ['reference/diagnostics', 'Diagnostics'],
   ['reference', 'Reference'],
@@ -86,7 +87,7 @@ export function schemaSection(): string {
     'JSON Schemas (draft 2020-12) for every definition file. Validate YAML against them before writing it, then run `vc check`.',
     '',
     ...KINDS.map((k) => `- [${k}.schema.json](${schemaUrl(k)}): ${schemaDescription[k]}`),
-    `- [Catalog](${SCHEMA_BASE}index.json): SchemaStore-style catalog with fileMatch globs for all four`,
+    `- [Catalog](${SCHEMA_BASE}index.json): SchemaStore-style catalog with fileMatch globs for all five`,
     '',
   ];
   return lines.join('\n');

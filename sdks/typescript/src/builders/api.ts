@@ -6,6 +6,45 @@ import { type Matcher } from './matchers.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 export type ApiType = 'http' | 'graphql' | 'sse' | 'websocket' | 'grpc' | 'jsonrpc';
+export type AiFormat =
+  'openai-chat' | 'openai-responses' | 'anthropic' | 'gemini' | 'custom' | 'openai-embeddings';
+
+/** Where a `custom` answer's parts sit in the body, as `body.match` paths. */
+export interface AiPaths {
+  readonly text: string;
+  readonly finishReason?: string;
+  readonly contexts?: string;
+  readonly model?: string;
+  /** An embeddings answer's vectors, one list of numbers per text. */
+  readonly vectors?: string;
+  readonly toolCalls?: {
+    readonly each: string;
+    readonly name: string;
+    readonly args: string;
+    readonly id?: string;
+  };
+  readonly usage?: {
+    readonly inputTokens?: string;
+    readonly outputTokens?: string;
+    readonly cachedTokens?: string;
+    readonly cacheWriteTokens?: string;
+    readonly reasoningTokens?: string;
+  };
+}
+
+/** A format a format plugin adds, by the name its manifest gives it (D1442). */
+export type PluginFormat = string & { readonly __pluginFormat: true };
+
+/** A format plugin's format for `ai.format`: `pluginFormat('gemini-array')`. Any name passes
+ * here; `vc check` knows it once `vc plugin add` records the plugin (V2302 before). */
+export const pluginFormat = (name: string): PluginFormat => name as PluginFormat;
+
+/** An `ai` block: the answer's format, the price key, and a `custom` body's `paths`. */
+export interface AiBlock {
+  readonly format?: AiFormat | PluginFormat;
+  readonly price?: string;
+  readonly paths?: AiPaths;
+}
 
 /** Transport retry of one request (`http.retry`). */
 export type HttpRetry =
@@ -19,7 +58,7 @@ export type HttpRetry =
 
 /** `beforeRequest`/`afterResponse` entries: hook references, or inline functions (D340). */
 const fnList = (refs: readonly (string | InlineBeforeRequest | InlineAfterResponse)[]): Valueish =>
-  refs.map((ref) => ({ function: hookRef(ref) }));
+  refs.map((ref) => ({ script: hookRef(ref) }));
 
 /** One api of a `*.api.yaml` file. */
 export class ApiBuilder extends RequestNode {
@@ -117,6 +156,11 @@ export class ApiBuilder extends RequestNode {
   /** This api's `sse` options, over the file's. */
   sse(sse: { readonly reconnect?: boolean }): this {
     return this.with('sse', sse);
+  }
+
+  /** How a model's answer is read, key by key over the file's; `ai(false)` reads none. */
+  ai(ai: AiBlock | false): this {
+    return this.with('ai', ai as unknown as Valueish);
   }
 }
 

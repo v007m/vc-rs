@@ -1,7 +1,8 @@
 //! Tag expressions: `,` means or, `&` means and, `!` excludes, binding in that order from
 //! loosest to tightest, so `smoke,checkout & !slow` is `smoke` or (`checkout` and not `slow`).
+//! A term ending in `*` matches every tag that starts with the rest: `owasp-*` (D1450).
 
-use super::spec::{AllOf, AnyOf, BoxSpec, HasTag, Not};
+use super::spec::{AllOf, AnyOf, BoxSpec, HasTag, HasTagPrefix, Not};
 use crate::PlanError;
 
 /// Reads one `-t` expression into a specification.
@@ -27,7 +28,14 @@ fn term_spec(expr: &str, term: &str) -> Result<BoxSpec, PlanError> {
     if term.contains(char::is_whitespace) {
         return Err(bad(format!("`{term}` is not one tag; join tags with `,` or `&`")));
     }
-    Ok(Box::new(HasTag(term.to_owned())))
+    match term.strip_suffix('*') {
+        _ if term.trim_end_matches('*').contains('*') || term.ends_with("**") => {
+            Err(bad(format!("`{term}`: `*` may end a tag only")))
+        }
+        Some("") => Err(bad("`*` needs the start of a tag before it, such as `owasp-*`".to_owned())),
+        Some(prefix) => Ok(Box::new(HasTagPrefix(prefix.to_owned()))),
+        None => Ok(Box::new(HasTag(term.to_owned()))),
+    }
 }
 
 #[cfg(test)]
@@ -59,6 +67,13 @@ mod tests {
             ("smoke,checkout & !slow", &["checkout", "slow"], false),
             ("smoke,checkout & !slow", &["checkout"], true),
             (" smoke ", &["smoke"], true),
+            ("owasp-*", &["owasp-llm01"], true),
+            ("owasp-*", &["owasp"], false),
+            ("owasp-llm0*,!slow", &["owasp-llm07", "slow"], true),
+            ("owasp-llm0* & !slow", &["owasp-llm07", "slow"], false),
+            ("owasp-llm0*", &["owasp-llm10"], false),
+            ("!atlas-*", &["owasp-llm01"], true),
+            ("!atlas-*", &["atlas-aml-t0051"], false),
         ];
         for (expr, tags, expected) in table {
             assert_eq!(holds(expr, tags), expected, "{expr} over {tags:?}");
@@ -69,6 +84,14 @@ mod tests {
     fn rejects_missing_and_spaced_tags() {
         for (expr, reason) in [("smoke,", "a tag is missing"), ("!", "a tag is missing"), ("a & ", "a tag is missing")]
         {
+            assert_eq!(parse(expr).err(), Some(PlanError::BadTagExpr { expr: expr.into(), reason: reason.into() }));
+        }
+        for (expr, reason) in [
+            ("ow*asp", "`ow*asp`: `*` may end a tag only"),
+            ("*-llm01", "`*-llm01`: `*` may end a tag only"),
+            ("owasp-**", "`owasp-**`: `*` may end a tag only"),
+            ("*", "`*` needs the start of a tag before it, such as `owasp-*`"),
+        ] {
             assert_eq!(parse(expr).err(), Some(PlanError::BadTagExpr { expr: expr.into(), reason: reason.into() }));
         }
         let spaced = parse("smoke slow").err().map(|error| error.to_string());

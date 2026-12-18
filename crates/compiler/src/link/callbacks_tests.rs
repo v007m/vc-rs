@@ -6,29 +6,29 @@ use vc_model::{ContentHash, HookRef, SourceFile, SourcePath};
 use crate::{CompileInput, Compiled};
 
 const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\n";
-const CONFIG_REDACT: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\nredact:\n  rules:\n    - function: callback:cb9\n";
+const CONFIG_REDACT: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\nredact:\n  rules:\n    - script: callback:cb9\n";
 const API: &str = "services/users/users.api.yaml";
 const TEST: &str = "services/users/crud.test.yaml";
 const APIS: &str = "\
 baseUrl: http://x
 beforeRequest:
-  - function: callback:cb3
+  - script: callback:cb3
 apis:
   - id: get
     path: /users/1
     afterResponse:
-      - function: callback:cb4
+      - script: callback:cb4
 ";
 const TESTS: &str = "\
 tests:
   - id: getsUser
     name: Gets a user
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: users#get
     expect:
       custom:
-        - function: callback:cb2
+        - script: callback:cb2
 ";
 
 fn file(path: &str, text: &str) -> SourceFile {

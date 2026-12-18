@@ -19,6 +19,9 @@ import {
   fn,
   project,
   status,
+  summaryStat,
+  toolNames,
+  transcriptOf,
   test,
   testFile,
   type InlineFunction,
@@ -307,8 +310,8 @@ describe('inline callbacks (tier 3)', () => {
       'services/orders/orders.vc.ts',
     );
     const text = [...p.files().values()][0] ?? '';
-    expect(text).toContain('beforeRequest:\n  - function: callback:cb1\n');
-    expect(text).toContain('afterResponse:\n      - function: callback:cb2\n');
+    expect(text).toContain('beforeRequest:\n  - script: callback:cb1\n');
+    expect(text).toContain('afterResponse:\n      - script: callback:cb2\n');
   });
 
   it('answers a throw with its message, and tells onCallbackError the stack and the call site', async () => {
@@ -523,6 +526,29 @@ describe('project', () => {
     const again: RunEvent[] = [];
     for await (const event of handle.events()) again.push(event);
     expect(again).toEqual(events);
+  });
+
+  it('keeps each summary a run reduced and counts the failed ones', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const result = await p.run({ select: 'summarised' });
+    expect(result).toMatchObject({ ok: false, totals: { passed: 2, summariesFailed: 1 } });
+    expect(result.summaries.map((summary) => summary.test)).toEqual(['a.b#summarised']);
+    const passRate = { label: 'fits', reducer: 'passRate' };
+    expect(summaryStat(result.summaries[0] ?? {}, passRate)?.value).toBe(0.5);
+  });
+
+  it('keeps each conversation a run reported, read by its action', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const result = await p.run({ select: 'looped' });
+    expect(result.conversations.map((talk) => talk.owner?.label)).toEqual(['a.b#asks']);
+    const transcript = transcriptOf(result.conversations, { action: 'chat' });
+    expect(transcript?.stopped).toBe('answered');
+    expect(transcript && toolNames(transcript)).toEqual(['lookupOrder']);
+    expect(
+      transcriptOf(result.conversations, { action: 'chat', owner: 'a.b#other' }),
+    ).toBeUndefined();
   });
 
   it('gives each run a handle of its own', async () => {

@@ -29,6 +29,8 @@ message RunEvent {
     Missed missed = 15;
     RunReport report = 16;
     RunPlanned run_planned = 17;
+    SummaryFinished summary_finished = 18;
+    Conversed conversed = 19;
   }
 }
 
@@ -86,6 +88,8 @@ message PlannedInstance {
   string label = 3;
   optional uint32 example_row = 4;
   uint32 repeat_index = 5;
+  // The `matrix` cell, from 0, when the test has a matrix (D1315).
+  optional uint32 cell = 6;
 }
 
 // A file's `beforeAll` is about to run.
@@ -118,6 +122,14 @@ message Exchanged {
   ActionRef action = 1;
   Owner owner = 2;
   vibranium.results.v1.Exchange exchange = 3;
+}
+
+// A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+// `history.bodies` as the exchanges' bodies do: sent only with `all`.
+message Conversed {
+  ActionRef action = 1;
+  Owner owner = 2;
+  vibranium.results.v1.Transcript transcript = 3;
 }
 
 // A call's check was evaluated.
@@ -155,6 +167,12 @@ message TestFinished {
   // Its number in the plan, as `PlannedInstance.instance` and `Owner.instance` name it; absent
   // for a test skipped before it was planned.
   optional uint32 instance = 2;
+}
+
+// A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+// test's; its place among other tests' events is not fixed.
+message SummaryFinished {
+  vibranium.results.v1.Summary summary = 1;
 }
 
 // The run ended.
@@ -212,4 +230,9 @@ message RunReport {
   // there (`.vibranium/reports/12/index.html`). Display-only text: the server never serves
   // the file (D320).
   optional string html_report = 5;
+  // Each summarised test's summary, in the order they were reduced (D1323).
+  repeated vibranium.results.v1.Summary summaries = 6;
+  // The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+  // `RunRequest.by_tag` names. Display only, never a gate.
+  repeated vibranium.results.v1.TagRollup by_tag = 7;
 }

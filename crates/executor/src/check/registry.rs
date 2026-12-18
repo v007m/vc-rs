@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use vc_model::{Matcher, MatcherArg, MatcherCall, StatusPattern, TemplateValue};
@@ -10,6 +11,7 @@ use vc_template::RenderError;
 
 use super::{compare, compose, errors, messages, shape, text};
 use crate::Render;
+use crate::score::{Scorer, Scorers};
 
 /// Renders the templates in a check's expected values: the call's [`Render`] in a run.
 pub trait Arguments {
@@ -82,6 +84,8 @@ pub struct MatcherRegistry {
     by_name: HashMap<&'static str, Entry>,
     /// The matchers a written form lowers to, which a report shows as their argument.
     internal: HashSet<&'static str>,
+    /// The scorers `expect.scores` entries name (D1197).
+    scorers: Scorers,
 }
 
 impl fmt::Debug for MatcherRegistry {
@@ -96,7 +100,7 @@ impl MatcherRegistry {
     /// Every matcher the syntax reference lists.
     #[must_use]
     pub fn standard() -> Self {
-        let registry = Self::default();
+        let registry = Self { scorers: Scorers::standard(), ..Self::default() };
         let registry = compose::register(text::register(shape::register(compare::register(registry))));
         messages::register(errors::register(registry))
     }
@@ -132,6 +136,19 @@ impl MatcherRegistry {
         self
     }
 
+    /// The registry with `scorer` under `name`, in place of any scorer of that name.
+    #[must_use]
+    pub fn with_scorer(mut self, name: &'static str, scorer: Arc<dyn Scorer>) -> Self {
+        self.scorers = self.scorers.with(name, scorer);
+        self
+    }
+
+    /// The scorers `expect.scores` entries name.
+    #[must_use]
+    pub const fn scorers(&self) -> &Scorers {
+        &self.scorers
+    }
+
     fn get(&self, name: &str) -> Option<Entry> {
         self.by_name.get(name).copied()
     }
@@ -165,6 +182,7 @@ impl<'j> Judge<'j> {
             Matcher::All(_) => self.judged(matcher, actual).map(|judged| judged.holds),
             Matcher::Status(patterns) => Ok(status_in(patterns, actual)),
             Matcher::StatusOf(value) => Ok(status_in(&statuses(&self.render(value)?)?, actual)),
+            Matcher::Score(_) => Err("a score is judged by its scorer, not a matcher".to_owned()),
         }
     }
 
@@ -190,6 +208,11 @@ impl<'j> Judge<'j> {
             Entry::Plain(matcher) => matcher(self, actual, &call.arg).map(Judged::from),
             Entry::Reporting(matcher) => matcher(self, actual, &call.arg),
         }
+    }
+
+    /// The scorers `expect.scores` entries name.
+    pub(crate) const fn scorers(&self) -> &Scorers {
+        self.registry.scorers()
     }
 
     /// What `body` breaks the JSON Schema named `key` with (D201); none when it matches.
@@ -269,6 +292,7 @@ impl<'j> Judge<'j> {
                 statuses(&rendered)
                     .map_or(rendered, |patterns| Value::Array(patterns.into_iter().map(status).collect()))
             }
+            Matcher::Score(spec) => spec.threshold.as_ref().map_or(Value::Null, |threshold| json!({"$gte": threshold})),
         })
     }
 

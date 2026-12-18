@@ -8,6 +8,12 @@
 //! entry: {command: python3, args: [report.py]}
 //! permissions: {hosts: [], secrets: [reportToken], files: [.vibranium/reports]}
 //! ```
+//!
+//! An executor plugin also lists the api types it adds (`types`, [`crate::plugin_manifest_types`]),
+//! a scorer plugin the scorers it adds (`scorers`, [`crate::plugin_manifest_scorers`]) and a
+//! format plugin the response formats it adds (`formats`, [`crate::plugin_manifest_formats`]);
+//! only a scorer or format plugin may ask for inputs that skip `redact.rules`
+//! (`permissions.redacted: false`, D1401, D1434). Keys this vc does not know are left alone.
 
 use vc_interfaces::{PluginKind, PluginManifest, PluginPermissions};
 use vc_model::SourceFileId;
@@ -18,7 +24,7 @@ use vc_parser::{Node, Syntax, Value};
 /// # Errors
 ///
 /// What is wrong with it, for a refusal: not YAML, a field missing, an ID that is not
-/// camelCase or a type no host runs; or an old key name (D880, D885), with the new one.
+/// camelCase, a type no host runs or wrong `types`; or an old key name (D880, D885), with the new one.
 pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let root = yaml(text)?;
     renamed(&root)?;
@@ -36,7 +42,23 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
     let args = texts(Some(entry), "args")?;
     let permissions = permissions(root.get("permissions"))?;
-    Ok(PluginManifest { id, version, kind, command, args, permissions })
+    unredacted(&permissions, kind)?;
+    let types = crate::plugin_manifest_types::types(root.get("types"), kind)?;
+    let scorers = crate::plugin_manifest_scorers::scorers(root.get("scorers"), kind)?;
+    let formats = crate::plugin_manifest_formats::formats(root.get("formats"), kind)?;
+    Ok(PluginManifest { id, version, kind, command, args, permissions, types, scorers, formats })
+}
+
+/// Refuses `permissions.redacted: false` on a plugin whose inputs vc does not mask: only a
+/// scorer (D1401) or format (D1434) plugin's inputs skip `redact.rules`.
+fn unredacted(permissions: &PluginPermissions, kind: PluginKind) -> Result<(), String> {
+    if permissions.redacted || matches!(kind, PluginKind::Scorer | PluginKind::Format) {
+        return Ok(());
+    }
+    let kind = vc_compiler::article(kind.name());
+    Err(format!(
+        "it is {kind} plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules"
+    ))
 }
 
 /// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
@@ -70,13 +92,28 @@ pub fn required(node: &Node, key: &str) -> Result<String, String> {
     text.filter(|text| !text.is_empty()).ok_or_else(|| format!("it has no `{key}`"))
 }
 
-/// The `hosts`, `secrets` and `files` lists under `node`; each is empty when left out.
+/// The `hosts`, `secrets` and `files` lists under `node`, each empty when left out, and
+/// `redacted`, `true` when left out (D1401).
 ///
 /// # Errors
 ///
-/// When one is not a list of text.
+/// When a list is not a list of text, or `redacted` is not `true` or `false`.
 pub fn permissions(node: Option<&Node>) -> Result<PluginPermissions, String> {
-    Ok(PluginPermissions { network: hosts(node)?, secrets: texts(node, "secrets")?, files: texts(node, "files")? })
+    Ok(PluginPermissions {
+        network: hosts(node)?,
+        secrets: texts(node, "secrets")?,
+        files: texts(node, "files")?,
+        redacted: redacted(node)?,
+    })
+}
+
+/// `redacted` under `node`; `true` when left out.
+fn redacted(node: Option<&Node>) -> Result<bool, String> {
+    let Some(written) = node.and_then(|node| node.get("redacted")) else { return Ok(true) };
+    match vc_compiler::to_json(written) {
+        serde_json::Value::Bool(redacted) => Ok(redacted),
+        _ => Err(format!("`redacted` is {}, not true or false", written.kind_name())),
+    }
 }
 
 /// `hosts`; a lock written before D885 holds the same list as `network`.
@@ -86,7 +123,11 @@ fn hosts(node: Option<&Node>) -> Result<Vec<String>, String> {
 }
 
 /// The list of scalars under `key`; empty when it is left out.
-fn texts(node: Option<&Node>, key: &str) -> Result<Vec<String>, String> {
+///
+/// # Errors
+///
+/// When it is not a list of scalars.
+pub fn texts(node: Option<&Node>, key: &str) -> Result<Vec<String>, String> {
     let Some(list) = node.and_then(|node| node.get(key)) else { return Ok(Vec::new()) };
     if !matches!(list.value, Value::Seq(_)) {
         return Err(format!("`{key}` is {}, not a list", list.kind_name()));
@@ -116,6 +157,7 @@ mod tests {
             network: Vec::new(),
             secrets: vec!["reportToken".to_owned()],
             files: vec![".vibranium/reports".to_owned()],
+            redacted: true,
         };
         assert_eq!(read.permissions, expected);
     }
@@ -131,7 +173,7 @@ mod tests {
         );
         assert_eq!(
             wrong("id: a\nversion: 1\ntype: pager\n"),
-            "its type `pager` is none of reporter, auth, importer, executor"
+            "its type `pager` is none of reporter, auth, importer, executor, scorer, format"
         );
         assert_eq!(wrong("id: a\nversion: 1\ntype: auth\nentry: {}\n"), "it has no `entry.command`");
         assert_eq!(

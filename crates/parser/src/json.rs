@@ -3,7 +3,7 @@
 //! which resolve to the same kinds as in YAML.
 
 use vc_diagnostics::Diagnostics;
-use vc_model::SourceFileId;
+use vc_model::{Pos, SourceFileId};
 
 use crate::build::{Builder, Flow, Shape};
 use crate::scan;
@@ -55,6 +55,14 @@ type Step = Result<(), Halt>;
 /// Reads `text` as one JSON value. Blank text is a null root, as an empty YAML file is.
 pub fn read(file: SourceFileId, text: &str) -> (Option<Node>, Diagnostics) {
     let mut reader = Reader { cursor: Cursor::new(file, text), builder: Builder::new(file) };
+    let _ = reader.document();
+    reader.builder.finish()
+}
+
+/// Reads one JSON value from `start` to the end of `text`, with `text`'s positions: a line of a
+/// JSON Lines file, `text` cut at the line's end.
+pub fn read_at(file: SourceFileId, text: &str, start: Pos) -> (Option<Node>, Diagnostics) {
+    let mut reader = Reader { cursor: Cursor::at(file, text, start), builder: Builder::new(file) };
     let _ = reader.document();
     reader.builder.finish()
 }

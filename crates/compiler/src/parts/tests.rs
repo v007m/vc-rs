@@ -109,7 +109,7 @@ fn names_the_default_timeout_only_for_a_request_timeout() {
     let others = [
         unit_helps(FileKind::Test, &test("    timeout: ${var.wait}\n")),
         unit_helps(FileKind::Test, &steps("test: users.crud#makesUser")),
-        unit_helps(FileKind::Test, &steps("function: hooks/seed.ts#seedDb")),
+        unit_helps(FileKind::Test, &steps("script: hooks/seed.ts#seedDb")),
         unit_helps(FileKind::Test, &steps("command: make seed")),
         unit_helps(
             FileKind::Test,

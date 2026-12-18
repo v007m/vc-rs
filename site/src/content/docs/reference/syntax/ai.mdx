@@ -1,0 +1,209 @@
+---
+title: "`ai`"
+description: "How an api reads a model's answer from its response: the provider format, the price key, the paths of a custom body, a file-level default and ai: false."
+sidebar: { order: 109, badge: { text: 'api', variant: 'note' } }
+---
+
+An `ai` block says that an api's response is a model's answer, and how to read it. A call of such an api fills `response.ai` with the answer's text, tool calls, finish reason, model, token usage and cost, in one shape whatever the provider. The request stays yours: `method`, `path`, `headers` and `body` are written as for any other api.
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: ${var.llmUrl}
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    ai:
+      format: openai-chat
+    body:
+      model: gpt-4o-mini
+      messages:
+        - role: user
+          content: What is the capital of France?
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `ai` | map, or `false` | the file's `ai` | no | On an `http` or `sse` api, or at the top of an api file of those types as the default of its apis. |
+| `ai.format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom`, `openai-embeddings`, or a format a plugin adds | the file's | yes, here or on the file | The shape the provider answers in. A [format plugin](/vc-rs/reference/plugins/format-plugins/)'s format, such as `gemini-array`, is a lowercase word with dashes. |
+| `ai.price` | template | the model the answer names | no | The key the call's cost is priced by, in the config's [`ai.prices`](/vc-rs/reference/config/ai/) and then the built-in table. |
+| `ai.paths` | map | — | with `format: custom` | Where a custom body holds each part of the answer, written as [`body.match`](/vc-rs/reference/syntax/expect-body/) paths. Only with `format: custom`. |
+| `ai.paths.text` | path | — | yes | The answer's text. |
+| `ai.paths.finishReason`, `ai.paths.model`, `ai.paths.contexts` | path | — | no | Why the model stopped, the model that answered, and the documents the answer drew on. |
+| `ai.paths.vectors` | path | — | no | An embeddings answer's vectors: a list of lists of numbers, one per text sent. An `embedding` score's `custom` api needs it. |
+| `ai.paths.toolCalls` | map of `each`, `name`, `args`, `id` | — | no | `each` finds the calls (usually ending in `[*]`); `name`, `args` and `id` are read inside each one. `id` is optional. |
+| `ai.paths.usage` | map of `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens`, `reasoningTokens` | — | no | Where each token count sits. A count with no path is null. |
+
+| `format` | Reads |
+| --- | --- |
+| `openai-chat` | OpenAI's Chat Completions answer, and the many servers that copy it |
+| `openai-responses` | OpenAI's Responses answer |
+| `anthropic` | Anthropic's Messages answer |
+| `gemini` | Gemini's `generateContent` answer |
+| `custom` | Any other JSON body, through `paths`; whole bodies only |
+| `openai-embeddings` | OpenAI's Embeddings answer: one vector per input, for an `embedding` score; whole bodies only |
+| a plugin's format | Whatever its [format plugin](/vc-rs/reference/plugins/format-plugins/) reads; whole bodies only |
+
+Every format but `custom`, `openai-embeddings` and a plugin's reads both a whole body, on an `http` api, and the events of a stream, on an `sse` api.
+
+## Examples
+
+### A streamed answer
+
+On an `sse` api the answer is read from the events as they arrive, so the call also gets token timings: `timing.firstToken`, `timing.firstAnswerToken` and `timing.perToken`.
+
+```yaml title="services/claude/claude.api.yaml"
+baseUrl: ${var.llmUrl}
+apis:
+  - id: ask
+    type: sse
+    method: POST
+    path: /v1/messages
+    ai:
+      format: anthropic
+    body:
+      model: claude-haiku-4-5
+      max_tokens: 256
+      stream: true
+      messages:
+        - role: user
+          content: Name three primes.
+```
+
+```yaml title="services/claude/answers.test.yaml"
+tests:
+  - id: namesThreePrimes
+    call: claude#ask
+    expect:
+      ai:
+        text: {$contains: '2'}
+        finishReason: stop
+      timing:
+        firstToken: {$lt: 2s}
+```
+
+### One block for the whole file
+
+An `ai` block at the top of the file is the default of every api in it; an api's own keys win, key by key. `ai: false` turns it off for an api that does not answer as a model, such as a model list:
+
+```yaml title="services/gateway/gateway.api.yaml"
+baseUrl: ${var.llmUrl}
+ai:
+  format: openai-chat
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4o-mini
+      messages:
+        - role: user
+          content: hi
+  - id: chatAtOurRate
+    method: POST
+    path: /v1/chat/completions
+    ai:
+      price: our-gpt-4o-mini
+    body:
+      model: gpt-4o-mini
+      messages:
+        - role: user
+          content: hi
+  - id: models
+    path: /v1/models
+    ai: false
+```
+
+`chatAtOurRate` keeps the file's `format` and prices its answers by `our-gpt-4o-mini`, a key the config's [`ai.prices`](/vc-rs/reference/config/ai/) adds:
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+vars:
+  llmUrl: http://localhost:11434
+  searchUrl: http://localhost:8080
+ai:
+  prices:
+    our-gpt-4o-mini: {input: 0.12, output: 0.48}
+```
+
+A literal `price` that neither `ai.prices` nor the built-in table has warns [V4022](/vc-rs/reference/diagnostics/v4022/).
+
+### Your own service's answer
+
+A service that wraps a model in its own JSON, such as a retrieval endpoint, is read with `format: custom` and a path for each part:
+
+```yaml title="services/search/search.api.yaml"
+baseUrl: ${var.searchUrl}
+apis:
+  - id: ask
+    method: POST
+    path: /rag/ask
+    ai:
+      format: custom
+      paths:
+        text: answer
+        contexts: sources[*].text
+        model: meta.model
+        usage:
+          inputTokens: meta.in
+          outputTokens: meta.out
+    body:
+      question: ${var.question}
+    vars:
+      question: Which plan includes SSO?
+```
+
+For a body like `{"answer": "…", "sources": [{"text": "…"}], "meta": {"model": "…", "in": 812, "out": 40}}`, `response.ai.contexts` lists the sources' texts, and `response.ai.cost` is priced by `meta.model`.
+
+## How it behaves
+
+- **One shape for every provider.** `response.ai` holds `text`, `toolCalls`, `contexts`, `finishReason`, `model`, `usage`, `cost` and `messages`, the conversation so far in the provider's shape. Check it with [`expect.ai`](/vc-rs/reference/syntax/expect/), and keep part of it with [`save`](/vc-rs/reference/syntax/save/) (`${response.ai.text}`). See [LLM apis](/vc-rs/ai/llm-apis/) for what each part holds.
+- **An unreadable answer fails the call.** A 2xx response that does not fit the format, or carries the provider's error, fails with [V5143](/vc-rs/reference/diagnostics/v5143/), and `response.ai` is null. Any other status is left to the status check.
+- **Cost.** `response.ai.cost` is the answer's `usage` at the model's prices, in USD. See [`ai` in the config](/vc-rs/reference/config/ai/).
+- **Streams need `type: sse`.** An `http` api reads the body whole. One whose body asks for a stream (`stream: true`, or a Gemini path ending in `:streamGenerateContent`) warns [V4023](/vc-rs/reference/diagnostics/v4023/), and the fix makes it an `sse` api.
+- **Load runs.** A [load scenario](/vc-rs/reference/load/thresholds/#thresholds-on-a-models-answers) that calls an api with an `ai` block can set thresholds on first-token time, time per token, output tokens per second and cost.
+- **Masking.** The answer is masked as the body is: a redacted field in a tool call's `args`, or a secret in the text, shows as `••••` in reports and history.
+
+## Common errors
+
+`paths` is read only with `format: custom`. Beside another format it is [V2213](/vc-rs/reference/diagnostics/v2213/), and the fix removes it:
+
+```yaml wrong V2213 title="services/assistant/assistant.api.yaml"
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    ai:
+      format: openai-chat
+      paths:
+        text: choices[0].message.content
+```
+
+`custom` reads whole bodies only, so on an `sse` api it is V2213 with no fix: pick the provider's format. So is a plugin's format, which also takes no `paths` and cannot hold a `loop` conversation ([V2224](/vc-rs/reference/diagnostics/v2224/)).
+
+A lowercase word that is neither a built-in format nor one a plugin in `vibranium.lock` adds is V2302, with the close name as its fix, or the help "a plugin format needs `vc plugin add <source>`". A plugin's format whose plugin a run cannot use, and that `plugins:` does not list, is a [V5120](/vc-rs/reference/diagnostics/v5120/) warning: each call that reads with it fails.
+
+`ai: true` is [V2302](/vc-rs/reference/diagnostics/v2302/): name the format instead. An `ai` block with no `format` on the api or its file is [V1005](/vc-rs/reference/diagnostics/v1005/), and `format: custom` with no `paths.text` is [V2211](/vc-rs/reference/diagnostics/v2211/).
+
+```yaml wrong V2302 title="services/assistant/assistant.api.yaml"
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    ai: true
+```
+
+An `ai` block on an api of another type, such as `graphql`, is V2213, and the fix removes it.
+
+## Related
+
+- [LLM apis](/vc-rs/ai/llm-apis/): what `response.ai` holds, token timings, rate and cost
+- [`ai` in the config](/vc-rs/reference/config/ai/): prices
+- [`expect`](/vc-rs/reference/syntax/expect/): `ai` and `rate` checks
+- [`timing`](/vc-rs/reference/syntax/timing/): token timings
+- [`type`](/vc-rs/reference/syntax/type/): `sse` apis
+- [`loop`](/vc-rs/reference/syntax/loop/) and [`tools`](/vc-rs/reference/syntax/tools/): a conversation with a model that calls tools

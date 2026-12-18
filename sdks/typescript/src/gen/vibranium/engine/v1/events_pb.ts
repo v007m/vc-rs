@@ -7,7 +7,7 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Check, CheckJson, Exchange, ExchangeJson, Failure, FailureJson, RunStatus, RunStatusJson, Test, TestJson, Totals, TotalsJson } from "../../results/v1/results_pb.js";
+import type { Check, CheckJson, Exchange, ExchangeJson, Failure, FailureJson, RunStatus, RunStatusJson, Summary, SummaryJson, TagRollup, TagRollupJson, Test, TestJson, Totals, TotalsJson, Transcript, TranscriptJson } from "../../results/v1/results_pb.js";
 import { file_vibranium_results_v1_results } from "../../results/v1/results_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vibranium/engine/v1/events.proto.
  */
 export const file_vibranium_engine_v1_events: GenFile = /*@__PURE__*/
-  fileDesc("CiB2aWJyYW5pdW0vZW5naW5lL3YxL2V2ZW50cy5wcm90bxITdmlicmFuaXVtLmVuZ2luZS52MSK6BwoIUnVuRXZlbnQSCwoDc2VxGAEgASgEEjYKC3J1bl9zdGFydGVkGAIgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5TdGFydGVkSAASOAoMZmlsZV9zdGFydGVkGAMgASgLMiAudmlicmFuaXVtLmVuZ2luZS52MS5GaWxlU3RhcnRlZEgAEjoKDWZpbGVfZmluaXNoZWQYBCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLkZpbGVGaW5pc2hlZEgAEjwKDmFjdGlvbl9zdGFydGVkGAUgASgLMiIudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25TdGFydGVkSAASPgoPYWN0aW9uX2ZpbmlzaGVkGAYgASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25GaW5pc2hlZEgAEjMKCWV4Y2hhbmdlZBgHIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuRXhjaGFuZ2VkSAASPgoPY2hlY2tfZXZhbHVhdGVkGAggASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5DaGVja0V2YWx1YXRlZEgAEi0KBndhcm5lZBgJIAEoCzIbLnZpYnJhbml1bS5lbmdpbmUudjEuV2FybmVkSAASQAoQY2xlYW51cF9maW5pc2hlZBgKIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuQ2xlYW51cEZpbmlzaGVkSAASRAoSY2xlYW51cHNfYWJhbmRvbmVkGAsgASgLMiYudmlicmFuaXVtLmVuZ2luZS52MS5DbGVhbnVwc0FiYW5kb25lZEgAEjoKDXRlc3RfZmluaXNoZWQYDCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLlRlc3RGaW5pc2hlZEgAEjgKDHJ1bl9maW5pc2hlZBgNIAEoCzIgLnZpYnJhbml1bS5lbmdpbmUudjEuUnVuRmluaXNoZWRIABIyCglsb2FkX3RpY2sYDiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLkxvYWRUaWNrSAASLQoGbWlzc2VkGA8gASgLMhsudmlicmFuaXVtLmVuZ2luZS52MS5NaXNzZWRIABIwCgZyZXBvcnQYECABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blJlcG9ydEgAEjYKC3J1bl9wbGFubmVkGBEgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5QbGFubmVkSABCBgoEa2luZCJ/CglBY3Rpb25SZWYSDQoFaW5kZXgYASABKA0SDQoFbGFiZWwYAiABKAkSEAoDYXBpGAMgASgJSACIAQESEwoGbWV0aG9kGAQgASgJSAGIAQESEQoEcGF0aBgFIAEoCUgCiAEBQgYKBF9hcGlCCQoHX21ldGhvZEIHCgVfcGF0aCJwCgVPd25lchINCgVsYWJlbBgBIAEoCRIsCgNydW4YAiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blNjb3BlSAASDgoEZmlsZRgDIAEoCUgAEhIKCGluc3RhbmNlGAQgASgNSABCBgoEa2luZCIKCghSdW5TY29wZSJcCgpSdW5TdGFydGVkEg0KBWZpbGVzGAEgASgNEhEKCWluc3RhbmNlcxgCIAEoDRIQCgNydW4YAyABKARIAIgBARISCgpzdGFydGVkX21zGAQgASgEQgYKBF9ydW4iRQoKUnVuUGxhbm5lZBI3CglpbnN0YW5jZXMYASADKAsyJC52aWJyYW5pdW0uZW5naW5lLnYxLlBsYW5uZWRJbnN0YW5jZSKAAQoPUGxhbm5lZEluc3RhbmNlEhAKCGluc3RhbmNlGAEgASgNEgwKBHRlc3QYAiABKAkSDQoFbGFiZWwYAyABKAkSGAoLZXhhbXBsZV9yb3cYBCABKA1IAIgBARIUCgxyZXBlYXRfaW5kZXgYBSABKA1CDgoMX2V4YW1wbGVfcm93IhsKC0ZpbGVTdGFydGVkEgwKBGZpbGUYASABKAkiSgoMRmlsZUZpbmlzaGVkEgwKBGZpbGUYASABKAkSLAoGdG90YWxzGAIgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzImoKDUFjdGlvblN0YXJ0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyIpsBCg5BY3Rpb25GaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUimAEKCUV4Y2hhbmdlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISMAoIZXhjaGFuZ2UYAyABKAsyHi52aWJyYW5pdW0ucmVzdWx0cy52MS5FeGNoYW5nZSKXAQoOQ2hlY2tFdmFsdWF0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEioKBWNoZWNrGAMgASgLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sikwEKBldhcm5lZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHd2FybmluZxgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUinAEKD0NsZWFudXBGaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUicAoRQ2xlYW51cHNBYmFuZG9uZWQSKQoFb3duZXIYASABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEjAKCGNsZWFudXBzGAIgAygLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYiXAoMVGVzdEZpbmlzaGVkEigKBHRlc3QYASABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5UZXN0EhUKCGluc3RhbmNlGAIgASgNSACIAQFCCwoJX2luc3RhbmNlImwKC1J1bkZpbmlzaGVkEi8KBnN0YXR1cxgBIAEoDjIfLnZpYnJhbml1bS5yZXN1bHRzLnYxLlJ1blN0YXR1cxIsCgZ0b3RhbHMYAiABKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5Ub3RhbHMixwEKCExvYWRUaWNrEg4KBnNlY29uZBgBIAEoBBINCgV1c2VycxgCIAEoDRILCgNycHMYAyABKAQSDgoGcDUwX21zGAQgASgBEg4KBnA5MF9tcxgJIAEoARIOCgZwOTVfbXMYBSABKAESDgoGcDk5X21zGAYgASgBEg4KBmVycm9ycxgHIAEoBBIRCglicmVhY2hpbmcYCCADKAkSLAoEaG9zdBgKIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuSG9zdFN0YXRzIqQBCglIb3N0U3RhdHMSGAoLY3B1X3BlcmNlbnQYASABKA1IAIgBARIZCgxtZW1vcnlfYnl0ZXMYAiABKARIAYgBARIYCgtjb25uZWN0aW9ucxgDIAEoBEgCiAEBEhcKD2xhdGVfaXRlcmF0aW9ucxgEIAEoBEIOCgxfY3B1X3BlcmNlbnRCDwoNX21lbW9yeV9ieXRlc0IOCgxfY29ubmVjdGlvbnMiFwoGTWlzc2VkEg0KBWNvdW50GAEgASgEInwKCVJ1blJlcG9ydBIMCgRleGl0GAEgASgNEgwKBHNlZWQYAiABKAQSDwoHbm90aWNlcxgDIAMoCRIQCgNydW4YBCABKARIAIgBARIYCgtodG1sX3JlcG9ydBgFIAEoCUgBiAEBQgYKBF9ydW5CDgoMX2h0bWxfcmVwb3J0YgZwcm90bzM", [file_vibranium_results_v1_results]);
+  fileDesc("CiB2aWJyYW5pdW0vZW5naW5lL3YxL2V2ZW50cy5wcm90bxITdmlicmFuaXVtLmVuZ2luZS52MSKxCAoIUnVuRXZlbnQSCwoDc2VxGAEgASgEEjYKC3J1bl9zdGFydGVkGAIgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5TdGFydGVkSAASOAoMZmlsZV9zdGFydGVkGAMgASgLMiAudmlicmFuaXVtLmVuZ2luZS52MS5GaWxlU3RhcnRlZEgAEjoKDWZpbGVfZmluaXNoZWQYBCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLkZpbGVGaW5pc2hlZEgAEjwKDmFjdGlvbl9zdGFydGVkGAUgASgLMiIudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25TdGFydGVkSAASPgoPYWN0aW9uX2ZpbmlzaGVkGAYgASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25GaW5pc2hlZEgAEjMKCWV4Y2hhbmdlZBgHIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuRXhjaGFuZ2VkSAASPgoPY2hlY2tfZXZhbHVhdGVkGAggASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5DaGVja0V2YWx1YXRlZEgAEi0KBndhcm5lZBgJIAEoCzIbLnZpYnJhbml1bS5lbmdpbmUudjEuV2FybmVkSAASQAoQY2xlYW51cF9maW5pc2hlZBgKIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuQ2xlYW51cEZpbmlzaGVkSAASRAoSY2xlYW51cHNfYWJhbmRvbmVkGAsgASgLMiYudmlicmFuaXVtLmVuZ2luZS52MS5DbGVhbnVwc0FiYW5kb25lZEgAEjoKDXRlc3RfZmluaXNoZWQYDCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLlRlc3RGaW5pc2hlZEgAEjgKDHJ1bl9maW5pc2hlZBgNIAEoCzIgLnZpYnJhbml1bS5lbmdpbmUudjEuUnVuRmluaXNoZWRIABIyCglsb2FkX3RpY2sYDiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLkxvYWRUaWNrSAASLQoGbWlzc2VkGA8gASgLMhsudmlicmFuaXVtLmVuZ2luZS52MS5NaXNzZWRIABIwCgZyZXBvcnQYECABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blJlcG9ydEgAEjYKC3J1bl9wbGFubmVkGBEgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5QbGFubmVkSAASQAoQc3VtbWFyeV9maW5pc2hlZBgSIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuU3VtbWFyeUZpbmlzaGVkSAASMwoJY29udmVyc2VkGBMgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5Db252ZXJzZWRIAEIGCgRraW5kIn8KCUFjdGlvblJlZhINCgVpbmRleBgBIAEoDRINCgVsYWJlbBgCIAEoCRIQCgNhcGkYAyABKAlIAIgBARITCgZtZXRob2QYBCABKAlIAYgBARIRCgRwYXRoGAUgASgJSAKIAQFCBgoEX2FwaUIJCgdfbWV0aG9kQgcKBV9wYXRoInAKBU93bmVyEg0KBWxhYmVsGAEgASgJEiwKA3J1bhgCIAEoCzIdLnZpYnJhbml1bS5lbmdpbmUudjEuUnVuU2NvcGVIABIOCgRmaWxlGAMgASgJSAASEgoIaW5zdGFuY2UYBCABKA1IAEIGCgRraW5kIgoKCFJ1blNjb3BlIlwKClJ1blN0YXJ0ZWQSDQoFZmlsZXMYASABKA0SEQoJaW5zdGFuY2VzGAIgASgNEhAKA3J1bhgDIAEoBEgAiAEBEhIKCnN0YXJ0ZWRfbXMYBCABKARCBgoEX3J1biJFCgpSdW5QbGFubmVkEjcKCWluc3RhbmNlcxgBIAMoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuUGxhbm5lZEluc3RhbmNlIpwBCg9QbGFubmVkSW5zdGFuY2USEAoIaW5zdGFuY2UYASABKA0SDAoEdGVzdBgCIAEoCRINCgVsYWJlbBgDIAEoCRIYCgtleGFtcGxlX3JvdxgEIAEoDUgAiAEBEhQKDHJlcGVhdF9pbmRleBgFIAEoDRIRCgRjZWxsGAYgASgNSAGIAQFCDgoMX2V4YW1wbGVfcm93QgcKBV9jZWxsIhsKC0ZpbGVTdGFydGVkEgwKBGZpbGUYASABKAkiSgoMRmlsZUZpbmlzaGVkEgwKBGZpbGUYASABKAkSLAoGdG90YWxzGAIgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzImoKDUFjdGlvblN0YXJ0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyIpsBCg5BY3Rpb25GaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUimAEKCUV4Y2hhbmdlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISMAoIZXhjaGFuZ2UYAyABKAsyHi52aWJyYW5pdW0ucmVzdWx0cy52MS5FeGNoYW5nZSKcAQoJQ29udmVyc2VkEi4KBmFjdGlvbhgBIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuQWN0aW9uUmVmEikKBW93bmVyGAIgASgLMhoudmlicmFuaXVtLmVuZ2luZS52MS5Pd25lchI0Cgp0cmFuc2NyaXB0GAMgASgLMiAudmlicmFuaXVtLnJlc3VsdHMudjEuVHJhbnNjcmlwdCKXAQoOQ2hlY2tFdmFsdWF0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEioKBWNoZWNrGAMgASgLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sikwEKBldhcm5lZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHd2FybmluZxgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUinAEKD0NsZWFudXBGaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUicAoRQ2xlYW51cHNBYmFuZG9uZWQSKQoFb3duZXIYASABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEjAKCGNsZWFudXBzGAIgAygLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYiXAoMVGVzdEZpbmlzaGVkEigKBHRlc3QYASABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5UZXN0EhUKCGluc3RhbmNlGAIgASgNSACIAQFCCwoJX2luc3RhbmNlIkEKD1N1bW1hcnlGaW5pc2hlZBIuCgdzdW1tYXJ5GAEgASgLMh0udmlicmFuaXVtLnJlc3VsdHMudjEuU3VtbWFyeSJsCgtSdW5GaW5pc2hlZBIvCgZzdGF0dXMYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5SdW5TdGF0dXMSLAoGdG90YWxzGAIgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzIscBCghMb2FkVGljaxIOCgZzZWNvbmQYASABKAQSDQoFdXNlcnMYAiABKA0SCwoDcnBzGAMgASgEEg4KBnA1MF9tcxgEIAEoARIOCgZwOTBfbXMYCSABKAESDgoGcDk1X21zGAUgASgBEg4KBnA5OV9tcxgGIAEoARIOCgZlcnJvcnMYByABKAQSEQoJYnJlYWNoaW5nGAggAygJEiwKBGhvc3QYCiABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkhvc3RTdGF0cyKkAQoJSG9zdFN0YXRzEhgKC2NwdV9wZXJjZW50GAEgASgNSACIAQESGQoMbWVtb3J5X2J5dGVzGAIgASgESAGIAQESGAoLY29ubmVjdGlvbnMYAyABKARIAogBARIXCg9sYXRlX2l0ZXJhdGlvbnMYBCABKARCDgoMX2NwdV9wZXJjZW50Qg8KDV9tZW1vcnlfYnl0ZXNCDgoMX2Nvbm5lY3Rpb25zIhcKBk1pc3NlZBINCgVjb3VudBgBIAEoBCLfAQoJUnVuUmVwb3J0EgwKBGV4aXQYASABKA0SDAoEc2VlZBgCIAEoBBIPCgdub3RpY2VzGAMgAygJEhAKA3J1bhgEIAEoBEgAiAEBEhgKC2h0bWxfcmVwb3J0GAUgASgJSAGIAQESMAoJc3VtbWFyaWVzGAYgAygLMh0udmlicmFuaXVtLnJlc3VsdHMudjEuU3VtbWFyeRIvCgZieV90YWcYByADKAsyHy52aWJyYW5pdW0ucmVzdWx0cy52MS5UYWdSb2xsdXBCBgoEX3J1bkIOCgxfaHRtbF9yZXBvcnRiBnByb3RvMw", [file_vibranium_results_v1_results]);
 
 /**
  * One event of a run, or the report that ends the stream.
@@ -131,6 +131,18 @@ export type RunEvent = Message<"vibranium.engine.v1.RunEvent"> & {
      */
     value: RunPlanned;
     case: "runPlanned";
+  } | {
+    /**
+     * @generated from field: vibranium.engine.v1.SummaryFinished summary_finished = 18;
+     */
+    value: SummaryFinished;
+    case: "summaryFinished";
+  } | {
+    /**
+     * @generated from field: vibranium.engine.v1.Conversed conversed = 19;
+     */
+    value: Conversed;
+    case: "conversed";
   } | { case: undefined; value?: undefined };
 };
 
@@ -228,6 +240,16 @@ export type RunEventJson = {
    * @generated from field: vibranium.engine.v1.RunPlanned run_planned = 17;
    */
   runPlanned?: RunPlannedJson;
+
+  /**
+   * @generated from field: vibranium.engine.v1.SummaryFinished summary_finished = 18;
+   */
+  summaryFinished?: SummaryFinishedJson;
+
+  /**
+   * @generated from field: vibranium.engine.v1.Conversed conversed = 19;
+   */
+  conversed?: ConversedJson;
 };
 
 /**
@@ -562,6 +584,13 @@ export type PlannedInstance = Message<"vibranium.engine.v1.PlannedInstance"> & {
    * @generated from field: uint32 repeat_index = 5;
    */
   repeatIndex: number;
+
+  /**
+   * The `matrix` cell, from 0, when the test has a matrix (D1315).
+   *
+   * @generated from field: optional uint32 cell = 6;
+   */
+  cell?: number | undefined;
 };
 
 /**
@@ -600,6 +629,13 @@ export type PlannedInstanceJson = {
    * @generated from field: uint32 repeat_index = 5;
    */
   repeatIndex?: number;
+
+  /**
+   * The `matrix` cell, from 0, when the test has a matrix (D1315).
+   *
+   * @generated from field: optional uint32 cell = 6;
+   */
+  cell?: number;
 };
 
 /**
@@ -829,6 +865,59 @@ export const ExchangedSchema: GenMessage<Exchanged, {jsonType: ExchangedJson}> =
   messageDesc(file_vibranium_engine_v1_events, 11);
 
 /**
+ * A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+ * `history.bodies` as the exchanges' bodies do: sent only with `all`.
+ *
+ * @generated from message vibranium.engine.v1.Conversed
+ */
+export type Conversed = Message<"vibranium.engine.v1.Conversed"> & {
+  /**
+   * @generated from field: vibranium.engine.v1.ActionRef action = 1;
+   */
+  action?: ActionRef | undefined;
+
+  /**
+   * @generated from field: vibranium.engine.v1.Owner owner = 2;
+   */
+  owner?: Owner | undefined;
+
+  /**
+   * @generated from field: vibranium.results.v1.Transcript transcript = 3;
+   */
+  transcript?: Transcript | undefined;
+};
+
+/**
+ * A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+ * `history.bodies` as the exchanges' bodies do: sent only with `all`.
+ *
+ * @generated from message vibranium.engine.v1.Conversed
+ */
+export type ConversedJson = {
+  /**
+   * @generated from field: vibranium.engine.v1.ActionRef action = 1;
+   */
+  action?: ActionRefJson;
+
+  /**
+   * @generated from field: vibranium.engine.v1.Owner owner = 2;
+   */
+  owner?: OwnerJson;
+
+  /**
+   * @generated from field: vibranium.results.v1.Transcript transcript = 3;
+   */
+  transcript?: TranscriptJson;
+};
+
+/**
+ * Describes the message vibranium.engine.v1.Conversed.
+ * Use `create(ConversedSchema)` to create a new message.
+ */
+export const ConversedSchema: GenMessage<Conversed, {jsonType: ConversedJson}> = /*@__PURE__*/
+  messageDesc(file_vibranium_engine_v1_events, 12);
+
+/**
  * A call's check was evaluated.
  *
  * @generated from message vibranium.engine.v1.CheckEvaluated
@@ -877,7 +966,7 @@ export type CheckEvaluatedJson = {
  * Use `create(CheckEvaluatedSchema)` to create a new message.
  */
 export const CheckEvaluatedSchema: GenMessage<CheckEvaluated, {jsonType: CheckEvaluatedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 12);
+  messageDesc(file_vibranium_engine_v1_events, 13);
 
 /**
  * An action read a value an earlier action saved without declaring it (V5108); the run goes on.
@@ -928,7 +1017,7 @@ export type WarnedJson = {
  * Use `create(WarnedSchema)` to create a new message.
  */
 export const WarnedSchema: GenMessage<Warned, {jsonType: WarnedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 13);
+  messageDesc(file_vibranium_engine_v1_events, 14);
 
 /**
  * A cleanup ran.
@@ -983,7 +1072,7 @@ export type CleanupFinishedJson = {
  * Use `create(CleanupFinishedSchema)` to create a new message.
  */
 export const CleanupFinishedSchema: GenMessage<CleanupFinished, {jsonType: CleanupFinishedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 14);
+  messageDesc(file_vibranium_engine_v1_events, 15);
 
 /**
  * The run was aborted before these cleanups ran, newest first.
@@ -1024,7 +1113,7 @@ export type CleanupsAbandonedJson = {
  * Use `create(CleanupsAbandonedSchema)` to create a new message.
  */
 export const CleanupsAbandonedSchema: GenMessage<CleanupsAbandoned, {jsonType: CleanupsAbandonedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 15);
+  messageDesc(file_vibranium_engine_v1_events, 16);
 
 /**
  * A test instance ended, or a selected test was skipped. Its checks and exchanges came as
@@ -1073,7 +1162,40 @@ export type TestFinishedJson = {
  * Use `create(TestFinishedSchema)` to create a new message.
  */
 export const TestFinishedSchema: GenMessage<TestFinished, {jsonType: TestFinishedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 16);
+  messageDesc(file_vibranium_engine_v1_events, 17);
+
+/**
+ * A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+ * test's; its place among other tests' events is not fixed.
+ *
+ * @generated from message vibranium.engine.v1.SummaryFinished
+ */
+export type SummaryFinished = Message<"vibranium.engine.v1.SummaryFinished"> & {
+  /**
+   * @generated from field: vibranium.results.v1.Summary summary = 1;
+   */
+  summary?: Summary | undefined;
+};
+
+/**
+ * A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+ * test's; its place among other tests' events is not fixed.
+ *
+ * @generated from message vibranium.engine.v1.SummaryFinished
+ */
+export type SummaryFinishedJson = {
+  /**
+   * @generated from field: vibranium.results.v1.Summary summary = 1;
+   */
+  summary?: SummaryJson;
+};
+
+/**
+ * Describes the message vibranium.engine.v1.SummaryFinished.
+ * Use `create(SummaryFinishedSchema)` to create a new message.
+ */
+export const SummaryFinishedSchema: GenMessage<SummaryFinished, {jsonType: SummaryFinishedJson}> = /*@__PURE__*/
+  messageDesc(file_vibranium_engine_v1_events, 18);
 
 /**
  * The run ended.
@@ -1114,7 +1236,7 @@ export type RunFinishedJson = {
  * Use `create(RunFinishedSchema)` to create a new message.
  */
 export const RunFinishedSchema: GenMessage<RunFinished, {jsonType: RunFinishedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 17);
+  messageDesc(file_vibranium_engine_v1_events, 19);
 
 /**
  * One second of a load run closed; its numbers are over the last 10 s.
@@ -1251,7 +1373,7 @@ export type LoadTickJson = {
  * Use `create(LoadTickSchema)` to create a new message.
  */
 export const LoadTickSchema: GenMessage<LoadTick, {jsonType: LoadTickJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 18);
+  messageDesc(file_vibranium_engine_v1_events, 20);
 
 /**
  * The `vc` process generating the load: a slow p99 from a busy generator is the generator's.
@@ -1330,7 +1452,7 @@ export type HostStatsJson = {
  * Use `create(HostStatsSchema)` to create a new message.
  */
 export const HostStatsSchema: GenMessage<HostStats, {jsonType: HostStatsJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 19);
+  messageDesc(file_vibranium_engine_v1_events, 21);
 
 /**
  * The stream fell behind and dropped `count` events; the run's history has them.
@@ -1361,7 +1483,7 @@ export type MissedJson = {
  * Use `create(MissedSchema)` to create a new message.
  */
 export const MissedSchema: GenMessage<Missed, {jsonType: MissedJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 20);
+  messageDesc(file_vibranium_engine_v1_events, 22);
 
 /**
  * How the run ended, as `vc run` reports it; always the last message.
@@ -1403,6 +1525,21 @@ export type RunReport = Message<"vibranium.engine.v1.RunReport"> & {
    * @generated from field: optional string html_report = 5;
    */
   htmlReport?: string | undefined;
+
+  /**
+   * Each summarised test's summary, in the order they were reduced (D1323).
+   *
+   * @generated from field: repeated vibranium.results.v1.Summary summaries = 6;
+   */
+  summaries: Summary[];
+
+  /**
+   * The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+   * `RunRequest.by_tag` names. Display only, never a gate.
+   *
+   * @generated from field: repeated vibranium.results.v1.TagRollup by_tag = 7;
+   */
+  byTag: TagRollup[];
 };
 
 /**
@@ -1445,6 +1582,21 @@ export type RunReportJson = {
    * @generated from field: optional string html_report = 5;
    */
   htmlReport?: string;
+
+  /**
+   * Each summarised test's summary, in the order they were reduced (D1323).
+   *
+   * @generated from field: repeated vibranium.results.v1.Summary summaries = 6;
+   */
+  summaries?: SummaryJson[];
+
+  /**
+   * The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+   * `RunRequest.by_tag` names. Display only, never a gate.
+   *
+   * @generated from field: repeated vibranium.results.v1.TagRollup by_tag = 7;
+   */
+  byTag?: TagRollupJson[];
 };
 
 /**
@@ -1452,5 +1604,5 @@ export type RunReportJson = {
  * Use `create(RunReportSchema)` to create a new message.
  */
 export const RunReportSchema: GenMessage<RunReport, {jsonType: RunReportJson}> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 21);
+  messageDesc(file_vibranium_engine_v1_events, 23);
 

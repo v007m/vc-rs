@@ -17,9 +17,9 @@ input_file: crates/compiler/tests/cases/a_bare_path_found_from_the_root_gets_a_r
         "span": {
           "path": "services/sample/x.test.yaml",
           "line": 3,
-          "column": 15,
+          "column": 13,
           "endLine": 3,
-          "endColumn": 29
+          "endColumn": 27
         },
         "text": "no file at services/sample/hooks/a.ts"
       },
@@ -36,8 +36,8 @@ input_file: crates/compiler/tests/cases/a_bare_path_found_from_the_root_gets_a_r
             {
               "path": "services/sample/x.test.yaml",
               "range": {
-                "start": 38,
-                "end": 48
+                "start": 36,
+                "end": 46
               },
               "newText": "/hooks/a.ts"
             }
@@ -72,8 +72,8 @@ input_file: crates/compiler/tests/cases/a_bare_path_found_from_the_root_gets_a_r
             {
               "path": "services/sample/x.test.yaml",
               "range": {
-                "start": 147,
-                "end": 165
+                "start": 145,
+                "end": 163
               },
               "newText": "/schemas/users.json"
             }

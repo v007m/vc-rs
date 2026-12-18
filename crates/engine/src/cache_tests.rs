@@ -12,7 +12,7 @@ use vc_testkit::{
     CacheFault, FakeVcs, FaultyCacheStore, MemoryCacheStore, MemoryEnvironment, MemoryKeychain, MemorySources,
 };
 
-use super::{ACCOUNT, Buried, Cleaner, SERVICE, Sweep};
+use super::{ACCOUNT, Buried, CacheCleared, Cleaner, SERVICE, Sweep};
 use crate::plugin_hosts::Hosts;
 use crate::secured::Secured;
 use crate::{Engine, interrupts, ports, sample};
@@ -125,12 +125,12 @@ async fn clearing_reports_a_cleanup_whose_api_has_none() {
     store.put(made).unwrap();
     store.put(entry(2, "users#list", "", 1)).unwrap();
     let engine = stored(&store);
-    assert_eq!(engine.cache_clear(Some("orders#create")).await.unwrap(), (0, Vec::new()));
-    let (count, notices) = engine.cache_clear(Some("users#create")).await.unwrap();
+    assert_eq!(cleared(engine.cache_clear(Some("orders#create")).await.unwrap()), (0, Vec::new()));
+    let (count, notices) = cleared(engine.cache_clear(Some("users#create")).await.unwrap());
     assert_eq!(count, 1);
     assert_eq!(notices.len(), 1, "{notices:?}");
     assert!(notices[0].contains("users#create") && notices[0].contains("no longer has a `cleanup`"), "{notices:?}");
-    assert_eq!(engine.cache_clear(None).await.unwrap(), (1, Vec::new()));
+    assert_eq!(cleared(engine.cache_clear(None).await.unwrap()), (1, Vec::new()));
     assert_eq!(engine.cache_list().unwrap().text(), "the cache is empty\n");
 }
 
@@ -162,7 +162,8 @@ fn adhoc(engine: &Engine) -> (vc_executor::ActionCx, crate::plan::Prepared) {
         hidden: Vec::new(),
         notices: Vec::new(),
     };
-    (engine.action_cx(&prepared, (inputs, &Hosts::default(), &secured)), prepared)
+    let models = vc_executor::ModelScoring::standard();
+    (engine.action_cx(&prepared, ((inputs, &Hosts::default(), &secured), models)), prepared)
 }
 
 /// The sweep of a run of `engine` on `store` whose cache sent `events`.
@@ -236,7 +237,7 @@ async fn clearing_counts_the_entries_that_no_longer_open_and_removes_them() {
     let store = Arc::new(MemoryCacheStore::new());
     store.put(entry(1, "users#list", "", 1)).unwrap();
     let engine = caching(unopened(&store, 2));
-    let (count, notices) = engine.cache_clear(None).await.unwrap();
+    let (count, notices) = cleared(engine.cache_clear(None).await.unwrap());
     let notice = "cache: 2 entries sealed under another key were removed; their cleanups did not run";
     assert_eq!((count, notices), (3, vec![notice.to_owned()]));
     assert_eq!(store.list().unwrap(), Vec::new());
@@ -251,4 +252,10 @@ async fn a_cleanup_presents_the_client_certificates_the_run_loaded() {
     let certs = ClientCerts::from([(good, CertId::new(3))]);
     let cx = Arc::new(adhoc(&engine).0.with_client_certs(certs.clone()));
     assert_eq!(Cleaner::new(&cx).under("staging").client_certs(), &certs);
+}
+
+/// The entries a clear removed and its notices; a builder's store keeps no verdicts.
+fn cleared(cleared: CacheCleared) -> (usize, Vec<String>) {
+    assert_eq!(cleared.verdicts, 0);
+    (cleared.entries, cleared.notices)
 }

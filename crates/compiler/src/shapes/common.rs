@@ -3,7 +3,10 @@
 use vc_diagnostics::Code;
 use vc_model::Protocol;
 
+use super::agent_loop;
+use super::command;
 use super::expect_words;
+use super::scores;
 use super::test_words;
 use super::types;
 use super::types::{Scope, Shape, Ty, Unit};
@@ -13,7 +16,8 @@ use super::{Rename, Renamed, renamed};
 const RETRY_ON: &[&str] = &["connect", "timeout", "1xx", "2xx", "3xx", "4xx", "5xx"];
 /// The HTTP methods.
 pub const METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-/// The api types (D342), in [`Protocol::ALL`] order.
+/// The built-in api types (D342), in [`Protocol::ALL`] order. A plugin's type is any other
+/// lowercase word (D1165); `plugin` itself is never written.
 pub const PROTOCOLS: &[&str] = &[
     Protocol::Http.key(),
     Protocol::Graphql.key(),
@@ -46,8 +50,8 @@ pub const HTTP_RETRY: Ty = Ty::Either(&[Ty::Int, Ty::Obj(http_retry)]);
 pub const CACHE: Ty = Ty::Either(&[Ty::Duration, Ty::Obj(cache)]);
 /// A list of actions.
 pub const ACTIONS: Ty = Ty::List(&Ty::Obj(action));
-/// `beforeRequest` and `afterResponse`: a list of functions.
-pub const HOOKS: Ty = Ty::List(&Ty::Obj(function_ref));
+/// `beforeRequest` and `afterResponse`: a list of scripts.
+pub const HOOKS: Ty = Ty::List(&Ty::Obj(script_ref));
 /// Per-profile overrides of a file's vars.
 pub const PROFILES: Ty = Ty::List(&Ty::Obj(profile_vars));
 /// `exchange`: what a stream call sends and waits for, in order (D377).
@@ -67,16 +71,31 @@ shape! {
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
-        types::key("custom", Ty::List(&Ty::Obj(function_ref))).doc("Functions that check the response"),
+        types::key("scores", Ty::MapOf(&Ty::Obj(scores::score_entry)))
+            .doc("Scores for a model's answer, by label; an entry with a `threshold` gates its call")
+            .example("{citesPolicy: {scorer: match, mode: contains, value: refund, threshold: 1}}"),
+        types::key("custom", Ty::List(&Ty::Obj(script_ref))).doc("Scripts that check the response"),
         types::key("errors", Ty::Matcher(Unit::Errors))
             .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any")
             .example("[{code: FORBIDDEN, path: user.secretNote}]"),
         types::key("error", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("A `jsonrpc` answer's `error`: a matcher at a path in it, as `body.match`; unset, a `jsonrpc` call fails on any")
             .example("{code: -32001, message: {$contains: user}}"),
+        types::key("ai", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
+            .doc("An `ai` api's answer, `response.ai`: a matcher at a path in it (`text`, `toolCalls`, `finishReason`, `usage.outputTokens`), as `body.match`")
+            .example("{text: {$contains: Paris}, finishReason: stop}"),
+        types::key("rate", Ty::Obj(rate)).doc("An `ai` api's output rate, `response.rate`")
+            .example("{outputTokens: {$gte: 20}}"),
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),
+        types::key("exitCode", Ty::Matcher(Unit::Plain))
+            .doc("A `command:` step's exit code, or null when a signal ended it; set, a nonzero exit no longer fails on its own")
+            .example("0"),
+        types::key("stdout", Ty::Matcher(Unit::Plain)).doc("A `command:` step's standard output, as raw text")
+            .example("{$contains: migrated}"),
+        types::key("stderr", Ty::Matcher(Unit::Plain)).doc("A `command:` step's standard error, as raw text")
+            .example("''"),
         types::key("replace", Ty::Bool).default("false").doc("Drop every inherited check and keep only these"),
     ])
     .renamed(&[
@@ -116,12 +135,27 @@ shape! {
         types::key("firstByte", Ty::Matcher(Unit::Duration)).doc("Until the first response byte"),
         types::key("download", Ty::Matcher(Unit::Duration)).doc("Reading the body"),
         types::key("total", Ty::Matcher(Unit::Duration)).doc("The whole request").example("{$lt: 500ms}"),
+        types::key("firstToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: until the first reasoning or answer token").example("{$lt: 800ms}"),
+        types::key("firstAnswerToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: until the first answer token, after any reasoning"),
+        types::key("perToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: the mean gap between output tokens after the first").example("{$lt: 50ms}"),
     ])
 }
 
 shape! {
-    function_ref = Shape::new("function", "A function in a code file", &[
-        types::key("function", Ty::Ref).required().doc("`path#export`").example("hooks/checks.ts#isSorted"),
+    /// `expect.rate`: an `ai` api's output rate (D1175).
+    rate = Shape::new("rate", "Matchers on an `ai` api's output rate", &[
+        types::key("outputTokens", Ty::Matcher(Unit::Plain))
+            .doc("Output tokens a second after the first token; over the whole request for a body that is not streamed")
+            .example("{$gte: 20}"),
+    ])
+}
+
+shape! {
+    script_ref = Shape::new("script", "An export of a code file, run in vc's runtime", &[
+        types::key("script", Ty::Ref).required().doc("`path#export`").example("hooks/checks.ts#isSorted"),
     ])
 }
 
@@ -198,6 +232,10 @@ shape! {
         types::key("expect", Ty::Obj(expect)).scope(Scope::CALL).doc("Merged with the api's checks"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values named for later steps, templated over `response`"),
         types::key("poll", Ty::Obj(poll)).doc("`until`, `every`, `timeout`"),
+        types::key("loop", agent_loop::LOOP).doc("Talk with the api's model until it answers: `max`, `until` and a simulated `user`; only on a `call` to an api with an `ai` block")
+            .example("{max: 8}"),
+        types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools the model calls, by name; replace the api's by name; needs `loop`")
+            .example("{lookupOrder: {result: {status: shipped}}}"),
         types::key("retry", RETRY).doc("Further attempts as a number, or `max` and `delay`").example("2"),
         types::key("timeout", Ty::Duration)
             .doc("Time limit: one request attempt on a call, the whole test or `test:` action otherwise").example("30s"),
@@ -210,18 +248,19 @@ shape! {
         types::key("id", Ty::Id).doc("Names its saved values in shared blocks").example("catalog"),
         types::key("call", Ty::Ref).doc("The api to call").example("users#create"),
         types::key("test", Ty::Ref).doc("A test whose calls to run").example("shared.flows#checksOut"),
-        types::key("function", Ty::Ref).doc("`path#export` to run").example("hooks/seed.ts#seedDb"),
-        types::key("command", Ty::Template).doc("A shell command to run").example("docker compose up -d --wait"),
+        types::key("script", Ty::Ref).doc("`path#export` to run").example("hooks/seed.ts#seedDb"),
+        types::key("command", command::COMMAND)
+            .doc("A shell line, or `run` or `args` with `dir` and `env`").example("docker compose up -d --wait"),
         types::key("cleanup", Ty::Bool).default("true").doc("`false`: skip the api's cleanup"),
         types::key("cache", CACHE).doc("Reuse the saves across runs: a duration, or `for` and `verify`").example("12h"),
         types::key("repeat", Ty::Int).min(1).doc("Run the action this many times").example("10"),
         types::key("forEach", Ty::Value).doc("Run once per element of a list").example("${dataset.capitals}"),
         types::key("parallel", Ty::Int).default("1").min(1).doc("Iterations at a time, with `repeat` or `forEach`").example("5"),
-        types::key("saves", TEXTS).doc("Names a `function` or `test` action saves"),
+        types::key("saves", TEXTS).doc("Names a `script` or `test` action saves"),
     ])
     .mixins(&[request])
-    .one_of(&["call", "test", "function", "command"], Code::V2201)
-    .scopes(&[("forEach", Scope::FOR_EACH), ("repeat", Scope::LOOP)])
+    .one_of(&["call", "test", "script", "command"], Code::V2201)
+    .scopes(&[("forEach", Scope::FOR_EACH), ("repeat", Scope::LOOP), ("command", Scope::COMMAND)])
     .renamed(&[
         renamed("keep", Renamed::Value(test_words::keep), "D866"),
         renamed("provides", Renamed::Key("saves"), "D868"),

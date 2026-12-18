@@ -1,4 +1,4 @@
-//! `saves:` on `function:` and `test:` actions (D128): each declared name must be saved.
+//! `saves:` on `script:` and `test:` actions (D128): each declared name must be saved.
 
 use vc_diagnostics::Code;
 use vc_model::{Action, Failure, Program};

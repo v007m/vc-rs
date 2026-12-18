@@ -63,11 +63,20 @@ code_table! {
     V2205 = 2205, Error, "Cycle through `test:` reuse";
     V2210 = 2210, Error, "Shared action saves values but has no `id`";
     V2211 = 2211, Error, "A key that works only beside another one that is missing";
+    V2212 = 2212, Error, "A `command:` step's `dir` leaves the project";
     V2213 = 2213, Error, "A key that does not apply where it is written";
     V2214 = 2214, Error, "Two keys that exclude each other";
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2216 = 2216, Error, "Matcher and literal keys in one map";
     V2217 = 2217, Error, "A matcher inside a literal object";
+    V2218 = 2218, Error, "A score entry's value is out of range";
+    V2219 = 2219, Error, "A model score's api cannot serve it";
+    V2220 = 2220, Error, "A rubric is unknown, malformed or ambiguous";
+    V2221 = 2221, Error, "`prompt` is read outside a model score's api";
+    V2222 = 2222, Error, "A summary value does not fit its test";
+    V2223 = 2223, Error, "A matrix or baseline does not fit";
+    V2224 = 2224, Error, "A `loop` or `tools` entry does not fit its call";
+    V2225 = 2225, Error, "`paraphrase` is written where no call's request is rendered";
     V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -92,6 +101,9 @@ code_table! {
     V2323 = 2323, Error, "A schedule's `id` is not a camelCase word of at most 55 characters";
     V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
     V2325 = 2325, Error, "A `callback:` function outside an SDK overlay";
+    V2326 = 2326, Error, "A plugin type's block does not fit its plugin's schema";
+    V2327 = 2327, Error, "A plugin block or score entry names a secret its plugin cannot be sent";
+    V2328 = 2328, Error, "A score entry does not fit its plugin scorer's schema";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -126,6 +138,13 @@ code_table! {
     V4019 = 4019, Warning, "An example column is hidden by a test var";
     V4020 = 4020, Warning, "A `VC_*` environment variable is set that vc does not read";
     V4021 = 4021, Warning, "A config tag or selector matches no test";
+    V4022 = 4022, Warning, "An `ai.price` names a model with no price";
+    V4023 = 4023, Warning, "An `http` api with an `ai` block asks for a streamed answer";
+    V4024 = 4024, Warning, "A score's `threshold` beside `weight: 0` gates nothing";
+    V4025 = 4025, Warning, "A judge grades with the model it judges";
+    V4026 = 4026, Warning, "A reducer needs repeated samples the test does not take";
+    V4027 = 4027, Warning, "A loop's setup cannot do what it says";
+    V4028 = 4028, Warning, "A tag names an id its namespace does not have";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -164,4 +183,24 @@ code_table! {
     V5137 = 5137, Error, "A request to `vc mock` does not fit its api";
     V5138 = 5138, Error, "`vc mock --record` cannot reach the real service";
     V5139 = 5139, Error, "A JSON-RPC answer is an error, or is not a JSON-RPC answer";
+    V5140 = 5140, Error, "A `command:` step's folder is not inside the project";
+    V5141 = 5141, Error, "A plugin's `executor/send` answer is not a response";
+    V5142 = 5142, Error, "A plugin call holds a secret its plugin is not sent";
+    V5143 = 5143, Error, "An `ai` api's response does not fit its format";
+    V5144 = 5144, Warning, "An `ai` api's answer has no price, so its cost is null";
+    V5145 = 5145, Error, "A gating score is below its threshold";
+    V5146 = 5146, Error, "A gating score could not be computed";
+    V5147 = 5147, Warning, "A score is unknown";
+    V5148 = 5148, Warning, "The run's judge budget is spent";
+    V5149 = 5149, Warning, "A judge asked for logprobs answered without them";
+    V5150 = 5150, Error, "A summary gate failed";
+    V5151 = 5151, Error, "A summary gate could not be computed";
+    V5152 = 5152, Warning, "A summary left samples out or was not judged";
+    V5153 = 5153, Error, "The loop stopped at `max` with the model still calling tools";
+    V5154 = 5154, Warning, "The model's tool call got an error result";
+    V5155 = 5155, Warning, "A tool's result could not be made";
+    V5156 = 5156, Error, "The conversation could not go on";
+    V5157 = 5157, Error, "A scorer plugin's answer is not a score";
+    V5158 = 5158, Error, "A format plugin's answer is not an answer";
+    V5159 = 5159, Error, "A paraphrase could not be made";
 }

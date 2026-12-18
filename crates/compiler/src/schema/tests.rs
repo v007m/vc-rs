@@ -9,13 +9,18 @@ fn config() -> &'static Shape {
 }
 
 fn schema(kind: FileKind) -> Value {
-    super::schemas().into_iter().find(|schema| schema.kind == kind).unwrap().schema
+    named(kind.name())
+}
+
+fn named(name: &str) -> Value {
+    super::schemas().into_iter().find(|schema| schema.name == name).unwrap().schema
 }
 
 #[test]
 fn has_one_object_schema_per_kind() {
     let all = super::schemas();
-    assert_eq!(all.iter().map(|s| s.kind).collect::<Vec<_>>(), FileKind::ALL);
+    let names: Vec<&str> = FileKind::ALL.iter().map(|kind| kind.name()).chain(["rubric"]).collect();
+    assert_eq!(all.iter().map(|s| s.name).collect::<Vec<_>>(), names);
     for schema in all {
         let schema = schema.schema;
         assert_eq!(schema["$schema"], "https://json-schema.org/draft/2020-12/schema");
@@ -105,7 +110,7 @@ fn reads_yaml_values_as_json() {
 fn the_committed_schemas_match_the_export() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema");
     for schema in super::schemas() {
-        let file = folder.join(format!("{}.schema.json", schema.kind.name()));
+        let file = folder.join(format!("{}.schema.json", schema.name));
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let committed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         assert!(committed == schema.schema, "{} is stale; run `vc schema export --out schema`", file.display());
@@ -114,8 +119,8 @@ fn the_committed_schemas_match_the_export() {
 
 #[test]
 fn every_schema_allows_a_top_level_dollar_schema_string() {
-    for kind in FileKind::ALL {
-        assert_eq!(schema(kind)["properties"]["$schema"]["type"], "string", "{kind:?}");
+    for schema in super::schemas() {
+        assert_eq!(schema.schema["properties"]["$schema"]["type"], "string", "{}", schema.name);
     }
 }
 
@@ -163,6 +168,38 @@ fn no_description_cites_a_decision() {
     for schema in super::schemas() {
         let mut found = Vec::new();
         walk(&schema.schema, &mut found);
-        assert!(found.is_empty(), "{:?} cites a decision number: {found:?}", schema.kind);
+        assert!(found.is_empty(), "{} cites a decision number: {found:?}", schema.name);
     }
+}
+
+#[test]
+fn a_rubric_file_has_a_schema_with_the_keys_the_parser_reads() {
+    let rubric = named("rubric");
+    assert!(rubric["$id"].as_str().unwrap().ends_with("/rubric.schema.json"));
+    let keys: Vec<&str> =
+        rubric["properties"].as_object().unwrap().keys().map(String::as_str).filter(|key| *key != "$schema").collect();
+    let mut expected = vc_parser::RUBRIC_KEYS.to_vec();
+    expected.sort_unstable();
+    let mut keys = keys;
+    keys.sort_unstable();
+    assert_eq!(keys, expected);
+    assert_eq!(rubric["required"], json!(["output", "system", "criteria"]));
+    assert_eq!(rubric["$defs"]["rubricOutput"]["properties"]["kind"]["enum"], json!(["passFail", "labels", "scale"]));
+    let needs = &rubric["properties"]["needs"]["items"]["enum"];
+    assert_eq!(needs, &json!(["question", "conversation", "answer", "contexts", "reference"]));
+    let inputs = rubric["$defs"]["rubricExample"]["properties"].as_object().unwrap();
+    let all: Vec<&str> = vc_model::RubricInput::ALL.iter().map(|input| input.key()).collect();
+    assert!(all.iter().all(|input| inputs.contains_key(*input)), "an example may give every input: {inputs:?}");
+}
+
+/// E10 (D1533): the keys the safety and behaviour work added are in the editors' schemas.
+#[test]
+fn the_e10_keys_are_in_the_schemas() {
+    let text = schema(FileKind::Test).to_string();
+    for key in [r#""order":"#, r#""conversation":"#, r#""worstGroup":"#] {
+        assert!(text.contains(key), "{key} is in the test schema");
+    }
+    assert!(text.contains("`tag:<ns>`"), "groupBy names its tag form");
+    let config = schema(FileKind::Config).to_string();
+    assert!(config.contains(r##""paraphrase":{"$ref":"#/$defs/paraphraseBudget""##), "ai.budget.paraphrase");
 }

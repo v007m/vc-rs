@@ -77,7 +77,8 @@ fn older_load_file(path: &Path, steps: usize) {
 }
 
 /// The tables and indexes of the file at `path`, as each was created, but for the runs table,
-/// which step 7 changes (`schedule`, D704): that it has the column.
+/// which step 7 changes (`schedule`, D704), and the runs and test results tables, which step 12
+/// changes (D1324): that they have the columns.
 fn objects(path: &Path) -> Vec<String> {
     let connection = Connection::open(path).unwrap();
     let mut statement =
@@ -85,6 +86,7 @@ fn objects(path: &Path) -> Vec<String> {
     let objects: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
     let altered = [
         "CREATE TABLE runs (",
+        "CREATE TABLE test_results (",
         "CREATE TABLE agent_actions (",
         "CREATE TABLE approvals (",
         "CREATE TABLE approval_rules (",
@@ -122,10 +124,11 @@ fn an_older_file_gains_only_the_findings_table_and_reads_its_load_run_as_finding
         assert_eq!(applied(&path), MIGRATIONS.len());
         assert!(has_later_columns(&path), "after {steps} steps");
         let after = objects(&path);
-        let added = past_step_9(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
+        let added =
+            past_steps_9_and_11(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
         let kept = before.iter().filter(|object| after.contains(object)).count();
         if steps == 4 {
-            assert_eq!(kept, before.len() - 1, "only step 6 changed what was there, the exchanges: {after:?}");
+            assert_eq!(kept, before.len() - 2, "only steps 6 and 11 changed what was there: {after:?}");
             assert_steps_5_and_6_added(&added);
         }
     }
@@ -138,10 +141,17 @@ const STEP_9: [&str; 3] = [
     "CREATE INDEX load_intervals_by_run ON load_intervals(run_id)",
 ];
 
-/// `added` less step 9's indexes, each of which must be among it.
-fn past_step_9(added: Vec<&str>) -> Vec<&str> {
+/// `added` less step 9's indexes, each of which must be among it, and the checks table with
+/// the score columns step 11 adds (D1208).
+fn past_steps_9_and_11(added: Vec<&str>) -> Vec<&str> {
     assert!(STEP_9.iter().all(|index| added.contains(index)), "step 9's indexes: {added:?}");
-    added.into_iter().filter(|object| !STEP_9.contains(object)).collect()
+    assert!(added.iter().any(|object| object.contains("score REAL, verdict TEXT, gates INTEGER")), "{added:?}");
+    added.into_iter().filter(|object| !STEP_9.contains(object) && !is_checks(object)).collect()
+}
+
+/// The checks table, which step 11 changes in every older file.
+fn is_checks(object: &str) -> bool {
+    object.starts_with("CREATE TABLE checks (")
 }
 
 /// `added` is what steps 5 and 6 create: the sample column with its index, and the findings table with its.
@@ -173,8 +183,10 @@ fn a_file_with_findings_gains_only_the_sample_column_and_its_index_and_keeps_its
     assert_eq!(applied(&path), MIGRATIONS.len());
     assert!(has_later_columns(&path));
     let after = objects(&path);
-    let added = past_step_9(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
-    let gone: Vec<&str> = before.iter().filter(|object| !after.contains(object)).map(String::as_str).collect();
+    let added =
+        past_steps_9_and_11(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
+    let gone: Vec<&str> =
+        before.iter().filter(|object| !after.contains(object) && !is_checks(object)).map(String::as_str).collect();
     assert_eq!(added.len(), 2, "the exchanges with their new column, and its index: {added:?}");
     assert!(added[0].contains("load_finding_id INTEGER REFERENCES load_findings(id) ON DELETE SET NULL"));
     assert_eq!(added[1], "CREATE INDEX exchanges_by_finding ON exchanges(load_finding_id)");

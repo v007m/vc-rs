@@ -1,7 +1,9 @@
-//! Running a program, such as `varlock load` (D163) or a `command` action.
+//! Running a program, such as `varlock load` (D163) or a `command` action, to its end or in the
+//! background (D1149).
 
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -24,6 +26,9 @@ pub struct CommandSpec {
     pub args: Vec<String>,
     /// The working directory; the runner's own when `None`.
     pub cwd: Option<PathBuf>,
+    /// The folder `cwd` must stay inside once links are resolved; the runner refuses to start
+    /// the program otherwise ([`CommandError::Escaped`]).
+    pub confined: Option<PathBuf>,
     /// Variables added to the inherited environment.
     pub env: Vec<(String, String)>,
     /// How long it may run before it is killed.
@@ -41,6 +46,7 @@ impl CommandSpec {
             program: program.into(),
             args: args.into_iter().map(Into::into).collect(),
             cwd: None,
+            confined: None,
             env: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
             output_cap: DEFAULT_OUTPUT_CAP,
@@ -51,6 +57,12 @@ impl CommandSpec {
     #[must_use]
     pub fn in_dir(self, cwd: impl Into<PathBuf>) -> Self {
         Self { cwd: Some(cwd.into()), ..self }
+    }
+
+    /// This spec, run only when its `cwd`, links resolved, lies inside `root`.
+    #[must_use]
+    pub fn confined(self, root: impl Into<PathBuf>) -> Self {
+        Self { confined: Some(root.into()), ..self }
     }
 
     /// This spec, killed after `timeout`.
@@ -73,6 +85,7 @@ impl fmt::Debug for CommandSpec {
             .field("program", &self.program)
             .field("args", &self.args.len())
             .field("cwd", &self.cwd)
+            .field("confined", &self.confined)
             .field("env", &env)
             .field("timeout", &self.timeout)
             .field("output_cap", &self.output_cap)
@@ -135,7 +148,7 @@ impl fmt::Debug for CommandOutput {
     }
 }
 
-/// Runs one program to completion and collects its output.
+/// Runs one program to completion and collects its output, or starts one in the background.
 #[async_trait]
 pub trait CommandRunner: Send + Sync {
     /// Runs `spec`. A non-zero exit is an [`Ok`] output; only failing to run is an error.
@@ -144,6 +157,41 @@ pub trait CommandRunner: Send + Sync {
     ///
     /// [`CommandError`] when the program cannot start or outlives its timeout.
     async fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, CommandError>;
+
+    /// Starts `spec` and leaves it running; its `timeout` does not apply. Dropping the last
+    /// handle kills it, and whatever it started.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError`] when the program cannot start; by default, a runner starts nothing in
+    /// the background.
+    async fn spawn(&self, spec: &CommandSpec) -> Result<Arc<dyn RunningProcess>, CommandError> {
+        let reason = "background processes are not supported".to_owned();
+        Err(CommandError::Failed { program: spec.program.clone(), reason })
+    }
+}
+
+/// A program [started in the background](CommandRunner::spawn). Dropped while it runs, it is
+/// killed with everything it started. `Debug` never shows its output, which may hold secrets.
+#[async_trait]
+pub trait RunningProcess: Send + Sync + fmt::Debug {
+    /// What it has written so far, the last `output_cap` bytes of each stream, with its status
+    /// once it has exited.
+    fn so_far(&self) -> CommandOutput;
+
+    /// Whether it is still running.
+    fn running(&self) -> bool;
+
+    /// Whether something accepts connections on `port` of this host's loopback address.
+    async fn listening(&self, port: u16) -> bool;
+
+    /// Stops it, and everything it started: asked to end (`SIGTERM`), then killed once `grace`
+    /// has passed. What it wrote, with its status.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::Failed`] when it could not be stopped.
+    async fn stop(&self, grace: Duration) -> Result<CommandOutput, CommandError>;
 }
 
 /// Why a program could not be run to completion.
@@ -163,6 +211,12 @@ pub enum CommandError {
         program: String,
         /// What went wrong.
         reason: String,
+    },
+    /// The working directory, links resolved, is not inside the folder the spec is confined to.
+    #[error("the folder `{}` is not inside the project", dir.display())]
+    Escaped {
+        /// The working directory as given.
+        dir: PathBuf,
     },
     /// The program ran past its timeout and was killed.
     #[error("command timeout {}: `{program}` did not finish", vc_model::Duration::new(*after))]
@@ -208,6 +262,9 @@ mod tests {
         let timed_out = CommandError::TimedOut { program: "x".into(), after: Duration::from_millis(5) };
         assert_eq!(timed_out.to_string(), "command timeout 5ms: `x` did not finish");
         assert_eq!(CommandError::NotFound { program: "x".into() }.to_string(), "cannot find `x`");
+        let escaped = CommandError::Escaped { dir: "/p/../out".into() };
+        assert_eq!(escaped.to_string(), "the folder `/p/../out` is not inside the project");
+        assert_eq!(CommandSpec::new("x", ["y"]).confined("/p").confined, Some("/p".into()));
     }
 
     #[test]

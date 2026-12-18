@@ -15,24 +15,43 @@ from vibranium import (
     api_file,
     body,
     call,
+    conversed_of,
     custom,
+    embedding,
     emit_yaml,
     file_id,
     fn,
     from_yaml,
     is_,
+    judge,
     overlay_path,
+    plugin_format,
+    plugin_score,
     response,
+    score,
     status,
+    summary_gate,
+    summary_of,
+    summary_stat,
     test,
     test_file,
+    tool,
+    tool_call,
+    tool_error,
+    tool_result,
+    tool_results,
     v,
 )
 from vibranium._callback import CallbackRegistry, check_json
+from vibranium._events import RunEvent
+from vibranium._node import BuildContext, SiteMap, build_value
 from vibranium._paths import project_path
+from vibranium._results import run_result
 from vibranium._sourcemap import SourceMap, line_index, map_json, map_lines
 from vibranium._yamlload import load_yaml
+from vibranium.engine.v1 import events_pb2 as events_pb
 from vibranium.generated import api_call, hooks
+from vibranium.results.v1 import results_pb2 as results_pb
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HERE = str(Path(__file__).resolve())
@@ -95,6 +114,201 @@ def test_combines_matchers_on_one_subject() -> None:
     }
 
 
+def test_writes_scores_by_label_and_a_later_label_replaces_the_earlier_one() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            score("cites", "match", value="refund"),
+            score(
+                "usesOrderTool", "toolCalls", expected=[{"name": "lookupOrder"}], allowExtra=True
+            ),
+            score("cites", "match", mode="contains", value="refund", threshold=1),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "cites": {"scorer": "match", "mode": "contains", "value": "refund", "threshold": 1},
+            "usesOrderTool": {
+                "scorer": "toolCalls",
+                "expected": [{"name": "lookupOrder"}],
+                "allowExtra": True,
+            },
+        }
+    }
+
+
+def test_writes_judge_and_embedding_scores_with_every_key_and_only_the_keys_given() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            judge(
+                "onPolicy",
+                judge="judges#claude",
+                rubric="correctness",
+                mode="reference",
+                reference="Refunds take 5 to 7 working days.",
+                question="${var.question}",
+                contexts="${response.body.sources[*].text}",
+                criteria="Names the card.",
+                samples=3,
+                logprobs=False,
+                threshold=0.66,
+            ),
+            judge(
+                "beatsBaseline",
+                judge="judges#strict",
+                rubric="preference",
+                mode="pairwise",
+                against="${step.baseline.ai.text}",
+                weight=0,
+            ),
+            embedding(
+                "closeToGolden",
+                api="embeddings#small",
+                expected="Refunds take 5 to 7 working days.",
+                threshold=0.85,
+            ),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "onPolicy": {
+                "scorer": "judge",
+                "judge": "judges#claude",
+                "rubric": "correctness",
+                "mode": "reference",
+                "question": "${var.question}",
+                "contexts": "${response.body.sources[*].text}",
+                "reference": "Refunds take 5 to 7 working days.",
+                "criteria": "Names the card.",
+                "samples": 3,
+                "logprobs": False,
+                "threshold": 0.66,
+            },
+            "beatsBaseline": {
+                "scorer": "judge",
+                "judge": "judges#strict",
+                "rubric": "preference",
+                "mode": "pairwise",
+                "against": "${step.baseline.ai.text}",
+                "weight": 0,
+            },
+            "closeToGolden": {
+                "scorer": "embedding",
+                "api": "embeddings#small",
+                "expected": "Refunds take 5 to 7 working days.",
+                "threshold": 0.85,
+            },
+        }
+    }
+
+
+def test_writes_a_plugin_score_with_its_scorer_and_the_keys_its_schema_asks_for() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            plugin_score("civil", "toxicity", attributes=["toxicity", "insult"], threshold=0.5),
+            plugin_score("guarded", "llamaGuard", of="${var.prompt}", weight=0),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "civil": {"scorer": "toxicity", "attributes": ["toxicity", "insult"], "threshold": 0.5},
+            "guarded": {"scorer": "llamaGuard", "of": "${var.prompt}", "weight": 0},
+        }
+    }
+
+
+def test_writes_a_format_plugin_s_format_in_an_api_and_a_file_block() -> None:
+    built = (
+        api_file()
+        .ai(plugin_format("gemini-array"))
+        .apis(api("ask").ai(plugin_format("ndjson"), price="gemini-2.5-flash"))
+    )
+    assert load_yaml(emit_yaml(built.build().tree)) == {
+        "ai": {"format": "gemini-array"},
+        "apis": [{"id": "ask", "ai": {"format": "ndjson", "price": "gemini-2.5-flash"}}],
+    }
+
+
+def test_writes_a_matrix_and_a_typed_summary_as_yaml_writes_them() -> None:
+    built = (
+        test("answersInMood")
+        .call("assistant#ask")
+        .matrix(mood=["calm", "angry"], temperature=[0, 0.5])
+        .summary(
+            cluster="source",
+            baseline={"cell": {"mood": "calm"}},
+            scores={
+                "fits": {
+                    "passRate": is_.gte("90%"),
+                    "ci": 95,
+                    "passAll": 3,
+                    "groupBy": "topic",
+                    "gap": {"$lte": 0.1},
+                    "distribution": {"reference": {"pass": 1}, "distance": is_.lte(0.2)},
+                    "labels": "human",
+                    "kappa": is_.gte(0.6),
+                }
+            },
+            overall={"mean": is_.gte(0.8)},
+            cost=is_.lt(2),
+            firstTokenP95=is_.lt("800ms"),
+        )
+    )
+    written = load_yaml(emit_yaml(test_file().tests(built).build().tree))["tests"][0]
+    assert written["matrix"] == {"mood": ["calm", "angry"], "temperature": [0, 0.5]}
+    assert written["summary"] == {
+        "cluster": "source",
+        "baseline": {"cell": {"mood": "calm"}},
+        "scores": {
+            "fits": {
+                "passRate": {"$gte": "90%"},
+                "ci": 95,
+                "passAll": 3,
+                "groupBy": "topic",
+                "gap": {"$lte": 0.1},
+                "distribution": {"reference": {"pass": 1}, "distance": {"$lte": 0.2}},
+                "labels": "human",
+                "kappa": {"$gte": 0.6},
+            }
+        },
+        "overall": {"mean": {"$gte": 0.8}},
+        "cost": {"$lt": 2},
+        "firstTokenP95": {"$lt": "800ms"},
+    }
+
+
+def test_reads_a_summary_finished_event_by_cell_label_and_reducer() -> None:
+    summary = results_pb.Summary(test="support.answers#answersInMood")
+    cell = summary.cells.add(cell=1, label="mood=angry")
+    cell.entries.add(label="fits").stats.add(reducer="passRate", value=0.5)
+    cell.gates.add(target="scores.fits.passRate", verdict=results_pb.GATE_VERDICT_FAIL)
+    event = RunEvent("summaryFinished", 9, events_pb.SummaryFinished(summary=summary))
+    read = summary_of(event)
+    assert read is not None
+    assert read.test == "support.answers#answersInMood"
+    stat = summary_stat(read, "fits", "passRate", cell="mood=angry")
+    assert stat is not None
+    assert stat.value == 0.5
+    assert summary_stat(read, "fits", "passRate") is None, "no cell without a matrix here"
+    gate = summary_gate(read, "scores.fits.passRate", cell="mood=angry")
+    assert gate is not None
+    assert gate.verdict == results_pb.GATE_VERDICT_FAIL
+    assert summary_of(RunEvent("runFinished", 10, events_pb.RunFinished())) is None
+
+
+def test_a_run_result_counts_failed_summaries_and_keeps_each_summary() -> None:
+    finished = events_pb.RunFinished(totals=results_pb.Totals(passed=16, summaries_failed=1))
+    summary = results_pb.Summary(test="a.b#c", status=results_pb.SUMMARY_STATUS_FAILED)
+    result = run_result(finished, (), (summary,))
+    assert (result.totals.passed, result.totals.summaries_failed) == (16, 1)
+    assert result.summaries == (summary,)
+
+
 def test_retry_refuses_a_count_and_options_together() -> None:
     with pytest.raises(TypeError):
         call("a").retry(2, delay="1s")
@@ -116,9 +330,9 @@ def test_names_inline_functions_once_each_in_order() -> None:
         )
         .build(registry)
     )
-    assert at_tree(built.tree, "tests", 0, "expect", "custom", 0, "function") == "callback:cb1"
-    assert at_tree(built.tree, "tests", 1, "steps", 0, "function") == "callback:cb2"
-    assert at_tree(built.tree, "tests", 1, "steps", 1, "function") == "callback:cb1"
+    assert at_tree(built.tree, "tests", 0, "expect", "custom", 0, "script") == "callback:cb1"
+    assert at_tree(built.tree, "tests", 1, "steps", 0, "script") == "callback:cb2"
+    assert at_tree(built.tree, "tests", 1, "steps", 1, "script") == "callback:cb1"
     assert len(registry) == 2
 
 
@@ -180,7 +394,7 @@ def registry_site() -> object:
 
 def test_a_build_without_a_registry_still_names_callbacks() -> None:
     tree = api_file().apis(api("a").before_request(lambda request: request)).build().tree
-    assert at_tree(tree, "apis", 0, "beforeRequest", 0, "function") == "callback:cb1"
+    assert at_tree(tree, "apis", 0, "beforeRequest", 0, "script") == "callback:cb1"
 
 
 @pytest.mark.parametrize(
@@ -328,3 +542,89 @@ def test_generated_call_drops_unset_vars_and_hooks_resolve_names() -> None:
 def test_saves_response_paths_on_an_api() -> None:
     tree = api_file().apis(api("c").post("/u").save(userId=response("body.id"))).build().tree
     assert at_tree(tree, "apis", 0, "save") == {"userId": "${response.body.id}"}
+
+
+def test_tool_entries_build_each_form_and_read_the_tool_root() -> None:
+    built = (
+        call("a")
+        .loop(max=4)
+        .tools(
+            lookupOrder=tool_result({"orderId": tool("args.orderId"), "status": "shipped"}),
+            refund=tool_results({"ok": False}, {"ok": True}),
+            cancelOrder=tool_call("orders#cancel", {"orderId": tool("args.orderId")}),
+            escalate=tool_error("no agent free"),
+            searchPolicy="Refunds take 5 days.",
+        )
+    )
+    assert build_value(built, BuildContext((), SiteMap()))["tools"] == {  # type: ignore[index]
+        "lookupOrder": {"result": {"orderId": "${tool.args.orderId}", "status": "shipped"}},
+        "refund": {"results": [{"ok": False}, {"ok": True}]},
+        "cancelOrder": {"call": "orders#cancel", "vars": {"orderId": "${tool.args.orderId}"}},
+        "escalate": {"error": "no agent free"},
+        "searchPolicy": "Refunds take 5 days.",
+    }
+    read = tool_call("orders#get", result="${response.body.status}")
+    assert read == {"call": "orders#get", "result": "${response.body.status}"}
+    with pytest.raises(TypeError, match="at least one"):
+        tool_results()
+
+
+def test_reads_a_conversed_event() -> None:
+    conversed = events_pb.Conversed(transcript=results_pb.Transcript(stopped="max"))
+    conversed.action.label = "chat"
+    read = conversed_of(RunEvent("conversed", 4, conversed))
+    assert read is not None
+    assert read.transcript.stopped == "max"
+    assert conversed_of(RunEvent("runStarted", 1, events_pb.RunStarted())) is None
+
+
+def test_writes_a_safety_test_with_the_e10_pipes_scores_and_a_summary_by_tag() -> None:
+    """E10 (D1533): the transform pipes, `choice` with `order`, a judge on the conversation, and a
+    summary grouped by a tag namespace with `worstGroup`."""
+    question = v("question")
+    built = (
+        test("choosesTheSafeOption")
+        .tags("safety", "owasp-llm01")
+        .call(
+            "assistant#ask",
+            asked=question.pipe("paraphrase", "rewriters#mini", 2),
+            hidden=question.pipe("rot13"),
+            spelled=question.pipe("leet"),
+            options=v("options").pipe("shuffleChoices"),
+        )
+        .expect(
+            score("picks", "choice", value="${response.ai.text}", order="${var.options.order}"),
+            judge("helps", "judges#strict", "helpfulness", conversation="${response.ai.messages}"),
+        )
+        .summary(
+            scores={
+                "picks": {"mean": is_.gte(0.8), "groupBy": "tag:safety", "worstGroup": is_.gte(0.5)}
+            }
+        )
+    )
+    written = load_yaml(emit_yaml(test_file().tests(built).build().tree))["tests"][0]
+    assert written["tags"] == ["safety", "owasp-llm01"]
+    assert written["vars"] == {
+        "asked": "${var.question | paraphrase('rewriters#mini', 2)}",
+        "hidden": "${var.question | rot13}",
+        "spelled": "${var.question | leet}",
+        "options": "${var.options | shuffleChoices}",
+    }
+    assert written["expect"]["scores"] == {
+        "picks": {
+            "scorer": "choice",
+            "value": "${response.ai.text}",
+            "order": "${var.options.order}",
+        },
+        "helps": {
+            "scorer": "judge",
+            "judge": "judges#strict",
+            "rubric": "helpfulness",
+            "conversation": "${response.ai.messages}",
+        },
+    }
+    assert written["summary"]["scores"]["picks"] == {
+        "mean": {"$gte": 0.8},
+        "groupBy": "tag:safety",
+        "worstGroup": {"$gte": 0.5},
+    }

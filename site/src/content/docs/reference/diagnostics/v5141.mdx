@@ -1,0 +1,59 @@
+---
+title: "V5141 — A plugin's executor/send answer is not a response"
+description: "An api whose type an executor plugin adds is sent to that plugin as an executor/send request, and the plugin answers with the response: an object with an optional status (a whole number from 100 to 999, 200 when it is left out), optional headers (an object whose values are all strings) and an optional body (any JSON value; a string is a text body)."
+sidebar:
+  label: "V5141 A plugin's executor/send answer is not a response"
+  order: 5141
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5141` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An api whose `type` an executor plugin adds is sent to that plugin as an `executor/send` request, and the plugin
+answers with the response: an object with an optional `status` (a whole number from 100 to 999, 200 when it is left
+out), optional `headers` (an object whose values are all strings) and an optional `body` (any JSON value; a string is
+a text body). Keys past those are ignored. This answer was not that: it was not an object, its `status` was not such
+a number, or its `headers` was not an object of strings. The call fails with nothing for `expect` or `save` to read.
+Fix the plugin so that it answers with a response; to report a failure of its own, it answers a JSON-RPC error
+instead, which fails the call with V5118.
+
+## Wrong
+
+```python title=".vibranium/plugins/kv/kv.py"
+def send(params):
+    value = store.get(params["request"]["key"])
+    return {"status": "found", "value": value}
+```
+
+## Right
+
+```python title=".vibranium/plugins/kv/kv.py"
+def send(params):
+    value = store.get(params["request"]["key"])
+    return {"status": 200, "headers": {"x-kv-hit": "true"}, "body": {"value": value}}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5141
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

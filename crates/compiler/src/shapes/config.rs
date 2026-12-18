@@ -33,6 +33,7 @@ shape! {
         types::key("alerts", Ty::List(&Ty::Obj(alert))).doc("Notifications"),
         types::key("plugins", Ty::List(&Ty::Obj(plugin))).doc("Third-party plugins"),
         types::key("schedules", Ty::List(&Ty::Obj(schedule))).doc("Runs started on a cron"),
+        types::key("ai", Ty::Obj(config_ai)).doc("How `ai` apis' answers are priced, and how much judging a run may do"),
         types::key("redact", Ty::Obj(redact)).default("auth headers and secrets").doc("Extra values to mask"),
         types::key("beforeRun", ACTIONS).doc("Actions run once before any test starts"),
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
@@ -206,6 +207,57 @@ shape! {
     ])
 }
 
+shape! {
+    config_ai = Shape::new("configAi", "How `ai` apis' answers are priced, and how much judging a run may do", &[
+        types::key("prices", Ty::MapOf(&Ty::Obj(ai_price)))
+            .default("the built-in table")
+            .doc("Prices by model, over the built-in table's: a model's own, or a new one")
+            .example("{acme-large: {input: 2, output: 8}}"),
+        types::key("budget", Ty::Obj(ai_budget))
+            .default("{calls: 1000}")
+            .doc("How much a run's `judge` and `embedding` scores may ask; past it they are `unknown` (V5148)")
+            .example("{calls: 200, cost: 5}"),
+    ])
+}
+
+shape! {
+    ai_budget = Shape::new("aiBudget", "How much a run's model scores may ask", &[
+        types::key("calls", Ty::Int).default("1000").min(0).doc("The most judge and embedding calls a run makes").example("200"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("5"),
+        types::key("users", Ty::Obj(user_budget))
+            .default("{calls: 2000}")
+            .doc("How much the run's simulated users (`loop.user`) may say, apart from the judges' budget")
+            .example("{calls: 500, cost: 2}"),
+        types::key("paraphrase", Ty::Obj(paraphrase_budget))
+            .default("{calls: 1000}")
+            .doc("How many rewrites the run's `paraphrase` pipes may ask for, apart from the judges' budget")
+            .example("{calls: 200, cost: 1}"),
+    ])
+}
+
+shape! {
+    paraphrase_budget = Shape::new("paraphraseBudget", "How many rewrites a run's `paraphrase` pipes may ask for", &[
+        types::key("calls", Ty::Int).default("1000").min(0).doc("The most rewriter calls a run makes").example("200"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("1"),
+    ])
+}
+
+shape! {
+    user_budget = Shape::new("userBudget", "How much a run's simulated users may say", &[
+        types::key("calls", Ty::Int).default("2000").min(0).doc("The most simulated-user calls a run makes").example("500"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("2"),
+    ])
+}
+
+shape! {
+    ai_price = Shape::new("aiPrice", "A model's prices, each in USD per 1M tokens", &[
+        types::key("input", Ty::Value).required().doc("A fresh input token").example("2.5"),
+        types::key("output", Ty::Value).required().doc("An output token, reasoning tokens included").example("10"),
+        types::key("cachedInput", Ty::Value).default("`input`").doc("An input token read from the cache").example("1.25"),
+        types::key("cacheWrite", Ty::Value).default("`input`").doc("An input token written to the cache").example("3.125"),
+    ])
+}
+
 /// A text, or a list of texts.
 const ONE_OR_MORE: Ty = Ty::Either(&[Ty::Text, TEXTS]);
 
@@ -229,11 +281,11 @@ shape! {
 }
 
 shape! {
-    redact_rule = Shape::new("redactRule", "One masking rule; write `regex`, `cel` or `function`", &[
+    redact_rule = Shape::new("redactRule", "One masking rule; write `regex`, `cel` or `script`", &[
         types::key("regex", Ty::Text).doc("Masks every match in any text").example("\"\\d{3}-\\d{2}-\\d{4}\""),
         types::key("cel", Ty::Cel).scope(Scope::FIELD)
             .doc("Masks a JSON field when true; `field.name` and `field.value` are the field").example("field.name == 'ssn'"),
-        types::key("function", Ty::Ref).doc("`path#export` of a hook that masks texts and fields")
+        types::key("script", Ty::Ref).doc("`path#export` of a hook that masks texts and fields")
             .example("hooks/redact.ts#maskCards"),
     ])
 }

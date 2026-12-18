@@ -29,6 +29,9 @@ pub fn suite_plugin_manifest() -> PluginManifest {
         command: "suite-plugin".to_owned(),
         args: Vec::new(),
         permissions: PluginPermissions { secrets: vec![DECLARED.to_owned()], ..PluginPermissions::default() },
+        types: Vec::new(),
+        scorers: Vec::new(),
+        formats: Vec::new(),
     }
 }
 

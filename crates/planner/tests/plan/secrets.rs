@@ -132,12 +132,12 @@ apis:
   - id: signed
     path: /signed
     beforeRequest:
-      - function: ../../hooks/sign.ts#sign
+      - script: ../../hooks/sign.ts#sign
 ";
 
 const LOGGED: &str = "baseUrl: http://x
 afterResponse:
-  - function: ../../hooks/log.ts#log
+  - script: ../../hooks/log.ts#log
 apis:
   - id: get
     path: /get
@@ -150,15 +150,15 @@ const CODE_TESTS: &str = "tests:
     call: hooked#signed
   - id: callsLogged
     call: logged#get
-  - id: checksByFunction
+  - id: checksByScript
     call: hooked#plain
     expect:
       custom:
-        - function: ../../hooks/checks.ts#isSorted
-  - id: seedsByFunction
+        - script: ../../hooks/checks.ts#isSorted
+  - id: seedsByScript
     steps:
       - id: seed
-        function: ../../hooks/seed.ts#seed
+        script: ../../hooks/seed.ts#seed
 ";
 
 /// A project of hooked apis whose schema declares `TOKEN` and `SIGNING_KEY`, with `config`.
@@ -184,15 +184,15 @@ fn code_in_the_selection_reads_every_declared_secret() {
     let all = ["SIGNING_KEY", "TOKEN"];
     assert_eq!(coded_read(&program, "hooked.code#callsSigned"), all, "an api's beforeRequest");
     assert_eq!(coded_read(&program, "hooked.code#callsLogged"), all, "an api file's afterResponse");
-    assert_eq!(coded_read(&program, "hooked.code#checksByFunction"), all, "a function check");
-    assert_eq!(coded_read(&program, "hooked.code#seedsByFunction"), all, "a function action");
+    assert_eq!(coded_read(&program, "hooked.code#checksByScript"), all, "a script check");
+    assert_eq!(coded_read(&program, "hooked.code#seedsByScript"), all, "a script action");
 }
 
 #[test]
 fn a_redact_function_or_a_plugin_reads_every_declared_secret_on_every_run() {
     let all = ["SIGNING_KEY", "TOKEN"];
     let redacting = coded(
-        "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nredact:\n  rules:\n    - function: hooks/redact.ts#mask\n",
+        "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nredact:\n  rules:\n    - script: hooks/redact.ts#mask\n",
     );
     assert_eq!(coded_read(&redacting, "hooked.code#callsPlain"), all);
     let regex =

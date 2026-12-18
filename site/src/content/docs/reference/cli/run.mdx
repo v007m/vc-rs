@@ -18,26 +18,27 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
+| `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or, and a trailing `*` matches a tag's start (`owasp-*`). Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
 | `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `note: no test is touched by the changes since <ref>`, writes no report and no history row, and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also runs the tests marked `skip` |
-| `--failed` | | | Runs the tests that failed or were blocked in the last run, under its profiles. A `vc call` since then does not count as the last run |
+| `--failed` | | | Runs the tests that failed or were blocked in the last run, under its profiles. A test with a `summary` (every `matrix` test has one) runs whole, as does one whose summary failed. A `vc call` since then does not count as the last run |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value for this run (`defaults.timeout=5s`, `vars.userId=7`), over every other config layer. A file's, test's or step's own `vars` still win over a config var |
-| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's, a step's and saved values |
+| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's, a step's and saved values. On a test's [`matrix`](/vc-rs/reference/syntax/matrix/) var it runs only the cells with that value, as text, and the test's summary is partial; a value no cell has exits 2 |
 | `--repeat` | `<N>` | | Runs every selected test this many times, instead of its own `repeat` |
 | `--seed` | `<N>` | random | The seed for generated data. A failing run prints its seed so you can pass it here |
 | `--bail` | | | Starts no more tests after the first failure |
 | `--strict` | | | Ignores every `allowFailure`, so each allowed failure counts as a failure |
+| `--by-tag` | `<NS>` | | After the totals, prints each tag of the namespace (`owasp`, `acme-pii`) with its title, tests and instances by status. Repeat for more. Display only. The report files and `--reporter json` carry the rollup of every known namespace in the run, and of each one named |
 | `--concurrency` | `<N>` | `limits.concurrency` | Test instances at once |
 | `--reporter` | `<FORMAT>` | `spec` | The console format: `spec` or `json` (one JSON event per line) |
 | `--json` | | | An alias of `--reporter json` |
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write, as a comma list or repeated: `ctrf`, `junit`, `html` |
 | `--out` | `<DIR>` | `<reports.dir>/<run>/` | The folder the report files go in, as they are |
 | `--single-file` | | | Writes the HTML report as one self-contained `report.html` |
-| `--no-cache` | | | Runs `cache:` actions every time, without reading or writing the cross-run cache |
+| `--no-cache` | | | Runs `cache:` actions every time and asks `judge` and `embedding` scores afresh, without reading or writing the cross-run cache |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -162,9 +163,9 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":11,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"actionFinished","failure":null,"owner":{"instance":0,"kind":"instance"},"status":"passed"}
 {"attempts":1,"durationMs":3,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
-{"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
+{"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","summaries":{"allowedFailure":0,"failed":0,"partial":0,"passed":0},"teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
 ```
 
 ## Exit codes
@@ -172,7 +173,7 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 | Code | When |
 | --- | --- |
 | `0` | Every instance passed, was skipped, was flaky (failed, then passed on a retry) or was allowed to fail |
-| `1` | An instance failed or was blocked, a `beforeAll` or `beforeRun` action failed (`setup failed:`), or an `afterAll` or `afterRun` action failed (`teardown failed:`) |
+| `1` | An instance failed or was blocked, a [`summary`](/vc-rs/reference/syntax/summary/) failed (`summary failed:`), a `beforeAll` or `beforeRun` action failed (`setup failed:`), or an `afterAll` or `afterRun` action failed (`teardown failed:`) |
 | `2` | Nothing ran: the project has errors, the selection is empty, or a flag is wrong (an unknown profile, a bad `--set` key, a bad `--changed` ref). `--changed` and `--changed-since` with no test touched exit 0 instead |
 | `130` | Cancelled with Ctrl-C |
 
@@ -212,14 +213,16 @@ $ vc run --changed --reporter json
 | `fileStarted` / `fileFinished` | `file`; `fileFinished` adds `totals` |
 | `actionStarted` | `action` (`call sample#listUsers`, `command`, …), `owner` `{instance, kind}` |
 | `exchanged` | `action`, `owner`, `method`, `url`, `status`, `ms`; `messages` (the count, for a stream call that received any) |
+| `conversed` | `action`, `owner`, `transcript` `{stopped, elapsedMs, opening, turns [{text, finishReason, model, elapsedMs, usage, cost, tools [{id, name, args, result, error, kind}]}], usage, cost}`: a tool `loop`'s conversation, after its exchanges and before its checks, masked |
 | `checkEvaluated` | `action`, `owner`, `check` `{key, expected, actual, passed, diff, error, code, origin, location {path, line, column}}` |
 | `actionFinished` | `action`, `owner`, `status`, `failure` |
 | `runRefused` | `check` (the check report: `diagnostics` and `summary`). Printed alone when the project has errors, so nothing ran; the human text goes to stderr and the exit code is 2 |
 | `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
-| `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
+| `summaryFinished` | A summarised test's summary (D1326), after its last `testFinished` and in no fixed order among other tests: `test`, `label` (`<id> › summary`), `name`, `file`, `location`, `tags`, `status` (`passed`, `failed`, `allowedFailure`, `partial`), `cells` `[{cell, label, entries, metrics, gates}]`, `failure`, `planned`, `ran` |
+| `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures, summariesFailed}` |
 | `nothingSelected` | `reason`. Printed alone when the selection is empty, so nothing ran |
-| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
+| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed), `summaries` `{passed, failed, partial, allowedFailure}` |
 
 `status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `reason` holds the `allowFailure` reason.
 
@@ -232,6 +235,7 @@ $ vc run --changed --reporter json
 - **Allowed failures.** A test with [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) that fails prints `⚠ <id> — <name> allowed to fail: <reason>` and does not fail the run, unless you pass `--strict`.
 - **Blocked tests.** When a `before` action or a lifecycle action a test needs fails, the test is blocked rather than failed.
 - **Setup failures.** A failed `beforeAll` or `beforeRun` action fails the run even when no test was blocked: the summary prints `setup failed: beforeAll in <file>` (or `setup failed: beforeRun`) and the exit code is 1. Reports and alerts name it too.
+- **Summaries.** A test with a [`summary`](/vc-rs/reference/syntax/summary/) (every [`matrix`](/vc-rs/reference/syntax/matrix/) test has one) prints its summary block once the run ends, above the totals: a row per statistic, a column per matrix cell, each gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`) and why it failed. A failed summary adds `· 1 summary failed` to the totals and fails the run. CTRF and JUnit list it as its own case, `<id> › summary`. Picking instances with `:n` or cells with `--var` makes a summary partial: it is shown, and its gates are not judged. See [Statistics for evals](/vc-rs/ai/statistics/).
 - **Counting.** The JSON events count test instances from 0 (`"instance": 0`), where the console counts rows and repeats from 1 (`[row 1]`).
 - **Seed.** Generated data (`${fake.…}`) comes from a seed. Pass `--seed` with the printed value to get the same data again.
 

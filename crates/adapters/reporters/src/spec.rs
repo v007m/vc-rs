@@ -5,13 +5,18 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
 use vc_model::{
-    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, TestId, TestStatus, one_line,
+    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, SummaryResult, SummaryStatus, TestId,
+    TestStatus, one_line,
 };
 
 use crate::blocks::FileBlocks;
 use crate::collect::{Collector, TestRecord};
+use crate::judges::JudgeTally;
+use crate::loop_view::{self, Part};
+use crate::paraphrases::ParaphraseTally;
+use crate::plugin_scores::PluginTally;
 use crate::teardown::Teardown;
-use crate::{Color, Destination, ReporterContext, failure, text};
+use crate::{Color, Destination, ReporterContext, failure, score_view, summary_block, text};
 
 /// The width test names are padded to, so durations line up.
 const NAME_WIDTH: usize = 60;
@@ -28,6 +33,7 @@ pub struct SpecReporter {
     collector: Collector,
     headline: Option<String>,
     blocks: FileBlocks,
+    summaries: Vec<SummaryResult>,
 }
 
 impl SpecReporter {
@@ -42,6 +48,7 @@ impl SpecReporter {
             color: context.color_mode(),
             collector: Collector::new(context.clock()),
             headline: context.first_line().map(str::to_owned),
+            summaries: Vec::new(),
         }
     }
 
@@ -83,7 +90,9 @@ impl SpecReporter {
         }
     }
 
-    /// The test's line, and its failure block when it failed (allowed or not) or was blocked.
+    /// The test's line, its scores' line when it has any (D1208), an unknown score in the warning
+    /// colour (D1247), each looped step's loop line (D1383), and its failure block when it failed
+    /// (allowed or not) or was blocked.
     fn test(&self, record: &TestRecord) -> String {
         let result = &record.result;
         let (glyph, tone) = mark(result.status);
@@ -92,10 +101,32 @@ impl SpecReporter {
         let subject = text::sanitize(&subject);
         let mut out = format!("{} {subject:<NAME_WIDTH$} {time:>6}", self.paint(glyph, tone)).trim_end().to_owned();
         out.push('\n');
-        if matches!(result.status, TestStatus::Failed | TestStatus::Blocked | TestStatus::AllowedFailure) {
+        let scores = score_view::of_checks(record.steps.iter().flat_map(|step| &step.checks));
+        let paint = |part: &str, unknown: bool| {
+            self.paint(&text::sanitize(part), if unknown { Tone::Warn } else { Tone::Quiet })
+        };
+        if let Some(line) = score_view::line(&scores, paint) {
+            let _ = writeln!(out, "  {line}");
+        }
+        let failed = matches!(result.status, TestStatus::Failed | TestStatus::Blocked | TestStatus::AllowedFailure);
+        out.push_str(&self.looped(record, failed));
+        if failed {
             out.push_str(&failure::block(&self.names, record, self.color));
         }
         out
+    }
+
+    /// Each looped step's loop line and, under a test that failed, its transcript (D1383).
+    fn looped(&self, record: &TestRecord, rows: bool) -> String {
+        let paint = |part: Part, text: &str| match part {
+            Part::Quiet => self.paint(text, Tone::Quiet),
+            Part::Failed => self.paint(text, Tone::Fail),
+            Part::Plain => text.to_owned(),
+        };
+        let looped = record.steps.iter().filter_map(|step| Some((step.action, step.transcript.as_deref()?)));
+        let block =
+            |(action, transcript)| loop_view::block(&self.names.action(action), transcript, (rows, "  ", &paint));
+        looped.map(block).collect()
     }
 
     /// A `beforeRun`, `beforeAll`, `afterAll` or `afterRun` action, shown only when it failed.
@@ -115,6 +146,15 @@ impl SpecReporter {
         format!("{} {}\n", self.paint("!", Tone::Warn), text::sanitize(&line))
     }
 
+    /// Each summary's block, in the order they came, once the run ends (D1339).
+    fn summaries(&self) -> String {
+        let block = |summary: &SummaryResult| {
+            let (glyph, tone) = summary_mark(summary.status);
+            format!("\n{}", summary_block::block(&self.names, summary, &self.paint(glyph, tone)))
+        };
+        text::sanitize(&self.summaries.iter().map(block).collect::<String>()).into_owned()
+    }
+
     fn summary(&self, run: &RunSummary) -> String {
         let mut counts = run.totals.summary();
         if run.status == RunStatus::Cancelled {
@@ -123,6 +163,15 @@ impl SpecReporter {
         let mut tail = vec![text::duration(run.duration)];
         tail.extend(profiles(&self.names, &run.profiles));
         let mut out = format!("\n{counts:<NAME_WIDTH$} {}\n", tail.join(" · "));
+        if let Some(judges) = JudgeTally::of_collected(&self.collector).line() {
+            let _ = writeln!(out, "{judges}");
+        }
+        if let Some(plugins) = PluginTally::of_collected(&self.collector).line() {
+            let _ = writeln!(out, "{plugins}");
+        }
+        if let Some(paraphrases) = ParaphraseTally::of_collected(&self.collector).line() {
+            let _ = writeln!(out, "{paraphrases}");
+        }
         let setup = self.teardown.setup_failed(&self.collector.lifecycle);
         if !setup.is_empty() {
             let _ = writeln!(out, "setup failed: {}", setup.join(", "));
@@ -149,6 +198,9 @@ impl SpecReporter {
 impl Reporter for SpecReporter {
     async fn on_event(&mut self, event: &Event) -> Result<(), ReportError> {
         self.collector.take(event);
+        if let Event::SummaryFinished { summary } = event {
+            self.summaries.push(summary.as_ref().clone());
+        }
         let shown = self.shown(event);
         let out = if let Event::TestFinished { result } = event { self.placed(result.test, shown) } else { shown };
         self.print(&out)
@@ -156,7 +208,7 @@ impl Reporter for SpecReporter {
 
     async fn finish(&mut self, run: &RunSummary) -> Result<Vec<Artifact>, ReportError> {
         let rest = self.blocks.rest();
-        self.print(&format!("{rest}{}", self.summary(run)))?;
+        self.print(&format!("{rest}{}{}", self.summaries(), self.summary(run)))?;
         Ok(Vec::new())
     }
 }
@@ -188,6 +240,16 @@ const fn mark(status: TestStatus) -> (&'static str, Tone) {
         TestStatus::Flaky => ("~", Tone::Warn),
         TestStatus::Skipped => ("-", Tone::Quiet),
         TestStatus::AllowedFailure => ("⚠", Tone::Warn),
+    }
+}
+
+/// A summary's glyph: as a test's, `-` for a partial one.
+const fn summary_mark(status: SummaryStatus) -> (&'static str, Tone) {
+    match status {
+        SummaryStatus::Passed => ("✓", Tone::Pass),
+        SummaryStatus::Failed => ("✕", Tone::Fail),
+        SummaryStatus::AllowedFailure => ("⚠", Tone::Warn),
+        SummaryStatus::Partial => ("-", Tone::Quiet),
     }
 }
 

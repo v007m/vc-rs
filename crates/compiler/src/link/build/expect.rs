@@ -4,16 +4,18 @@ use vc_model::{Check, CheckKind, Expect, Matcher, Origin, Part, Path, Segment, S
 use vc_parser::Node;
 
 use super::read;
+use super::scores;
 use crate::link::body_schema;
 use crate::link::project;
 use crate::link::project::Source;
 use crate::parts::Piece;
-use crate::shapes;
+use crate::{PluginScorers, shapes};
 
-/// The checks one level writes, each naming `origin`.
-pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect {
+/// The checks one level of `source` writes, each naming `origin`; a score names one of `scorers`
+/// when no built-in scorer is its.
+pub fn read((source, scorers): (&Source<'_>, &PluginScorers), node: Option<&Node>, origin: Origin) -> Expect {
     let Some(node) = node else { return Expect::default() };
-    let mut reader = Reader { source, origin, checks: Vec::new() };
+    let mut reader = Reader { source, scorers, origin, checks: Vec::new() };
     reader.matcher(CheckKind::Status, node.get("status"), None);
     reader.matcher(CheckKind::StatusMessage, node.get("statusMessage"), None);
     reader.keyed(CheckKind::Header, node.get("headers"), lowercased);
@@ -25,15 +27,22 @@ pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect 
     reader.matcher(CheckKind::Size, body.and_then(|body| body.get("size")), None);
     reader.keyed(CheckKind::Timing, node.get("timing"), |phase| Path { segments: vec![key(phase)] });
     reader.cel(node.get("cel"));
+    reader.scores(node.get("scores"));
     reader.custom(node.get("custom"));
     reader.matcher(CheckKind::Errors, node.get("errors"), None);
     reader.keyed(CheckKind::Error, node.get("error"), path);
     reader.matcher(CheckKind::Messages, node.get("messages"), None);
+    reader.keyed(CheckKind::Ai, node.get("ai"), path);
+    reader.keyed(CheckKind::Rate, node.get("rate"), |metric| Path { segments: vec![key(metric)] });
+    for (kind, key) in [(CheckKind::ExitCode, "exitCode"), (CheckKind::Stdout, "stdout"), (CheckKind::Stderr, "stderr")]
+    {
+        reader.matcher(kind, node.get(key), None);
+    }
     Expect { checks: reader.checks, replace: read::flag(shapes::expect(), node, "replace") }
 }
 
 /// Merges `levels`, least specific first: a check replaces an earlier one with the same kind and
-/// target (a CEL check's target is its label, D858); custom checks append; a level with `replace: true` drops what came before.
+/// target (a CEL check's or a score's target is its label, D858, D1192); custom checks append; a level with `replace: true` drops what came before.
 pub fn merge(levels: &[&Expect]) -> Expect {
     let mut checks: Vec<Check> = Vec::new();
     for level in levels {
@@ -54,6 +63,7 @@ pub fn merge(levels: &[&Expect]) -> Expect {
 
 struct Reader<'s, 'a> {
     source: &'s Source<'a>,
+    scorers: &'s PluginScorers,
     origin: Origin,
     checks: Vec<Check>,
 }
@@ -100,11 +110,18 @@ impl Reader<'_, '_> {
         }
     }
 
-    /// A function check, by `path#export`; it holds when the function passes.
+    /// A score by label (D1192).
+    fn scores(&mut self, node: Option<&Node>) {
+        for (label, matcher, span) in scores::read((self.source, self.scorers), node) {
+            self.push((CheckKind::Score, Some(Path { segments: vec![key(&label)] })), matcher, span);
+        }
+    }
+
+    /// A script check, by `path#export`; it holds when the script passes.
     fn custom(&mut self, node: Option<&Node>) {
         for item in node.map(Node::items).unwrap_or_default() {
-            let Some(function) = project::text(item, "function") else { continue };
-            let hook = read::hook(self.source, function);
+            let Some(script) = project::text(item, "script") else { continue };
+            let hook = read::hook(self.source, script);
             let target = Some(Path { segments: vec![key(&hook.to_string())] });
             self.push((CheckKind::Custom, target), Matcher::Equals(TemplateValue::Bool(true)), item.span);
         }
@@ -171,7 +188,7 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
 
 /// The checks under `until`, for `poll`.
 pub fn until(source: &Source<'_>, node: &Node, origin: Origin) -> Expect {
-    read(source, node.get("until"), origin)
+    read((source, &PluginScorers::new()), node.get("until"), origin)
 }
 
 #[cfg(test)]
@@ -234,7 +251,7 @@ mod tests {
         let source = Source::new(SourceFileId::new(0), &file, &unit).unwrap();
         let api = &project::list(source.root, "apis")[0];
         let origin = Origin::Test(TestId::new(strings.intern("t").unwrap()));
-        let expect = read(&source, api.get("expect"), origin);
+        let expect = read((&source, &crate::PluginScorers::new()), api.get("expect"), origin);
         (built(&source, api, expect), unit.diagnostics.iter().map(|found| found.code).collect())
     }
 

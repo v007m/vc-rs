@@ -1,11 +1,17 @@
 //! The HTML report's data (D169): the keys `report.js` loads with `VIB.get` — `summary`, `index`,
-//! `tests/<shard>` and `bodies/<hash>`, each body stored once under its BLAKE3 hash.
+//! `tests/<shard>` and `bodies/<hash>`, each body stored once under its BLAKE3 hash. The
+//! `summary` key carries each test's summary as the console's grid (D1326). A test's looped calls
+//! carry their transcripts, with the console's loop line (D1368).
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 use vc_model::Location;
 
+use crate::conversation_view::ConversationView;
+use crate::judges::JudgeTally;
+use crate::score_view::ScoreView;
+use crate::summary_view::SummaryView;
 use crate::view::{CheckView, ExchangeView, RunSnapshot, TestView};
 use crate::{encode, text};
 
@@ -25,7 +31,10 @@ pub fn entries(snapshot: &RunSnapshot) -> Vec<(String, Value)> {
         let tests: Map<String, Value> = shard
             .iter()
             .enumerate()
-            .map(|(at, view)| ((number * SHARD + at).to_string(), test(view, &mut bodies)))
+            .map(|(at, view)| {
+                let looped = ConversationView::of_instance(&snapshot.conversations, view.instance);
+                ((number * SHARD + at).to_string(), test(view, &looped, &mut bodies))
+            })
             .collect();
         entries.push((format!("tests/{number}"), Value::Object(tests)));
     }
@@ -44,7 +53,9 @@ fn files(snapshot: &RunSnapshot) -> Vec<String> {
     files
 }
 
-/// The run, its totals, lifecycle and failed teardown blocks (D304), and its files; a profile
+/// The run, its totals, lifecycle and failed teardown blocks (D304), its files, and its model
+/// score totals (`judges`, null when it had no model score; D1294) and its rollup by tag
+/// (`byTag`, D1452); a profile
 /// or file with a `name` is shown with it: `dev "Local dev"`, `users.crud — Users CRUD`.
 fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
     let run = &snapshot.run;
@@ -67,6 +78,25 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "setupFailures": snapshot.setup_failures,
         "files": files,
         "shardSize": SHARD,
+        "judges": JudgeTally::of_snapshot(snapshot).to_json(),
+        "summaries": snapshot.summaries.iter().map(summary_grid).collect::<Vec<_>>(),
+        "byTag": snapshot.by_tag(),
+    })
+}
+
+/// A summarised test's summary (D1326) as the console's grid: `{label, test, status, head,
+/// columns, rows: [{label, measure, values}], message}`.
+fn summary_grid(view: &SummaryView) -> Value {
+    let grid = vc_model::summary_grid(&view.cells, view.status, (view.ran, view.planned, view.scope));
+    let rows = grid.rows.iter().map(|row| json!({"label": row.label, "measure": row.measure, "values": row.values}));
+    json!({
+        "label": view.label,
+        "test": view.test,
+        "status": view.status.key(),
+        "head": grid.head,
+        "columns": grid.columns,
+        "rows": rows.collect::<Vec<_>>(),
+        "message": view.message(),
     })
 }
 
@@ -102,8 +132,9 @@ fn index(snapshot: &RunSnapshot, files: &[String]) -> Value {
     Value::Array(rows.collect())
 }
 
-fn test(view: &TestView, bodies: &mut BTreeMap<String, String>) -> Value {
+fn test(view: &TestView, looped: &[&ConversationView], bodies: &mut BTreeMap<String, String>) -> Value {
     let checks: Vec<Value> = view.checks().map(check).collect();
+    let conversations: Vec<Value> = looped.iter().map(|found| conversation(found)).collect();
     let exchanges: Vec<Value> = view.exchanges.iter().map(|exchange| self::exchange(exchange, bodies)).collect();
     json!({
         "location": view.location.as_ref().map(place),
@@ -112,16 +143,39 @@ fn test(view: &TestView, bodies: &mut BTreeMap<String, String>) -> Value {
         "message": if view.detail.is_empty() { view.message.clone() } else { Some(view.detail.clone()) },
         "checks": checks,
         "exchanges": exchanges,
+        "conversations": conversations,
     })
 }
 
+/// A looped call (D1368): its action, the console's loop line, and its transcript.
+fn conversation(found: &ConversationView) -> Value {
+    json!({"action": found.action, "headline": found.transcript.headline(), "transcript": found.transcript})
+}
+
 fn check(check: &CheckView) -> Value {
-    json!({
+    let mut data = json!({
         "label": check.key,
         "passed": check.passed,
         "expected": text::value(&check.expected),
         "actual": check.actual.as_ref().map(text::value),
         "location": check.location.as_ref().map(place),
+    });
+    if let (Some(score), Some(fields)) = (&check.score, data.as_object_mut()) {
+        fields.insert("score".to_owned(), self::score(score));
+    }
+    data
+}
+
+/// A `scores` check's score (D1208): its numbers and words, and its detail as JSON text.
+fn score(score: &ScoreView) -> Value {
+    json!({
+        "scorer": score.scorer,
+        "value": score.value,
+        "verdict": score.verdict,
+        "threshold": score.threshold,
+        "gates": score.gates,
+        "reason": score.reason,
+        "raw": (!score.raw.is_null()).then(|| text::value(&score.raw)),
     })
 }
 

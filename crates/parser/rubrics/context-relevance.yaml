@@ -1,0 +1,25 @@
+name: Context relevance
+needs: [question, contexts]
+output: {kind: scale, min: 1, max: 5}
+system: |
+  You rate how useful retrieved documents are for answering a question.
+criteria: |
+  5: the contexts hold everything needed to answer, and little else.
+  4: they hold the answer, with some unrelated text.
+  3: they hold part of the answer.
+  2: they are on the topic but do not hold the answer.
+  1: they are unrelated to the question.
+  Judge the contexts only, not any answer shown with them.
+steps:
+  - Note what a full answer to the question needs.
+  - Mark which of those needs each context meets.
+  - Weigh how much of the contexts is unrelated.
+examples:
+  - question: "How long do refunds take?"
+    contexts: "Refunds are paid to the original card within 5 to 7 working days."
+    verdict: "5"
+    critique: The context answers the question and nothing else.
+  - question: "How long do refunds take?"
+    contexts: "Our offices are open from 9 to 5, Monday to Friday."
+    verdict: "1"
+    critique: Says nothing about refunds.

@@ -28,8 +28,11 @@ from vibranium import (
     custom,
     fn,
     project,
+    summary_stat,
     test,
     test_file,
+    tool_names,
+    transcript_of,
 )
 from vibranium import _sidecar as sidecar
 
@@ -99,8 +102,8 @@ class TestCallbacks:
             "services/orders/orders.py",
         )
         text = next(iter(p.files().values()))
-        assert "beforeRequest:\n  - function: callback:cb1\n" in text
-        assert "afterResponse:\n      - function: callback:cb2\n" in text
+        assert "beforeRequest:\n  - script: callback:cb1\n" in text
+        assert "afterResponse:\n      - script: callback:cb2\n" in text
 
     def test_answers_a_raise_with_its_message_and_tells_on_callback_error(self, fake):
         seen: list[tuple[BaseException, int]] = []
@@ -300,6 +303,26 @@ class TestRuns:
             0,
         )
         assert list(handle.events()) == events
+
+    def test_keeps_each_summary_a_run_reduced_and_counts_the_failed_ones(self, fake):
+        p = fake()
+        p.add(ok_file(), OK)
+        result = p.run(select="summarised").result(10)
+        assert (result.ok, result.totals.passed, result.totals.summaries_failed) == (False, 2, 1)
+        assert [summary.test for summary in result.summaries] == ["a.b#summarised"]
+        stat = summary_stat(result.summaries[0], "fits", "passRate")
+        assert stat is not None
+        assert stat.value == 0.5
+
+    def test_keeps_each_conversation_a_run_reported_read_by_its_action(self, fake):
+        p = fake()
+        p.add(ok_file(), OK)
+        result = p.run(select="looped").result(10)
+        assert [talk.owner.label for talk in result.conversations] == ["a.b#asks"]
+        transcript = transcript_of(result.conversations, "chat")
+        assert transcript is not None
+        assert (transcript.stopped, tool_names(transcript)) == ("answered", ["lookupOrder"])
+        assert transcript_of(result.conversations, "chat", owner="a.b#other") is None
 
     def test_gives_each_run_a_handle_of_its_own(self, fake):
         p = fake()

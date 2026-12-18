@@ -1,6 +1,6 @@
 ---
 title: "V5103 — Custom check failed or threw"
-description: "A custom check's function returned a failure, or threw."
+description: "A custom check's script returned a failure, or threw."
 sidebar:
   label: "V5103 Custom check failed or threw"
   order: 5103
@@ -18,8 +18,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Test outcome | failure |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A `custom` check's function returned a failure, or threw. The report shows the message the function gave. A check
-function receives the response and returns `true`, or a message that says what is wrong; here the function is given
+A `custom` check's script returned a failure, or threw. The report shows the message the script gave. A check
+script receives the response and returns `true`, or a message that says what is wrong; here the script is given
 the wrong export, one that checks orders rather than users. A path that starts with `/` is read from the project root.
 
 ## Wrong
@@ -36,7 +36,7 @@ tests:
     call: users#listUsers
     expect:
       custom:
-        - function: /hooks/checks.ts#ordersAreSorted
+        - script: /hooks/checks.ts#ordersAreSorted
 ```
 
 ```ts title="hooks/checks.ts"
@@ -65,7 +65,7 @@ tests:
     call: users#listUsers
     expect:
       custom:
-        - function: /hooks/checks.ts#usersAreSorted
+        - script: /hooks/checks.ts#usersAreSorted
 ```
 
 ```ts title="hooks/checks.ts"

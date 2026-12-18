@@ -98,7 +98,7 @@ fn actions(ids: Ids) -> Vec<Event> {
         Event::ActionStarted { action: setup, owner: OwnerKey::File(file) },
         Event::ActionFinished { action: setup, owner: OwnerKey::File(file), outcome: ActionOutcome::Passed },
         Event::ActionStarted { action: call, owner },
-        Event::Exchanged { action: call, owner, exchange: Box::new(exchange()) },
+        Event::Exchanged { action: call, owner, exchange: Box::new(exchange()), asked: Vec::new() },
         Event::CheckEvaluated { action: call, owner, check: Box::new(failed_check(test)) },
         Event::ActionFinished { action: call, owner, outcome: ActionOutcome::Failed(call_failure(ids)) },
         Event::CleanupFinished { cleanup },
@@ -153,5 +153,6 @@ fn failed_check(test: TestId) -> CheckResult {
         diff: None,
         error: None,
         code: Some("V5101".to_owned()),
+        score: None,
     }
 }

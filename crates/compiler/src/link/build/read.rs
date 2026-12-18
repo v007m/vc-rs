@@ -1,11 +1,13 @@
 //! Reads compiled pieces and plain scalars off a file's tree for the program build.
 
 use indexmap::IndexMap;
+use serde_json::Number;
 use vc_model::{
-    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CALLBACK_PREFIX, CallAccess, Duration, Effect, Examples,
-    FILE_KEY, HookRef, Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
+    Access, AgentPolicy, AllowFailure, ApiSource, Background, BodySpec, CALLBACK_PREFIX, CallAccess, CommandLine,
+    CommandStep, Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Part, Ready, Retry, Size, Skip, Tag,
+    Template, TemplateValue,
 };
-use vc_parser::{Node, ScalarKind};
+use vc_parser::{Node, ScalarKind, Value};
 
 use crate::link::assets;
 use crate::link::project;
@@ -27,12 +29,74 @@ pub fn value(source: &Source<'_>, node: &Node) -> Option<TemplateValue> {
     }
 }
 
+/// The value the compiler lowered at `node`, or the value as written where it lowered nothing.
+pub fn setting(source: &Source<'_>, node: &Node) -> TemplateValue {
+    match source.piece(node) {
+        Some(Piece::Value(value)) => return value.clone(),
+        Some(Piece::Template(template)) => return TemplateValue::String(template.clone()),
+        _ => {}
+    }
+    match &node.value {
+        Value::Scalar(scalar) => match scalar.kind {
+            ScalarKind::Bool => TemplateValue::Bool(scalar.text.eq_ignore_ascii_case("true")),
+            ScalarKind::Int => scalar.text.parse::<i64>().map_or_else(|_| text_value(&scalar.text), whole),
+            ScalarKind::Null | ScalarKind::Float | ScalarKind::String => text_value(&scalar.text),
+        },
+        Value::Seq(items) => TemplateValue::List(items.iter().map(|item| setting(source, item)).collect()),
+        Value::Map(entries) => {
+            TemplateValue::Map(entries.iter().map(|entry| (entry.key.clone(), setting(source, &entry.value))).collect())
+        }
+    }
+}
+
+fn whole(value: i64) -> TemplateValue {
+    TemplateValue::Number(Number::from(value))
+}
+
+fn text_value(written: &str) -> TemplateValue {
+    TemplateValue::String(literal(written))
+}
+
+/// `written` as a template with no references.
+pub fn literal(written: &str) -> Template {
+    Template { parts: vec![Part::Literal(written.to_owned())] }
+}
+
 /// The template the compiler parsed at `node`.
 pub fn template(source: &Source<'_>, node: &Node) -> Option<Template> {
     match source.piece(node)? {
         Piece::Template(template) => Some(template.clone()),
         _ => None,
     }
+}
+
+/// A `command:` step: the string form is `run` alone; the map names `run` or `args`, with `dir`,
+/// `env` and `background` (D1149).
+pub fn command(source: &Source<'_>, node: &Node) -> Option<CommandStep> {
+    if node.as_scalar().is_some() {
+        return template(source, node).map(CommandStep::shell);
+    }
+    let line = match node.get("args") {
+        Some(_) => {
+            CommandLine::Argv(project::list(node, "args").iter().filter_map(|arg| template(source, arg)).collect())
+        }
+        None => CommandLine::Shell(template(source, node.get("run")?)?),
+    };
+    let dir = node.get("dir").and_then(|dir| template(source, dir));
+    let background = node.get("background").and_then(|background| self::background(source, background));
+    Some(CommandStep { line, dir, env: templates(source, node, "env"), background })
+}
+
+/// How a `ready` value becomes its kind.
+type ReadyKind = fn(Template) -> Ready;
+
+/// `background:`: the one `ready` kind written and `within`, 60s when not written.
+fn background(source: &Source<'_>, node: &Node) -> Option<Background> {
+    let ready = node.get("ready")?;
+    let kinds: [(&str, ReadyKind); 3] = [("port", Ready::Port), ("url", Ready::Url), ("log", Ready::Log)];
+    let ready = kinds.iter().find_map(|(key, kind)| Some(kind(template(source, ready.get(key)?)?)))?;
+    let within = duration(source, node, "within").unwrap_or(Duration::new(std::time::Duration::from_mins(1)));
+    Some(Background { ready, within })
 }
 
 /// The duration under `key`.
@@ -181,7 +245,7 @@ pub fn hook(source: &Source<'_>, written: &str) -> HookRef {
 
 /// The functions listed under `key`.
 pub fn hooks(source: &Source<'_>, node: &Node, key: &str) -> Vec<HookRef> {
-    let written = project::list(node, key).iter().filter_map(|item| project::text(item, "function"));
+    let written = project::list(node, key).iter().filter_map(|item| project::text(item, "script"));
     written.map(|written| hook(source, written)).collect()
 }
 

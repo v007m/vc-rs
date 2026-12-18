@@ -85,6 +85,16 @@ Each chapter shows a file, runs it and, in most, breaks something on purpose so 
 | 20 | [Drive it from the TUI, the browser or an agent](/vc-rs/tutorial/tui-web-ui-and-agents/) | Four front ends on one engine, and agent rules |
 | 21 | [In the terminal: `vc guide`](/vc-rs/tutorial/guide/) | The same ground as ten lessons in the terminal, checked as you go |
 
+### Part 5: Extend it
+
+| # | Chapter | You learn |
+| --- | --- | --- |
+| 22 | [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/) | An executor plugin in Python that adds the api type `kv`, its grants, and the errors it can raise |
+| 23 | [Build a scorer plugin](/vc-rs/tutorial/your-own-scorer/) | A scorer plugin in Python that judges display names with a toxicity classifier, and the errors it can raise |
+| 24 | [Read a model api vc does not know](/vc-rs/tutorial/your-own-format/) | A format plugin in Python that reads Gemini's JSON array of chunks into `response.ai`, priced, and the errors it can raise |
+
+Chapters 22 to 24 build plugins, which need `python3`, so their files are not in the finished project in the repository. Chapter 24 calls `vc`'s mock model, `vc-mock-server`, which a clone of the repository starts with `mise run mock`.
+
 ## How each chapter works
 
 - Every YAML block with a file name is a whole file. A title ending in `(excerpt)` shows only part of one.

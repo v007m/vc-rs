@@ -19,7 +19,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 A request, a `poll`, a `command:` action or a whole test ran past its time limit. A request waits for the api's `timeout`, else
-`defaults.timeout`, else 30 s; a test's `timeout` covers each attempt; a `command:` action's `timeout` (else `defaults.timeout`) stops the whole process group. Raise the limit where the slow work really
+`defaults.timeout`, else 30 s; a test's `timeout` covers each attempt; a `command:` action's `timeout` (else `defaults.timeout`) stops the whole process group. A background `command:` that is not ready within its `background.within` (else 60 s)
+is stopped at once, and the message shows the last lines it wrote: check that `ready` names the port, url or log line
+the program really gives, or raise `within`. Raise the limit where the slow work really
 needs it, rather than for the whole project.
 
 ## Wrong

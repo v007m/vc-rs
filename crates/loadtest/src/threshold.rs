@@ -17,8 +17,8 @@ pub struct Breach {
     pub metric: String,
     /// What the metric measured, in `unit`.
     pub actual: f64,
-    /// The metric's unit: milliseconds for latencies, a share for `errorRate`, per second
-    /// for `rps` and `iterations`.
+    /// The metric's unit: milliseconds for latencies and token timings, a share for
+    /// `errorRate`, per second for `rps`, `iterations` and `outputTokens`, USD for `cost`.
     pub unit: Unit,
     /// The threshold as its matcher renders it, in `unit`: `{"$lt": 30.0}` for `$lt: 30ms`.
     pub limit: Value,
@@ -37,7 +37,16 @@ const METRICS: &[(&str, Unit, MetricFn)] = &[
     ("errorRate", Unit::SHARE, |tally, _| ratio(tally.errors(), tally.count())),
     ("rps", Unit::PER_SECOND, |tally, seconds| ratio(tally.requests(), seconds)),
     ("iterations", Unit::PER_SECOND, |tally, seconds| ratio(tally.count(), seconds)),
+    ("firstTokenP50", Unit::MS, |tally, _| tally.ai().first_token().quantile_ms(0.50)),
+    ("firstTokenP95", Unit::MS, |tally, _| tally.ai().first_token().quantile_ms(0.95)),
+    ("firstTokenP99", Unit::MS, |tally, _| tally.ai().first_token().quantile_ms(0.99)),
+    ("perTokenP95", Unit::MS, |tally, _| tally.ai().per_token().quantile_ms(0.95)),
+    ("outputTokens", Unit::PER_SECOND, |tally, seconds| ratio(tally.ai().output_tokens().sum, seconds)),
+    ("cost", Unit::USD, |tally, _| ratio(tally.ai().cost_pico().sum, PER_USD)),
 ];
+
+/// Picodollars in a USD, as `response.ai.cost` counts them (D1184).
+const PER_USD: u64 = 1_000_000_000_000;
 
 /// The thresholds of `scenario` that `totals` breach: the scenario's on every mix test
 /// together, then each mix entry's on that test alone, in written order.

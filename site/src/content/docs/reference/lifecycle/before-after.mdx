@@ -94,7 +94,7 @@ Run a hook to seed data, then use its return value. `demo#whoami` is a `GET /ech
 
 ```yaml
 before:
-  - function: ../../hooks/seed.ts#seedTenant
+  - script: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
     saves: [tenantId]
@@ -129,7 +129,7 @@ A failure in `before` blocks the test. Its `after` still runs, and so do the cle
 
 ## Common errors
 
-- [V2101](/vc-rs/reference/diagnostics/v2101/): a value read in the call is never set. If a `function:` sets it, declare it with [`saves`](/vc-rs/reference/lifecycle/saves/).
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a value read in the call is never set. If a `script:` sets it, declare it with [`saves`](/vc-rs/reference/lifecycle/saves/).
 - Any run-time failure in `before` blocks the test.
 
 ## Related
@@ -137,6 +137,6 @@ A failure in `before` blocks the test. Its `after` still runs, and so do the cle
 <CardGrid>
   <LinkCard title="beforeEach and afterEach" href="/vc-rs/reference/lifecycle/before-each/" />
   <LinkCard title="call action" href="/vc-rs/reference/lifecycle/call/" />
-  <LinkCard title="function action" href="/vc-rs/reference/lifecycle/function/" />
+  <LinkCard title="script action" href="/vc-rs/reference/lifecycle/script/" />
   <LinkCard title="Cleanups" href="/vc-rs/reference/lifecycle/cleanups/" />
 </CardGrid>

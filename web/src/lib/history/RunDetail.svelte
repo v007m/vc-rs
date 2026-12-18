@@ -3,6 +3,7 @@
   import ExchangeView from '#lib/results/ExchangeView.svelte';
   import { testTime } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
+  import Transcript from '#lib/results/Transcript.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
   import { lens } from '#lib/ui/segmented.ts';
   import HistoryStrip from './HistoryStrip.svelte';
@@ -35,6 +36,7 @@
   );
   const rows = $derived((only ? bad : tests).map((test) => test.row));
   const open = $derived(tests.find(({ row }) => row.key === current) ?? bad[0] ?? tests[0]);
+  const talks = $derived(open?.conversations ?? []);
 </script>
 
 {#if tests.length}
@@ -71,6 +73,9 @@
               bad: open.checks.some((c) => !c.passed),
             },
             { id: 'exchanges', label: 'Exchanges', count: String(open.exchanges.length) },
+            ...(talks.length
+              ? [{ id: 'conversation', label: 'Conversation', count: String(talks.length) }]
+              : []),
           ]}
           bind:selected={tab}
         >
@@ -81,6 +86,8 @@
                 >
                   No checks ran.
                 </p>{/if}
+            {:else if id === 'conversation'}
+              {#each talks as conversation, i (i)}<Transcript {conversation} />{/each}
             {:else}
               {#each open.exchanges as exchange, i (i)}<ExchangeView {exchange} />{:else}<p
                   class="st-secondary"

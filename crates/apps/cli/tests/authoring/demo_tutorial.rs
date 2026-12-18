@@ -32,7 +32,7 @@ fn files(host: Option<&str>) -> BTreeMap<String, String> {
 }
 
 /// The tutorial as a project, calling `demo` when given, with the demo's client secret in `.env`.
-fn project(demo: Option<&Demo>) -> Project {
+pub fn project(demo: Option<&Demo>) -> Project {
     let host = demo.map(|demo| format!("127.0.0.1:{}", demo.port));
     let files = files(host.as_deref());
     let pairs: Vec<(&str, &str)> = files.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();

@@ -12,7 +12,7 @@ apis:
   - id: count
     path: /stock
     beforeRequest:
-      - function: callback:signsRequest
+      - script: callback:signsRequest
   - id: reserve
     method: POST
     path: /stock/reserve
@@ -24,7 +24,7 @@ tests:
     call: stock#count
   - id: seedsThenLists
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: users#list
   - id: listsUsers
     call: users#list
@@ -33,14 +33,14 @@ tests:
     expect:
       status: 200
       custom:
-        - function: callback:cb2
-        - function: callback:cb1
+        - script: callback:cb2
+        - script: callback:cb1
 ";
 const PICK_LEFT: &str = "tests:\n  - id: listsUsers\n    call: users#list\n";
 const SEEDED: &str = "services/users/seeded.test.yaml";
 const SEEDED_TESTS: &str = "\
 beforeAll:
-  - function: callback:seedUsers
+  - script: callback:seedUsers
 tests:
   - id: listsSeeded
     call: users#list
@@ -88,7 +88,7 @@ fn a_callback_in_a_files_lifecycle_cuts_every_test_and_leaves_the_file_out() {
 
 #[test]
 fn a_test_file_whose_every_test_is_cut_is_left_out_whole() {
-    let only = "tests:\n  - id: countsStock\n    call: stock#count\n  - id: seedsFirst\n    before:\n      - function: callback:cb1\n    call: stock#count\n";
+    let only = "tests:\n  - id: countsStock\n    call: stock#count\n  - id: seedsFirst\n    before:\n      - script: callback:cb1\n    call: stock#count\n";
     let export = exported(&[(STOCK, STOCK_APIS), (PICK, only)]);
     assert!(export.files.is_empty(), "{:?}", export.files);
     let expected = [

@@ -1,10 +1,10 @@
 use vc_diagnostics::Code;
-use vc_model::{Api, BodySpec, Method, Part, Program, Protocol, StatusPattern, StreamSettings};
+use vc_model::{Api, BodySpec, Method, Part, Protocol, StatusPattern, StreamSettings};
 
 use super::{ProtocolRules, SseRules};
 use crate::Compiled;
 use crate::link::project::{self, Source};
-use crate::testing::{feed as compile, file};
+use crate::testing::{feed as compile, feed_api as api, feed_program as compiled, file};
 
 /// An `sse` file that reconnects: an api that inherits it, one that turns it off, and an `http`
 /// api the file's block does not reach.
@@ -38,16 +38,6 @@ apis:
     type: sse
     path: /ticks
 ";
-
-fn compiled(apis: &str) -> std::sync::Arc<Program> {
-    let compiled = compile(apis, "tests: []\n");
-    assert_eq!(compiled.diagnostics.iter().count(), 0, "{:?}", compiled.diagnostics);
-    compiled.program.unwrap()
-}
-
-fn api<'p>(program: &'p Program, id: &str) -> &'p Api {
-    program.apis.values().find(|api| program.str(api.id.sym()) == Some(&format!("feed#{id}"))).unwrap()
-}
 
 fn path(api: &Api) -> &str {
     let [Part::Literal(path)] = api.path.parts.as_slice() else { panic!("{:?}", api.path) };

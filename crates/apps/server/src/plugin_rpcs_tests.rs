@@ -24,7 +24,8 @@ async fn a_plugin_is_previewed_added_with_the_digest_listed_then_removed() {
     let preview = plugin_add(api.clone(), add("path:plugin", None)).await.unwrap();
     let manifest = preview.manifest.clone().unwrap();
     assert_eq!((manifest.id.as_str(), manifest.kind.as_str()), ("report", "reporter"));
-    assert_eq!(manifest.permissions.unwrap().network, ["api.example.com"]);
+    let asked = manifest.permissions.unwrap();
+    assert_eq!((asked.network.as_slice(), asked.redacted), (&["api.example.com".to_owned()][..], Some(true)));
     assert_eq!(
         preview.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
         ["vibranium.config.yaml", "vibranium.lock"]
@@ -76,4 +77,44 @@ async fn a_test_alert_takes_the_run_checks_and_reports_each_channel_without_its_
     assert_eq!((sent.len(), sent[0].rule, sent[0].channel.as_str()), (1, 1, "webhook"));
     assert!(sent[0].error.is_some(), "nothing listens on port 9");
     assert!(!format!("{sent:?}").contains(SECRET), "{sent:?}");
+}
+
+#[tokio::test]
+async fn a_scorer_plugin_shows_its_scorers_and_redacted_false_as_asked_and_granted() {
+    let (dir, api) = project();
+    let manifest = concat!(
+        "id: guard\nversion: 0.1.0\ntype: scorer\nentry: {command: python3, args: [guard.py]}\n",
+        "permissions: {redacted: false}\nscorers:\n  - name: toxicity\n    schema: {type: object}\n",
+    );
+    fs::create_dir_all(dir.path().join("guard")).unwrap();
+    fs::write(dir.path().join("guard/vibranium.plugin.yaml"), manifest).unwrap();
+    let preview = plugin_add(api.clone(), add("path:guard", None)).await.unwrap();
+    let asked = preview.manifest.clone().unwrap();
+    assert_eq!(
+        (asked.scorers.as_slice(), asked.permissions.unwrap().redacted),
+        (&["toxicity".to_owned()][..], Some(false))
+    );
+    plugin_add(api.clone(), add("path:guard", Some(preview.digest))).await.unwrap();
+    let listed = plugin_list(api, wire::PluginListRequest {}).await.unwrap();
+    assert_eq!(listed.plugins[0].granted.clone().unwrap().redacted, Some(false));
+}
+
+#[tokio::test]
+async fn a_format_plugin_shows_its_formats_and_redacted_false_as_asked_and_granted() {
+    let (dir, api) = project();
+    let manifest = concat!(
+        "id: geminiArray\nversion: 0.1.0\ntype: format\nentry: {command: python3, args: [gemini_array.py]}\n",
+        "permissions: {redacted: false}\nformats:\n  - name: gemini-array\n",
+    );
+    fs::create_dir_all(dir.path().join("geminiArray")).unwrap();
+    fs::write(dir.path().join("geminiArray/vibranium.plugin.yaml"), manifest).unwrap();
+    let preview = plugin_add(api.clone(), add("path:geminiArray", None)).await.unwrap();
+    let asked = preview.manifest.clone().unwrap();
+    assert_eq!(
+        (asked.kind.as_str(), asked.formats.as_slice(), asked.scorers.len(), asked.permissions.unwrap().redacted),
+        ("format", &["gemini-array".to_owned()][..], 0, Some(false))
+    );
+    plugin_add(api.clone(), add("path:geminiArray", Some(preview.digest))).await.unwrap();
+    let listed = plugin_list(api, wire::PluginListRequest {}).await.unwrap();
+    assert_eq!(listed.plugins[0].granted.clone().unwrap().redacted, Some(false));
 }

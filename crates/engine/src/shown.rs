@@ -2,7 +2,9 @@
 //! with `${var.x}` replaced by what `x` is set to where the vars are known, its pipes applied.
 
 use serde_json::Value;
-use vc_model::{CelProgram, Namespace, Part, Program, Reference, Segment, Template, TemplateValue};
+use vc_model::{
+    CelProgram, CommandLine, CommandStep, Namespace, Part, Program, Reference, Segment, Template, TemplateValue,
+};
 use vc_template::{Chance, PipeRegistry, RenderError, Renderer, Resolve};
 
 use crate::restricted::Steady;
@@ -39,6 +41,15 @@ impl Shown<'_> {
     /// `template` as text, its vars filled in.
     pub fn template(&self, template: &Template) -> String {
         self.template_at(template, 0)
+    }
+
+    /// A `command:` step's line as text: its `run`, or its `args` each quoted as one shell word
+    /// where it needs to be.
+    pub fn command(&self, step: &CommandStep) -> String {
+        match &step.line {
+            CommandLine::Shell(run) => self.template(run),
+            CommandLine::Argv(args) => args.iter().map(|arg| word(&self.template(arg))).collect::<Vec<_>>().join(" "),
+        }
     }
 
     fn value_at(&self, value: &TemplateValue, depth: u8) -> String {
@@ -100,6 +111,16 @@ impl Shown<'_> {
         let path = vc_template::path_text(&reference.path.segments);
         format!("${{{root}{path}{}{pipes}}}", args(&reference.args))
     }
+}
+
+/// `text` as one POSIX shell word: as it is when it holds nothing a shell splits or acts on,
+/// else in single quotes.
+fn word(text: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_./:=,@%+".contains(c);
+    if !text.is_empty() && text.chars().all(plain) {
+        return text.to_owned();
+    }
+    format!("'{}'", text.replace('\'', "'\\''"))
 }
 
 /// A pipe's or generator's arguments as written, `('x', 2)`; nothing when it has none.

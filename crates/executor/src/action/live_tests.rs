@@ -32,7 +32,7 @@ async fn opened(protocol: Protocol, path: &str, streams: FakeStreamTransport) ->
 
 fn fields(read: &LiveRead) -> Value {
     match read {
-        LiveRead::Message(StreamMessage { fields }) => Value::Object(fields.clone()),
+        LiveRead::Message(StreamMessage { fields, .. }) => Value::Object(fields.clone()),
         LiveRead::Ended(end) => json!({"ended": end.reason, "failed": end.failed, "code": end.code}),
     }
 }

@@ -23,10 +23,14 @@ pub struct ReportArgs {
     /// Writes the HTML report as one self-contained file.
     #[arg(long)]
     single_file: bool,
+    /// Prints the run's instances per tag of this namespace after the files (`owasp`,
+    /// `acme-pii`), and adds its rollup to the files; repeat it for more.
+    #[arg(long = "by-tag", value_name = "NS")]
+    by_tag: Vec<String>,
 }
 
-/// `vc report [run] [--format ...] [--out DIR] [--single-file]`: writes a stored run's report
-/// files again from its snapshot.
+/// `vc report [run] [--format ...] [--out DIR] [--single-file] [--by-tag NS]`: writes a stored
+/// run's report files again from its snapshot, then prints each rollup `--by-tag` names.
 pub fn run(args: &ReportArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match project::locate(project)? {
         Ok(located) => located,
@@ -39,6 +43,7 @@ pub fn run(args: &ReportArgs, project: Option<&Path>) -> anyhow::Result<Outcome>
             out: args.out.as_ref().map(|out| std::env::current_dir().map(|cwd| cwd.join(out))).transpose()?,
             single_file: args.single_file,
         },
+        by_tag: args.by_tag.clone(),
     };
     let written = match located.engine.report(&request) {
         Ok(written) => written,
@@ -49,5 +54,7 @@ pub fn run(args: &ReportArgs, project: Option<&Path>) -> anyhow::Result<Outcome>
     for file in &written.files {
         writeln!(out, "{}", file.display())?;
     }
+    drop(out);
+    crate::by_tag::print(&written.by_tag);
     Ok(if written.files.is_empty() { Outcome::Failed } else { Outcome::Done })
 }

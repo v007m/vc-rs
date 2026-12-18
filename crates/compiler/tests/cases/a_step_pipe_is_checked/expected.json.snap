@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/a_step_pipe_is_checked/project
       "secondary": [],
       "notes": [],
       "help": [
-        "the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`"
+        "the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `leet`, `lower`, `number`, `paraphrase`, `random`, `rot13`, `shuffle`, `shuffleChoices`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`"
       ],
       "fixes": []
     },

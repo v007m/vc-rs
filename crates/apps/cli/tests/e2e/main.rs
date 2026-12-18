@@ -4,11 +4,13 @@
 //! form and multipart bodies, `graphql`, `sse`, `websocket` and `grpc` apis, client certificates and
 //! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
 //! `vc explain`, the completion scripts, `vc guide --list` and every lesson's answers, `vc ui`,
-//! `vc sync` with `source.headers`, `vc sdk serve`, and the docs playground printing what `vc run` prints.
+//! `vc sync` with `source.headers`, `vc sdk serve`, an executor plugin's api type, and the docs
+//! playground printing what `vc run` prints.
 //! Each test gets its own project, home folder and server.
 
 #![cfg(test)]
 
+mod ai;
 mod alerts;
 mod allowed;
 mod approvals;
@@ -19,6 +21,7 @@ mod cache;
 mod call;
 mod changed;
 mod command;
+mod command_windows;
 mod completion;
 mod demo;
 mod examples;
@@ -35,34 +38,73 @@ mod guide_answers;
 mod history;
 mod hooks;
 mod import;
+mod import_dataset;
 mod json_files;
 mod jsonrpc;
+mod judge;
+mod judge_budget;
+mod judge_cache;
+mod judge_modes;
+mod judge_presets;
+mod judge_reports;
 mod jwt;
 mod labels;
 mod layers;
 mod lifecycle;
 mod load;
+mod load_ai;
+mod load_scores;
 mod load_warnings;
+mod loop_cases;
+mod loop_formats;
+mod loop_masking;
+mod loop_runs;
+mod loop_scores;
+mod loop_tools;
+mod loop_user;
+mod matrix;
 mod mcp;
 mod migrate;
 mod mock;
 mod mtls;
 mod mtls_check;
+mod paraphrase;
 mod paths;
 mod piped;
 mod playground;
 mod plugin;
+mod plugin_executor;
+mod plugin_format;
+mod plugin_format_runs;
+mod plugin_scorer;
+mod plugin_scorer_runs;
+mod plugin_scorer_security;
+mod plugin_types;
 mod redaction;
 mod report_dir;
 mod reports;
+mod safety_suite;
 mod scheduling;
+mod scores;
+mod scores_reports;
+mod scores_safety;
+mod scores_text;
+mod scores_tools;
 mod sdk;
 mod setup;
 mod sigv4;
 mod spec_headers;
 mod sse;
+mod summary;
+mod summary_compare;
+mod summary_groups;
+mod summary_metrics;
+mod summary_reports;
+mod summary_runs;
+mod tags;
 mod teardown;
 mod timing;
+mod transforms;
 mod tui;
 mod ui;
 mod values;

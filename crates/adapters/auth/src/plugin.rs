@@ -110,6 +110,9 @@ mod tests {
             command: "acme-sso".into(),
             args: Vec::new(),
             permissions: PluginPermissions { secrets: vec!["ssoKey".into()], ..PluginPermissions::default() },
+            types: Vec::new(),
+            scorers: Vec::new(),
+            formats: Vec::new(),
         }
     }
 

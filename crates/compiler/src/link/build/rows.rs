@@ -39,7 +39,7 @@ impl Build<'_, '_> {
 }
 
 /// A JSON value as a template value with no references: a data file's text is never a template.
-fn literal(value: &Json) -> TemplateValue {
+pub fn literal(value: &Json) -> TemplateValue {
     match value {
         Json::Null => TemplateValue::Null,
         Json::Bool(flag) => TemplateValue::Bool(*flag),

@@ -20,6 +20,7 @@ use super::body_schema;
 use super::path_rule::PATH_RULE;
 use super::project;
 use super::project::{Project, Source};
+use super::rubrics::Rubrics;
 use super::uses;
 use crate::cache::CacheEntry;
 use crate::graphql::{self, Documents};
@@ -29,7 +30,7 @@ use crate::suggest;
 /// Where the datasets named by their path live.
 const FOLDER: &str = "datasets/";
 /// The suffixes a file under [`FOLDER`] has to be a dataset.
-const SUFFIXES: [&str; 4] = [".csv", ".json", ".yaml", ".yml"];
+const SUFFIXES: [&str; 5] = [".csv", ".json", ".jsonl", ".yaml", ".yml"];
 
 /// A data file the compile names but was not given: the engine reads it and compiles again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +57,7 @@ pub struct Data<'a> {
     files: &'a SourceFiles,
     documents: Documents<'a>,
     protos: Protos,
+    rubrics: Rubrics,
     /// Whether the project's other files were listed, so every dataset is known.
     pub complete: bool,
 }
@@ -85,8 +87,9 @@ impl<'a> Data<'a> {
                 Err(diagnostic) => diagnostics.push(*diagnostic),
             }
         }
-        let protos = Protos::new(project, files);
-        let data = Self { given, sets, files, documents, protos, complete: assets.is_some() };
+        let (protos, rubrics) = (Protos::new(project, files), Rubrics::new(&given, assets));
+        diagnostics.extend(rubrics.problems().iter().cloned());
+        let data = Self { given, sets, files, documents, protos, rubrics, complete: assets.is_some() };
         diagnostics.extend(data.sets.values().filter_map(|set| data.not_rows(set)));
         (data, diagnostics)
     }
@@ -114,6 +117,11 @@ impl<'a> Data<'a> {
         self.given.get(path).copied()
     }
 
+    /// The tree of the data file the `{$file: …}` at `node` names, when the compile was given it.
+    pub fn file_at(&self, source: &Source<'_>, node: &Node) -> Option<&'a Node> {
+        self.given.get(self.path_at(source, node)?.as_str()).copied()
+    }
+
     /// The text of the GraphQL document file at `path`, when the compile was given it.
     pub fn document(&self, path: &str) -> Option<&'a str> {
         self.documents.text(path)
@@ -129,12 +137,18 @@ impl<'a> Data<'a> {
         &self.protos
     }
 
+    /// The project's rubrics (D1236).
+    pub const fn rubrics(&self) -> &Rubrics {
+        &self.rubrics
+    }
+
     /// The data files the project names and the compile was not given.
     pub fn wanted(&self, project: &Project<'_>, assets: Option<&BTreeSet<SourcePath>>) -> Vec<DataWanted> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
         wanted.extend(self.sets.values().map(|set| (set.path.clone(), set.root.clone())));
         for source in &project.sources {
-            let rows = loops(source).into_iter().filter_map(|node| self.path_at(source, node));
+            let results = super::tools::files(source);
+            let rows = loops(source).into_iter().chain(results).filter_map(|node| self.path_at(source, node));
             let schemas =
                 body_schema::nodes(source.root).into_iter().filter_map(|node| body_schema::path(source, node));
             let documents =
@@ -146,6 +160,7 @@ impl<'a> Data<'a> {
         }
         let protos = assets.map(|assets| grpc::wanted(project, assets)).unwrap_or_default();
         wanted.extend(protos.into_iter().map(|path| (path, None)));
+        wanted.extend(self.rubrics.paths().map(|path| (path.to_owned(), None)));
         let given =
             |path: &str| self.given.contains_key(path) || self.document(path).is_some() || self.protos.has(path);
         let missing = wanted.into_iter().filter(|(path, _)| !given(path));
@@ -294,6 +309,7 @@ mod tests {
     #[test]
     fn files_under_the_folder_are_named_by_their_path() {
         assert_eq!(folder_id("datasets/cities.csv").as_deref(), Some("cities"));
+        assert_eq!(folder_id("datasets/questions.jsonl").as_deref(), Some("questions"));
         assert_eq!(folder_id("datasets/users/seed.yml").as_deref(), Some("users.seed"));
         assert_eq!(folder_id("datasets/world-cities.csv").as_deref(), Some("worldCities"));
         assert_eq!(folder_id("datasets/eu-west/top_users.json").as_deref(), Some("euWest.topUsers"));
