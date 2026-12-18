@@ -177,6 +177,7 @@ mod sync_rules;
 mod sync_snapshot;
 mod test_auth;
 mod test_history;
+mod tool_policy;
 mod uncovering;
 mod uncovering_items;
 mod user;

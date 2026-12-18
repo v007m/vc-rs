@@ -19,7 +19,10 @@ use super::protocol::ProtocolRuntime;
 use super::request;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
 use crate::score::Pending;
-use crate::{ActionReport, Call, ExchangeNote, LoopReport, Opening, Pipeline, PipelineParts, Render, StreamPipeline};
+use crate::{
+    ActionReport, Call, ExchangeNote, LoopReport, Opening, PendingCleanup, Pipeline, PipelineParts, Render,
+    StreamPipeline,
+};
 
 /// A call's pipeline, with its api's hooks set, the matchers that judge it, and its api type's
 /// runtime, which reads its response.
@@ -84,6 +87,8 @@ pub struct Conversed {
     pub transcript: Transcript,
     /// The warnings it raised (V5154, V5155), not yet masked.
     pub warnings: Vec<Failure>,
+    /// The cleanups its `call:` tools registered that no sink took (D1359).
+    pub cleanups: Vec<PendingCleanup>,
 }
 
 impl Answer {
@@ -135,10 +140,10 @@ impl Halted {
     pub fn report(self) -> ActionReport {
         let report = ActionReport::failed(self.failure);
         let Some(conversed) = self.conversed else { return ActionReport { exchanges: self.exchanges, ..report } };
-        let Conversed { mut earlier, notes, transcript, warnings, .. } = *conversed;
+        let Conversed { mut earlier, notes, transcript, warnings, cleanups, .. } = *conversed;
         earlier.extend(self.exchanges);
         let looped = Some(Box::new(LoopReport::new(notes, transcript)));
-        ActionReport { exchanges: earlier, looped, warnings, ..report }
+        ActionReport { exchanges: earlier, looped, warnings, cleanups, ..report }
     }
 }
 

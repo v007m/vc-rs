@@ -12,14 +12,22 @@ use vc_diagnostics::Code;
 use vc_model::{Failure, LoopLimits, Namespace, ToolKind, ToolSource};
 use vc_template::RenderError;
 
+use super::answer::Log;
 use super::shell::Shell;
-use crate::Render;
+use super::tool_call::CallRunner;
 use crate::machine::{ConversationInput, ToolAsk, ToolOutcome};
+use crate::{ActionRequest, Render};
 
-/// What a tool runner works with: the looped call's render, the `tool` root bound.
+/// What a tool runner works with: the looped call's render with the `tool` root bound, the
+/// request running the looped call, and the conversation's log, which keeps a `call:` tool's
+/// exchanges and cleanups.
 pub struct ToolAt<'s, 'r> {
     /// The looped call's render.
     pub render: &'s mut Render<'r>,
+    /// The request running the looped call.
+    pub request: &'s ActionRequest,
+    /// The conversation so far.
+    pub log: &'s mut Log,
 }
 
 /// Why the model got an error result, and the warning it raised, if any.
@@ -49,11 +57,12 @@ pub struct ToolRunners {
 }
 
 impl ToolRunners {
-    /// The runners of `result`, `results` and `error` entries.
+    /// The runners of `result`, `results`, `call` and `error` entries.
     pub fn standard() -> Self {
         Self::default()
             .with(ToolKind::Result, Arc::new(ResultRunner))
             .with(ToolKind::Results, Arc::new(ResultsRunner))
+            .with(ToolKind::Call, Arc::new(CallRunner))
             .with(ToolKind::Error, Arc::new(ErrorRunner))
     }
 
@@ -87,7 +96,7 @@ impl Shell<'_, '_> {
     pub async fn run_tool(&mut self, ask: ToolAsk) -> ConversationInput {
         self.render.bind(Namespace::Tool, root(&ask));
         let source = self.looped.spec.tools.get(&ask.call.name).map(|tool| &tool.source);
-        let mut at = ToolAt { render: self.render };
+        let mut at = ToolAt { render: self.render, request: self.looped.request, log: &mut self.log };
         let ran = match source {
             Some(source) => self.runners.run(&mut at, (&ask, source)).await,
             None => Err(unmade(&ask, "no entry answers it")),
@@ -104,7 +113,7 @@ impl Shell<'_, '_> {
 }
 
 /// The `tool` root for `ask` (D1358).
-fn root(ask: &ToolAsk) -> Value {
+pub fn root(ask: &ToolAsk) -> Value {
     let call = &ask.call;
     json!({
         "name": call.name,

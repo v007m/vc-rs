@@ -2,6 +2,8 @@
 //! each model turn for the transcript, and the last turn, from which the next request is built.
 //! At its end it gives the transcript and the whole conversation's `response.ai`.
 
+use std::collections::BTreeMap;
+
 use indexmap::IndexMap;
 use serde_json::{Map, Number, Value};
 use tokio::time::Instant;
@@ -9,7 +11,7 @@ use vc_model::{CheckResult, Exchange, Failure, Stopped, Tool, ToolRecord, Transc
 
 use super::super::flight::Conversed;
 use crate::machine::{Called, ToolOutcome};
-use crate::{AiAnswer, ExchangeNote, usd};
+use crate::{AiAnswer, ExchangeNote, PendingCleanup, usd};
 
 /// The token counts `response.ai.usage` holds.
 const USAGE: [&str; 5] = ["inputTokens", "outputTokens", "cachedTokens", "cacheWriteTokens", "reasoningTokens"];
@@ -39,6 +41,10 @@ pub struct Log {
     pub answered: bool,
     /// The warnings so far (V5154, V5155).
     pub warnings: Vec<Failure>,
+    /// The cleanups `call:` tools registered that no sink took.
+    pub cleanups: Vec<PendingCleanup>,
+    /// The last exchange of each `call:` tool of the turn, by the call's index in the turn.
+    pub called: BTreeMap<u32, u32>,
 }
 
 /// The last model turn: what carries the conversation on, and what the call's answer keeps.
@@ -71,7 +77,11 @@ impl Log {
     pub fn answer_tools(&mut self, outcomes: &[ToolOutcome], tools: &IndexMap<String, Tool>) {
         if let Some(turn) = self.turns.last_mut() {
             turn.tools = outcomes.iter().map(|outcome| recorded(outcome, tools)).collect();
+            for (record, outcome) in turn.tools.iter_mut().zip(outcomes) {
+                record.exchange = self.called.get(&outcome.ask.index).copied();
+            }
         }
+        self.called.clear();
         self.answered = true;
     }
 
@@ -102,8 +112,8 @@ impl Log {
     /// exchange; `None` when no exchange was made.
     pub fn conversed(mut self, (transcript, ai): (Transcript, Value)) -> (Conversed, Option<Exchange>) {
         let last = self.exchanges.pop();
-        let warnings = self.warnings;
-        (Conversed { earlier: self.exchanges, notes: self.notes, ai, transcript, warnings }, last)
+        let (warnings, cleanups) = (self.warnings, self.cleanups);
+        (Conversed { earlier: self.exchanges, notes: self.notes, ai, transcript, warnings, cleanups }, last)
     }
 }
 

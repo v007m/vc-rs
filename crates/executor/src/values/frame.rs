@@ -54,6 +54,8 @@ pub struct Frame {
     pub keep: bool,
     /// While running a background `command:`'s cleanup, the program it stops (D1149).
     pub stopping: Option<Stopper>,
+    /// While running a `call:` tool, the `tool` root: the call the model made (D1358, D1359).
+    pub tool: Option<Arc<Value>>,
 }
 
 /// One turn of a `repeat` or `forEach` loop.

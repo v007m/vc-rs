@@ -85,7 +85,8 @@ impl Shell<'_, '_> {
     }
 
     /// The call's answer: the last turn's exchange, with the conversation before it; or the
-    /// failure that stopped it (V5156).
+    /// failure that stopped it (V5156). A last answer the format could not read leaves
+    /// `response.ai` null, so the call fails with V5143 as any `ai` call does.
     fn end(mut self, ending: Ending) -> Result<Answer, Halted> {
         self.log.close(ending.stopped);
         let transcript = self.log.transcript(ending.stopped);
@@ -93,7 +94,9 @@ impl Shell<'_, '_> {
             let failure = ending.failure.unwrap_or_else(|| broke("the model was never asked"));
             return Err(Halted::conversed(failure, every(self.log, transcript)));
         };
-        let ai = looped_ai(&last.root["ai"], (&self.log.contexts, &transcript), self.history(&last));
+        let read = !last.root["ai"].is_null();
+        let ai = read.then(|| looped_ai(&last.root["ai"], (&self.log.contexts, &transcript), self.history(&last)));
+        let ai = ai.unwrap_or(Value::Null);
         let (conversed, exchange) = self.log.conversed((transcript, ai));
         let exchange = exchange.ok_or_else(|| broke("the model was never asked"))?;
         Ok(Answer { exchange, items: last.items, checks: last.checks, conversed: Some(Box::new(conversed)) })

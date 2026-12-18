@@ -21,7 +21,7 @@ use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
-use crate::{ActionReport, Call, LoopReport, Pipeline, PipelineParts, Redactor, Render};
+use crate::{ActionReport, Call, LoopReport, PendingCleanup, Pipeline, PipelineParts, Redactor, Render};
 
 /// The per-attempt limit when neither the api nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -126,12 +126,13 @@ impl CallExecutor {
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));
-        let (looped, conversed) = Looped::of(conversed, exchange);
+        let (kept, conversed) = Kept::of(conversed, exchange);
         let warnings = render.warnings().into_iter().chain(unpriced).chain(scored).chain(conversed);
         let warnings = masked(&request.cx.redactor, warnings.chain(report.warnings)).await;
-        let Looped { exchanges, looped } = looped;
+        let Kept { exchanges, looped, mut cleanups } = kept;
+        cleanups.extend(report.cleanups);
         let fakes = render.into_memo();
-        Ok(ActionReport { response: Some(response), fakes, exchanges, warnings, looped, ..report })
+        Ok(ActionReport { response: Some(response), fakes, exchanges, warnings, looped, cleanups, ..report })
     }
 
     /// What the call asked by `asked` answers: every turn of its `loop` (D1349), its stream, its
@@ -232,18 +233,23 @@ pub(super) struct Ready {
 
 /// What a call's report keeps of its exchanges: every one, a looped call's earlier ones first,
 /// with a looped call's notes and transcript.
-struct Looped {
+struct Kept {
     exchanges: Vec<Exchange>,
     looped: Option<Box<LoopReport>>,
+    /// The `call:` tools' cleanups, registered before the call's own.
+    cleanups: Vec<PendingCleanup>,
 }
 
-impl Looped {
+impl Kept {
     /// The report's part of `conversed` and the last `exchange`, and its warnings.
     fn of(conversed: Option<Box<Conversed>>, exchange: Exchange) -> (Self, Vec<Failure>) {
-        let Some(conversed) = conversed else { return (Self { exchanges: vec![exchange], looped: None }, Vec::new()) };
-        let Conversed { mut earlier, notes, transcript, warnings, .. } = *conversed;
+        let Some(conversed) = conversed else {
+            return (Self { exchanges: vec![exchange], looped: None, cleanups: Vec::new() }, Vec::new());
+        };
+        let Conversed { mut earlier, notes, transcript, warnings, cleanups, .. } = *conversed;
         earlier.push(exchange);
-        (Self { exchanges: earlier, looped: Some(Box::new(LoopReport::new(notes, transcript))) }, warnings)
+        let looped = Some(Box::new(LoopReport::new(notes, transcript)));
+        (Self { exchanges: earlier, looped, cleanups }, warnings)
     }
 }
 
@@ -304,7 +310,8 @@ impl ActionExecutor for CallExecutor {
 
     fn follows(&self, program: &Program, action: &Action) -> Vec<ActionId> {
         let Some(api) = called(program, action) else { return Vec::new() };
-        api.cleanup.into_iter().chain(auth::steps(program, (api, action))).collect()
+        let tools = converse::tool_actions(action);
+        api.cleanup.into_iter().chain(auth::steps(program, (api, action))).chain(tools).collect()
     }
 }
 

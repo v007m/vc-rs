@@ -1,9 +1,10 @@
 //! What every action of a run shares: the [`ActionCx`].
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use vc_interfaces::AuthProvider;
-use vc_model::{Action, ActionId, Program};
+use vc_model::{Action, ActionId, ApiId, Program};
 
 use super::{ActionExecutors, ClientCerts, Descriptors, NoAuth, RunCache, TokenCache};
 use crate::{MaskRules, Redactor, RunInputs, RunValues, Schemas};
@@ -33,6 +34,7 @@ pub struct ActionCx {
     pub(super) client_certs: Arc<ClientCerts>,
     /// The descriptors of each `.proto` the program compiled, decoded once for the run (D825).
     pub(super) descriptors: Descriptors,
+    pub(super) refused_tools: Arc<BTreeMap<ApiId, String>>,
 }
 
 impl ActionCx {
@@ -46,7 +48,20 @@ impl ActionCx {
         let schemas = Schemas::compile(&program);
         let (redactor, client_certs) = (Arc::new(redactor), Arc::default());
         let descriptors = Descriptors::decode(&program);
-        Self { program, executors, values, redactor, auth, tokens, cache: None, schemas, client_certs, descriptors }
+        let refused_tools = Arc::default();
+        Self {
+            program,
+            executors,
+            values,
+            redactor,
+            auth,
+            tokens,
+            cache: None,
+            schemas,
+            client_certs,
+            descriptors,
+            refused_tools,
+        }
     }
 
     /// The same context obtaining credentials through `provider` (the auth registry).
@@ -99,6 +114,19 @@ impl ActionCx {
     #[must_use]
     pub const fn descriptors(&self) -> &Descriptors {
         &self.descriptors
+    }
+
+    /// The context with `refused`: each api a `call:` tool may not call under the active
+    /// profiles, with the rule that refuses it (D1375). The engine judges them; nothing else does.
+    #[must_use]
+    pub fn with_refused_tools(self, refused: BTreeMap<ApiId, String>) -> Self {
+        Self { refused_tools: Arc::new(refused), ..self }
+    }
+
+    /// The rule that refuses a `call:` tool calling `api`; `None` when it may.
+    #[must_use]
+    pub fn refused_tool(&self, api: ApiId) -> Option<&str> {
+        self.refused_tools.get(&api).map(String::as_str)
     }
 
     /// The action behind `id`.

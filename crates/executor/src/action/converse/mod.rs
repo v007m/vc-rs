@@ -7,6 +7,7 @@
 mod answer;
 mod shell;
 mod stopped;
+mod tool_call;
 mod tools;
 mod turn;
 
@@ -21,13 +22,13 @@ use crate::AiFormat;
 
 pub use shell::run;
 pub use stopped::{defaulted, worded};
+pub use tool_call::tool_actions;
 
 /// A looped call: the request that runs it, what it asks, its `loop`, and the format its api's
 /// answers are read and carried on in.
 #[derive(Clone)]
 pub struct Looped<'a> {
     /// The request running the looped call.
-    #[expect(dead_code, reason = "the `call:` tool runner reads it from #179 PR 7")]
     pub request: &'a ActionRequest,
     /// The step and the api it calls.
     pub asked: Asked<'a>,

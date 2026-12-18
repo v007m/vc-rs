@@ -182,3 +182,14 @@ async fn a_failed_turn_stops_with_error_and_the_status_check_fails_the_step() {
     let looped = report.looped.as_deref().expect("its transcript");
     assert_eq!((looped.transcript.stopped, report.exchanges.len()), (Stopped::Error, 2));
 }
+
+#[tokio::test]
+async fn a_2xx_turn_the_format_cannot_read_stops_with_error_and_fails_the_step_with_v5143() {
+    let fixture = Fixture::new();
+    let (fixture, call) = chat_loop(5, vec![("lookup", result(&fixture, "x"))]);
+    let (report, recorded) = converse(fixture, call, &[calling(&[("c1", "lookup", "{}")]), json!({"ok": true})]).await;
+    assert_eq!(recorded.len(), 2);
+    let failure = report.outcome.failure().expect("an answer that does not fit fails");
+    assert_eq!(failure.code.as_deref(), Some("V5143"), "{}", failure.message);
+    assert_eq!(report.looped.as_deref().map(|looped| looped.transcript.stopped), Some(Stopped::Error));
+}

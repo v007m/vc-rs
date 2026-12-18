@@ -112,16 +112,7 @@ impl Engine {
 
     /// The policy's answer for `call` under `active`, with the always-allow rules applied.
     pub(crate) fn permission(&self, active: &Scope<'_>, call: &AgentCall) -> Result<Permission, EngineError> {
-        let found = active.ids.iter().zip(active.names);
-        let mut policies: Vec<(&str, &AgentPolicy)> = found
-            .filter_map(|(id, name)| active.program.profiles.get(id).map(|profile| (name.as_str(), &profile.agents)))
-            .collect();
-        let none = AgentPolicy::default();
-        if policies.is_empty() {
-            policies.push((NO_PROFILE, &none));
-        }
-        let profile = policies.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(",");
-        self.standing(judge(&policies, call, profile), &call.tool)
+        self.standing(judged_in(active, call), &call.tool)
     }
 
     /// `permission`, allowed instead when it asks only for effects a person always allows; a
@@ -141,6 +132,21 @@ impl Engine {
         }
         Ok(Permission::Allow)
     }
+}
+
+/// `call` judged under the `active` profiles' policies, or the default's when none is active,
+/// before always-allow rules.
+pub fn judged_in(active: &Scope<'_>, call: &AgentCall) -> Permission {
+    let found = active.ids.iter().zip(active.names);
+    let mut policies: Vec<(&str, &AgentPolicy)> = found
+        .filter_map(|(id, name)| active.program.profiles.get(id).map(|profile| (name.as_str(), &profile.agents)))
+        .collect();
+    let none = AgentPolicy::default();
+    if policies.is_empty() {
+        policies.push((NO_PROFILE, &none));
+    }
+    let profile = policies.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(",");
+    judge(&policies, call, profile)
 }
 
 /// How far an agent may go with one field: the least is the most restrictive.

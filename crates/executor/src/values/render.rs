@@ -59,6 +59,9 @@ impl<'a> Render<'a> {
         render.drawn = render.fake_vars();
         render.bind_instance(&request.frame)?;
         render.bind_iteration(&request.frame);
+        if let Some(tool) = &request.frame.tool {
+            render.roots.insert(Namespace::Tool, Arc::clone(tool));
+        }
         Ok(render)
     }
 

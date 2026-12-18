@@ -19,10 +19,12 @@ use crate::load::RUN_KIND;
 use crate::notify::Alerting;
 use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
+use crate::policy::Scope;
 use crate::reporting::{self, Chosen, Reported, Reporters, Setup};
 use crate::run_feed::Watching;
 use crate::run_pump::{Fanout, pump};
 use crate::secured::Secured;
+use crate::tool_policy::refused_tools;
 use crate::{CompiledProgram, Engine, EngineError, Interrupts, RunRequest, history, notify};
 
 /// Room for this many events between the bus and the reporters before they miss some.
@@ -192,8 +194,9 @@ impl Engine {
     /// types over one transport, the auth plugins among `plugins` (the run's, built once from
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
     /// masked by the config's redact rules (a `script:` rule through the hook runner, with
-    /// `inputs'` secrets) and what `secured` hides, model scores through `models`. Every run, call
-    /// and cache cleanup starts from it.
+    /// `inputs'` secrets) and what `secured` hides, model scores through `models`, and the apis the
+    /// active profiles refuse to `call:` tools (D1375). Every run, call and cache cleanup starts
+    /// from it.
     pub(crate) fn action_cx(
         &self,
         prepared: &Prepared,
@@ -206,7 +209,8 @@ impl Engine {
         let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
         let executors = self.executors(prepared, (secured, transport, models), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
-        let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone());
+        let active = Scope { program: &prepared.program, ids: &prepared.profiles, names: &prepared.names };
+        let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone()).with_refused_tools(refused_tools(&active));
         cx.redactor.hide_values(secured.hidden.iter().map(Secret::expose));
         cx
     }
