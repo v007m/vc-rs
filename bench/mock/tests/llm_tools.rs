@@ -200,3 +200,19 @@ async fn gemini_reads_function_responses_whole_and_as_events() -> TestResult {
     assert_eq!(post(&mock, &format!("{model}:generateContent"), &renamed).await?.0, 400);
     Ok(())
 }
+
+#[tokio::test]
+async fn break_again_answers_the_first_turn_and_cuts_any_turn_after_tool_results() -> TestResult {
+    let mock = Mock::start().await?;
+    let path = format!("{CHAT}?break=again");
+    let first = answer(&mock, &path, &chat(false, &[])).await?;
+    assert_eq!(first["choices"][0]["message"]["tool_calls"][0]["function"]["name"], "lookup");
+    let after =
+        mock.request(Method::POST, &path).json(&chat(false, &chat_round("c1", "lookup", "shipped"))).send().await;
+    let cut = match after {
+        Ok(response) => response.text().await.is_err(),
+        Err(_) => true,
+    };
+    assert!(cut, "the second turn's answer breaks off");
+    Ok(())
+}

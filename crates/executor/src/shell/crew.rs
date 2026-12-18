@@ -112,8 +112,8 @@ impl Crew {
         for exchange in &report.exchanges {
             self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()) }).await;
         }
-        if let Some(looped) = &report.looped {
-            let transcript = Box::new(looped.transcript.clone());
+        for transcript in report.looped.iter().flat_map(|looped| looped.transcripts()) {
+            let transcript = Box::new(transcript.clone());
             self.bus.publish(Event::Conversed { action, owner, transcript }).await;
         }
         for check in &report.checks {

@@ -143,6 +143,10 @@ fn gather(slots: Vec<Option<ActionReport>>) -> ActionReport {
         gathered.exchanges.extend(report.exchanges);
         gathered.warnings.extend(report.warnings);
         gathered.response = report.response.or(gathered.response);
+        gathered.looped = match (gathered.looped.take(), report.looped) {
+            (Some(had), Some(next)) => Some(Box::new(had.then(*next))),
+            (had, next) => had.or(next),
+        };
         for (name, value) in report.saved {
             if let Value::Array(list) = lists.entry(name).or_insert_with(|| Value::Array(Vec::new())) {
                 list.push(value);

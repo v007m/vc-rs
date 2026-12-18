@@ -138,13 +138,31 @@ pub struct LoopReport {
     pub notes: Vec<ExchangeNote>,
     /// The conversation, reported as a `Conversed` event (D1368).
     pub transcript: Transcript,
+    /// The conversations of a `repeat` or `forEach`'s earlier iterations, in order (D1385).
+    pub earlier: Vec<Transcript>,
 }
 
 impl LoopReport {
     /// `notes`, one per exchange, and `transcript`.
     #[must_use]
     pub const fn new(notes: Vec<ExchangeNote>, transcript: Transcript) -> Self {
-        Self { notes, transcript }
+        Self { notes, transcript, earlier: Vec::new() }
+    }
+
+    /// Every conversation, the earlier iterations' first.
+    pub fn transcripts(&self) -> impl Iterator<Item = &Transcript> {
+        self.earlier.iter().chain(std::iter::once(&self.transcript))
+    }
+
+    /// `self` followed by the next iteration's `next`: the notes of both, in order, and every
+    /// conversation, `next`'s last.
+    #[must_use]
+    pub fn then(mut self, next: Self) -> Self {
+        self.notes.extend(next.notes);
+        let before = std::mem::replace(&mut self.transcript, next.transcript);
+        self.earlier.push(before);
+        self.earlier.extend(next.earlier);
+        self
     }
 }
 

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::body::{Body, Bytes};
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::stream::{self, StreamExt};
 use serde::Deserialize;
@@ -73,12 +73,15 @@ pub struct Asked<'a> {
     pub steps: &'a Steps,
 }
 
-/// How `?break=` breaks an answer: `usage` leaves the usage out, `shape` answers `{}`.
+/// How `?break=` breaks an answer: `usage` leaves the usage out, `shape` answers `{}`, and
+/// `again` (Chat Completions) drops the connection in the body of any turn after tool results,
+/// so a loop's second send fails mid-conversation.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Break {
     Usage,
     Shape,
+    Again,
 }
 
 /// The answer to a request, before a provider's route frames it.
@@ -211,6 +214,12 @@ pub fn set(mut object: Value, key: &str, value: Option<Value>) -> Value {
 /// `?break=shape`'s answer: `{}`, or a stream of one `data: {}` event.
 pub fn shapeless(stream: bool) -> Response {
     if stream { streamed(vec![data(&json!({}))], 0) } else { Json(json!({})).into_response() }
+}
+
+/// An answer whose body breaks off: the connection drops before it ends.
+pub fn cut() -> Response {
+    let body = stream::once(async { Err::<Bytes, io::Error>(io::Error::other("the mock cut the answer")) });
+    (StatusCode::OK, Body::from_stream(body)).into_response()
 }
 
 /// An unnamed event.

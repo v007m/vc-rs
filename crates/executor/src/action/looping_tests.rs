@@ -176,3 +176,22 @@ async fn a_loop_with_no_turns_saves_each_name_as_an_empty_list() {
     assert_eq!(report.saved.get("lastId"), Some(&json!([])));
     assert_eq!((transport.calls(), report.checks.len()), (0, 0));
 }
+
+#[tokio::test]
+async fn a_repeated_looped_call_keeps_each_iterations_conversation_and_every_exchanges_note() {
+    use crate::loop_fixture::{calling, chat_loop, converse, result, saying};
+    let (mut fixture, call) = chat_loop(3, Vec::new());
+    let tool = result(&fixture, "shipped");
+    if let Some(looped) = fixture.action_mut(call).agent_loop.as_mut() {
+        looped.tools.insert("lookup".to_owned(), vc_model::Tool { source: tool, span: crate::fixture::span() });
+    }
+    fixture.action_mut(call).repeat = Some(Loop::Repeat { times: 2, parallel: 1 });
+    let lookup = calling(&[("c1", "lookup", "{}")]);
+    let answers = [lookup.clone(), saying("first"), lookup, saying("second")];
+    let (report, _) = converse(fixture, call, &answers).await;
+    let looped = report.looped.expect("both iterations conversed");
+    let said: Vec<&str> =
+        looped.transcripts().map(|transcript| transcript.turns.last().map_or("", |turn| turn.text.as_str())).collect();
+    assert_eq!(said, ["first", "second"]);
+    assert_eq!((looped.notes.len(), report.exchanges.len()), (4, 4), "a note per exchange, both iterations");
+}

@@ -27,6 +27,9 @@ async fn chat(Query(query): Query<LlmQuery>, Json(body): Json<Value>) -> Respons
     if let Err(why) = steps.check() {
         return llm_tools::refused(&why);
     }
+    if query.broken == Some(Break::Again) && steps.turns() > 0 {
+        return llm::cut();
+    }
     let reply = Reply::new(&Asked { body: &body, messages: &messages, steps: &steps }, &query);
     match (query.broken, reply.stream) {
         (Some(Break::Shape), stream) => llm::shapeless(stream),
