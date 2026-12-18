@@ -78,7 +78,8 @@ pub use pipeline::{
 };
 pub use redactor::{MASKED, RedactingSink, Redactor};
 pub use score::{
-    Asks, Budget, ModelInput, ModelScorer, ModelScorers, ModelScoring, ScoreInput, Scored, Scorer, Scorers,
+    Asks, Budget, ModelInput, ModelScorer, ModelScorers, ModelScoring, PluginScorers, ScoreInput, Scored, Scorer,
+    ScorerPlugin, Scorers,
 };
 pub use seeded::{MAX_FRESH_SEED, SeededRandom};
 pub use shell::{Executor, IterationSetup, ProgramIterations, RunHandle, RunInterrupter, RunOptions};

@@ -27,9 +27,9 @@ struct Asking<'a> {
 }
 
 impl Pending {
-    /// Asks each model score's api and settles its check in `results`, which
-    /// [`crate::check::evaluate`] gave for the same checks; gives the warnings raised (V5148,
-    /// V5149).
+    /// Asks each model score's api in written order, then every plugin score's plugin at once
+    /// (D1407), and settles each check in `results`, which [`crate::check::evaluate`] gave for
+    /// the same checks; gives the warnings raised (V5148, V5149).
     pub async fn drive(self, results: &mut [CheckResult]) -> Vec<Failure> {
         let mut warnings = Vec::new();
         for entry in &self.entries {
@@ -40,6 +40,8 @@ impl Pending {
             warnings.extend(unweighed(&label, &judged.scored));
             settle::settle(result, &entry.spec, (judged.scored, threshold));
         }
+        let asker = self.asker();
+        warnings.extend(asker.drive(self.plugins, results).await);
         warnings
     }
 
@@ -167,9 +169,9 @@ impl Pending {
 
 /// What an entry's scorer made of it, and the reason the run's budget first refused a score,
 /// when it refused this one first (V5148).
-struct Judged {
-    scored: Scored,
-    refused: Option<String>,
+pub(in crate::score) struct Judged {
+    pub scored: Scored,
+    pub refused: Option<String>,
 }
 
 impl From<Scored> for Judged {
@@ -186,7 +188,7 @@ fn unjudged(scorer: &str, reason: &str, api: &str) -> Scored {
 
 /// `scored`, an `unknown` the run's budget refused, with `budgetSpent: true` in its block, which
 /// the run summary counts (D1294).
-fn over_budget(mut scored: Scored) -> Scored {
+pub(in crate::score) fn over_budget(mut scored: Scored) -> Scored {
     if let Scored::Unknown { raw, .. } = &mut scored {
         let block = raw.as_object_mut().and_then(|raw| raw.values_mut().next()).and_then(Value::as_object_mut);
         if let Some(block) = block {
@@ -196,9 +198,9 @@ fn over_budget(mut scored: Scored) -> Scored {
     scored
 }
 
-/// V5148, once a run: the budget is spent, so this and every later model score is `unknown`.
-fn spent(label: &str, reason: &str) -> Failure {
-    let message = format!("expect.{label}: {reason}, so this and every later model score is unknown");
+/// V5148, once a run: the budget is spent, so this and every later model or plugin score is `unknown`.
+pub(in crate::score) fn spent(label: &str, reason: &str) -> Failure {
+    let message = format!("expect.{label}: {reason}, so this and every later model or plugin score is unknown");
     Failure::new(message).with_code(Code::V5148.to_string())
 }
 

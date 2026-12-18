@@ -178,11 +178,14 @@ fn pending(message: &str, code: Code) -> Outcome {
 }
 
 /// An `expect.scores` entry (D1193, D1194): it reads `expected {"$gte":t}, got s`. A model
-/// scorer's is left pending until its api answers (D1233).
+/// scorer's is left pending until its api answers (D1233), a plugin scorer's until its plugin
+/// does (D1407).
 fn score_check(judge: &Judge<'_>, matcher: &Matcher) -> Outcome {
     let Matcher::Score(spec) = matcher else { return pending("a score check holds one scorer", Code::V5146) };
-    if spec.scorer.is_model() {
-        return pending("the model scorer did not run", Code::V5146);
+    if spec.scorer.settles_later() {
+        let message =
+            if spec.plugin.is_some() { "the plugin scorer did not run" } else { "the model scorer did not run" };
+        return pending(message, Code::V5146);
     }
     let (score, threshold) = crate::score::scored(judge, spec);
     let (verdict, code) = score_verdict(&score);

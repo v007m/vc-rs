@@ -2134,6 +2134,7 @@ Round 155 (18 December 2026; E9 scorer plugins under D1155; E9 design §15, renu
 | D1420 | Media kinds | A data URL whose media type is the other kind's (`audio/*` for an `image` scorer, or the reverse) is `error`, as sniffed base64 is; any other type, `video/mp4` included, is sent. MP4 is `audio/mp4` only with the `M4A ` brand | refines D1402 |
 | D1421 | Answer edges | A `verdict` of `unknown` or `error` is honoured even beside a `score`; a null field counts as absent; with no `reason` the reason is the honoured verdict, else `scored 0.12`; an answer that is not a score reports no cost | refines D1403 |
 | D1422 | Category pointer | `Score::category_pointer()` is `/plugin/categories/*` for any scorer no built-in names, and the samples fall back to the verdict word only for such a score when the pointer finds nothing | refines D1411 |
+| D1423 | Plugin driver details | A call's plugin entries are masked twice: the built-in masking as they render, the rules in the driver unless `redacted: false`; media data neither. A scorer no plugin of the run adds is `error` with V5118 ("the run has no plugin `x` adding the scorer `y`"), like an unusable one. The per-host permit is keyed `<id>:80`, as the plugin's `vc-plugin://` address, and released when the answer arrives. A manifest's `threshold` decides pass or fail but never makes an entry gate: one with no `threshold` stays measured only. V5148 now reads "every later model or plugin score is unknown" | refines D1403, D1404, D1406, D1408, D1409 |
 
 ## Open
 

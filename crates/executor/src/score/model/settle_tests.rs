@@ -1,9 +1,10 @@
 use serde_json::{Number, Value, json};
-use vc_model::{CheckKind, CheckResult, Origin, ScoreSpec, ScorerName, TemplateValue, Verdict};
+use vc_model::{CheckResult, ScoreSpec, ScorerName, TemplateValue, Verdict};
 
 use super::settle;
 use crate::fixture;
 use crate::score::Scored;
+use crate::score::testing::pending;
 
 /// A `judge` entry with `threshold` and `weight`.
 fn spec(threshold: Option<f64>, weight: u8) -> ScoreSpec {
@@ -18,25 +19,8 @@ fn spec(threshold: Option<f64>, weight: u8) -> ScoreSpec {
     }
 }
 
-/// The check `evaluate` leaves pending for a model score.
-fn pending() -> CheckResult {
-    CheckResult {
-        kind: CheckKind::Score,
-        target: None,
-        origin: Origin::Action(vc_model::ActionId::new(0)),
-        span: fixture::span(),
-        passed: false,
-        expected: Value::Null,
-        actual: None,
-        diff: None,
-        error: Some("the model scorer did not run".to_owned()),
-        code: Some("V5146".to_owned()),
-        score: None,
-    }
-}
-
 fn settled(spec: &ScoreSpec, scored: Scored, threshold: f64) -> CheckResult {
-    let mut result = pending();
+    let mut result = pending("the model scorer did not run");
     settle(&mut result, spec, (scored, threshold));
     result
 }

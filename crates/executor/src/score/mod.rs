@@ -13,7 +13,6 @@ mod leak;
 mod matching;
 mod model;
 mod numeric;
-#[cfg_attr(not(test), expect(dead_code, reason = "the plugin score driver uses it from the next PR (#180 PR 7)"))]
 mod plugin;
 mod read;
 mod refusal;
@@ -29,5 +28,6 @@ mod trajectory;
 pub use apply::scored;
 use apply::settled;
 pub use model::{Asks, Booking, Budget, ModelInput, ModelScorer, ModelScorers, ModelScoring, Pending};
+pub use plugin::{PluginScorers, ScorerPlugin};
 pub use registry::Scorers;
 pub use scorer::{ScoreInput, Scored, Scorer};

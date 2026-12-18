@@ -12,11 +12,13 @@ mod recall;
 mod registry;
 mod scorer;
 mod scoring;
-mod settle;
+pub(in crate::score) mod settle;
 
 pub use budget::{Booking, Budget};
+pub(in crate::score) use drive::{Judged, over_budget, spent};
 pub(in crate::score) use judge::cut;
 pub use pending::Pending;
+pub(in crate::score) use recall::{recalled, remember};
 pub use registry::ModelScorers;
 pub use scorer::{Asks, ModelInput, ModelScorer};
 pub use scoring::ModelScoring;

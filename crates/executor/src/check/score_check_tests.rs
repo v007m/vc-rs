@@ -202,3 +202,18 @@ fn a_model_score_is_left_pending_until_its_api_answers() {
         (false, Some("V5146"), Some("the model scorer did not run"), None)
     );
 }
+
+#[test]
+fn a_plugin_score_is_left_pending_until_its_plugin_answers() {
+    let plugin = vc_model::PluginScoreRef {
+        plugin: "toxicity".to_owned(),
+        name: "toxicity".to_owned(),
+        of: vc_model::PluginScorerOf::Text,
+    };
+    let spec = ScoreSpec { scorer: ScorerName::Plugin, plugin: Some(plugin), ..paris(answer("x"), Some(1.0), 1) };
+    let result = one(spec);
+    assert_eq!(
+        (result.passed, result.code.as_deref(), result.error.as_deref(), result.score),
+        (false, Some("V5146"), Some("the plugin scorer did not run"), None)
+    );
+}

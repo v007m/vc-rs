@@ -1,4 +1,4 @@
-//! What a run's model scores need besides the call they score (D1232).
+//! What a run's model and plugin scores need besides the call they score (D1232, D1407).
 
 use std::fmt;
 use std::sync::Arc;
@@ -6,15 +6,17 @@ use std::sync::Arc;
 use vc_interfaces::VerdictStore;
 
 use super::{Budget, ModelScorers};
+use crate::score::PluginScorers;
 
-/// A run's model scoring, which the engine sets in the pipeline's parts.
+/// A run's model and plugin scoring, which the engine sets in the pipeline's parts.
 ///
-/// It holds the scorers by name, the verdict cache when the run keeps one (D1245), the run's
+/// It holds the model scorers and the plugin scorers by name, the verdict cache when the run keeps one (D1245), the run's
 /// judge budget (D1246) and its simulated users' (D1372), and whether it is a load run, which
 /// judges none (D1250).
 #[derive(Clone)]
 pub struct ModelScoring {
     scorers: Arc<ModelScorers>,
+    plugins: Arc<PluginScorers>,
     verdicts: Option<Arc<dyn VerdictStore>>,
     budget: Option<Budget>,
     users: Option<Budget>,
@@ -25,13 +27,20 @@ impl ModelScoring {
     /// Scoring with `scorers` and no verdict cache.
     #[must_use]
     pub fn new(scorers: ModelScorers) -> Self {
-        Self { scorers: Arc::new(scorers), verdicts: None, budget: None, users: None, load: false }
+        let plugins = Arc::new(PluginScorers::new());
+        Self { scorers: Arc::new(scorers), plugins, verdicts: None, budget: None, users: None, load: false }
     }
 
     /// Scoring with `judge` and `embedding`.
     #[must_use]
     pub fn standard() -> Self {
         Self::new(ModelScorers::standard())
+    }
+
+    /// The same scoring asking `plugins`' hosts for the plugin scores (D1407).
+    #[must_use]
+    pub fn with_plugins(self, plugins: PluginScorers) -> Self {
+        Self { plugins: Arc::new(plugins), ..self }
     }
 
     /// The same scoring keeping verdicts in `verdicts` between runs.
@@ -53,7 +62,8 @@ impl ModelScoring {
         Self { users: Some(users), ..self }
     }
 
-    /// The same scoring for a load run, whose model scores are `unknown` with no call.
+    /// The same scoring for a load run, whose model and plugin scores are `unknown` with no
+    /// call.
     #[must_use]
     pub fn for_load(self) -> Self {
         Self { load: true, ..self }
@@ -83,6 +93,12 @@ impl ModelScoring {
         &self.scorers
     }
 
+    /// The plugin scorers by name.
+    #[must_use]
+    pub fn plugins(&self) -> &PluginScorers {
+        &self.plugins
+    }
+
     /// The verdict cache; `None` when the run keeps none.
     #[must_use]
     pub fn verdicts(&self) -> Option<&dyn VerdictStore> {
@@ -94,6 +110,7 @@ impl fmt::Debug for ModelScoring {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ModelScoring")
             .field("scorers", &self.scorers)
+            .field("plugins", &self.plugins)
             .field("verdicts", &self.verdicts.is_some())
             .field("budget", &self.budget)
             .field("users", &self.users)

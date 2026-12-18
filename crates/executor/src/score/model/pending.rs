@@ -1,18 +1,21 @@
-//! A call's model scores, read while its render is at hand (D1232, D1244): each entry's `of` and
-//! keys rendered and masked, so the driver that sends their calls holds owned values only.
+//! A call's model and plugin scores, read while its render is at hand (D1232, D1244, D1407):
+//! each entry's `of` and keys rendered and masked, so the driver that sends their calls holds
+//! owned values only. The two kinds are two lists, driven one after the other.
 
 use serde_json::{Map, Value};
 use vc_model::{Check, Matcher, Program, RubricInput, ScoreSpec, TemplateValue};
 
+use crate::score::plugin;
 use crate::{Nested, Render};
 
 /// The key a judge reads its contexts from, and the answer's field it defaults to.
 const CONTEXTS: &str = "contexts";
 
-/// The model scores of one call, ready for [`Pending::drive`].
+/// The model and plugin scores of one call, ready for [`Pending::drive`].
 pub struct Pending {
     pub(super) nested: Nested,
     pub(super) entries: Vec<Entry>,
+    pub(super) plugins: Vec<plugin::Entry>,
 }
 
 /// One model score: where its check is among the call's, its entry, and its `of` and keys
@@ -30,19 +33,27 @@ pub(super) struct Read {
 }
 
 impl Pending {
-    /// The model scores among `checks`, rendered by `render` against `response`, the call's
-    /// `response` root, and sent through `nested`; `None` when there are none.
+    /// The model and plugin scores among `checks`, rendered by `render` against `response`, the
+    /// call's `response` root, and sent through `nested`; `None` when there are none.
     pub fn new(render: &Render<'_>, checks: &[Check], (response, nested): (&Value, &Nested)) -> Option<Self> {
         let model = |(at, check): (usize, &Check)| {
             let Matcher::Score(spec) = &check.matcher else { return None };
-            spec.scorer.is_model().then(|| Entry {
+            (spec.scorer.settles_later() && spec.plugin.is_none()).then(|| Entry {
                 at,
                 spec: ScoreSpec::clone(spec),
                 read: read(render, spec, response),
             })
         };
         let entries: Vec<Entry> = checks.iter().enumerate().filter_map(model).collect();
-        (!entries.is_empty()).then(|| Self { nested: nested.clone(), entries })
+        let plugins = plugin::entries(render, checks);
+        let none = entries.is_empty() && plugins.is_empty();
+        (!none).then(|| Self { nested: nested.clone(), entries, plugins })
+    }
+
+    /// What asking the call's plugins needs, from the run's.
+    pub(super) fn asker(&self) -> plugin::Asker {
+        let nested = &self.nested;
+        plugin::Asker::new(nested.scoring().cloned(), nested.limits().clone(), nested.shared_redactor())
     }
 }
 

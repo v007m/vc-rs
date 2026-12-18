@@ -53,7 +53,7 @@ fn duration(millis: &Value) -> Option<Duration> {
     clippy::cast_sign_loss,
     reason = "the value is checked to be a whole number within u64 first"
 )]
-fn picodollars(usd: f64) -> Option<u64> {
+pub fn picodollars(usd: f64) -> Option<u64> {
     #[expect(clippy::cast_precision_loss, reason = "a bound needs no more than f64's precision")]
     let (per_usd, most) = (PER_USD as f64, u64::MAX as f64);
     let pico = (usd * per_usd).round();

@@ -10,7 +10,7 @@ use vc_model::{Action, ActionId, ActionKind, Api, ApiId, Failure, Program, Rende
 
 use super::{CallExecutor, Ready};
 use crate::score::ModelScoring;
-use crate::{ActionCx, AiAnswer, Redactor, Render};
+use crate::{ActionCx, AiAnswer, HostLimits, Redactor, Render};
 
 /// What a model score's calls are sent with: the run's context, the call executor's parts and
 /// runtimes, and the action scored, whose `$file` bodies a nested request may read.
@@ -67,6 +67,16 @@ impl Nested {
     /// The run's redactor.
     pub fn redactor(&self) -> &Redactor {
         &self.cx.redactor
+    }
+
+    /// The run's redactor, shared.
+    pub(crate) fn shared_redactor(&self) -> Arc<Redactor> {
+        Arc::clone(&self.cx.redactor)
+    }
+
+    /// The run's per-host limits, which a plugin score's permit is held from (D1407).
+    pub(crate) const fn limits(&self) -> &HostLimits {
+        &self.calls.parts.limits
     }
 
     /// The full ID of `api`: `judges#strict`.
