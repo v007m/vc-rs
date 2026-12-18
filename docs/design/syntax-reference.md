@@ -43,7 +43,7 @@ A project is one `vibranium.config.yaml` (or `.json`) at the root plus api, test
 | `*.load.yaml` | A load scenario built from tests | `name`, `mix`, `stages`, `thinkTime`, `expect`, `thresholds`, `abortOn` | `checkout.peak` |
 | `schemas/*.json` | JSON Schemas, loaded with `$file` | — | — |
 | `rubrics/*.yaml` | Rubrics a `judge` score grades against (see Rubrics) | `name`, `needs`, `output`, `system`, `criteria`, `steps`, `examples` | `supportTone` |
-| `datasets/*.csv`, `*.json`, `*.yaml` | Your own data lists | — | file name, e.g. `cities` |
+| `datasets/*.csv`, `*.json`, `*.jsonl`, `*.yaml` | Your own data lists | — | file name, e.g. `cities` |
 | `hooks/*.ts`, `*.js`, `*.py`, … | Functions for lifecycle actions, request hooks and custom checks, referenced as `path#exportName` | — | — |
 | `.vibranium/` | Generated: reports, `history.db`, `cache.db`; not committed | — | — |
 
@@ -1115,7 +1115,7 @@ Any action can run several times without being written several times.
 | Key | Runs the action | Available inside it |
 | --- | --- | --- |
 | `repeat: 10` | 10 times | `${iteration.index}` (from 1) and `${iteration.count}` |
-| `forEach: <list>` | once per element of a literal list, a list-valued template (`${var.cities}`) or a `$file` with a CSV, JSON or YAML list | `${item}` is the element (`${item.name}` for a row), plus `iteration` |
+| `forEach: <list>` | once per element of a literal list, a list-valued template (`${var.cities}`) or a `$file` with a CSV, JSON, JSON Lines or YAML list | `${item}` is the element (`${item.name}` for a row), plus `iteration` |
 | `parallel: 5` | up to 5 iterations at a time; at least 1, and only with `repeat` or `forEach` (V2211) | default `1`: one after another, in order |
 
 Write one of `repeat` and `forEach` on an action; both on one is V2214 (D863, D915).
@@ -1825,7 +1825,7 @@ Then `${generator.teamName}`, `${generator.quantity}`. `fake` is one Faker call,
 
 ### Datasets
 
-A dataset is a named list of rows from your own file. Every CSV (with a header row), JSON array or YAML list in `datasets/` is a dataset named after its path, each word in camelCase, so `datasets/capitals.csv` is `capitals`, `datasets/world-cities.csv` is `worldCities` and `datasets/users/admins.json` is `users.admins`; files kept elsewhere are listed under `datasets.files` in the config, and an entry there wins over a file with the same ID. `${dataset.capitals}` is the whole list, and there are three ways to use it.
+A dataset is a named list of rows from your own file. Every CSV (with a header row), JSON array, JSON Lines file (`.jsonl`: one object per line, each read strictly as JSON, blank lines skipped, CRLF read; a line that is not JSON is V1001 at that line, one that is not an object V1002; D1469) or YAML list in `datasets/` is a dataset named after its path, each word in camelCase, so `datasets/capitals.csv` is `capitals`, `datasets/world-cities.csv` is `worldCities` and `datasets/users/admins.json` is `users.admins`; files kept elsewhere are listed under `datasets.files` in the config, and an entry there wins over a file with the same ID. `${dataset.capitals}` is the whole list, and there are three ways to use it.
 
 ```
 # datasets/capitals.csv

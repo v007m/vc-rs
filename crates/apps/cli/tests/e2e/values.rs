@@ -145,3 +145,27 @@ async fn a_templated_status_reads_text_classes_and_lists_from_rows() {
     assert_eq!(output.status.code(), Some(1), "{said}");
     assert!(said.contains("expect.status") && said.contains("is not a code from 100 to 599"), "{said}");
 }
+
+/// A JSON Lines dataset (D1469): `datasets/*.jsonl` by its ID and `examples: {$file: …}` beside a
+/// test, each line a row whose numbers stay numbers; a bad line is V1001 at that line.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jsonl_dataset_gives_one_row_per_line() {
+    let server = MockServer::start().await.unwrap();
+    let test = "tests:\n  - id: answersEachCode\n    examples: ${dataset.codes}\n    call: coded#answer\n    vars: {code: '${example.code}'}\n    expect:\n      status: ${example.status}\n  - id: answersEachFileRow\n    examples: {$file: rows.jsonl}\n    call: coded#answer\n    vars: {code: '${example.code}'}\n    expect:\n      status: ${example.status}\n";
+    let codes = "{\"code\": 201, \"status\": 201}\r\n\n{\"code\": 404, \"status\": \"4xx\"}\n";
+    let files = [
+        CONFIG,
+        CODED,
+        ("datasets/codes.jsonl", codes),
+        ("services/coded/rows.jsonl", "{\"code\": 202, \"status\": 202}\n"),
+        ("services/coded/rows.test.yaml", test),
+    ];
+    let project = Project::new(&files);
+    let output = project.run(&server.base_url(), &[]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+    assert_eq!(server.stats().await.unwrap().count("GET /status/{code}"), 3, "two dataset rows and one file row");
+    project.write("datasets/codes.jsonl", "{\"code\": 201, \"status\": 201}\n{\"code\": 404,}\n");
+    let output = project.vc(&["check"]).output().unwrap();
+    let said = crate::said(&output);
+    assert!(said.contains("V1001") && said.contains("datasets/codes.jsonl:2"), "{said}");
+}

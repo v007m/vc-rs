@@ -17,6 +17,7 @@ mod graphql_schema;
 mod introspection;
 mod json;
 mod json_string;
+mod jsonl;
 mod node;
 mod parse;
 mod positions;

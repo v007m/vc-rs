@@ -30,7 +30,7 @@ use crate::suggest;
 /// Where the datasets named by their path live.
 const FOLDER: &str = "datasets/";
 /// The suffixes a file under [`FOLDER`] has to be a dataset.
-const SUFFIXES: [&str; 4] = [".csv", ".json", ".yaml", ".yml"];
+const SUFFIXES: [&str; 5] = [".csv", ".json", ".jsonl", ".yaml", ".yml"];
 
 /// A data file the compile names but was not given: the engine reads it and compiles again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -309,6 +309,7 @@ mod tests {
     #[test]
     fn files_under_the_folder_are_named_by_their_path() {
         assert_eq!(folder_id("datasets/cities.csv").as_deref(), Some("cities"));
+        assert_eq!(folder_id("datasets/questions.jsonl").as_deref(), Some("questions"));
         assert_eq!(folder_id("datasets/users/seed.yml").as_deref(), Some("users.seed"));
         assert_eq!(folder_id("datasets/world-cities.csv").as_deref(), Some("worldCities"));
         assert_eq!(folder_id("datasets/eu-west/top_users.json").as_deref(), Some("euWest.topUsers"));
