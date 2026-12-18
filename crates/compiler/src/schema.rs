@@ -122,8 +122,10 @@ fn of_type(ty: Ty) -> Value {
         Ty::Int => json!({ "type": "integer" }),
         Ty::Bool => json!({ "type": "boolean" }),
         Ty::False => json!({ "const": false }),
-        Ty::Enum(words) => json!({ "enum": words }),
-        Ty::TypeName(words) => json!({ "anyOf": [{ "enum": words }, { "type": "string", "pattern": TYPE_NAME }] }),
+        Ty::Pluggable(words, naming) if naming.open => {
+            json!({ "anyOf": [{ "enum": words }, { "type": "string", "pattern": TYPE_NAME }] })
+        }
+        Ty::Enum(words) | Ty::Pluggable(words, _) => json!({ "enum": words }),
         Ty::Schema => json!({ "type": "object" }),
         Ty::Status => json!({ "type": ["integer", "string", "array", "object"] }),
         Ty::Date => json!({ "type": "string", "format": "date" }),
@@ -152,7 +154,7 @@ fn fits(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Int => kind == Some(ScalarKind::Int),
         Ty::Bool => kind == Some(ScalarKind::Bool),
-        Ty::Enum(words) | Ty::TypeName(words) => node.as_str().is_some_and(|text| words.contains(&text)),
+        Ty::Enum(words) | Ty::Pluggable(words, _) => node.as_str().is_some_and(|text| words.contains(&text)),
         Ty::Duration => node.as_str().is_some_and(|text| vc_template::parse_duration(text, span).is_ok()),
         Ty::Size => node.as_str().is_some_and(|text| vc_template::parse_size(text, span).is_ok()),
         Ty::List(item) => node.as_scalar().is_none() && node.items().iter().all(|node| fits(*item, node)),

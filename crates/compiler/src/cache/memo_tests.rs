@@ -8,7 +8,10 @@ use vc_model::{ContentHash, Date, FileKind, SourceFile, SourcePath};
 
 use super::LinkKey;
 use crate::cache::{BUILD, Body, MAGIC, Recall, SUM_AT, SUMMED, seal};
-use crate::{CompileCache, CompileInput, Compiled, PluginTypeInput, PluginTypes, TypeState, compile};
+use crate::{
+    CompileCache, CompileInput, Compiled, PluginScorerInput, PluginScorers, PluginTypeInput, PluginTypes, TypeState,
+    compile,
+};
 
 #[path = "../../tests/common/tree.rs"]
 mod tree;
@@ -128,6 +131,7 @@ fn base() -> CompileInput {
         secret_schema: Some(source(".env.schema", "API_TOKEN=\n", 3)),
         callback_files: BTreeSet::new(),
         plugin_types: PluginTypes::new(),
+        plugin_scorers: PluginScorers::new(),
     }
 }
 
@@ -210,6 +214,32 @@ fn another_plugin_type_misses() {
     for change in changes {
         let mut other = first.clone();
         other.plugin_types.values_mut().for_each(change);
+        assert_ne!(key(&first), key(&other));
+    }
+}
+
+#[test]
+fn another_plugin_scorer_misses() {
+    let toxicity = || PluginScorerInput {
+        plugin: "guard".into(),
+        schema: None,
+        of: vc_model::PluginScorerOf::Text,
+        state: TypeState::NotInstalled,
+    };
+    misses(|input| {
+        input.plugin_scorers.insert("toxicity".into(), toxicity());
+    });
+    let mut first = base();
+    first.plugin_scorers.insert("toxicity".into(), toxicity());
+    let changes: [fn(&mut PluginScorerInput); 4] = [
+        |added| added.state = TypeState::Ready,
+        |added| added.schema = Some(serde_json::json!({"type": "object"})),
+        |added| added.of = vc_model::PluginScorerOf::Image,
+        |added| added.plugin = "other".into(),
+    ];
+    for change in changes {
+        let mut other = first.clone();
+        other.plugin_scorers.values_mut().for_each(change);
         assert_ne!(key(&first), key(&other));
     }
 }

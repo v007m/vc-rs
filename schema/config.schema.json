@@ -2339,7 +2339,7 @@
           "type": "integer"
         },
         "scorer": {
-          "description": "The scorer that judges the answer",
+          "description": "The scorer that judges the answer, or one a scorer plugin adds",
           "enum": [
             "match",
             "numeric",

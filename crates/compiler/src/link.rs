@@ -33,6 +33,7 @@ mod model_scores;
 mod path_rule;
 mod plugin_blocks;
 mod plugin_schema;
+mod plugin_scores;
 mod plugin_types;
 mod project;
 mod prompt_root;
@@ -90,10 +91,10 @@ pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
 pub use tls::{host_of, literals as tls_literals, masked};
 pub use uses::piece_refs;
 
-use crate::PluginTypes;
 use crate::cache::CacheEntry;
 use crate::graphql::Documents;
 use crate::lint::{LintCx, LintRegistry};
+use crate::{PluginScorers, PluginTypes};
 use data::Data;
 
 /// What linking found, and the program when nothing is an error.
@@ -127,6 +128,8 @@ pub struct World<'w> {
     pub callback_files: &'w BTreeSet<SourcePath>,
     /// The api types the project's plugins add (D1165).
     pub plugin_types: &'w PluginTypes,
+    /// The scorers the project's scorer plugins add (D1399).
+    pub plugin_scorers: &'w PluginScorers,
 }
 
 /// Links the units in `entries`, whose spans point into `files`.
@@ -139,7 +142,7 @@ pub struct World<'w> {
 pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> Linked {
     let (sources, unreadable) = sources(entries, files);
     let clean = migrating_only(entries);
-    let project = Project::new(sources, world.strings, unreadable).adding(world.plugin_types);
+    let project = Project::new(sources, world.strings, unreadable).adding((world.plugin_types, world.plugin_scorers));
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
     let hooks = hooks::link(&project, (entries, files), world);
@@ -217,6 +220,7 @@ fn always(
     diagnostics.extend(ai_budget::check(project));
     diagnostics.extend(ai_reads::check(project));
     diagnostics.extend(scores::check(project));
+    diagnostics.extend(plugin_scores::check(project));
     diagnostics.extend(model_scores::check(project, data));
     diagnostics.extend(summary::check(project, data));
     diagnostics.extend(matrix::check(project, data));

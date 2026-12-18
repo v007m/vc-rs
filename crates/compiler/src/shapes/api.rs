@@ -8,7 +8,7 @@ use super::ai;
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
 use super::types;
-use super::types::{Scope, Shape, Ty};
+use super::types::{Naming, Scope, Shape, Ty};
 use super::{Renamed, renamed};
 
 /// The values of an api's `effect` (D849), in [`Effect::ALL`] order.
@@ -17,7 +17,7 @@ const EFFECTS: &[&str] = &[Effect::Read.key(), Effect::Change.key(), Effect::Del
 shape! {
     api_file = Shape::new("api", "An api file, `services/<service>/<service>.api.yaml`", &[
         types::key("name", Ty::Text).doc("Shown in listings"),
-        types::key("type", Ty::TypeName(PROTOCOLS)).default("http").doc("What the file's apis speak, or a plugin's type; an api may set its own"),
+        types::key("type", Ty::Pluggable(PROTOCOLS, Naming::TYPE)).default("http").doc("What the file's apis speak, or a plugin's type; an api may set its own"),
         types::key("baseUrl", Ty::Template).doc("Prefixed to every `path`").example("${var.baseUrl}"),
         types::key("auth", AUTH).doc("Default auth for the file"),
         types::key("headers", TEMPLATES).doc("Default headers"),
@@ -115,7 +115,7 @@ shape! {
         types::key("name", Ty::Text).doc("Shown in listings"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
         types::key("path", Ty::Template).default("required, except on `graphql` and `jsonrpc`: there the file's `graphql.path` or `jsonrpc.path`").doc("Appended to `baseUrl`").example("/users/${var.userId}"),
-        types::key("type", Ty::TypeName(PROTOCOLS)).default("the file's, else http").doc("What the api speaks, or a plugin's type; decides which keys apply"),
+        types::key("type", Ty::Pluggable(PROTOCOLS, Naming::TYPE)).default("the file's, else http").doc("What the api speaks, or a plugin's type; decides which keys apply"),
         types::key("vars", VARS).doc("Defaults for this api; callers override them"),
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("headers", TEMPLATES).doc("Merged over the file's headers"),

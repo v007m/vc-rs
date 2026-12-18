@@ -63,7 +63,8 @@ pub use ai::{blocks as ai_blocks, spec as ai_spec, takes_ai};
 pub use expect::{path as body_path, root_free};
 pub use plugin::block as plugin_block;
 pub use protocol::ProtocolRulesRegistry;
-pub use read::{duration, flag};
+pub use read::{duration, flag, setting};
+pub use scores::config as score_config;
 pub use tls::NO_CLIENT_CERT;
 
 /// What a build step gives; it fails only when a table is full.

@@ -96,8 +96,8 @@ impl Walker {
             Ty::Obj(shape) => self.map(node, shape(), scope),
             Ty::List(item) | Ty::MapOf(item) => self.children(node, *item, scope),
             Ty::Either(alternatives) => self.either(node, alternatives, scope),
-            Ty::TypeName(_) if node.as_str().is_some_and(|text| crate::is_lower_word(text, false)) => {}
-            Ty::Enum(words) | Ty::TypeName(words) => self.word(node, words),
+            Ty::Pluggable(_, naming) if node.as_str().is_some_and(naming.fits) => {}
+            Ty::Enum(words) | Ty::Pluggable(words, _) => self.word(node, words),
             other => self.leaf(other, row_source(node, scope)),
         }
     }
@@ -135,6 +135,7 @@ impl Walker {
     }
 
     fn map(&mut self, node: &Node, shape: &'static Shape, scope: Scope) {
+        let shape = plugin_keys::variant(node, shape);
         let Value::Map(entries) = &node.value else {
             let message = format!("expected {} map, found {}", noun_of(shape.title), found(node));
             return self.push(Diagnostic::new(Code::V2302, node.span, message));
@@ -257,7 +258,7 @@ fn scalar_accepts(ty: Ty, kind: ScalarKind) -> bool {
     match ty {
         Ty::Int => kind == ScalarKind::Int,
         Ty::Bool | Ty::False => kind == ScalarKind::Bool,
-        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) | Ty::TypeName(_) => kind == ScalarKind::String,
+        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) | Ty::Pluggable(..) => kind == ScalarKind::String,
         _ => kind != ScalarKind::Null,
     }
 }

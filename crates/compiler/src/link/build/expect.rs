@@ -9,12 +9,13 @@ use crate::link::body_schema;
 use crate::link::project;
 use crate::link::project::Source;
 use crate::parts::Piece;
-use crate::shapes;
+use crate::{PluginScorers, shapes};
 
-/// The checks one level writes, each naming `origin`.
-pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect {
+/// The checks one level of `source` writes, each naming `origin`; a score names one of `scorers`
+/// when no built-in scorer is its.
+pub fn read((source, scorers): (&Source<'_>, &PluginScorers), node: Option<&Node>, origin: Origin) -> Expect {
     let Some(node) = node else { return Expect::default() };
-    let mut reader = Reader { source, origin, checks: Vec::new() };
+    let mut reader = Reader { source, scorers, origin, checks: Vec::new() };
     reader.matcher(CheckKind::Status, node.get("status"), None);
     reader.matcher(CheckKind::StatusMessage, node.get("statusMessage"), None);
     reader.keyed(CheckKind::Header, node.get("headers"), lowercased);
@@ -62,6 +63,7 @@ pub fn merge(levels: &[&Expect]) -> Expect {
 
 struct Reader<'s, 'a> {
     source: &'s Source<'a>,
+    scorers: &'s PluginScorers,
     origin: Origin,
     checks: Vec<Check>,
 }
@@ -110,7 +112,7 @@ impl Reader<'_, '_> {
 
     /// A score by label (D1192).
     fn scores(&mut self, node: Option<&Node>) {
-        for (label, matcher, span) in scores::read(self.source, node) {
+        for (label, matcher, span) in scores::read((self.source, self.scorers), node) {
             self.push((CheckKind::Score, Some(Path { segments: vec![key(&label)] })), matcher, span);
         }
     }
@@ -186,7 +188,7 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
 
 /// The checks under `until`, for `poll`.
 pub fn until(source: &Source<'_>, node: &Node, origin: Origin) -> Expect {
-    read(source, node.get("until"), origin)
+    read((source, &PluginScorers::new()), node.get("until"), origin)
 }
 
 #[cfg(test)]
@@ -249,7 +251,7 @@ mod tests {
         let source = Source::new(SourceFileId::new(0), &file, &unit).unwrap();
         let api = &project::list(source.root, "apis")[0];
         let origin = Origin::Test(TestId::new(strings.intern("t").unwrap()));
-        let expect = read(&source, api.get("expect"), origin);
+        let expect = read((&source, &crate::PluginScorers::new()), api.get("expect"), origin);
         (built(&source, api, expect), unit.diagnostics.iter().map(|found| found.code).collect())
     }
 

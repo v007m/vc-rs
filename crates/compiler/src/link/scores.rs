@@ -4,7 +4,8 @@
 //! constraint, and `of` left out on an api without an `ai` block (or a call to one) are V1005; a
 //! `mode` of another scorer is V2302. The values are checked in
 //! [`score_values`](super::score_values). `scores` in a `poll.until` is V2213, with a fix that
-//! removes it: a score judges the answer a call ends with.
+//! removes it: a score judges the answer a call ends with. An entry whose scorer no built-in is
+//! is [`plugin_scores`](super::plugin_scores)'.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, ScorerName};
@@ -22,15 +23,24 @@ pub const OWN_KEYS: [&str; 4] = ["scorer", "of", "threshold", "weight"];
 pub fn check(project: &Project<'_>) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
-        for (holder, is_api) in holders(source) {
-            let answers =
-                if is_api { Some(Answers::of(project, source, holder)) } else { called(project, source, holder) };
-            let scores = holder.get("expect").map(scored).unwrap_or_default();
-            diagnostics.extend(scores.iter().flat_map(|entry| problems(&entry.value, answers)));
-            diagnostics.extend(polled(source, holder));
+        for (entry, answers) in answered(project, source) {
+            diagnostics.extend(problems(&entry.value, answers));
         }
+        diagnostics.extend(holders(source).into_iter().filter_map(|(holder, _)| polled(source, holder)));
     }
     diagnostics
+}
+
+/// Every `expect.scores` entry of `source`, each with what the api it scores answers with, when
+/// that is known.
+pub fn answered<'n>(project: &Project<'_>, source: &Source<'n>) -> Vec<(&'n Entry, Option<Answers>)> {
+    let mut found = Vec::new();
+    for (holder, is_api) in holders(source) {
+        let answers = if is_api { Some(Answers::of(project, source, holder)) } else { called(project, source, holder) };
+        let scores = holder.get("expect").map(scored).unwrap_or_default();
+        found.extend(scores.iter().map(|entry| (entry, answers)));
+    }
+    found
 }
 
 /// Every `expect.scores` entry of `source`, for the lints.
@@ -81,15 +91,20 @@ fn problems(node: &Node, answers: Option<Answers>) -> Vec<Diagnostic> {
     let Some(scorer) = project::text(node, "scorer").and_then(ScorerName::from_key) else { return Vec::new() };
     let mut found = strays(node, scorer);
     found.extend(missing(node, scorer));
-    if node.get("of").is_none() && answers.is_some_and(|answers| !answers.ai) {
-        found.push(shape_check::missing_key(node, shapes::score_entry(), ("of", Some(NO_AI))));
-    }
+    found.extend(unanswered(node, answers));
     found.extend(mode(node, scorer));
     found.extend(score_values::check(node, scorer));
     found
 }
 
 const NO_AI: &str = "a score on an api without an `ai` block";
+
+/// V1005 at `node` when it leaves out `of` and scores an api without an `ai` block, which has no
+/// answer to score by default.
+pub fn unanswered(node: &Node, answers: Option<Answers>) -> Option<Diagnostic> {
+    let unread = node.get("of").is_none() && answers.is_some_and(|answers| !answers.ai);
+    unread.then(|| shape_check::missing_key(node, shapes::score_entry(), ("of", Some(NO_AI))))
+}
 
 /// V2213 at each key `scorer` does not take. A key no scorer takes is the shape check's error.
 fn strays(node: &Node, scorer: ScorerName) -> Vec<Diagnostic> {

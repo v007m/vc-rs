@@ -14,7 +14,7 @@ impl<'a> Build<'_, 'a> {
     /// The checks `node` writes, each naming `origin`, with every model score's api and rubric
     /// resolved.
     pub(super) fn expect(&mut self, source: &Source<'a>, node: Option<&Node>, origin: Origin) -> Built<Expect> {
-        let mut expect = expect::read(source, node, origin);
+        let mut expect = expect::read((source, &self.project.plugin_scorers), node, origin);
         for check in &mut expect.checks {
             if let Matcher::Score(spec) = &mut check.matcher {
                 spec.model = self.model(source, spec)?;

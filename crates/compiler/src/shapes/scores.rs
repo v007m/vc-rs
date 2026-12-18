@@ -1,10 +1,11 @@
 //! `expect.scores` (D1192): one entry's keys, the union of every scorer's; which of them a scorer
-//! takes is checked in link, against [`ScorerName::keys`].
+//! takes is checked in link, against [`ScorerName::keys`]. An entry whose `scorer` a plugin adds
+//! (D1399) takes the keys every entry takes and any other, which its plugin's schema checks.
 
 use vc_model::ScorerName;
 
 use super::types;
-use super::types::{Shape, Ty};
+use super::types::{Key, Naming, Shape, Ty};
 
 /// The values of `scorer`, in [`ScorerName::ALL`] order.
 const SCORERS: &[&str] = &[
@@ -45,15 +46,32 @@ const COUNT: Ty = Ty::Either(&[Ty::Int, Ty::Obj(count_range)]);
 /// A list of texts, each of which may hold templates.
 const TEXTS: Ty = Ty::List(&Ty::Template);
 
+/// The keys every entry takes, whatever its scorer.
+const SCORER: Key = types::key("scorer", Ty::Pluggable(SCORERS, Naming::SCORER))
+    .required()
+    .doc("The scorer that judges the answer, or one a scorer plugin adds")
+    .example("match");
+const OF: Key = types::key("of", Ty::Value)
+    .default("`${response.ai.toolCalls}` for `toolCalls` and `trajectory`, else `${response.ai.text}`; required on an api without `ai`")
+    .doc("What is scored; a whole `${…}` keeps its type").example("${response.body.answer}");
+const THRESHOLD: Key = types::key("threshold", Ty::Value).default("none: the entry is measured only")
+    .doc("A literal number from 0 to 1; the entry passes when its score is at least this, and fails its call when it gates").example("0.8");
+const WEIGHT: Key = types::key("weight", Ty::Value)
+    .default("1")
+    .doc("A literal number from 0; `0` makes the entry measured only")
+    .example("2");
+
+shape! {
+    /// An entry whose `scorer` a scorer plugin adds (D1399): its own keys go to the plugin.
+    plugin_score_entry = Shape::new("pluginScoreEntry", "A score a scorer plugin gives: its own keys are the plugin's", &[
+        SCORER, OF, THRESHOLD, WEIGHT,
+    ]).open()
+}
+
 shape! {
     /// One labelled entry of `expect.scores` (D1192–D1206).
     score_entry = Shape::new("scoreEntry", "A score for a model's answer: a scorer, what it scores, and whether it gates", &[
-        types::key("scorer", Ty::Enum(SCORERS)).required().doc("The scorer that judges the answer").example("match"),
-        types::key("of", Ty::Value).default("`${response.ai.toolCalls}` for `toolCalls` and `trajectory`, else `${response.ai.text}`; required on an api without `ai`")
-            .doc("What is scored; a whole `${…}` keeps its type").example("${response.body.answer}"),
-        types::key("threshold", Ty::Value).default("none: the entry is measured only")
-            .doc("A literal number from 0 to 1; the entry passes when its score is at least this, and fails its call when it gates").example("0.8"),
-        types::key("weight", Ty::Value).default("1").doc("A literal number from 0; `0` makes the entry measured only").example("2"),
+        SCORER, OF, THRESHOLD, WEIGHT,
         types::key("value", Ty::Value)
             .doc("`match`, `similarity`: the expected text, or a list of which one may match; `numeric`: the number; `choice`: the right option")
             .example("${example.answer}"),
@@ -111,7 +129,7 @@ shape! {
             .doc("`judge`: weigh the verdict by its token's logprobs, on a format that reads them"),
         types::key("api", Ty::Ref).doc("`embedding`: the embeddings api, one with an `ai` block whose format reads vectors")
             .example("embeddings#small"),
-    ])
+    ]).variant("scorer", plugin_score_entry)
 }
 
 shape! {
@@ -126,7 +144,7 @@ shape! {
 mod tests {
     use vc_model::ScorerName;
 
-    use super::{MODES, SCORERS, score_entry};
+    use super::{MODES, SCORERS, plugin_score_entry, score_entry};
 
     #[test]
     fn the_entry_lists_every_scorer_its_keys_and_their_modes() {
@@ -137,5 +155,17 @@ mod tests {
         let keys = ScorerName::ALL.iter().flat_map(|scorer| scorer.keys().allowed);
         let missing: Vec<_> = keys.filter(|key| entry.find(key).is_none()).collect();
         assert!(missing.is_empty(), "keys a scorer takes that the entry does not declare: {missing:?}");
+    }
+
+    #[test]
+    fn a_plugin_scorer_s_entry_takes_the_keys_every_entry_takes_and_any_other() {
+        let plugin = plugin_score_entry();
+        let own: Vec<_> = plugin.keys.iter().map(|key| key.name).collect();
+        assert_eq!(own, ["scorer", "of", "threshold", "weight"], "as link's `OWN_KEYS`");
+        assert!(plugin.open && !score_entry().open);
+        let (key, variant) = score_entry().variant.unwrap();
+        assert_eq!((key, variant().title), ("scorer", "pluginScoreEntry"));
+        let firsts: Vec<_> = score_entry().keys.iter().take(4).map(|key| key.name).collect();
+        assert_eq!(firsts, own, "the entry's docs still start with the keys every entry takes");
     }
 }

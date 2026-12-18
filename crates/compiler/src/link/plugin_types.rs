@@ -37,7 +37,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 }
 
 /// The IDs of the plugins the config's `plugins:` lists.
-fn listed<'p>(project: &Project<'p>) -> Vec<&'p str> {
+pub fn listed<'p>(project: &Project<'p>) -> Vec<&'p str> {
     let items = project.config().map(|config| project::list(config.root, "plugins")).unwrap_or_default();
     items.iter().filter_map(|item| project::text(item, "id")).collect()
 }

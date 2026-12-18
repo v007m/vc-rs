@@ -10,11 +10,11 @@ use vc_model::{Date, Program, SourceFiles, SourcePath, SourceSpan};
 
 use super::{encode, read_all};
 use crate::link::DataWanted;
-use crate::{CompileInput, PluginTypeInput};
+use crate::{CompileInput, PluginScorerInput, PluginTypeInput};
 
 /// What a compile reads besides its files: today's date, the asset paths, the secret schema, the
-/// files that may hold callbacks and the api types plugins add. Compared whole, so any
-/// difference is a miss.
+/// files that may hold callbacks and the api types and scorers plugins add. Compared whole, so
+/// any difference is a miss.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkKey {
     today: Option<Date>,
@@ -24,11 +24,17 @@ pub struct LinkKey {
     callback_files: Vec<String>,
     #[serde(default)]
     plugin_types: Vec<AddedType>,
+    #[serde(default)]
+    plugin_scorers: Vec<AddedScorer>,
 }
 
 /// An api type a plugin adds, as the memo tells one from another: its name, its plugin, its
 /// state, the hash of its schema and the secrets its plugin is granted.
 type AddedType = (String, String, String, Option<[u8; 32]>, Vec<String>);
+
+/// A scorer a plugin adds, as the memo tells one from another: its name, its plugin, its state,
+/// what it scores and the hash of its schema (D1399).
+type AddedScorer = (String, String, String, String, Option<[u8; 32]>);
 
 impl LinkKey {
     /// The key of a compile of `input`.
@@ -41,15 +47,26 @@ impl LinkKey {
             schema: schema.map(|schema| (schema.path.as_str().to_owned(), *schema.hash.as_bytes())),
             callback_files: paths(&input.callback_files),
             plugin_types: input.plugin_types.iter().map(added).collect(),
+            plugin_scorers: input.plugin_scorers.iter().map(scorer).collect(),
         }
     }
 }
 
 /// The memo's view of the type `name` adds.
 fn added((name, added): (&String, &PluginTypeInput)) -> AddedType {
-    let schema = added.schema.as_ref().map(|schema| *blake3::hash(schema.to_string().as_bytes()).as_bytes());
     let state = added.state.reason().to_owned();
-    (name.clone(), added.plugin.clone(), state, schema, added.secrets.clone())
+    (name.clone(), added.plugin.clone(), state, added.schema.as_ref().map(hashed), added.secrets.clone())
+}
+
+/// The memo's view of the scorer `name`.
+fn scorer((name, added): (&String, &PluginScorerInput)) -> AddedScorer {
+    let (state, of) = (added.state.reason().to_owned(), added.of.word().to_owned());
+    (name.clone(), added.plugin.clone(), state, of, added.schema.as_ref().map(hashed))
+}
+
+/// The hash of a plugin's schema, as its text.
+fn hashed(schema: &serde_json::Value) -> [u8; 32] {
+    *blake3::hash(schema.to_string().as_bytes()).as_bytes()
 }
 
 /// What a clean compile gives back besides its files and cache.

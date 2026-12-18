@@ -87,6 +87,7 @@ impl Engine {
             secret_schema,
             callback_files: callback_files(&definitions, overlay),
             plugin_types,
+            plugin_scorers: vc_compiler::PluginScorers::new(),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         if changes.is_empty() {
@@ -124,6 +125,7 @@ impl Engine {
             secret_schema,
             callback_files: BTreeSet::new(),
             plugin_types,
+            plugin_scorers: vc_compiler::PluginScorers::new(),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);

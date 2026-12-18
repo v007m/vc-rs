@@ -27,9 +27,10 @@ pub enum Ty {
     Status,
     /// One of a fixed list of words.
     Enum(&'static [&'static str]),
-    /// An api `type`: one of the built-in words, or any lowercase word, which names a type a
-    /// plugin adds (D1165); the linker tells a plugin's type from a typo.
-    TypeName(&'static [&'static str]),
+    /// One of the built-in words, or any word written as `Naming` says, which names what a
+    /// plugin adds: an api `type` (D1165) or a score's `scorer` (D1399); the linker tells a
+    /// plugin's word from a typo.
+    Pluggable(&'static [&'static str], Naming),
     /// Any value; text inside it may hold templates, `{$cel: …}` computes one.
     Value,
     /// A literal (equals) or a map of matchers, comparing in this unit.
@@ -52,6 +53,25 @@ pub enum Ty {
 
 /// A function returning a shape, so shapes can refer to each other (and to themselves).
 pub type ShapeFn = fn() -> &'static Shape;
+
+/// How a word a plugin adds is written where a built-in one may be.
+#[derive(Clone, Copy, Debug)]
+pub struct Naming {
+    /// What a plugin adds: `type`, `scorer`.
+    pub noun: &'static str,
+    /// Whether a written word is one a plugin may add.
+    pub fits: fn(&str) -> bool,
+    /// Whether the editor schema takes such a word beside the built-in ones; a closed one lists
+    /// only the built-in words, and `vc check` is the authority (D1167).
+    pub open: bool,
+}
+
+impl Naming {
+    /// An api `type`: a lowercase word (D1165).
+    pub const TYPE: Self = Self { noun: "type", fits: |word| crate::is_lower_word(word, false), open: true };
+    /// A score's `scorer`: a camelCase word (D1396).
+    pub const SCORER: Self = Self { noun: "scorer", fits: crate::is_camel_id, open: false };
+}
 
 /// The unit that `eq`, `ne`, `gt`, `lt`, `between` and a bare literal compare in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,13 +273,17 @@ pub struct Shape {
     pub scopes: &'static [(&'static str, Scope)],
     /// Old spellings of its keys, which the migration pass rewrites (V1019).
     pub renames: &'static [super::Rename],
+    /// The key whose plugin word swaps this shape for another, and that shape (D1399).
+    pub variant: Option<(&'static str, ShapeFn)>,
+    /// Whether it takes keys it does not declare, each any value, for a plugin's schema to check.
+    pub open: bool,
 }
 
 impl Shape {
     /// A shape with only keys.
     #[must_use]
     pub const fn new(title: &'static str, doc: &'static str, keys: &'static [Key]) -> Self {
-        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[], renames: &[] }
+        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[], renames: &[], variant: None, open: false }
     }
 
     /// Takes the keys of `mixins` too.
@@ -280,6 +304,20 @@ impl Shape {
     #[must_use]
     pub const fn scopes(mut self, scopes: &'static [(&'static str, Scope)]) -> Self {
         self.scopes = scopes;
+        self
+    }
+
+    /// Swapped for `shape` where `key` names a word a plugin adds.
+    #[must_use]
+    pub const fn variant(mut self, key: &'static str, shape: ShapeFn) -> Self {
+        self.variant = Some((key, shape));
+        self
+    }
+
+    /// Takes keys it does not declare.
+    #[must_use]
+    pub const fn open(mut self) -> Self {
+        self.open = true;
         self
     }
 
@@ -306,7 +344,7 @@ impl Ty {
             Self::MapOf(value) => format!("map of {}", value.describe()),
             Self::Obj(shape) => shape().title.to_owned(),
             Self::Enum(words) => format!("one of {}", words.join(", ")),
-            Self::TypeName(words) => format!("one of {}, or a plugin's type", words.join(", ")),
+            Self::Pluggable(words, naming) => format!("one of {}, or a plugin's {}", words.join(", "), naming.noun),
             Self::Either(alternatives) => alternatives.iter().map(|ty| ty.describe()).collect::<Vec<_>>().join(" or "),
             Self::Matcher(_) => "value or matcher".to_owned(),
             Self::Ordering(_) => "ordering matcher".to_owned(),
@@ -341,52 +379,5 @@ fn simple_name(ty: Ty) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Scope, Shape, Ty, Unit, key};
-    use vc_diagnostics::Code;
-
-    fn inner() -> &'static Shape {
-        const SHAPE: Shape = Shape::new("inner", "", &[key("x", Ty::Int)]);
-        &SHAPE
-    }
-
-    #[test]
-    fn keys_come_from_the_shape_and_its_mixins() {
-        const KEYS: &[super::Key] = &[key("a", Ty::Text).required().default("1").doc("d").example("e")];
-        let shape = Shape::new("outer", "", KEYS).mixins(&[inner]).one_of(&["a", "x"], Code::V2201);
-        assert_eq!(shape.all_keys().map(|k| k.name).collect::<Vec<_>>(), ["a", "x"]);
-        assert!(shape.find("x").is_some() && shape.find("y").is_none());
-        let a = shape.find("a").unwrap();
-        assert!(a.required && a.default == Some("1") && a.doc == "d" && a.example == Some("e"));
-        assert_eq!(shape.one_of.unwrap().keys, ["a", "x"]);
-    }
-
-    #[test]
-    fn types_describe_themselves() {
-        assert_eq!(Ty::List(&Ty::Text).describe(), "list of text");
-        assert_eq!(Ty::Obj(inner).describe(), "inner");
-        assert_eq!(Ty::Enum(&["api", "full"]).describe(), "one of api, full");
-        assert_eq!(Ty::Either(&[Ty::Int, Ty::Duration]).describe(), "integer or duration");
-        assert_eq!(Ty::Matcher(Unit::Plain).describe(), "value or matcher");
-        assert_eq!(Ty::Cel.describe(), "CEL expression");
-        assert_eq!(Ty::Status.describe(), "status");
-        assert_eq!(Ty::Date.describe(), "date (YYYY-MM-DD)");
-    }
-
-    #[test]
-    fn a_map_of_value_or_template_is_a_map() {
-        assert_eq!(Ty::MapOf(&Ty::Template).describe(), "map");
-        assert_eq!(Ty::MapOf(&Ty::Value).describe(), "map");
-        assert_eq!(Ty::List(&Ty::MapOf(&Ty::Value)).describe(), "list of map");
-        assert_eq!(Ty::MapOf(&Ty::Text).describe(), "map of text");
-    }
-
-    #[test]
-    fn scopes_combine() {
-        let scope = Scope::CALL.with(Scope::LOOP);
-        assert!(scope.has(Scope::CALL) && scope.has(Scope::LOOP) && !scope.has(Scope::EXAMPLES));
-        assert!(Scope::NONE.has(Scope::NONE));
-        assert_eq!(scope.with(Scope::ROWS).without(Scope::ROWS), scope);
-        assert_eq!(scope.without(Scope::CALL), Scope::LOOP);
-    }
-}
+#[path = "types_tests.rs"]
+mod tests;

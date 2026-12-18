@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use vc_compiler::{CompileCache, CompileInput, Compiled, PluginTypes, SourceGlobs, Wanted, WantedRead};
+use vc_compiler::{CompileCache, CompileInput, Compiled, PluginScorers, PluginTypes, SourceGlobs, Wanted, WantedRead};
 use vc_diagnostics::Diagnostics;
 use vc_interfaces::{Discovery, MemorySources, SourceError, SourceFilter, SourceProvider};
 use vc_model::{Date, Program, SourceFiles, SourcePath};
@@ -43,6 +43,7 @@ pub fn compile(project: &MemorySources, today: Date) -> Result<Project, BrowserE
         secret_schema,
         callback_files: BTreeSet::new(),
         plugin_types: PluginTypes::new(),
+        plugin_scorers: PluginScorers::new(),
     };
     let (compiled, unread) = compile_wanted(project, input)?;
     let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
