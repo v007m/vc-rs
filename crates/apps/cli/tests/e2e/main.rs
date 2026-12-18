@@ -82,6 +82,7 @@ mod plugin_types;
 mod redaction;
 mod report_dir;
 mod reports;
+mod safety_suite;
 mod scheduling;
 mod scores;
 mod scores_reports;

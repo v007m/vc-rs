@@ -5,9 +5,7 @@
 //! refuses it under every profile. A body whose tools are a template is not read.
 
 use vc_diagnostics::{Code, Diagnostic};
-use vc_model::{
-    Access, Action, ActionKind, AgentLoop, Api, BodySpec, Effect, Program, SourceSpan, TemplateValue, ToolSource,
-};
+use vc_model::{Access, Action, ActionKind, AgentLoop, Api, Effect, Program, SourceSpan, ToolSource};
 
 use super::{Lint, LintCx};
 
@@ -37,19 +35,13 @@ impl Lint for LoopSetup {
 
 /// The declared tools `tools` does not answer, and the entries no declaration names.
 fn declared(action: &Action, api: &Api, looped: &AgentLoop) -> Vec<Diagnostic> {
-    let Some(pointer) = api.ai.as_ref().and_then(|ai| ai.format.declares()) else { return Vec::new() };
-    let Some(BodySpec::Json(body)) = action.body.as_ref().or(Some(&api.body)) else { return Vec::new() };
-    let segments: Vec<&str> = pointer.split('/').filter(|segment| !segment.is_empty()).collect();
-    let mut names = Vec::new();
-    if !walk(body, &segments, &mut names) {
-        return Vec::new();
-    }
-    let unanswered = names.iter().filter(|name| !looped.tools.contains_key(**name)).map(|name| {
+    let Some(names) = crate::declared_tools(api, action.body.as_ref()) else { return Vec::new() };
+    let unanswered = names.iter().filter(|name| !looped.tools.contains_key(name.as_str())).map(|name| {
         let message = format!("the request declares the tool `{name}`, which `tools` does not answer");
         setup(looped.span, message, format!("add `tools.{name}`, or remove it from the request's `tools`"))
     });
     let mut found: Vec<Diagnostic> = unanswered.collect();
-    let undeclared = looped.tools.iter().filter(|(name, _)| !names.contains(&name.as_str()));
+    let undeclared = looped.tools.iter().filter(|(name, _)| !names.contains(name));
     found.extend(undeclared.map(|(name, tool)| {
         let message = format!("`tools.{name}` answers a tool the request does not declare");
         setup(
@@ -59,23 +51,6 @@ fn declared(action: &Action, api: &Api, looped: &AgentLoop) -> Vec<Diagnostic> {
         )
     }));
     found
-}
-
-/// Collects the literal names at `segments` under `value`, `*` standing for every element; false
-/// when a template stands where the names are.
-fn walk<'v>(value: &'v TemplateValue, segments: &[&str], names: &mut Vec<&'v str>) -> bool {
-    let Some((first, rest)) = segments.split_first() else {
-        return match value {
-            TemplateValue::String(text) => text.as_literal().map(|name| names.push(name)).is_some(),
-            _ => true,
-        };
-    };
-    match (value, *first) {
-        (TemplateValue::List(items), "*") => items.iter().all(|item| walk(item, rest, names)),
-        (TemplateValue::Map(map), key) => map.get(key).is_none_or(|inner| walk(inner, rest, names)),
-        (TemplateValue::String(_) | TemplateValue::Extend { .. }, _) => false,
-        _ => true,
-    }
 }
 
 /// Each `call:` tool whose api changes or deletes when no profile allows that effect.

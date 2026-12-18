@@ -1,7 +1,8 @@
 //! Example columns: `${example.x}` in a test whose `examples` rows have no `x` (V2103), and a test
 //! var that hides a column, which every row's column is a var below (V4019, D850). The rows are
 //! written inline, or come from a dataset or `$file` the compile was given (D173); rows from any
-//! other template are only known at run time, so they are not checked.
+//! other template are only known at run time, and an empty list has none yet, so neither is
+//! checked (D1497).
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -52,10 +53,11 @@ pub fn known(source: &Source<'_>, test: &Node, data: &Data<'_>) -> Option<Column
     Some(rows.map_or(Columns::Open, |rows| Columns::Known(rows.columns.into_iter().map(str::to_owned).collect())))
 }
 
-/// The rows, when `rows` is a list of maps; `examples` is where they are named.
+/// The rows, when `rows` is a list of maps with at least one; `examples` is where they are named.
+/// An empty list, such as a file still waiting for its rows, names no column either way.
 fn rows<'a>(examples: &Node, rows: &'a Node) -> Option<Rows<'a>> {
     let Value::Seq(rows) = &rows.value else { return None };
-    if !rows.iter().all(|row| matches!(row.value, Value::Map(_))) {
+    if rows.is_empty() || !rows.iter().all(|row| matches!(row.value, Value::Map(_))) {
         return None;
     }
     let columns = rows.iter().flat_map(|row| row.entries().iter().map(|entry| entry.key.as_str())).collect();

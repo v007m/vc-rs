@@ -75,3 +75,10 @@ fn the_example_root_still_reads_a_column() {
     );
     assert_eq!(codes(tests), []);
 }
+
+#[test]
+fn rows_with_no_row_yet_name_no_columns_so_any_var_may_be_one() {
+    let tests =
+        "tests:\n  - id: findsUsers\n    call: users#find\n    examples: []\n    vars: {other: '${example.term}'}\n";
+    assert_eq!(codes(tests), [], "an empty file waiting for rows, such as the safety suite's harmful.jsonl");
+}

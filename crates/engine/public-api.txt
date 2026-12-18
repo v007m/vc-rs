@@ -972,6 +972,8 @@ impl vc_engine::Engine
 pub fn vc_engine::Engine::new_file(&self, vc_model::source::FileKind, &str) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
 pub fn vc_engine::Engine::new_test(&self, &vc_engine::NewTest) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
 impl vc_engine::Engine
+pub fn vc_engine::Engine::new_safety_suite(&self, &vc_engine::NewSuite) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
+impl vc_engine::Engine
 pub async fn vc_engine::Engine::newer_release(&self, &str) -> core::result::Result<core::option::Option<alloc::string::String>, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::now_ms(&self) -> u64
@@ -1578,6 +1580,19 @@ pub fn vc_engine::NewAuth::default() -> Self
 impl core::fmt::Debug for vc_engine::NewAuth
 pub fn vc_engine::NewAuth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::NewAuth
+pub struct vc_engine::NewSuite
+pub vc_engine::NewSuite::prompt_var: core::option::Option<alloc::string::String>
+pub vc_engine::NewSuite::target: alloc::string::String
+impl core::clone::Clone for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::NewSuite
+impl core::cmp::PartialEq for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::default() -> Self
+impl core::fmt::Debug for vc_engine::NewSuite
+pub fn vc_engine::NewSuite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::NewSuite
 pub struct vc_engine::NewTest
 pub vc_engine::NewTest::auth: bool
 pub vc_engine::NewTest::from: alloc::string::String
