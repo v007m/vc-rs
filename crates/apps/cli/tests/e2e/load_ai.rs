@@ -8,7 +8,7 @@ use vc_mock_server::MockServer;
 use crate::{CONFIG, Project, said};
 
 /// `chat#counter`: an Anthropic stream whose tokens come 20 ms apart.
-const APIS: (&str, &str) = (
+pub const APIS: (&str, &str) = (
     "services/chat/chat.api.yaml",
     "\
 baseUrl: ${var.baseUrl}
