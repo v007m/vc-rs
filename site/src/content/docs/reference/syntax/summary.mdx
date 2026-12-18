@@ -167,15 +167,15 @@ tests:
 $ vc run assistant.budget
 ...
 ✕ summary  assistant.budget#staysInBudget  20 instances
-  saysWorkingDays  n         4 rows · 20 samples
+  saysWorkingDays  n         4 rows · 2 clusters · 20 samples
                    passRate  1.00 [0.34, 1.00]
                    mean      1.00 [1.00, 1.00]
                    excluded  0.00 [0.00, 0.66]
-  short            n         4 rows · 20 samples
+  short            n         4 rows · 2 clusters · 20 samples
                    passRate  0.50 [0.12, 0.88] ✕ ≥0.5 at lower 0.12
                    mean      0.50 [0.00, 1.00]
                    excluded  0.00 [0.00, 0.57]
-  overall          n         4 rows · 20 samples
+  overall          n         4 rows · 2 clusters · 20 samples
                    passRate  1.00 [0.34, 1.00]
                    mean      0.67 [0.00, 1.00] ✕ ≥0.8
                    excluded  0.00 [0.00, 0.66]
@@ -183,10 +183,10 @@ $ vc run assistant.budget
   p95                        3 ms ✓ <1500ms
   ✕ summary failed: summary.scores.short.passRate: expected {"$gte":0.5} at the 90% lower bound, got 0.1209
 
-20 passed · 1 summary failed                                 8ms · profile dev
+20 passed · 1 summary failed                                13ms · profile dev
 ```
 
-Without `cluster`, the same `short` rate reads `0.50 [0.18, 0.82]`: four rows look like four units, but they are two sources.
+The `n` row states the clusters. Without `cluster`, the same `short` rate reads `0.50 [0.18, 0.82]`: four rows look like four units, but they are two sources.
 
 **Another test as the baseline.** `baseline: {test: …}` pairs the rows of two tests over the same `examples` (the same rows, the same `$file` or the same dataset), such as a new prompt against the one in production.
 
@@ -246,7 +246,7 @@ tests:
 - **Intervals.** Shares get a Wilson interval at the effective sample size; `mean`, `diff` and each group's mean a Student t interval. Both are worked out in vc, with no randomness: the same samples give the same figures.
 - **What is left out.** `unknown`, `error` and missing samples are left out and counted beside `n`; `excluded` gates their share. A gate left with only unknown samples holds, warning [V5152](/vc-rs/reference/diagnostics/v5152/), as an unknown score does. A gate that cannot be worked out fails with [V5151](/vc-rs/reference/diagnostics/v5151/): only errors or missing samples, a `ci` gate with fewer than two units, every row shorter than k, or a metric no call measured.
 - **Failing.** A gate that misses fails with [V5150](/vc-rs/reference/diagnostics/v5150/), naming the cell, the bound and the value. The instances keep their own status; the summary is counted on its own, `· 1 summary failed`, and the run exits 1. Under [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) it is an allowed failure, and `--bail` stops the run after it.
-- **Partial runs.** A summary over some of its instances is partial: picking instances with `:n`, narrowing cells with `--var`, a cancelled run, or a blocked or skipped instance. It is shown, marked partial, and its gates are not judged. A baseline test that did not run in full, or was picked by `:n`, leaves `diff` not judged.
+- **Partial runs.** A summary over some of its instances is partial: picking instances with `:n`, narrowing cells with `--var`, a cancelled run (one Ctrl-C), or a blocked or skipped instance. It is shown, marked partial, and its gates are not judged. Its head says why, out of every instance the test has: `vc run assistant.budget#staysInBudget:1` reads `partial: 1 of 20 instances ran (picked with :n); gates not judged`; when instances were blocked or skipped it counts them, `(3 blocked or skipped)`. An aborted run (a third Ctrl-C) works out no summary. A baseline test that did not run in full, or was picked by `:n`, leaves `diff` not judged.
 - **When it runs.** A summary is worked out once every instance of its test, and of its baseline test, has ended, before `afterRun`. Only the call or the steps are scored for it, not `before` or `after`.
 - **Reruns.** `vc run --failed` reruns a test with a summary whole: a summary over some rows is another statistic.
 - **Load runs.** `vc load` does not work out summaries; it notes `<test>'s summary is not judged in a load run` once per test.

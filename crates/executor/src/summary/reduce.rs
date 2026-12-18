@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use vc_diagnostics::Code;
 use vc_model::{
     CellSummary, Failure, GateVerdict, MATRIX_CELLS, Summary, SummaryEntry, SummaryResult, SummaryStatus, Test,
+    partial_text,
 };
 
 use super::columns::ReduceCx;
@@ -15,10 +16,10 @@ use crate::Judge;
 
 /// `job` reduced: each cell of its test's summary, each gate judged with `judge`, and the status.
 pub fn reduce(cx: ReduceCx<'_>, job: &SummaryJob, judge: &Judge<'_>) -> SummaryResult {
-    let (planned, ran) = (job.runs.planned, count(job.runs.ran.len()));
-    let partial = job.runs.partial || ran < planned;
+    let (planned, ran, scope) = (job.runs.planned, count(job.runs.ran.len()), job.runs.scope);
+    let partial = scope.picks_some() || ran < planned;
     let status = SummaryStatus::Partial;
-    let mut result = SummaryResult { test: job.test, status, cells: Vec::new(), failure: None, planned, ran };
+    let mut result = SummaryResult { test: job.test, status, cells: Vec::new(), failure: None, planned, ran, scope };
     let Some(test) = cx.program.tests.get(&job.test) else { return result };
     let Some(summary) = test.summary.as_deref() else { return result };
     let entries = written(summary, &job.runs);
@@ -30,7 +31,7 @@ pub fn reduce(cx: ReduceCx<'_>, job: &SummaryJob, judge: &Judge<'_>) -> SummaryR
         failures.extend(found);
     }
     result.status = status_of(&result.cells, partial, job.allowed);
-    result.failure = if partial { Some(not_judged(ran, planned)) } else { failures.into_iter().next() };
+    result.failure = if partial { Some(not_judged(&result)) } else { failures.into_iter().next() };
     result
 }
 
@@ -73,11 +74,10 @@ fn status_of(cells: &[CellSummary], partial: bool, allowed: bool) -> SummaryStat
     }
 }
 
-/// Why a partial summary's gates were not judged (V5152).
-fn not_judged(ran: u32, planned: u32) -> Failure {
-    let message = format!(
-        "the summary is partial: {ran} of {planned} planned instances ran, or the run picked only some of the test's instances; its gates were not judged"
-    );
+/// Why a partial summary's gates were not judged (V5152): how much ran, and why not all (D1347).
+fn not_judged(result: &SummaryResult) -> Failure {
+    let ran = partial_text((result.ran, result.planned, result.scope));
+    let message = format!("the summary is partial: {ran}; its gates were not judged");
     Failure::new(message).with_code(Code::V5152.to_string())
 }
 

@@ -7,7 +7,7 @@ use crate::RunSnapshot;
 use crate::testing::{self, Capture};
 use vc_model::{
     CellSummary, EntrySummary, Event, Failure, Gate, GateVerdict, Judged, MetricSummary, Program, Reducer,
-    SampleCounts, Stat, SummaryMetric, SummaryPart, SummaryResult, SummaryStatus, TestId,
+    SampleCounts, Stat, SummaryMetric, SummaryPart, SummaryResult, SummaryScope, SummaryStatus, TestId,
 };
 
 /// The ID of the sample project's test `id`.
@@ -81,6 +81,7 @@ pub fn failed(test: TestId) -> SummaryResult {
         failure: Some(Failure::new(message).with_code("V5150")),
         planned: 240,
         ran: 240,
+        scope: SummaryScope::default(),
     }
 }
 

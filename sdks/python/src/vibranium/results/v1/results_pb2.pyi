@@ -360,20 +360,26 @@ class CallSummary(_message.Message):
     def __init__(self, method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ...) -> None: ...
 
 class Summary(_message.Message):
-    __slots__ = ("test", "status", "cells", "failure", "planned", "ran")
+    __slots__ = ("test", "status", "cells", "failure", "planned", "ran", "total", "picked", "narrowed")
     TEST_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     CELLS_FIELD_NUMBER: _ClassVar[int]
     FAILURE_FIELD_NUMBER: _ClassVar[int]
     PLANNED_FIELD_NUMBER: _ClassVar[int]
     RAN_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
+    PICKED_FIELD_NUMBER: _ClassVar[int]
+    NARROWED_FIELD_NUMBER: _ClassVar[int]
     test: str
     status: SummaryStatus
     cells: _containers.RepeatedCompositeFieldContainer[CellSummary]
     failure: Failure
     planned: int
     ran: int
-    def __init__(self, test: _Optional[str] = ..., status: _Optional[_Union[SummaryStatus, str]] = ..., cells: _Optional[_Iterable[_Union[CellSummary, _Mapping]]] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., planned: _Optional[int] = ..., ran: _Optional[int] = ...) -> None: ...
+    total: int
+    picked: bool
+    narrowed: bool
+    def __init__(self, test: _Optional[str] = ..., status: _Optional[_Union[SummaryStatus, str]] = ..., cells: _Optional[_Iterable[_Union[CellSummary, _Mapping]]] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., planned: _Optional[int] = ..., ran: _Optional[int] = ..., total: _Optional[int] = ..., picked: _Optional[bool] = ..., narrowed: _Optional[bool] = ...) -> None: ...
 
 class CellSummary(_message.Message):
     __slots__ = ("cell", "label", "entries", "metrics", "gates")
@@ -404,7 +410,7 @@ class EntrySummary(_message.Message):
     def __init__(self, label: _Optional[str] = ..., counts: _Optional[_Union[SampleCounts, _Mapping]] = ..., stats: _Optional[_Iterable[_Union[Stat, _Mapping]]] = ..., groups: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ..., shares: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ...) -> None: ...
 
 class SampleCounts(_message.Message):
-    __slots__ = ("rows", "samples", "unknown", "error", "missing", "short", "unlabelled")
+    __slots__ = ("rows", "samples", "unknown", "error", "missing", "short", "unlabelled", "clusters")
     ROWS_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_FIELD_NUMBER: _ClassVar[int]
     UNKNOWN_FIELD_NUMBER: _ClassVar[int]
@@ -412,6 +418,7 @@ class SampleCounts(_message.Message):
     MISSING_FIELD_NUMBER: _ClassVar[int]
     SHORT_FIELD_NUMBER: _ClassVar[int]
     UNLABELLED_FIELD_NUMBER: _ClassVar[int]
+    CLUSTERS_FIELD_NUMBER: _ClassVar[int]
     rows: int
     samples: int
     unknown: int
@@ -419,7 +426,8 @@ class SampleCounts(_message.Message):
     missing: int
     short: int
     unlabelled: int
-    def __init__(self, rows: _Optional[int] = ..., samples: _Optional[int] = ..., unknown: _Optional[int] = ..., error: _Optional[int] = ..., missing: _Optional[int] = ..., short: _Optional[int] = ..., unlabelled: _Optional[int] = ...) -> None: ...
+    clusters: int
+    def __init__(self, rows: _Optional[int] = ..., samples: _Optional[int] = ..., unknown: _Optional[int] = ..., error: _Optional[int] = ..., missing: _Optional[int] = ..., short: _Optional[int] = ..., unlabelled: _Optional[int] = ..., clusters: _Optional[int] = ...) -> None: ...
 
 class Stat(_message.Message):
     __slots__ = ("reducer", "value", "lo", "hi", "se", "n_eff", "k", "df", "pairs", "r")

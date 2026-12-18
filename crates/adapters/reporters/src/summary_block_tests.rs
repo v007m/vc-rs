@@ -42,12 +42,17 @@ fn shows_at_most_four_cells_per_block_and_cuts_long_values() {
 #[test]
 fn a_partial_summary_says_so_and_a_passed_one_ends_quietly() {
     let (names, test) = names();
-    let partial = vc_model::SummaryResult { status: SummaryStatus::Partial, ran: 6, ..summary_testing::failed(test) };
-    let printed = block(&names, &partial, "-");
-    assert!(
-        printed.starts_with("- summary  users.crud#listsUsers  partial: 6 of 240 instances ran; gates not judged\n"),
-        "{printed}"
-    );
+    let scope = vc_model::SummaryScope { picked: true, narrowed: false, total: 240 };
+    let picked = vc_model::SummaryResult {
+        status: SummaryStatus::Partial,
+        ran: 6,
+        planned: 6,
+        scope,
+        ..summary_testing::failed(test)
+    };
+    let printed = block(&names, &picked, "-");
+    let head = "- summary  users.crud#listsUsers  partial: 6 of 240 instances ran (picked with :n); gates not judged\n";
+    assert!(printed.starts_with(head), "{printed}");
     let passed =
         vc_model::SummaryResult { status: SummaryStatus::Passed, failure: None, ..summary_testing::failed(test) };
     assert!(!block(&names, &passed, "✓").contains("summary failed"));

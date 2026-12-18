@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::Number;
-use vc_model::{Instance, InstanceId, TestId, TestStatus, Verdict};
+use vc_model::{Instance, InstanceId, SummaryScope, TestId, TestStatus, Verdict};
 
 use crate::AiStats;
 
@@ -140,8 +140,8 @@ pub struct TestRuns {
     pub ran: Vec<Sampled>,
     /// The instances the plan has for the test.
     pub planned: u32,
-    /// The plan picked only some of them, or one did not run.
-    pub partial: bool,
+    /// Whether the plan picked only some of the test's instances, and how many it has (D1347).
+    pub scope: SummaryScope,
 }
 
 /// A summary to reduce (D1318).

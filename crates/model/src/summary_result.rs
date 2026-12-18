@@ -87,6 +87,9 @@ pub struct SampleCounts {
     pub short: u32,
     /// Rows whose human label is not `pass` or `fail` (agreement).
     pub unlabelled: u32,
+    /// The clusters the rows with a valid sample fall in, when `cluster` is set (D1306, D1346).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clusters: Option<u32>,
 }
 
 /// One reducer's value, with its interval when it has one (D1304).
@@ -233,4 +236,32 @@ pub struct SummaryResult {
     pub planned: u32,
     /// The instances that ran and sent samples.
     pub ran: u32,
+    /// How the plan narrowed the test, and how many instances it has in all (D1347).
+    #[serde(default)]
+    pub scope: SummaryScope,
+}
+
+/// How a plan took a summarised test's instances (D1320, D1347): picked by `:n`, its matrix
+/// cells narrowed by `--var`, and how many instances the test has before either.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct SummaryScope {
+    /// `:n` picked some of its instances.
+    pub picked: bool,
+    /// `--var` narrowed its matrix cells.
+    pub narrowed: bool,
+    /// Its instances before `:n` and `--var`: rows × cells × repeats; 0 when not known.
+    pub total: u32,
+}
+
+impl SummaryScope {
+    /// Whether the plan runs only some of the test's instances, so its gates are not judged.
+    #[must_use]
+    pub const fn picks_some(self) -> bool {
+        self.picked || self.narrowed
+    }
 }

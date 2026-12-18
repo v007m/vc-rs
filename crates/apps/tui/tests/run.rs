@@ -272,5 +272,6 @@ fn summary(failed: &vc_engine::TestResult) -> vc_engine::SummaryResult {
         failure: Some(Failure::new("summary.scores.grounded.passRate: expected {\"$gte\":0.9}, got 0.50 (V5150)")),
         planned: 1,
         ran: 1,
+        scope: vc_engine::SummaryScope::default(),
     }
 }

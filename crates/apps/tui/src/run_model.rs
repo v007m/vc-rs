@@ -244,7 +244,7 @@ impl RunModel {
         if summary.status == SummaryStatus::Failed {
             self.totals.summaries_failed += 1;
         }
-        let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned));
+        let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned, summary.scope));
         let message = summary.failure.as_ref().map(|failure| clean(&failure.message));
         self.summaries.push(SummaryLine { test, status: summary.status, grid, message });
     }

@@ -2231,6 +2231,9 @@ impl serde::Serialize for SampleCounts {
         if self.unlabelled != 0 {
             len += 1;
         }
+        if self.clusters.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.SampleCounts", len)?;
         if self.rows != 0 {
             struct_ser.serialize_field("rows", &self.rows)?;
@@ -2253,6 +2256,9 @@ impl serde::Serialize for SampleCounts {
         if self.unlabelled != 0 {
             struct_ser.serialize_field("unlabelled", &self.unlabelled)?;
         }
+        if let Some(v) = self.clusters.as_ref() {
+            struct_ser.serialize_field("clusters", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -2270,6 +2276,7 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
             "missing",
             "short",
             "unlabelled",
+            "clusters",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2281,6 +2288,7 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
             Missing,
             Short,
             Unlabelled,
+            Clusters,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2309,6 +2317,7 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                             "missing" => Ok(GeneratedField::Missing),
                             "short" => Ok(GeneratedField::Short),
                             "unlabelled" => Ok(GeneratedField::Unlabelled),
+                            "clusters" => Ok(GeneratedField::Clusters),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2335,6 +2344,7 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                 let mut missing__ = None;
                 let mut short__ = None;
                 let mut unlabelled__ = None;
+                let mut clusters__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Rows => {
@@ -2393,6 +2403,14 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Clusters => {
+                            if clusters__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("clusters"));
+                            }
+                            clusters__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
                     }
                 }
                 Ok(SampleCounts {
@@ -2403,6 +2421,7 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                     missing: missing__.unwrap_or_default(),
                     short: short__.unwrap_or_default(),
                     unlabelled: unlabelled__.unwrap_or_default(),
+                    clusters: clusters__,
                 })
             }
         }
@@ -3167,6 +3186,15 @@ impl serde::Serialize for Summary {
         if self.ran != 0 {
             len += 1;
         }
+        if self.total != 0 {
+            len += 1;
+        }
+        if self.picked {
+            len += 1;
+        }
+        if self.narrowed {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Summary", len)?;
         if !self.test.is_empty() {
             struct_ser.serialize_field("test", &self.test)?;
@@ -3188,6 +3216,15 @@ impl serde::Serialize for Summary {
         if self.ran != 0 {
             struct_ser.serialize_field("ran", &self.ran)?;
         }
+        if self.total != 0 {
+            struct_ser.serialize_field("total", &self.total)?;
+        }
+        if self.picked {
+            struct_ser.serialize_field("picked", &self.picked)?;
+        }
+        if self.narrowed {
+            struct_ser.serialize_field("narrowed", &self.narrowed)?;
+        }
         struct_ser.end()
     }
 }
@@ -3204,6 +3241,9 @@ impl<'de> serde::Deserialize<'de> for Summary {
             "failure",
             "planned",
             "ran",
+            "total",
+            "picked",
+            "narrowed",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -3214,6 +3254,9 @@ impl<'de> serde::Deserialize<'de> for Summary {
             Failure,
             Planned,
             Ran,
+            Total,
+            Picked,
+            Narrowed,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -3241,6 +3284,9 @@ impl<'de> serde::Deserialize<'de> for Summary {
                             "failure" => Ok(GeneratedField::Failure),
                             "planned" => Ok(GeneratedField::Planned),
                             "ran" => Ok(GeneratedField::Ran),
+                            "total" => Ok(GeneratedField::Total),
+                            "picked" => Ok(GeneratedField::Picked),
+                            "narrowed" => Ok(GeneratedField::Narrowed),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -3266,6 +3312,9 @@ impl<'de> serde::Deserialize<'de> for Summary {
                 let mut failure__ = None;
                 let mut planned__ = None;
                 let mut ran__ = None;
+                let mut total__ = None;
+                let mut picked__ = None;
+                let mut narrowed__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Test => {
@@ -3308,6 +3357,26 @@ impl<'de> serde::Deserialize<'de> for Summary {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Total => {
+                            if total__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("total"));
+                            }
+                            total__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Picked => {
+                            if picked__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("picked"));
+                            }
+                            picked__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Narrowed => {
+                            if narrowed__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("narrowed"));
+                            }
+                            narrowed__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(Summary {
@@ -3317,6 +3386,9 @@ impl<'de> serde::Deserialize<'de> for Summary {
                     failure: failure__,
                     planned: planned__.unwrap_or_default(),
                     ran: ran__.unwrap_or_default(),
+                    total: total__.unwrap_or_default(),
+                    picked: picked__.unwrap_or_default(),
+                    narrowed: narrowed__.unwrap_or_default(),
                 })
             }
         }

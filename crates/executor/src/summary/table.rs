@@ -1,7 +1,7 @@
 //! One label's samples in one cell as rows (D1302, D1303): each row's valid samples with its
 //! cluster, group and human label, and the counts of the samples left out.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Number;
 use vc_model::{SampleCounts, Verdict};
@@ -56,6 +56,8 @@ pub type Pick<'p> = dyn Fn(&Sampled) -> Option<LabelSample> + 'p;
 pub struct Layout<'a> {
     columns: Columns<'a>,
     clusters: BTreeMap<u32, u32>,
+    /// `cluster` is set, so the counts state the clusters (D1346).
+    clustered: bool,
     group: Option<&'a str>,
     labels: Option<&'a str>,
 }
@@ -69,7 +71,7 @@ impl<'a> Layout<'a> {
         (group, labels): (Option<&'a str>, Option<&'a str>),
     ) -> Self {
         let clusters = cluster.map(|column| columns.clusters(column)).unwrap_or_default();
-        Self { columns, clusters, group, labels }
+        Self { columns, clusters, clustered: cluster.is_some(), group, labels }
     }
 
     /// The row an instance at `slot` belongs to: its example row, or its own without examples.
@@ -106,6 +108,8 @@ impl Table {
         }
         let rows: Vec<Row> = rows.into_values().collect();
         counts.rows = count(rows.iter().filter(|row| row.valid() > 0));
+        let clusters: BTreeSet<u32> = rows.iter().filter(|row| row.valid() > 0).map(|row| row.cluster).collect();
+        counts.clusters = layout.clustered.then(|| count(clusters.iter()));
         let unlabelled = rows.iter().filter(|row| row.valid() > 0 && row.human.is_none());
         counts.unlabelled = if layout.labels.is_some() { count(unlabelled) } else { 0 };
         Self { rows, counts }

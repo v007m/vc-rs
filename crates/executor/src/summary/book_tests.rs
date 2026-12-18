@@ -1,6 +1,6 @@
 use vc_model::{
-    AllowFailure, FileId, Instance, InstanceId, Needs, Plan, PlannedFile, PlannedSummary, StringTable, TestId,
-    TestStatus,
+    AllowFailure, FileId, Instance, InstanceId, Needs, Plan, PlannedFile, PlannedSummary, StringTable, SummaryScope,
+    TestId, TestStatus,
 };
 
 use super::{SummaryBook, sampled};
@@ -65,7 +65,7 @@ fn a_summary_is_reduced_once_every_instance_ended() {
     assert_eq!(jobs.len(), 1);
     let job = &jobs[0];
     assert_eq!((job.test, job.runs.planned, job.runs.ran.len(), job.repeat), (ids.target, 4, 4, 2));
-    assert!(!job.runs.partial && !job.allowed && job.baseline.is_none());
+    assert!(!job.runs.scope.picks_some() && !job.allowed && job.baseline.is_none());
     assert_eq!(book.flush(), NONE, "reduced once");
 }
 
@@ -84,7 +84,7 @@ fn a_blocked_or_skipped_instance_is_heard_but_did_not_run() {
 #[test]
 fn a_summary_waits_for_its_baseline_test() {
     let ids = ids();
-    let plan = plan(&ids, PlannedSummary { baseline: Some(ids.base), partial: false });
+    let plan = plan(&ids, PlannedSummary { baseline: Some(ids.base), scope: SummaryScope::default() });
     assert!(sampled(&plan, ids.target) && sampled(&plan, ids.base) && !sampled(&plan, ids.other));
     let mut book = SummaryBook::new(&plan);
     for id in 0..4 {
@@ -102,7 +102,10 @@ fn a_summary_waits_for_its_baseline_test() {
 #[test]
 fn flush_reduces_what_did_not_complete_and_keeps_the_plan_s_marks() {
     let ids = ids();
-    let mut plan = plan(&ids, PlannedSummary { baseline: Some(ids.base), partial: true });
+    let mut plan = plan(
+        &ids,
+        PlannedSummary { baseline: Some(ids.base), scope: SummaryScope { picked: true, ..SummaryScope::default() } },
+    );
     plan.allowed_failures
         .insert(ids.target, AllowFailure { reason: Some("flaky model".to_owned()), ..AllowFailure::default() });
     let mut book = SummaryBook::new(&plan);
@@ -111,7 +114,7 @@ fn flush_reduces_what_did_not_complete_and_keeps_the_plan_s_marks() {
     assert_eq!(jobs.len(), 1);
     let job = &jobs[0];
     assert_eq!((job.runs.ran.len(), job.runs.planned), (1, 4));
-    assert!(job.runs.partial && job.allowed);
+    assert!(job.runs.scope.picked && job.allowed);
     assert_eq!(job.baseline.as_ref().map(|base| base.ran.len()), Some(0));
     assert_eq!(book.flush(), NONE);
     assert_eq!(book.hear(ended(&plan, 1, TestStatus::Passed)), NONE);

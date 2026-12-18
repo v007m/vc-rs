@@ -1,7 +1,7 @@
 //! A test's matrix cells (D1314–D1316): which of them run, under `--var`, and what they are
 //! called; and what each planned summary needs (D1318, D1320).
 
-use vc_model::{Matrix, PlannedSummary, Test};
+use vc_model::{Matrix, PlannedSummary, SummaryScope, Test};
 
 use crate::select::Pick;
 use crate::{PlanError, PlanOptions};
@@ -49,11 +49,12 @@ impl Cells {
     }
 
     /// What the summary of `test`, picked by `pick`, needs: its baseline test, and whether it is
-    /// partial, picked by `:n` or narrowed by `--var` (D1320).
-    pub fn summary(&self, test: &Test, pick: &Pick) -> Option<PlannedSummary> {
+    /// partial, picked by `:n` or narrowed by `--var` (D1320), out of the `total` instances the
+    /// test has (D1347).
+    pub fn summary(&self, (test, total): (&Test, u32), pick: &Pick) -> Option<PlannedSummary> {
         let summary = test.summary.as_deref()?;
-        let partial = self.narrowed || matches!(pick, Pick::Ordinals(_));
-        Some(PlannedSummary { baseline: summary.baseline_test(), partial })
+        let scope = SummaryScope { picked: matches!(pick, Pick::Ordinals(_)), narrowed: self.narrowed, total };
+        Some(PlannedSummary { baseline: summary.baseline_test(), scope })
     }
 }
 

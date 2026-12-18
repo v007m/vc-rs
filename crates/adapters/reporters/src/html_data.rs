@@ -80,7 +80,7 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
 /// A summarised test's summary (D1326) as the console's grid: `{label, test, status, head,
 /// columns, rows: [{label, measure, values}], message}`.
 fn summary_grid(view: &SummaryView) -> Value {
-    let grid = vc_model::summary_grid(&view.cells, view.status, (view.ran, view.planned));
+    let grid = vc_model::summary_grid(&view.cells, view.status, (view.ran, view.planned, view.scope));
     let rows = grid.rows.iter().map(|row| json!({"label": row.label, "measure": row.measure, "values": row.values}));
     json!({
         "label": view.label,

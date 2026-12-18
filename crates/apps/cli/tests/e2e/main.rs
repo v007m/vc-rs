@@ -83,6 +83,7 @@ mod summary_compare;
 mod summary_groups;
 mod summary_metrics;
 mod summary_reports;
+mod summary_runs;
 mod teardown;
 mod timing;
 mod tui;

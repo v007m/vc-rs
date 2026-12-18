@@ -369,6 +369,7 @@ async fn a_matrix_test_streams_its_cells_and_its_summary_and_the_report_carries_
         .find_map(|kind| if let Kind::SummaryFinished(found) = kind { found.summary.clone() } else { None });
     let summary = summary.unwrap();
     assert_eq!((summary.test.as_str(), summary.planned, summary.ran), ("users.crud#listsUsers", 2, 2));
+    assert_eq!((summary.total, summary.picked, summary.narrowed), (2, false, false), "a whole run (D1347)");
     let labels: Vec<&str> = summary.cells.iter().map(|cell| cell.label.as_str()).collect();
     assert_eq!(labels, ["mood=calm", "mood=terse"]);
     let Some(Kind::Report(report)) = kinds.last() else { panic!("{kinds:?}") };

@@ -4,7 +4,8 @@ use indexmap::IndexMap;
 use serde_json::{Number, Value, json};
 use vc_model::{
     Baseline, CiLevel, Distribution, Examples, GateVerdict, Judged, Matcher, MatcherArg, MatcherCall, Matrix, Reducer,
-    Stat, Summary, SummaryEntry, SummaryMetric, SummaryResult, SummaryStatus, TemplateValue, TestId, Verdict,
+    Stat, Summary, SummaryEntry, SummaryMetric, SummaryResult, SummaryScope, SummaryStatus, TemplateValue, TestId,
+    Verdict,
 };
 
 use super::reduce;
@@ -71,7 +72,7 @@ impl Case {
 
     fn job(&self, ran: Vec<Sampled>) -> SummaryJob {
         let planned = u32::try_from(ran.len()).unwrap();
-        let runs = TestRuns { ran, planned, partial: false };
+        let runs = TestRuns { ran, planned, scope: SummaryScope::default() };
         SummaryJob { test: self.test, runs, repeat: 1, allowed: false, baseline: None }
     }
 
@@ -168,8 +169,14 @@ fn a_partial_summary_measures_but_does_not_judge() {
     assert_eq!(result.status, SummaryStatus::Partial);
     assert_eq!((result.ran, result.planned), (1, 3));
     assert_eq!(result.cells[0].gates[0].verdict, GateVerdict::NotJudged);
-    assert_eq!(result.failure.unwrap().code.as_deref(), Some("V5152"));
+    let failure = result.failure.unwrap();
+    assert_eq!(failure.code.as_deref(), Some("V5152"));
+    let why = "the summary is partial: 1 of 3 instances ran (2 blocked or skipped); its gates were not judged";
+    assert_eq!(failure.message, why);
     assert!((value(&stat(&case.reduce(&job), "grounded", Reducer::PassRate))).abs() < 1e-12);
+    job.runs = TestRuns { planned: 1, scope: SummaryScope { picked: true, narrowed: false, total: 12 }, ..job.runs };
+    let picked = case.reduce(&job).failure.unwrap().message;
+    assert_eq!(picked, "the summary is partial: 1 of 12 instances ran (picked with :n); its gates were not judged");
 }
 
 #[test]
@@ -352,8 +359,9 @@ fn a_cluster_column_makes_shared_rows_one_unit() {
         .zip(0..)
         .map(|(&passed, row)| sampled((Some(row), None, 0), &[("grounded", Some(passed))]))
         .collect();
-    let mean = stat(&case.reduce(&case.job(ran)), "grounded", Reducer::Mean);
-    assert_eq!(mean.df, Some(2), "p1, p2 and the row without a source: three clusters");
+    let result = case.reduce(&case.job(ran));
+    assert_eq!(stat(&result, "grounded", Reducer::Mean).df, Some(2), "p1, p2 and the row without a source");
+    assert_eq!(result.cells[0].entries[0].counts.clusters, Some(3), "the grid states them (D1346)");
 }
 
 #[test]
@@ -363,4 +371,5 @@ fn the_order_instances_arrive_in_changes_no_bit() {
     let backward = case.reduce(&case.job(eighteen_of_twenty().into_iter().rev().collect()));
     assert_eq!(forward, backward);
     assert_eq!(Value::from(forward.cells[0].entries[0].counts.rows), json!(20));
+    assert_eq!(forward.cells[0].entries[0].counts.clusters, None, "no `cluster`, no count");
 }

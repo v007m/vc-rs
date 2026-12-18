@@ -26,7 +26,16 @@ fn stat(reducer: Reducer, value: f64) -> Stat {
 }
 
 fn cell() -> CellSummary {
-    let counts = SampleCounts { rows: 20, samples: 60, unknown: 1, error: 2, missing: 3, short: 4, unlabelled: 5 };
+    let counts = SampleCounts {
+        rows: 20,
+        samples: 60,
+        unknown: 1,
+        error: 2,
+        missing: 3,
+        short: 4,
+        unlabelled: 5,
+        clusters: Some(6),
+    };
     let groups = vec![SummaryPart { name: "billing".into(), stat: stat(Reducer::Mean, 0.8) }];
     let entry = EntrySummary {
         label: "grounded".into(),
@@ -60,6 +69,7 @@ fn a_cell_keeps_every_count_statistic_metric_and_gate() {
     let entry = &sent.entries[0];
     let counts = entry.counts.unwrap();
     assert_eq!((counts.rows, counts.samples, counts.short, counts.unlabelled), (20, 60, 4, 5));
+    assert_eq!(counts.clusters, Some(6));
     let stat = &entry.stats[0];
     assert_eq!((stat.reducer.as_str(), stat.value, stat.lo, stat.se), ("passRate", Some(0.9), Some(0.5), None));
     assert_eq!((stat.k, stat.pairs, stat.r, stat.n_eff), (Some(3), Some(20), Some(0.4), Some(18.5)));

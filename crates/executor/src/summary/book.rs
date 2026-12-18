@@ -47,7 +47,7 @@ impl SummaryBook {
             let allowed = plan.allowed_failures.contains_key(&test);
             let kept = tests.entry(test).or_default();
             kept.summary = Some(Pending { baseline: planned.baseline, allowed, reduced: false });
-            kept.runs.partial = planned.partial;
+            kept.runs.scope = planned.scope;
             if let Some(baseline) = planned.baseline {
                 tests.entry(baseline).or_default();
             }

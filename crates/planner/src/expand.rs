@@ -155,7 +155,10 @@ impl<'p> Expander<'p> {
         let cells = Cells::of(test, self.options, || self.program.str(test.id.sym()).unwrap_or_default().to_owned())?;
         let named = cells.names(test.matrix.as_ref()).map(|(cell, name)| ((test.id, cell), name));
         expanded.cell_names.extend(named);
-        expanded.summaries.extend(cells.summary(test, pick).map(|summary| (test.id, summary)));
+        if test.summary.is_some() {
+            let total = u32::try_from(self.slots(test, &Cells::every(test))?.len()).unwrap_or(u32::MAX);
+            expanded.summaries.extend(cells.summary((test, total), pick).map(|summary| (test.id, summary)));
+        }
         self.instances(test, pick, &cells)
     }
 

@@ -215,6 +215,11 @@ expression: "serde_json::to_string_pretty(line).unwrap()"
   "name": "Lists every user",
   "planned": 240,
   "ran": 240,
+  "scope": {
+    "narrowed": false,
+    "picked": false,
+    "total": 0
+  },
   "status": "failed",
   "tags": [
     "smoke"

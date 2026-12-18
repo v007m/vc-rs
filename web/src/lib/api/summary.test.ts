@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import {
   GateJudged,
@@ -6,7 +6,7 @@ import {
   SummarySchema,
   SummaryStatus,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
-import { fixed, summaryGrid } from './summary.ts';
+import { fixed, partialText, summaryGrid } from './summary.ts';
 
 /** The reporters' sample (summary_testing.rs): two cells, the second failing at the lower bound. */
 function cell(index: number, label: string, [rate, lower]: [number, number], verdict: GateVerdict) {
@@ -81,17 +81,57 @@ describe('summaryGrid', () => {
     const partial = create(SummarySchema, {
       test: failed.test,
       status: SummaryStatus.PARTIAL,
-      planned: 240,
+      planned: 6,
       ran: 6,
+      total: 240,
+      picked: true,
       cells: [{ ...cell(0, '', [0.5, 0.2], GateVerdict.NOT_JUDGED), metrics: [] }],
     });
     const grid = summaryGrid(partial);
     expect([grid.status, grid.head]).toEqual([
       'partial',
-      'partial: 6 of 240 instances ran; gates not judged',
+      'partial: 6 of 240 instances ran (picked with :n); gates not judged',
     ]);
     expect(grid.columns).toEqual(['']);
     expect(grid.rows[1]?.values).toEqual(['0.50 [0.20, 0.97] – ≥0.9 not judged']);
+  });
+
+  // vc-model's summary_grid_tests.rs words the same cases alike.
+  it('says why a summary is partial, out of the test total when known', () => {
+    const cases: [MessageInitShape<typeof SummarySchema>, string][] = [
+      [{ ran: 1, planned: 1, total: 12, picked: true }, '1 of 12 instances ran (picked with :n)'],
+      [
+        { ran: 6, planned: 6, total: 12, narrowed: true },
+        '6 of 12 instances ran (cells narrowed by --var)',
+      ],
+      [{ ran: 10, planned: 12, total: 12 }, '10 of 12 instances ran (2 blocked or skipped)'],
+      [
+        { ran: 0, planned: 1, total: 12, picked: true },
+        '0 of 12 instances ran (picked with :n, 1 blocked or skipped)',
+      ],
+      [
+        { ran: 2, planned: 2, picked: true, narrowed: true },
+        '2 of 2 instances ran (picked with :n, cells narrowed by --var)',
+      ],
+    ];
+    for (const [fields, said] of cases)
+      expect(partialText(create(SummarySchema, { test: 't', ...fields }))).toBe(said);
+  });
+
+  it('states the clusters in the counts row when `cluster` is set', () => {
+    const clustered = create(SummarySchema, {
+      test: 't',
+      status: SummaryStatus.PASSED,
+      cells: [
+        { label: '', entries: [{ label: 'x', counts: { rows: 40, samples: 119, clusters: 12 } }] },
+        { label: '', entries: [{ label: 'x', counts: { rows: 4, samples: 8, clusters: 1 } }] },
+      ],
+      planned: 1,
+    });
+    expect(summaryGrid(clustered).rows[0]?.values).toEqual([
+      '40 rows · 12 clusters · 119 samples',
+      '4 rows · 1 cluster · 8 samples',
+    ]);
   });
 
   it('shows a value it has none of as a dash and an unreadable matcher as written', () => {

@@ -45,16 +45,33 @@ function counted(count: number, word: string): string {
   return count === 1 ? `1 ${word}` : `${count} ${word}s`;
 }
 
+/**
+ * How much of a partial summary ran, and why not all of it (D1347): `1 of 12 instances ran
+ * (picked with :n)`. Out of the test's total when known, else of the instances planned.
+ */
+export function partialText(summary: Summary): string {
+  const { ran, planned, total, picked, narrowed } = summary;
+  const missed = Math.max(planned - ran, 0);
+  const why = [
+    picked ? 'picked with :n' : '',
+    narrowed ? 'cells narrowed by --var' : '',
+    missed > 0 ? `${missed} blocked or skipped` : '',
+  ].filter((said) => said !== '');
+  const text = `${ran} of ${total > 0 ? total : planned} instances ran`;
+  return why.length === 0 ? text : `${text} (${why.join(', ')})`;
+}
+
 function head(summary: Summary, status: SummaryStatus): string {
-  if (status === 'partial') {
-    return `partial: ${summary.ran} of ${summary.planned} instances ran; gates not judged`;
-  }
+  if (status === 'partial') return `partial: ${partialText(summary)}; gates not judged`;
   const instances = counted(summary.planned, 'instance');
   const matrix = summary.cells.length > 1 || summary.cells.some((cell) => cell.label !== '');
   return matrix ? `${counted(summary.cells.length, 'cell')} · ${instances}` : instances;
 }
 
-/** `40 rows · 119 samples · 1 unknown`, naming each exclusion there was. */
+/**
+ * `40 rows · 12 clusters · 119 samples · 1 unknown`: the clusters when `cluster` is set, and each
+ * exclusion there was.
+ */
 function countsText(counts: SampleCounts | undefined): string {
   const {
     rows = 0,
@@ -64,6 +81,7 @@ function countsText(counts: SampleCounts | undefined): string {
     missing = 0,
     short = 0,
     unlabelled = 0,
+    clusters,
   } = counts ?? {};
   const excluded: [number, string][] = [
     [unknown, 'unknown'],
@@ -72,7 +90,9 @@ function countsText(counts: SampleCounts | undefined): string {
     [short, 'short'],
     [unlabelled, 'unlabelled'],
   ];
-  const words = [counted(rows, 'row'), counted(samples, 'sample')];
+  const words = [counted(rows, 'row')];
+  if (clusters !== undefined) words.push(counted(clusters, 'cluster'));
+  words.push(counted(samples, 'sample'));
   for (const [count, word] of excluded) if (count > 0) words.push(`${count} ${word}`);
   return words.join(' · ');
 }

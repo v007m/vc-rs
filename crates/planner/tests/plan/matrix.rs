@@ -1,4 +1,4 @@
-use vc_model::{Plan, PlannedSummary, Program};
+use vc_model::{Plan, PlannedSummary, Program, SummaryScope};
 use vc_planner::{PlanError, PlanOptions};
 
 use crate::common;
@@ -65,7 +65,7 @@ fn instances_go_rows_then_cells_then_repeats() {
     assert_eq!(slots(&program, &plan, "users.matrix#comparesModels"), expected);
     let test = common::test_id(&program, "users.matrix#comparesModels");
     assert_eq!(plan.cell_names.get(&(test, 1)).map(String::as_str), Some("model=gpt-6"));
-    let complete = PlannedSummary { baseline: None, partial: false };
+    let complete = PlannedSummary { baseline: None, scope: SummaryScope { total: 8, ..SummaryScope::default() } };
     assert_eq!(summary(&program, &plan, "users.matrix#comparesModels"), Some(complete), "a matrix implies one (D1317)");
 }
 
@@ -87,7 +87,7 @@ fn n_counts_rows_then_cells_then_repeats_and_makes_the_summary_partial() {
     let plan = plan_of(&program, &["users.matrix#comparesModels:7"], &[]).unwrap();
     assert_eq!(slots(&program, &plan, "users.matrix#comparesModels"), [(Some(1), Some(1), 0)]);
     let partial = summary(&program, &plan, "users.matrix#comparesModels").unwrap();
-    assert!(partial.partial);
+    assert_eq!(partial.scope, SummaryScope { picked: true, narrowed: false, total: 8 }, "out of all 8 (D1347)");
 }
 
 #[test]
@@ -97,7 +97,8 @@ fn a_var_on_a_matrix_var_narrows_the_cells_and_makes_the_summary_partial() {
     let cells: Vec<Option<u32>> =
         slots(&program, &plan, "users.matrix#crossesTwoVars").iter().map(|slot| slot.1).collect();
     assert_eq!(cells, [Some(1), Some(3)]);
-    assert!(summary(&program, &plan, "users.matrix#crossesTwoVars").unwrap().partial);
+    let scope = summary(&program, &plan, "users.matrix#crossesTwoVars").unwrap().scope;
+    assert_eq!(scope, SummaryScope { picked: false, narrowed: true, total: 4 }, "out of all 4 cells (D1347)");
     let other = plan_of(&program, &["users.crud#listsUsers"], &[("model", "claude")]).unwrap();
     assert_eq!(slots(&program, &other, "users.crud#listsUsers").len(), 2, "a test without the var is not narrowed");
 }
@@ -117,7 +118,7 @@ fn a_summary_names_its_baseline_test_when_that_is_planned_too() {
     let plan = plan_of(&program, &both, &[]).unwrap();
     let baseline = common::test_id(&program, "users.matrix#comparesPlain");
     let planned = summary(&program, &plan, "users.matrix#gatesAgainstBaseline").unwrap();
-    assert_eq!((planned.baseline, planned.partial), (Some(baseline), false));
+    assert_eq!((planned.baseline, planned.scope.picks_some()), (Some(baseline), false));
     let alone = plan_of(&program, &both[..1], &[]).unwrap();
     assert_eq!(summary(&program, &alone, "users.matrix#gatesAgainstBaseline").unwrap().baseline, None);
 }
@@ -129,7 +130,7 @@ fn a_baseline_test_picked_by_n_is_partial_so_the_summary_pairs_with_none() {
     let plan = plan_of(&program, &picked, &[]).unwrap();
     assert_eq!(slots(&program, &plan, "users.matrix#comparesPlain").len(), 1, "the pick still runs");
     let planned = summary(&program, &plan, "users.matrix#gatesAgainstBaseline").unwrap();
-    assert_eq!((planned.baseline, planned.partial), (None, false), "its diff is not judged (D1320)");
+    assert_eq!((planned.baseline, planned.scope.picks_some()), (None, false), "its diff is not judged (D1320)");
 }
 
 #[test]

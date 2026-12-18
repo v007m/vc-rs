@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use vc_model::{CellSummary, Location, Names, SummaryResult, SummaryStatus};
+use vc_model::{CellSummary, Location, Names, SummaryResult, SummaryScope, SummaryStatus};
 
 use crate::encode;
 use crate::view::FailureView;
@@ -35,6 +35,10 @@ pub struct SummaryView {
     pub planned: u32,
     /// The instances that ran and sent samples.
     pub ran: u32,
+    /// How the plan narrowed the test, and how many instances it has (D1347); a snapshot from
+    /// before it reads as whole.
+    #[serde(default)]
+    pub scope: SummaryScope,
 }
 
 impl SummaryView {
@@ -52,6 +56,7 @@ impl SummaryView {
             failure: summary.failure.as_ref().map(|failure| encode::failure(names, failure)),
             planned: summary.planned,
             ran: summary.ran,
+            scope: summary.scope,
             test,
         }
     }

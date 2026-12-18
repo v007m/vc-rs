@@ -1,7 +1,7 @@
 use serde_json::Number;
 use vc_model::{
     CellSummary, Config, EntrySummary, Event, Failure, RedactRule, Reducer, SampleCounts, Stat, StringTable,
-    SummaryPart, SummaryResult, SummaryStatus, TestId,
+    SummaryPart, SummaryResult, SummaryScope, SummaryStatus, TestId,
 };
 
 use crate::{MASKED, Redactor};
@@ -43,7 +43,15 @@ fn leaky() -> SummaryResult {
     let cell = CellSummary { cell: Some(0), label, entries: vec![entry], metrics: Vec::new(), gates: Vec::new() };
     let failure = Failure::new("summary.scores.grounded.passRate (key=s3cr3t-key): expected {\"$gte\":0.9}, got 0.5");
     let test = TestId::new(StringTable::new().intern("a.b#c").unwrap());
-    SummaryResult { test, status: SummaryStatus::Failed, cells: vec![cell], failure: Some(failure), planned: 2, ran: 2 }
+    SummaryResult {
+        test,
+        status: SummaryStatus::Failed,
+        cells: vec![cell],
+        failure: Some(failure),
+        planned: 2,
+        ran: 2,
+        scope: SummaryScope::default(),
+    }
 }
 
 async fn masked(summary: SummaryResult) -> SummaryResult {

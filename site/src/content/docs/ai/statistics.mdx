@@ -141,15 +141,15 @@ tests:
 $ vc run assistant.budget
 ...
 ✕ summary  assistant.budget#staysInBudget  20 instances
-  saysWorkingDays  n         4 rows · 20 samples
+  saysWorkingDays  n         4 rows · 2 clusters · 20 samples
                    passRate  1.00 [0.34, 1.00]
                    mean      1.00 [1.00, 1.00]
                    excluded  0.00 [0.00, 0.66]
-  short            n         4 rows · 20 samples
+  short            n         4 rows · 2 clusters · 20 samples
                    passRate  0.50 [0.12, 0.88] ✕ ≥0.5 at lower 0.12
                    mean      0.50 [0.00, 1.00]
                    excluded  0.00 [0.00, 0.57]
-  overall          n         4 rows · 20 samples
+  overall          n         4 rows · 2 clusters · 20 samples
                    passRate  1.00 [0.34, 1.00]
                    mean      0.67 [0.00, 1.00] ✕ ≥0.8
                    excluded  0.00 [0.00, 0.66]
@@ -157,10 +157,10 @@ $ vc run assistant.budget
   p95                        3 ms ✓ <1500ms
   ✕ summary failed: summary.scores.short.passRate: expected {"$gte":0.5} at the 90% lower bound, got 0.1209
 
-20 passed · 1 summary failed                                 8ms · profile dev
+20 passed · 1 summary failed                                13ms · profile dev
 ```
 
-Without `cluster`, `short`'s rate reads `0.50 [0.18, 0.82]`; with it, `[0.12, 0.88]`. The four rows are really two sources, and the wider interval says so. With fewer than two clusters there is no interval at all. In the JSON events, a clustered mean's `df` is the clusters less one.
+Without `cluster`, `short`'s rate reads `0.50 [0.18, 0.82]`; with it, `[0.12, 0.88]`. The four rows are really two sources, and the wider interval says so. The `n` row states the clusters each entry's rows fall in. With fewer than two clusters there is no interval at all. In the JSON events, `counts.clusters` holds the count, and a clustered mean's `df` is the clusters less one.
 
 `overall` is each instance's mean over the summary's entries, weighed by each score's `weight`: here `short` counts twice. Its `passRate` counts an instance as passing when every gating score passed.
 
@@ -305,7 +305,7 @@ The console grid above is one view. The same summary is in every report:
 - **HTML, the TUI and the web UI** show the grid under the test, and the history marks the test failed through its summary. `vc run --failed` reruns a summarised test whole, since a summary over some rows is another statistic.
 
 <Aside>
-Debugging one instance never passes or fails a summary. Picking an instance with `:n`, or one cell with `--var`, makes the summary partial: it is shown, and its gates are not judged.
+Debugging one instance never passes or fails a summary. Picking an instance with `:n`, or one cell with `--var`, makes the summary partial: it is shown, and its gates are not judged. Its head says why, out of every instance the test has: `vc run assistant.refunds --var 'style=in working days'` reads `partial: 18 of 36 instances ran (cells narrowed by --var); gates not judged`.
 </Aside>
 
 ## Sources

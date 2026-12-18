@@ -68,6 +68,7 @@ pub use vc_engine::SummaryGrid
 pub use vc_engine::SummaryMetric
 pub use vc_engine::SummaryPart
 pub use vc_engine::SummaryResult
+pub use vc_engine::SummaryScope
 pub use vc_engine::SummaryStatus
 pub use vc_engine::TestResult
 pub use vc_engine::TestRow

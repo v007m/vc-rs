@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ActionId, AllowFailure, FileId, TestId};
+use crate::{ActionId, AllowFailure, FileId, SummaryScope, TestId};
 
 /// A test instance, as its position in the plan: one test, example row and repeat (D103).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -158,9 +158,9 @@ pub struct PlannedSummary {
     /// The `baseline` test, when it is planned too and in full (not picked by `:n`): the summary
     /// is reduced after it.
     pub baseline: Option<TestId>,
-    /// The plan picks only some of the test's instances (`:n`, or `--var` narrowing its cells),
-    /// so its gates are not judged (D1320).
-    pub partial: bool,
+    /// Whether the plan picks only some of the test's instances (`:n`, or `--var` narrowing its
+    /// cells), so its gates are not judged (D1320), and how many it has in all (D1347).
+    pub scope: SummaryScope,
 }
 
 impl Plan {

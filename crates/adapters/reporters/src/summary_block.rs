@@ -20,7 +20,7 @@ const VALUE_WIDTH: usize = 40;
 
 /// `summary`'s block, headed by `mark` (the status glyph, painted as the caller paints).
 pub fn block(names: &Names, summary: &SummaryResult, mark: &str) -> String {
-    let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned));
+    let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned, summary.scope));
     let mut out = format!("{mark} summary  {}  {}\n", names.test(summary.test), grid.head);
     let (label, measure) = widths(&grid.rows);
     let shown = grid.columns.len().max(1);

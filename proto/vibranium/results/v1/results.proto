@@ -293,9 +293,15 @@ message Summary {
   repeated CellSummary cells = 3;
   // The first failing gate's failure, or why the summary is partial.
   Failure failure = 4;
-  // The instances the test has, and those that ran and sent samples.
+  // The instances the plan took for the test, and those that ran and sent samples.
   uint32 planned = 5;
   uint32 ran = 6;
+  // The instances the test has before `:n` and `--var`; 0 when not known (D1347).
+  uint32 total = 7;
+  // `:n` picked some of its instances, so its gates were not judged.
+  bool picked = 8;
+  // `--var` narrowed its matrix cells, so its gates were not judged.
+  bool narrowed = 9;
 }
 
 // One matrix cell's results.
@@ -334,6 +340,8 @@ message SampleCounts {
   uint32 short = 6;
   // Rows whose human label is not `pass` or `fail`.
   uint32 unlabelled = 7;
+  // The clusters the rows fall in, when `cluster` is set (D1346).
+  optional uint32 clusters = 8;
 }
 
 // One reducer's value, with its interval when it has one (D1304).

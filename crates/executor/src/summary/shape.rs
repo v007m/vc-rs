@@ -138,7 +138,7 @@ impl Shape<'_> {
                 }
             }
             Some(Baseline::Test(other)) => {
-                let complete = |runs: &&TestRuns| !runs.partial && count(runs.ran.len()) >= runs.planned;
+                let complete = |runs: &&TestRuns| !runs.scope.picks_some() && count(runs.ran.len()) >= runs.planned;
                 let Some(runs) = self.job.baseline.as_ref().filter(complete) else { return Against::Missing };
                 let celled = self.cx.program.tests.get(other).is_some_and(|test| test.matrix.is_some());
                 Against::Rows(table(runs, cell.filter(|_| celled)))

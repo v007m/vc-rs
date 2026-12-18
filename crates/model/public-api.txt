@@ -2827,7 +2827,7 @@ pub fn vc_model::PlannedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core:
 impl core::marker::StructuralPartialEq for vc_model::PlannedFile
 pub struct vc_model::PlannedSummary
 pub vc_model::PlannedSummary::baseline: core::option::Option<vc_model::TestId>
-pub vc_model::PlannedSummary::partial: bool
+pub vc_model::PlannedSummary::scope: vc_model::SummaryScope
 impl core::clone::Clone for vc_model::PlannedSummary
 pub fn vc_model::PlannedSummary::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::PlannedSummary
@@ -3212,6 +3212,7 @@ pub fn vc_model::RunBlocks::serialize<__S>(&self, __S) -> core::result::Result<<
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::RunBlocks
 pub fn vc_model::RunBlocks::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::SampleCounts
+pub vc_model::SampleCounts::clusters: core::option::Option<u32>
 pub vc_model::SampleCounts::error: u32
 pub vc_model::SampleCounts::missing: u32
 pub vc_model::SampleCounts::rows: u32
@@ -3725,6 +3726,7 @@ pub vc_model::SummaryResult::cells: alloc::vec::Vec<vc_model::CellSummary>
 pub vc_model::SummaryResult::failure: core::option::Option<vc_model::Failure>
 pub vc_model::SummaryResult::planned: u32
 pub vc_model::SummaryResult::ran: u32
+pub vc_model::SummaryResult::scope: vc_model::SummaryScope
 pub vc_model::SummaryResult::status: vc_model::SummaryStatus
 pub vc_model::SummaryResult::test: vc_model::TestId
 impl core::clone::Clone for vc_model::SummaryResult
@@ -3739,6 +3741,27 @@ impl serde_core::ser::Serialize for vc_model::SummaryResult
 pub fn vc_model::SummaryResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryResult
 pub fn vc_model::SummaryResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::SummaryScope
+pub vc_model::SummaryScope::narrowed: bool
+pub vc_model::SummaryScope::picked: bool
+pub vc_model::SummaryScope::total: u32
+impl vc_model::SummaryScope
+pub const fn vc_model::SummaryScope::picks_some(self) -> bool
+impl core::clone::Clone for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryScope
+impl core::cmp::PartialEq for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::default() -> Self
+impl core::fmt::Debug for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::SummaryScope
+impl core::marker::StructuralPartialEq for vc_model::SummaryScope
+impl serde_core::ser::Serialize for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryScope
+pub fn vc_model::SummaryScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Sym(_)
 impl core::clone::Clone for vc_model::Sym
 pub fn vc_model::Sym::clone(&self) -> Self
@@ -4123,13 +4146,14 @@ pub fn vc_model::is_third_person(&str) -> bool
 pub fn vc_model::micros(&str) -> core::option::Option<u64>
 pub fn vc_model::one_line(&str) -> alloc::borrow::Cow<'_, str>
 pub fn vc_model::part_pointer(&str, core::option::Option<usize>) -> alloc::string::String
+pub fn vc_model::partial_text((u32, u32, vc_model::SummaryScope)) -> alloc::string::String
 pub fn vc_model::printable(&str) -> alloc::borrow::Cow<'_, str>
 pub fn vc_model::resolve_path(&[&str], &str) -> core::option::Option<alloc::string::String>
 pub fn vc_model::scalar_text(&serde_json::value::Value) -> alloc::string::String
 pub fn vc_model::schema_names(&str) -> vc_model::SchemaNames
 pub fn vc_model::secret_name(&str) -> alloc::string::String
 pub fn vc_model::stat_value(&vc_model::Stat) -> alloc::string::String
-pub fn vc_model::summary_grid(&[vc_model::CellSummary], vc_model::SummaryStatus, (u32, u32)) -> vc_model::SummaryGrid
+pub fn vc_model::summary_grid(&[vc_model::CellSummary], vc_model::SummaryStatus, (u32, u32, vc_model::SummaryScope)) -> vc_model::SummaryGrid
 pub fn vc_model::third_person(&str) -> alloc::string::String
 pub fn vc_model::wire_host(&http::uri::Uri) -> core::option::Option<alloc::string::String>
 pub fn vc_model::yml_renamed(&str) -> core::option::Option<alloc::string::String>

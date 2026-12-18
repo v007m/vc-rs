@@ -6,13 +6,14 @@
 use serde_json::{Number, Value};
 
 use crate::{CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, Reducer, SampleCounts, Stat};
-use crate::{SummaryMetric, SummaryStatus};
+use crate::{SummaryMetric, SummaryScope, SummaryStatus};
 
 /// A summary's grid.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SummaryGrid {
-    /// `2 cells · 240 instances`, or `partial: 6 of 240 instances ran; gates not judged`.
+    /// `2 cells · 240 instances`, or `partial: 6 of 240 instances ran (picked with :n); gates not
+    /// judged`.
     pub head: String,
     /// Each cell's label, in matrix order; one empty label for a test without a matrix.
     pub columns: Vec<String>,
@@ -40,9 +41,13 @@ struct Rows {
     width: usize,
 }
 
-/// A summary's `cells` as its grid, headed by how it ended and how many of its instances ran.
+/// How many instances of a summarised test ran, out of how many it has.
+type Reach = (u32, u32, SummaryScope);
+
+/// A summary's `cells` as its grid, headed by how it ended and how many of its instances ran:
+/// `(ran, planned, scope)`, `planned` being the instances the plan took.
 #[must_use]
-pub fn summary_grid(cells: &[CellSummary], status: SummaryStatus, (ran, planned): (u32, u32)) -> SummaryGrid {
+pub fn summary_grid(cells: &[CellSummary], status: SummaryStatus, reach: Reach) -> SummaryGrid {
     let mut rows = Rows { keys: Vec::new(), built: Vec::new(), width: cells.len() };
     for (column, cell) in cells.iter().enumerate() {
         for entry in &cell.entries {
@@ -54,7 +59,7 @@ pub fn summary_grid(cells: &[CellSummary], status: SummaryStatus, (ran, planned)
         }
     }
     let columns = cells.iter().map(|cell| cell.label.clone()).collect();
-    SummaryGrid { head: head(cells, status, (ran, planned)), columns, rows: rows.built }
+    SummaryGrid { head: head(cells, status, reach), columns, rows: rows.built }
 }
 
 impl Rows {
@@ -89,9 +94,10 @@ impl Rows {
     }
 }
 
-fn head(cells: &[CellSummary], status: SummaryStatus, (ran, planned): (u32, u32)) -> String {
+fn head(cells: &[CellSummary], status: SummaryStatus, reach: Reach) -> String {
+    let (_, planned, _) = reach;
     if status == SummaryStatus::Partial {
-        return format!("partial: {ran} of {planned} instances ran; gates not judged");
+        return format!("partial: {}; gates not judged", partial_text(reach));
     }
     let instances = counted(planned, "instance");
     let matrix = cells.len() > 1 || cells.iter().any(|cell| !cell.label.is_empty());
@@ -102,12 +108,32 @@ fn head(cells: &[CellSummary], status: SummaryStatus, (ran, planned): (u32, u32)
     }
 }
 
+/// How much of a partial summary ran, and why not all of it (D1347).
+///
+/// `1 of 12 instances ran (picked with :n)`, `6 of 12 instances ran (cells narrowed by --var)`,
+/// `10 of 12 instances ran (2 blocked or skipped)`: out of the test's total when known, else of
+/// the instances planned.
+#[must_use]
+pub fn partial_text((ran, planned, scope): Reach) -> String {
+    let of = if scope.total > 0 { scope.total } else { planned };
+    let missed = planned.saturating_sub(ran);
+    let why = [
+        scope.picked.then(|| "picked with :n".to_owned()),
+        scope.narrowed.then(|| "cells narrowed by --var".to_owned()),
+        (missed > 0).then(|| format!("{missed} blocked or skipped")),
+    ];
+    let why: Vec<String> = why.into_iter().flatten().collect();
+    let ran = format!("{ran} of {of} instances ran");
+    if why.is_empty() { ran } else { format!("{ran} ({})", why.join(", ")) }
+}
+
 /// `1 cell`, `2 cells`.
 fn counted(count: u32, word: &str) -> String {
     if count == 1 { format!("1 {word}") } else { format!("{count} {word}s") }
 }
 
-/// `40 rows · 119 samples · 1 unknown`, naming each exclusion there was.
+/// `40 rows · 12 clusters · 119 samples · 1 unknown`: the clusters when `cluster` is set, and
+/// each exclusion there was.
 fn counts(counts: SampleCounts) -> String {
     let excluded = [
         (counts.unknown, "unknown"),
@@ -116,7 +142,9 @@ fn counts(counts: SampleCounts) -> String {
         (counts.short, "short"),
         (counts.unlabelled, "unlabelled"),
     ];
-    let mut words = vec![counted(counts.rows, "row"), counted(counts.samples, "sample")];
+    let mut words = vec![counted(counts.rows, "row")];
+    words.extend(counts.clusters.map(|clusters| counted(clusters, "cluster")));
+    words.push(counted(counts.samples, "sample"));
     words.extend(excluded.iter().filter(|(count, _)| *count > 0).map(|(count, word)| format!("{count} {word}")));
     words.join(" · ")
 }

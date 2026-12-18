@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use proptest::prelude::*;
 use vc_model::{
-    Instance, InstanceId, Needs, Plan, PlannedFile, PlannedSummary, RunStatus, StringTable, SummaryStatus, TestId,
-    TestStatus,
+    Instance, InstanceId, Needs, Plan, PlannedFile, PlannedSummary, RunStatus, StringTable, SummaryScope,
+    SummaryStatus, TestId, TestStatus,
 };
 
 use super::{ActionReport, FileEnd, RunCommand, RunInput, RunOrchestrator, RunSummary, sim};
@@ -40,7 +40,7 @@ fn plan(target: u32, base: u32) -> Arc<Plan> {
     let instances =
         (0..target).map(|id| instance(id, summarised)).chain((0..base).map(|id| instance(100 + id, baseline)));
     let file = PlannedFile { instances: instances.collect(), ..(*sim::planned_file(vec![], vec![], &[])).clone() };
-    let summary = PlannedSummary { baseline: (base > 0).then_some(baseline), partial: false };
+    let summary = PlannedSummary { baseline: (base > 0).then_some(baseline), scope: SummaryScope::default() };
     Arc::new(Plan {
         files: vec![file],
         after_run: sim::acts(&[2]),

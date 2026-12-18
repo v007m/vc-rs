@@ -281,11 +281,20 @@ pub struct Summary {
     /// The first failing gate's failure, or why the summary is partial.
     #[prost(message, optional, tag="4")]
     pub failure: ::core::option::Option<Failure>,
-    /// The instances the test has, and those that ran and sent samples.
+    /// The instances the plan took for the test, and those that ran and sent samples.
     #[prost(uint32, tag="5")]
     pub planned: u32,
     #[prost(uint32, tag="6")]
     pub ran: u32,
+    /// The instances the test has before `:n` and `--var`; 0 when not known (D1347).
+    #[prost(uint32, tag="7")]
+    pub total: u32,
+    /// `:n` picked some of its instances, so its gates were not judged.
+    #[prost(bool, tag="8")]
+    pub picked: bool,
+    /// `--var` narrowed its matrix cells, so its gates were not judged.
+    #[prost(bool, tag="9")]
+    pub narrowed: bool,
 }
 /// One matrix cell's results.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -341,6 +350,9 @@ pub struct SampleCounts {
     /// Rows whose human label is not `pass` or `fail`.
     #[prost(uint32, tag="7")]
     pub unlabelled: u32,
+    /// The clusters the rows fall in, when `cluster` is set (D1346).
+    #[prost(uint32, optional, tag="8")]
+    pub clusters: ::core::option::Option<u32>,
 }
 /// One reducer's value, with its interval when it has one (D1304).
 #[derive(Clone, PartialEq, ::prost::Message)]

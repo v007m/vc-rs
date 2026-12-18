@@ -124,10 +124,10 @@ pub use source::{
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};
 pub use summary::{Baseline, CiLevel, Distribution, GateUnit, Reducer, Summary, SummaryEntry, SummaryMetric};
-pub use summary_grid::{GridRow, SummaryGrid, stat_value, summary_grid};
+pub use summary_grid::{GridRow, SummaryGrid, partial_text, stat_value, summary_grid};
 pub use summary_result::{
     CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, SampleCounts, Stat, SummaryPart,
-    SummaryResult, SummaryStatus,
+    SummaryResult, SummaryScope, SummaryStatus,
 };
 pub use template::{
     CelProgram, CelSource, Namespace, Part, Path, PipeCall, Reference, ScalarSource, ScalarStyle, Segment,

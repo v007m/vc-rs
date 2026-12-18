@@ -1,9 +1,9 @@
 use serde_json::{Number, json};
 
-use super::{GridRow, summary_grid};
+use super::{GridRow, partial_text, summary_grid};
 use crate::{
     CellSummary, EntrySummary, Failure, Gate, GateVerdict, Judged, MetricSummary, Reducer, SampleCounts, Stat,
-    StringTable, SummaryMetric, SummaryPart, SummaryResult, SummaryStatus, TestId,
+    StringTable, SummaryMetric, SummaryPart, SummaryResult, SummaryScope, SummaryStatus, TestId,
 };
 
 fn number(value: f64) -> Option<Number> {
@@ -58,11 +58,12 @@ fn result(status: SummaryStatus) -> SummaryResult {
         failure: Some(Failure::new("summary failed")),
         planned: 240,
         ran: 240,
+        scope: SummaryScope::default(),
     }
 }
 
 fn grid_of(summary: &SummaryResult) -> super::SummaryGrid {
-    summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned))
+    summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned, summary.scope))
 }
 
 fn row<'a>(grid: &'a [GridRow], label: &str, measure: &str) -> &'a [String] {
@@ -103,8 +104,37 @@ fn a_partial_summary_says_how_much_ran_and_a_test_without_a_matrix_has_one_colum
     partial.cells.truncate(1);
     partial.cells[0].label.clear();
     let grid = grid_of(&partial);
-    assert_eq!(grid.head, "partial: 6 of 240 instances ran; gates not judged");
+    assert_eq!(grid.head, "partial: 6 of 240 instances ran (234 blocked or skipped); gates not judged");
     assert_eq!(grid.columns, [""]);
+}
+
+/// The web UI words a partial head the same (web/src/lib/api/summary.test.ts).
+#[test]
+fn a_partial_summary_says_why_and_counts_out_of_the_test_s_total_when_known() {
+    let scope = |picked, narrowed, total| SummaryScope { picked, narrowed, total };
+    let cases = [
+        ((1, 1, scope(true, false, 12)), "1 of 12 instances ran (picked with :n)"),
+        ((6, 6, scope(false, true, 12)), "6 of 12 instances ran (cells narrowed by --var)"),
+        ((10, 12, scope(false, false, 12)), "10 of 12 instances ran (2 blocked or skipped)"),
+        ((0, 1, scope(true, false, 12)), "0 of 12 instances ran (picked with :n, 1 blocked or skipped)"),
+        ((2, 2, scope(true, true, 0)), "2 of 2 instances ran (picked with :n, cells narrowed by --var)"),
+    ];
+    for (reach, said) in cases {
+        assert_eq!(partial_text(reach), said);
+    }
+}
+
+#[test]
+fn the_counts_row_states_the_clusters_when_cluster_is_set() {
+    let mut clustered = result(SummaryStatus::Passed);
+    clustered.cells[0].entries[0].counts.clusters = Some(12);
+    clustered.cells[1].entries[0].counts.clusters = Some(1);
+    let grid = grid_of(&clustered);
+    let counts = row(&grid.rows, "grounded", "n");
+    assert_eq!(
+        counts,
+        ["40 rows · 12 clusters · 119 samples · 1 unknown", "40 rows · 1 cluster · 119 samples · 1 unknown"]
+    );
 }
 
 #[test]

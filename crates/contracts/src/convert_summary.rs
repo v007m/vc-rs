@@ -62,8 +62,8 @@ fn entry(entry: &EntrySummary) -> wire::EntrySummary {
 }
 
 const fn counts(counts: SampleCounts) -> wire::SampleCounts {
-    let SampleCounts { rows, samples, unknown, error, missing, short, unlabelled } = counts;
-    wire::SampleCounts { rows, samples, unknown, error, missing, short, unlabelled }
+    let SampleCounts { rows, samples, unknown, error, missing, short, unlabelled, clusters } = counts;
+    wire::SampleCounts { rows, samples, unknown, error, missing, short, unlabelled, clusters }
 }
 
 fn stat(stat: &Stat) -> wire::Stat {

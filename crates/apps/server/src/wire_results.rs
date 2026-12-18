@@ -107,6 +107,9 @@ pub fn summary(names: &Names, summary: &SummaryResult) -> results::Summary {
         failure: summary.failure.as_ref().map(|found| failure(names, found)),
         planned: summary.planned,
         ran: summary.ran,
+        total: summary.scope.total,
+        picked: summary.scope.picked,
+        narrowed: summary.scope.narrowed,
     }
 }
 
