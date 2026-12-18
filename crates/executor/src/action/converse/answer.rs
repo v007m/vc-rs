@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use indexmap::IndexMap;
 use serde_json::{Map, Number, Value};
 use tokio::time::Instant;
-use vc_model::{CheckResult, Exchange, Failure, Stopped, Tool, ToolRecord, Transcript, TranscriptTurn};
+use vc_model::{
+    CheckResult, Exchange, Failure, Stopped, Tool, ToolRecord, Transcript, TranscriptTurn, UserLine, UserSpend,
+};
 
 use super::super::flight::Conversed;
 use crate::machine::{Called, ToolOutcome};
@@ -45,6 +47,19 @@ pub struct Log {
     pub cleanups: Vec<PendingCleanup>,
     /// The last exchange of each `call:` tool of the turn, by the call's index in the turn.
     pub called: BTreeMap<u32, u32>,
+    /// What the simulated user booked, was asked and spent; `None` without `loop.user`.
+    pub user: Option<UserLog>,
+}
+
+/// The simulated user's side of the conversation (D1372).
+#[derive(Default)]
+pub struct UserLog {
+    /// The turns booked on the run's budget.
+    pub booked: u32,
+    /// How many times it was asked.
+    pub asked: u32,
+    /// Each reply's cost in picodollars; `None` for one that could not be priced.
+    pub costs: Vec<Option<u64>>,
 }
 
 /// The last model turn: what carries the conversation on, and what the call's answer keeps.
@@ -94,6 +109,22 @@ impl Log {
         self.answered = true;
     }
 
+    /// Keeps the simulated user's reply `line`, which cost `cost`, on the turn it answers.
+    pub fn heard(&mut self, line: UserLine, cost: Option<u64>) {
+        if let Some(user) = self.user.as_mut() {
+            user.costs.push(cost);
+        }
+        if let Some(turn) = self.turns.last_mut() {
+            turn.user = Some(line);
+        }
+    }
+
+    /// The booked user turns not asked, which go back to the budget when the conversation
+    /// stops on a failed send.
+    pub fn unasked(&self) -> u32 {
+        self.user.as_ref().map_or(0, |user| user.booked.saturating_sub(user.asked))
+    }
+
     /// The transcript of the conversation, stopped as `stopped`.
     pub fn transcript(&self, stopped: Stopped) -> Transcript {
         let elapsed = self.started.zip(self.ended).map(|(start, end)| end.saturating_duration_since(start));
@@ -102,10 +133,21 @@ impl Log {
             elapsed_ms: elapsed.map_or(0, |elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)),
             opening: self.opening.clone(),
             turns: self.turns.clone(),
-            usage: summed_usage(&self.turns),
+            usage: summed_usage(&self.turns.iter().map(|turn| &turn.usage).collect::<Vec<_>>()),
             cost: summed_cost(&self.costs),
-            user: None,
+            user: self.user_spend(),
         }
+    }
+
+    /// What the simulated user spent: its replies, their usage and their cost.
+    fn user_spend(&self) -> Option<UserSpend> {
+        let user = self.user.as_ref()?;
+        let lines = self.turns.iter().filter_map(|turn| turn.user.as_ref());
+        Some(UserSpend {
+            turns: u32::try_from(user.costs.len()).unwrap_or(u32::MAX),
+            usage: summed_usage(&lines.map(|line| &line.usage).collect::<Vec<_>>()),
+            cost: summed_cost(&user.costs),
+        })
     }
 
     /// Everything but the last exchange, with the whole conversation's `ai`, and the last
@@ -154,11 +196,11 @@ pub fn looped_ai(last: &Value, (contexts, transcript): (&[Value], &Transcript), 
     Value::Object(ai)
 }
 
-/// Each count summed over `turns`; null where no turn sent it.
-fn summed_usage(turns: &[TranscriptTurn]) -> Value {
+/// Each count summed over `usages`; null where none sent it.
+fn summed_usage(usages: &[&Value]) -> Value {
     let mut usage = Map::new();
     for key in USAGE {
-        let counts: Vec<u64> = turns.iter().filter_map(|turn| turn.usage.get(key).and_then(Value::as_u64)).collect();
+        let counts: Vec<u64> = usages.iter().filter_map(|usage| usage.get(key).and_then(Value::as_u64)).collect();
         let sum = (!counts.is_empty()).then(|| counts.iter().fold(0_u64, |sum, count| sum.saturating_add(*count)));
         usage.insert(key.to_owned(), sum.map_or(Value::Null, Value::from));
     }

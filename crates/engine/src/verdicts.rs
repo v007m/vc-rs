@@ -60,7 +60,8 @@ impl Engine {
 /// The standard model scoring, drawing on `program`'s `ai.budget`. Call it within a Tokio
 /// runtime: the budget is an actor task.
 pub fn budgeted(program: &Program) -> ModelScoring {
-    ModelScoring::standard().with_budget(Budget::spawn(program.config.ai_budget))
+    let budget = program.config.ai_budget;
+    ModelScoring::standard().with_budget(Budget::spawn(budget)).with_users(Budget::users(budget.users))
 }
 
 /// Whether any check of `program` is a `judge` or `embedding` score.

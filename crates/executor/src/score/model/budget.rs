@@ -1,9 +1,9 @@
-//! A run's judge budget (D1246): one actor task counts the calls model scores book and what
-//! their calls cost, so every score in the run, whatever task it runs on, draws on one budget
-//! without a lock.
+//! A run's judge budget (D1246) and its simulated users' (D1372): one actor task each counts
+//! the calls booked and what they cost, so every score or conversation in the run, whatever task
+//! it runs on, draws on one budget without a lock. The two are the same code, named by a label.
 
 use tokio::sync::{mpsc, oneshot};
-use vc_model::AiBudget;
+use vc_model::{AiBudget, UserBudget};
 
 use crate::ai::usd_text;
 
@@ -13,6 +13,8 @@ enum Ask {
     Book(u64, oneshot::Sender<Booking>),
     /// Count what one call cost, in picodollars.
     Spend(u64),
+    /// Give back booked calls that were not made.
+    Release(u64),
 }
 
 /// Whether a score's calls fit the budget.
@@ -25,24 +27,41 @@ pub enum Booking {
     Spent { reason: String, first: bool },
 }
 
-/// The run's judge budget. Clones talk to the same actor, which stops with the last of them.
+/// A run's budget. Clones talk to the same actor, which stops with the last of them.
 #[derive(Clone, Debug)]
 pub struct Budget {
     asks: mpsc::UnboundedSender<Ask>,
 }
 
+/// What a budget allows, and the label its refusals name it by: `judge`.
+struct Limit {
+    label: &'static str,
+    calls: u32,
+    cost: Option<u64>,
+}
+
 /// The actor's counts.
 struct Counts {
-    limit: AiBudget,
+    limit: Limit,
     calls: u64,
     cost: u64,
     refused: bool,
 }
 
 impl Budget {
-    /// Starts the actor on the current tokio runtime, allowing `limit`.
+    /// Starts the judges' actor on the current tokio runtime, allowing `limit` (D1246).
     #[must_use]
     pub fn spawn(limit: AiBudget) -> Self {
+        Self::start(Limit { label: "judge", calls: limit.calls, cost: limit.cost })
+    }
+
+    /// Starts the simulated users' actor, allowing `limit` (D1372).
+    #[must_use]
+    pub fn users(limit: UserBudget) -> Self {
+        Self::start(Limit { label: "simulated-user", calls: limit.calls, cost: limit.cost })
+    }
+
+    fn start(limit: Limit) -> Self {
         let (asks, mut queue) = mpsc::unbounded_channel::<Ask>();
         tokio::spawn(async move {
             let mut counts = Counts { limit, calls: 0, cost: 0, refused: false };
@@ -50,18 +69,19 @@ impl Budget {
                 match ask {
                     Ask::Book(calls, reply) => drop(reply.send(counts.book(calls))),
                     Ask::Spend(cost) => counts.cost = counts.cost.saturating_add(cost),
+                    Ask::Release(calls) => counts.calls = counts.calls.saturating_sub(calls),
                 }
             }
         });
         Self { asks }
     }
 
-    /// Books `calls`, all a score sends; refused once the calls or the cost are spent, or the
-    /// actor has stopped.
+    /// Books `calls`, all a score or a conversation may send; refused once the calls or the
+    /// cost are spent, or the actor has stopped.
     pub async fn book(&self, calls: usize) -> Booking {
         let (reply, answer) = oneshot::channel();
         let calls = u64::try_from(calls).unwrap_or(u64::MAX);
-        let stopped = || Booking::Spent { reason: "the run's judge budget has stopped".to_owned(), first: false };
+        let stopped = || Booking::Spent { reason: "the run's budget has stopped".to_owned(), first: false };
         if self.asks.send(Ask::Book(calls, reply)).is_err() {
             return stopped();
         }
@@ -71,6 +91,11 @@ impl Budget {
     /// Counts what one call cost, in picodollars.
     pub fn spend(&self, cost: u64) {
         drop(self.asks.send(Ask::Spend(cost)));
+    }
+
+    /// Gives back `calls` booked but not made: a conversation's unused user turns.
+    pub fn release(&self, calls: u32) {
+        drop(self.asks.send(Ask::Release(u64::from(calls))));
     }
 }
 
@@ -89,12 +114,12 @@ impl Counts {
     /// Why `calls` more do not fit; `None` when they do. The cost is a soft cap: calls in
     /// flight may pass it (D1246).
     fn spent(&self, calls: u64) -> Option<String> {
-        let limit = u64::from(self.limit.calls);
-        if self.calls + calls > limit {
-            return Some(format!("the run's judge budget is spent: {} of {limit} calls", self.calls));
+        let (label, limit) = (self.limit.label, u64::from(self.limit.calls));
+        if self.calls.saturating_add(calls) > limit {
+            return Some(format!("the run's {label} budget is spent: {} of {limit} calls", self.calls));
         }
         let cost = self.limit.cost.filter(|cost| self.cost >= *cost)?;
-        Some(format!("the run's judge budget is spent: ${} of ${}", usd_text(self.cost), usd_text(cost)))
+        Some(format!("the run's {label} budget is spent: ${} of ${}", usd_text(self.cost), usd_text(cost)))
     }
 }
 

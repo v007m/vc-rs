@@ -23,7 +23,7 @@ fn turn(usage: Value) -> TranscriptTurn {
 #[test]
 fn usage_is_summed_per_count_and_null_where_no_turn_sent_it() {
     let turns = [turn(json!({"inputTokens": 10, "outputTokens": null})), turn(json!({"inputTokens": 5}))];
-    let usage = summed_usage(&turns);
+    let usage = summed_usage(&turns.iter().map(|turn| &turn.usage).collect::<Vec<_>>());
     assert_eq!((&usage["inputTokens"], &usage["outputTokens"]), (&json!(15), &Value::Null));
 }
 

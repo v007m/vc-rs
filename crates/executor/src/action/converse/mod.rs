@@ -2,14 +2,17 @@
 //! task. The shell sends each model turn through the call's flight, runs the tools the machine
 //! asks for through the [`ToolRunners`](tools::ToolRunners) registry, and gives the call one
 //! answer: the last turn's exchange, the conversation before it and the whole conversation's
-//! `response.ai`. The call's checks, saves and cleanup then run once, on that answer.
+//! `response.ai`. With `loop.user`, a simulated user answers each plain reply (E8b, D1371). The
+//! call's checks, saves and cleanup then run once, on that answer.
 
 mod answer;
+mod hear;
 mod shell;
 mod stopped;
 mod tool_call;
 mod tools;
 mod turn;
+mod user;
 
 use std::sync::Arc;
 

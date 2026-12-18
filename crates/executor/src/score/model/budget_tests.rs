@@ -1,4 +1,4 @@
-use vc_model::AiBudget;
+use vc_model::{AiBudget, UserBudget};
 
 use super::{Booking, Budget};
 
@@ -32,4 +32,22 @@ async fn clones_draw_on_one_budget() {
     let other = budget.clone();
     assert_eq!(other.book(1).await, Booking::Booked);
     assert!(matches!(budget.book(1).await, Booking::Spent { first: true, .. }));
+}
+
+#[tokio::test]
+async fn the_simulated_users_budget_names_itself_and_takes_back_unused_turns() {
+    let budget = Budget::users(UserBudget { calls: 6, cost: None });
+    assert_eq!(budget.book(5).await, Booking::Booked);
+    let refused = "the run's simulated-user budget is spent: 5 of 6 calls";
+    assert_eq!(budget.book(5).await, spent(refused, true), "the second conversation's turns do not fit");
+    budget.release(3);
+    assert_eq!(budget.book(4).await, Booking::Booked, "two used, three given back: four more fit");
+    assert_eq!(budget.book(1).await, spent("the run's simulated-user budget is spent: 6 of 6 calls", false));
+}
+
+#[tokio::test]
+async fn the_simulated_users_cost_is_their_own() {
+    let budget = Budget::users(UserBudget { calls: 10, cost: Some(1_000_000_000) });
+    budget.spend(1_000_000_000);
+    assert_eq!(budget.book(1).await, spent("the run's simulated-user budget is spent: $0.001 of $0.001", true));
 }

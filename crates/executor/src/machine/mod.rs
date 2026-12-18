@@ -23,7 +23,7 @@ use vc_model::{
 use crate::AiStats;
 
 pub use conversation::{
-    Called, ConversationCommand, ConversationInput, ConversationScript, ConversationWorkflow, Ending, Prompting,
+    Called, ConversationCommand, ConversationInput, ConversationScript, ConversationWorkflow, Ending, Heard, Prompting,
     ToolAsk, ToolOutcome, TurnSeen,
 };
 pub use file::{FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase, Launch};

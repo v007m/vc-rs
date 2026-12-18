@@ -10,12 +10,14 @@ use super::{Budget, ModelScorers};
 /// A run's model scoring, which the engine sets in the pipeline's parts.
 ///
 /// It holds the scorers by name, the verdict cache when the run keeps one (D1245), the run's
-/// judge budget (D1246), and whether it is a load run, which judges none (D1250).
+/// judge budget (D1246) and its simulated users' (D1372), and whether it is a load run, which
+/// judges none (D1250).
 #[derive(Clone)]
 pub struct ModelScoring {
     scorers: Arc<ModelScorers>,
     verdicts: Option<Arc<dyn VerdictStore>>,
     budget: Option<Budget>,
+    users: Option<Budget>,
     load: bool,
 }
 
@@ -23,7 +25,7 @@ impl ModelScoring {
     /// Scoring with `scorers` and no verdict cache.
     #[must_use]
     pub fn new(scorers: ModelScorers) -> Self {
-        Self { scorers: Arc::new(scorers), verdicts: None, budget: None, load: false }
+        Self { scorers: Arc::new(scorers), verdicts: None, budget: None, users: None, load: false }
     }
 
     /// Scoring with `judge` and `embedding`.
@@ -44,6 +46,13 @@ impl ModelScoring {
         Self { budget: Some(budget), ..self }
     }
 
+    /// The same scoring drawing every simulated user's call on `users`; with none, they are
+    /// not counted.
+    #[must_use]
+    pub fn with_users(self, users: Budget) -> Self {
+        Self { users: Some(users), ..self }
+    }
+
     /// The same scoring for a load run, whose model scores are `unknown` with no call.
     #[must_use]
     pub fn for_load(self) -> Self {
@@ -54,6 +63,12 @@ impl ModelScoring {
     #[must_use]
     pub const fn budget(&self) -> Option<&Budget> {
         self.budget.as_ref()
+    }
+
+    /// The run's simulated users' budget; `None` when their calls are not counted.
+    #[must_use]
+    pub const fn users(&self) -> Option<&Budget> {
+        self.users.as_ref()
     }
 
     /// Whether this is a load run's.
@@ -81,6 +96,7 @@ impl fmt::Debug for ModelScoring {
             .field("scorers", &self.scorers)
             .field("verdicts", &self.verdicts.is_some())
             .field("budget", &self.budget)
+            .field("users", &self.users)
             .field("load", &self.load)
             .finish()
     }

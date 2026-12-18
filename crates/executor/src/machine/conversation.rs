@@ -113,14 +113,12 @@ pub enum ConversationInput {
     /// Begin.
     Start,
     /// The user budget took the booked turns.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the simulated user's shell sends it (E8b, #179 PR 15)"))]
     Booked,
     /// The model answered the last ask.
     Answered(Box<TurnSeen>),
     /// The tool in flight gave its result.
     ToolDone(Box<ToolOutcome>),
     /// The simulated user replied.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the simulated user's shell sends it (E8b, #179 PR 15)"))]
     UserSaid(Heard),
     /// A command could not be carried out, or the budget refused the booking: the conversation
     /// cannot go on (V5156).

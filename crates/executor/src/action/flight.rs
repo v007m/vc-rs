@@ -182,6 +182,12 @@ impl Flight {
         Self { nested: Some(nested), ..self }
     }
 
+    /// What its model scores' and simulated user's calls are sent with; `None` when the
+    /// flight has none.
+    pub const fn nested(&self) -> Option<&Nested> {
+        self.nested.as_ref()
+    }
+
     /// The runtime of the api type called.
     pub fn runtime(&self) -> &dyn ProtocolRuntime {
         &*self.runtime

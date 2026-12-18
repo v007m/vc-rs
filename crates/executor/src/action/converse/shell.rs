@@ -9,8 +9,9 @@ use serde_json::Value;
 use vc_model::{AgentLoop, Stopped, Transcript};
 
 use super::super::flight::{Answer, Conversed, Flight, Halted};
-use super::answer::{Last, Log, looped_ai};
+use super::answer::{Last, Log, UserLog, looped_ai};
 use super::tools::ToolRunners;
+use super::user::Talk;
 use super::{Looped, broke};
 use crate::ai::history;
 use crate::machine::{ConversationCommand, ConversationInput, ConversationScript, ConversationWorkflow, Ending};
@@ -25,13 +26,15 @@ use crate::{Call, ExchangeNote, Render};
 /// failure, with the exchanges, notes, transcript and warnings it got until then.
 pub async fn run(trip: &Flight, render: &mut Render<'_>, (call, looped): (Call, Looped<'_>)) -> Result<Answer, Halted> {
     let script = Arc::new(script(looped.spec));
-    let shell = Shell { trip, render, looped, call, runners: ToolRunners::standard(), log: Log::default() };
+    let log = Log { user: looped.spec.user.as_ref().map(|_| UserLog::default()), ..Log::default() };
+    let shell = Shell { trip, render, looped, call, runners: ToolRunners::standard(), log, talk: Talk::default() };
     shell.drive(ConversationWorkflow::new(script)).await
 }
 
-/// What the machine is told of `spec`: its `max` and the tools it answers.
+/// What the machine is told of `spec`: its `max`, the tools it answers and its user's `turns`.
 fn script(spec: &AgentLoop) -> ConversationScript {
-    ConversationScript { max: spec.max, tools: spec.tools.keys().cloned().collect(), user_turns: None }
+    let user_turns = spec.user.as_ref().map(|user| user.turns);
+    ConversationScript { max: spec.max, tools: spec.tools.keys().cloned().collect(), user_turns }
 }
 
 /// One conversation in flight.
@@ -43,6 +46,8 @@ pub struct Shell<'s, 'r> {
     pub call: Call,
     pub runners: ToolRunners,
     pub log: Log,
+    /// What the simulated user has been shown.
+    pub talk: Talk,
 }
 
 /// What carrying out one command gave.
@@ -78,9 +83,8 @@ impl Shell<'_, '_> {
                 Carried::Nothing
             }
             ConversationCommand::Finish(ending) => Carried::Ended(ending),
-            ConversationCommand::Book(_) | ConversationCommand::AskUser => {
-                Carried::Input(ConversationInput::Broke(broke("a simulated user needs `loop.user`")))
-            }
+            ConversationCommand::Book(turns) => Carried::Input(self.book(turns).await),
+            ConversationCommand::AskUser => Carried::Input(self.ask_user().await),
         })
     }
 
@@ -88,6 +92,7 @@ impl Shell<'_, '_> {
     /// failure that stopped it (V5156). A last answer the format could not read leaves
     /// `response.ai` null, so the call fails with V5143 as any `ai` call does.
     fn end(mut self, ending: Ending) -> Result<Answer, Halted> {
+        self.release(ending.unused);
         self.log.close(ending.stopped);
         let transcript = self.log.transcript(ending.stopped);
         let Some(last) = self.log.last.take().filter(|_| ending.failure.is_none()) else {
@@ -115,6 +120,7 @@ impl Shell<'_, '_> {
         for exchange in exchanges {
             self.log.exchanged(exchange, ExchangeNote::new(api, None));
         }
+        self.release(self.log.unasked());
         self.log.close(Stopped::Error);
         let transcript = self.log.transcript(Stopped::Error);
         Halted::conversed(failure, every(std::mem::take(&mut self.log), transcript))
