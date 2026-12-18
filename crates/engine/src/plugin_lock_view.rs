@@ -13,7 +13,7 @@ use crate::plugins::{self, PluginState};
 use crate::{plugin_scorers, plugin_types};
 
 /// Why a run cannot use a plugin `vibranium.lock` approves and `plugins:` does not list.
-const UNLISTED: &str = "not listed in `plugins:` in vibranium.config.yaml";
+pub const UNLISTED: &str = "not listed in `plugins:` in vibranium.config.yaml";
 
 /// One locked plugin, as a compile sees it.
 pub struct LockedView {

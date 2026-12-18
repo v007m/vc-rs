@@ -1,6 +1,6 @@
 //! The verdict cache of a run's model scores (D1245): the `verdicts` table of
-//! `.vibranium/cache.db`, under the cache's key. A run whose program has a `judge` or
-//! `embedding` score keeps verdicts unless it says `--no-cache`; with no key, the scores are
+//! `.vibranium/cache.db`, under the cache's key. A run whose program has a `judge`, `embedding`
+//! or plugin score (D1408) keeps verdicts unless it says `--no-cache`; with no key, the scores are
 //! judged afresh and the run says so in a V5113 notice. A host that brings its own cache store
 //! keeps no verdicts. Every run, and every call outside one, draws on its own judge budget.
 
@@ -64,16 +64,17 @@ pub fn budgeted(program: &Program) -> ModelScoring {
     ModelScoring::standard().with_budget(Budget::spawn(budget)).with_users(Budget::users(budget.users))
 }
 
-/// Whether any check of `program` is a `judge` or `embedding` score.
-fn asks_models(program: &Program) -> bool {
+/// Whether any check of `program` is a `judge`, `embedding` or plugin score.
+pub fn asks_models(program: &Program) -> bool {
     let tests = program.tests.values().flat_map(|test| &test.expect.checks);
     let apis = program.apis.values().flat_map(|api| &api.expect.checks);
     let actions = program.actions.iter().flat_map(|action| &action.expect.checks);
     tests.chain(apis).chain(actions).any(asks_model)
 }
 
+/// Whether `check` is a score whose verdict the cache keeps: a model's or a plugin's (D1408).
 fn asks_model(check: &Check) -> bool {
-    matches!(&check.matcher, Matcher::Score(spec) if spec.model.is_some())
+    matches!(&check.matcher, Matcher::Score(spec) if spec.model.is_some() || spec.plugin.is_some())
 }
 
 /// A verdict cache that is off, as a run's notice: the run goes on, judging afresh.

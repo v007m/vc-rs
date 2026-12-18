@@ -3,7 +3,7 @@ use std::fs;
 use serde_json::json;
 use vc_compiler::{PluginScorers, TypeState};
 use vc_diagnostics::Code;
-use vc_interfaces::PluginStderr;
+use vc_interfaces::{PluginStderr, Secrets};
 use vc_model::PluginScorerOf;
 
 use crate::sample::plugin_engine;
@@ -117,4 +117,42 @@ fn a_lock_that_cannot_be_read_adds_no_scorers() {
     added(&engine);
     fs::write(dir.path().join("vibranium.lock"), "not: [a lock\n").unwrap();
     assert!(scorers(&engine).0.is_empty());
+}
+
+/// The plugin scorers a run of the project asks.
+fn run_scorers(engine: &Engine) -> vc_executor::PluginScorers {
+    let (program, _) = engine.program().unwrap();
+    engine.plugin_scorers(&engine.plugin_hosts(&program, &Secrets::new()))
+}
+
+#[test]
+fn a_run_asks_each_locked_scorer_of_its_plugin_and_says_why_it_cannot_use_one() {
+    let (dir, engine) = project("{scorer: toxicity}");
+    added(&engine);
+    let scorers = run_scorers(&engine);
+    let toxicity = scorers.get(("toxicity", "guard")).unwrap();
+    let lock = fs::read_to_string(dir.path().join("vibranium.lock")).unwrap();
+    assert!(lock.contains(&format!("integrity: {}", toxicity.integrity())), "{lock}");
+    assert!(toxicity.is_redacted() && scorers.get(("faces", "guard")).is_ok());
+    let (program, _) = engine.program().unwrap();
+    assert!(crate::cache::asks_models(&program), "a plugin score opens the verdict cache");
+    let unlisted = CONFIG.split("plugins:").next().unwrap();
+    fs::write(dir.path().join("vibranium.config.yaml"), unlisted).unwrap();
+    let refused = run_scorers(&engine).get(("toxicity", "guard")).map(|_| ()).unwrap_err();
+    let why = "V5118: plugin `guard` could not start: not listed in `plugins:` in vibranium.config.yaml";
+    assert_eq!(refused, why);
+}
+
+#[test]
+fn inputs_skip_the_rules_only_when_the_manifest_and_the_lock_both_say_redacted_false() {
+    let (dir, engine) = project("{scorer: toxicity}");
+    let manifest = dir.path().join("guard/vibranium.plugin.yaml");
+    fs::write(&manifest, MANIFEST.replace("scorers:\n", "permissions: {redacted: false}\nscorers:\n")).unwrap();
+    added(&engine);
+    assert!(!run_scorers(&engine).get(("toxicity", "guard")).unwrap().is_redacted());
+    let lock = dir.path().join("vibranium.lock");
+    let text = fs::read_to_string(&lock).unwrap();
+    fs::write(&lock, text.replace("      redacted: false\n", "")).unwrap();
+    let refused = run_scorers(&engine).get(("toxicity", "guard")).map(|_| ()).unwrap_err();
+    assert!(refused.contains("asks for more: inputs without redact.rules"), "{refused}");
 }

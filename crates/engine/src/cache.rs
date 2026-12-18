@@ -373,6 +373,8 @@ fn off(error: &EngineError) -> String {
 
 #[path = "verdicts.rs"]
 mod verdicts;
+#[cfg(test)]
+pub use verdicts::asks_models;
 pub use verdicts::budgeted;
 
 #[cfg(test)]

@@ -194,8 +194,9 @@ impl Engine {
     /// types over one transport, the auth plugins among `plugins` (the run's, built once from
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
     /// masked by the config's redact rules (a `script:` rule through the hook runner, with
-    /// `inputs'` secrets) and what `secured` hides, model scores through `models`, and the apis the
-    /// active profiles refuse to `call:` tools (D1375). Every run, call and cache cleanup starts
+    /// `inputs'` secrets) and what `secured` hides, model scores through `models` and plugin scores
+    /// through the scorer plugins among `plugins` (D1407), and the apis the active profiles refuse
+    /// to `call:` tools (D1375). Every run, call and cache cleanup starts
     /// from it.
     pub(crate) fn action_cx(
         &self,
@@ -207,6 +208,7 @@ impl Engine {
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
         let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
+        let models = models.with_plugins(self.plugin_scorers(plugins));
         let executors = self.executors(prepared, (secured, transport, models), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
         let active = Scope { program: &prepared.program, ids: &prepared.profiles, names: &prepared.names };

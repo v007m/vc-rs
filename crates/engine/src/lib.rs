@@ -138,6 +138,7 @@ mod plugin_manifest;
 mod plugin_manifest_scorers;
 mod plugin_manifest_types;
 mod plugin_scorers;
+mod plugin_scoring;
 mod plugin_state;
 mod plugin_types;
 mod plugins;

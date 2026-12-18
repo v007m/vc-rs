@@ -54,4 +54,6 @@ fn an_unusable_or_missing_scorer_says_why_with_v5118() {
     );
     let usable = scorers.with(scorer("llamaGuard"));
     assert!(usable.get(("llamaGuard", "guard")).is_ok(), "a usable scorer replaces the reason");
+    let elsewhere = usable.get(("llamaGuard", "other")).unwrap_err();
+    assert!(elsewhere.contains("the run has no plugin `other`"), "a scorer is asked of the plugin its entry names");
 }

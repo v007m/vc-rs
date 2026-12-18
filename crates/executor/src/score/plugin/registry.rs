@@ -1,4 +1,5 @@
-//! Every plugin scorer of a run by its `scorer` name (D1407): the scorer as the plugin's manifest
+//! Every plugin scorer of a run by its plugin and `scorer` name (D1407), so a run asks the plugin
+//! its compile named: the scorer as the plugin's manifest
 //! declares it, the host that answers it, the integrity `vibranium.lock` approved, which keys its
 //! verdicts, and whether its inputs pass `redact.rules` (D1401). A scorer whose plugin the run
 //! cannot use is kept with the reason, so its scores are `error` naming it (D1410).
@@ -45,12 +46,14 @@ impl ScorerPlugin {
     }
 
     /// The integrity the lock approved.
-    pub(crate) fn integrity(&self) -> &str {
+    #[must_use]
+    pub fn integrity(&self) -> &str {
         &self.integrity
     }
 
     /// Whether its inputs pass `redact.rules`.
-    pub(crate) const fn is_redacted(&self) -> bool {
+    #[must_use]
+    pub const fn is_redacted(&self) -> bool {
         self.redacted
     }
 }
@@ -65,11 +68,14 @@ impl fmt::Debug for ScorerPlugin {
     }
 }
 
-/// The plugin scorers of a run by name, and why each one it cannot use is unusable.
+/// A scorer's key: its plugin's ID and its name.
+type Key = (String, String);
+
+/// The plugin scorers of a run by plugin and name, and why each one it cannot use is unusable.
 #[derive(Clone, Debug, Default)]
 pub struct PluginScorers {
-    by_name: BTreeMap<String, ScorerPlugin>,
-    unusable: BTreeMap<String, String>,
+    by_name: BTreeMap<Key, ScorerPlugin>,
+    unusable: BTreeMap<Key, String>,
 }
 
 impl PluginScorers {
@@ -79,11 +85,12 @@ impl PluginScorers {
         Self::default()
     }
 
-    /// These scorers and `scorer`, under its own name.
+    /// These scorers and `scorer`, under its plugin's ID and its own name.
     #[must_use]
     pub fn with(mut self, scorer: ScorerPlugin) -> Self {
-        drop(self.unusable.remove(&scorer.decl.name));
-        drop(self.by_name.insert(scorer.decl.name.clone(), scorer));
+        let key = (scorer.host.manifest().id.clone(), scorer.decl.name.clone());
+        drop(self.unusable.remove(&key));
+        drop(self.by_name.insert(key, scorer));
         self
     }
 
@@ -92,7 +99,7 @@ impl PluginScorers {
     #[must_use]
     pub fn unusable(mut self, name: &str, (plugin, reason): (&str, &str)) -> Self {
         let reason = format!("{}: plugin `{plugin}` could not start: {reason}", Code::V5118);
-        drop(self.unusable.insert(name.to_owned(), reason));
+        drop(self.unusable.insert((plugin.to_owned(), name.to_owned()), reason));
         self
     }
 
@@ -108,8 +115,9 @@ impl PluginScorers {
     ///
     /// Why the run cannot use it, with V5118: its plugin is unusable, or the run has none
     /// adding it.
-    pub(crate) fn get(&self, (name, plugin): (&str, &str)) -> Result<&ScorerPlugin, String> {
-        if let Some(scorer) = self.by_name.get(name) {
+    pub fn get(&self, (name, plugin): (&str, &str)) -> Result<&ScorerPlugin, String> {
+        let key = (plugin.to_owned(), name.to_owned());
+        if let Some(scorer) = self.by_name.get(&key) {
             return Ok(scorer);
         }
         let missing = || {
@@ -118,7 +126,7 @@ impl PluginScorers {
                 "{code}: plugin `{plugin}` could not start: the run has no plugin `{plugin}` adding the scorer `{name}`"
             )
         };
-        Err(self.unusable.get(name).cloned().unwrap_or_else(missing))
+        Err(self.unusable.get(&key).cloned().unwrap_or_else(missing))
     }
 }
 
