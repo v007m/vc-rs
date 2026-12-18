@@ -98,6 +98,7 @@ pub fn cancelled(prepared: Prepared) -> RunReport {
         run: None,
         html_report: None,
         summaries: Vec::new(),
+        by_tag: Vec::new(),
     }
 }
 

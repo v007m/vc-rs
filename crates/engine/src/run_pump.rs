@@ -3,7 +3,7 @@
 
 use tokio::sync::mpsc::Receiver;
 use vc_executor::{ExecutorError, RunHandle};
-use vc_model::{Event, Feed, SummaryResult};
+use vc_model::{Event, Feed, Program, SummaryResult, TagRollup, TestResult, tag_rollup};
 
 use crate::reporting::Reporters;
 use crate::run::executor_error;
@@ -12,12 +12,31 @@ use crate::{EngineError, Interrupts};
 /// The run's event feed, the reporters it fans out to, and the summaries it carried, for the
 /// run's report (D1323).
 pub struct Fanout {
-    pub feed: Receiver<Feed>,
-    pub reporters: Reporters,
+    feed: Receiver<Feed>,
+    reporters: Reporters,
+    summaries: Vec<SummaryResult>,
+    results: Vec<TestResult>,
+}
+
+/// What the run told besides its totals: its summaries and the rollups `--by-tag` asks for.
+pub struct Told {
     pub summaries: Vec<SummaryResult>,
+    pub by_tag: Vec<TagRollup>,
 }
 
 impl Fanout {
+    /// The fan-out of `feed` to `reporters`, having kept nothing yet.
+    pub const fn new(feed: Receiver<Feed>, reporters: Reporters) -> Self {
+        Self { feed, reporters, summaries: Vec::new(), results: Vec::new() }
+    }
+
+    /// The reporters, and what the run told: its summaries, and the rollup of each of
+    /// `namespaces` over `program`'s tags (D1452).
+    pub fn told(self, program: &Program, namespaces: &[String]) -> (Reporters, Told) {
+        let by_tag = tag_rollup(program, (&self.results, &self.summaries), namespaces);
+        (self.reporters, Told { summaries: self.summaries, by_tag })
+    }
+
     /// Hands the reporters the events still queued once the run has finished.
     pub async fn drain(&mut self) {
         while let Ok(next) = self.feed.try_recv() {
@@ -25,12 +44,14 @@ impl Fanout {
         }
     }
 
-    /// Keeps a summary, then hands `next` to the reporters.
+    /// Keeps a summary or a test's result, then hands `next` to the reporters.
     async fn on(&mut self, next: Feed) {
-        if let Feed::Event(sequenced) = &next
-            && let Event::SummaryFinished { summary } = &sequenced.event
-        {
-            self.summaries.push(summary.as_ref().clone());
+        if let Feed::Event(sequenced) = &next {
+            match &sequenced.event {
+                Event::SummaryFinished { summary } => self.summaries.push(summary.as_ref().clone()),
+                Event::TestFinished { result } => self.results.push(result.clone()),
+                _ => {}
+            }
         }
         self.reporters.on(next).await;
     }

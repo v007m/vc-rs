@@ -45,6 +45,7 @@ mod body_files;
 mod body_shape;
 mod build_map;
 mod builder;
+mod by_tag;
 mod cache;
 mod call;
 mod call_draft;
@@ -282,7 +283,7 @@ pub use vc_model::{
     Failure, FileKind, Gate, GateVerdict, GridRow, HostStats, InstanceId, Judged, Location, Method, MetricSummary,
     Names, Origin, OwnerKey, Planned, Reducer, RunStatus, SampleCounts, ScheduleRunner, Score, Sequenced, SourceFileId,
     SourceFiles, SourcePath, SourceSpan, Speaker, Stat, Stopped, SummaryGrid, SummaryMetric, SummaryPart,
-    SummaryResult, SummaryScope, SummaryStatus, TestResult, TestStatus, ToolKind, ToolRecord, Totals, Transcript,
-    TranscriptRow, TranscriptRows, TranscriptTurn, UserLine, UserSpend, check_detail, check_label, check_parts,
-    cut_body, summary_grid,
+    SummaryResult, SummaryScope, SummaryStatus, TagRollup, TagRow, TestResult, TestStatus, ToolKind, ToolRecord,
+    Totals, Transcript, TranscriptRow, TranscriptRows, TranscriptTurn, UserLine, UserSpend, check_detail, check_label,
+    check_parts, cut_body, summary_grid,
 };

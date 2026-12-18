@@ -72,6 +72,8 @@ pub use vc_engine::SummaryPart
 pub use vc_engine::SummaryResult
 pub use vc_engine::SummaryScope
 pub use vc_engine::SummaryStatus
+pub use vc_engine::TagRollup
+pub use vc_engine::TagRow
 pub use vc_engine::TestResult
 pub use vc_engine::TestRow
 pub use vc_engine::TestStatus
@@ -1808,6 +1810,7 @@ impl core::fmt::Debug for vc_engine::RunComparison
 pub fn vc_engine::RunComparison::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::RunComparison
 #[non_exhaustive] pub struct vc_engine::RunReport
+pub vc_engine::RunReport::by_tag: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_engine::RunReport::exit: u8
 pub vc_engine::RunReport::generated: bool
 pub vc_engine::RunReport::html_report: core::option::Option<std::path::PathBuf>
@@ -1826,6 +1829,7 @@ impl core::marker::StructuralPartialEq for vc_engine::RunReport
 pub struct vc_engine::RunRequest
 pub vc_engine::RunRequest::agent: core::option::Option<alloc::string::String>
 pub vc_engine::RunRequest::bail: bool
+pub vc_engine::RunRequest::by_tag: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::RunRequest::color: bool
 pub vc_engine::RunRequest::concurrency: core::option::Option<u32>
 pub vc_engine::RunRequest::console: core::option::Option<alloc::string::String>

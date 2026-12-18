@@ -97,6 +97,7 @@ mod summary_groups;
 mod summary_metrics;
 mod summary_reports;
 mod summary_runs;
+mod tags;
 mod teardown;
 mod timing;
 mod tui;

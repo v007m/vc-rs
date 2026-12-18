@@ -58,6 +58,10 @@ pub struct RunArgs {
     /// Fails the run on every failure, including those under `allowFailure`.
     #[arg(long)]
     strict: bool,
+    /// Prints the run's instances per tag of this namespace after the totals (`owasp`,
+    /// `acme-pii`); repeat it for more. Display only: it never changes the exit code.
+    #[arg(long = "by-tag", value_name = "NS")]
+    by_tag: Vec<String>,
 }
 
 /// `vc run [selectors] [flags]`: exit 0 passed, 1 failed or blocked, 2 nothing ran, 130
@@ -88,7 +92,12 @@ pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
             }
             Ok(Outcome::Engine(error))
         }
-        report => Ok(report.map_or_else(Outcome::Engine, |report| finished(&report))),
+        report => Ok(report.map_or_else(Outcome::Engine, |report| {
+            if request.console.as_deref() != Some("json") {
+                crate::by_tag::print(&report.by_tag);
+            }
+            finished(&report)
+        })),
     }
 }
 
@@ -121,6 +130,7 @@ impl RunArgs {
             failed: self.failed,
             no_cache: self.no_cache,
             strict: self.strict,
+            by_tag: self.by_tag.clone(),
             unrecorded: false,
             agent: None,
             watch: None,

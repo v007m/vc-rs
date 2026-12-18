@@ -11,6 +11,7 @@ mod alerts;
 mod approvals;
 mod build;
 mod build_detect;
+mod by_tag;
 mod cache;
 mod call;
 mod changes;
