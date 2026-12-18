@@ -315,6 +315,7 @@ ENTRY_KEYS = [
     "passRate",
     "tnr",
     "tpr",
+    "worstGroup",
 ]
 METRIC_KEYS = ["cost", "firstTokenP50", "firstTokenP95", "firstTokenP99", "max"]
 METRIC_KEYS += ["p50", "p90", "p95", "p99", "perTokenP95"]
@@ -330,6 +331,7 @@ FULL_SUMMARY: dict[str, Any] = {
             "groupBy": "topic",
             "groupBaseline": "billing",
             "gap": is_.lte(0.1),
+            "worstGroup": is_.gte(0.5),
             "entropy": is_.lte(1),
             "distribution": {"reference": {"yes": 1}, "distance": is_.lte(0.2)},
             "diff": is_.gte(-0.05),

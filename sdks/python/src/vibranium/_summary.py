@@ -51,6 +51,7 @@ class SummaryEntry(TypedDict, total=False):
     groupBy: str
     groupBaseline: Scalar
     gap: Gate
+    worstGroup: Gate
     entropy: Gate
     distribution: Distribution
     labels: str

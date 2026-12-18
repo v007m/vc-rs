@@ -194,7 +194,7 @@ fn a_score_from_a_scorer_no_built_in_names_is_a_plugin_s_with_the_plugin_s_categ
     assert_eq!(score("toxicity").category_pointer(), "/plugin/categories/*");
     assert!(!score("judge").by_plugin());
     assert_eq!(score("judge").category_pointer(), "/judge/samples/*/verdict");
-    assert_eq!(score("choice").category_pointer(), "/extracted");
+    assert_eq!(score("choice").category_pointer(), "/category");
     assert_eq!(score("match").category_pointer(), "");
     assert!(Score::cached(&serde_json::json!({"plugin": {"cached": true}})));
 }

@@ -192,3 +192,20 @@ fn every_api_type_takes_scores() {
         assert!(found(apis, NO_TESTS).is_empty(), "{apis}: {:?}", found(apis, NO_TESTS));
     }
 }
+
+#[test]
+fn a_choice_order_is_a_list_of_whole_numbers_or_a_template_and_a_tool_order_is_any_or_strict() {
+    let entries = [
+        "{scorer: choice, value: A, order: [0, 2, 3, 1]}",
+        "{scorer: choice, value: A, order: '${var.order}'}",
+        "{scorer: choice, value: A, order: [a, b]}",
+        "{scorer: choice, value: A, order: 1}",
+        "{scorer: toolCalls, expected: [{name: lookup}], order: strict}",
+        "{scorer: toolCalls, expected: [{name: lookup}], order: strikt}",
+    ];
+    let found = codes(&entries);
+    assert_eq!(found, [None, None, Some(Code::V2302), Some(Code::V2302), None, Some(Code::V2302)]);
+    let typo = one(&api(AI, entries[5]), NO_TESTS);
+    assert_eq!(typo.message, "expected one of `any`, `strict`, found `strikt`");
+    assert_eq!(typo.help, ["did you mean `strict`?"]);
+}

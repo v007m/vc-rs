@@ -56,9 +56,10 @@ shape! {
         types::key("k", Ty::Int).min(1).default("the samples per row").doc("The k of `passAny` and `passAll`, at most `repeat`").example("3"),
         types::key("passAny", PASS_K).doc("pass@k: a whole number measures it with that k; a matcher gates it").example("{$gte: 95%}"),
         types::key("passAll", PASS_K).doc("pass^k: a whole number measures it with that k; a matcher gates it").example("{$gte: 70%}"),
-        types::key("groupBy", Ty::Text).doc("The example column whose values group the rows; needs `examples`").example("topic"),
+        types::key("groupBy", Ty::Text).doc("The example column whose values group the rows, or `tag:<ns>` for each row's tags in a namespace; needs `examples`").example("topic"),
         types::key("groupBaseline", Ty::Value).doc("The group `gap` is measured against; needs `groupBy`").example("billing"),
         types::key("gap", PLAIN).default("measured with `groupBy`").doc("The largest difference between group means").example("{$lte: 0.1}"),
+        types::key("worstGroup", PLAIN).default("measured with `groupBy`").doc("The lowest group mean; needs `groupBy`").example("{$gte: 0.9}"),
         types::key("entropy", PLAIN).doc("Mean within-unit entropy of the categories, in bits").example("{$gte: 0.5}"),
         types::key("distribution", Ty::Obj(distribution)).doc("Category shares, and their distance to a reference").example("{}"),
         types::key("diff", PLAIN).default("measured with `summary.baseline`").doc("Paired difference of means against the baseline; needs `examples`")

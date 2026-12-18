@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::{ScoreInput, Scored, Scorer, read};
 
-/// The options when the entry lists none.
+/// The options when the entry lists none and has no `order`.
 const DEFAULT: [&str; 4] = ["A", "B", "C", "D"];
 
 /// The most options an entry may list: one per letter.
@@ -34,24 +34,69 @@ impl Scorer for Choice {
 
 fn scored(input: &ScoreInput<'_>) -> Result<Scored, String> {
     let answer = read::text(input.of)?;
-    let options = options(input.config)?;
+    let order = order(input.config)?;
+    let options = options(input.config, order.as_ref().map(Vec::len))?;
+    if let Some(order) = &order {
+        permutation(order, options.len())?;
+    }
     let values = read::texts(input.config, "value")?;
     let [value] = values.as_slice() else { return Err("`value` names one option".to_owned()) };
     let expected = option(&options, value).ok_or_else(|| format!("`value` {value:?} is not one of the options"))?;
     let Some((pattern, extracted)) = extracted(&answer, &options)? else {
-        let raw = json!({"extracted": null, "pattern": null});
+        let raw = json!({"extracted": null, "pattern": null, "category": null});
         return Ok(Scored::binary(false, "no option found".to_owned(), raw));
     };
-    let picked = extracted == expected;
+    let original = written_as(&options, order.as_deref(), extracted);
+    let picked = original == expected;
     let not = if picked { "" } else { " not" };
     let reason = format!("the answer does{not} pick option {expected}");
-    Ok(Scored::binary(picked, reason, json!({"extracted": extracted, "pattern": pattern})))
+    let mut raw = Map::from_iter([
+        ("extracted".to_owned(), json!(extracted)),
+        ("pattern".to_owned(), json!(pattern)),
+        ("category".to_owned(), json!(original)),
+    ]);
+    if order.is_some() {
+        raw.insert("original".to_owned(), json!(original));
+    }
+    Ok(Scored::binary(picked, reason, Value::Object(raw)))
 }
 
-/// The entry's `options`, or A to D.
-fn options(config: &Map<String, Value>) -> Result<Vec<String>, String> {
+/// The entry's `order` (D1459): the original index of the option shown at each position, as
+/// `shuffleChoices` gives it.
+fn order(config: &Map<String, Value>) -> Result<Option<Vec<usize>>, String> {
+    let Some(order) = config.get("order") else { return Ok(None) };
+    let whole = |at: &Value| at.as_u64().and_then(|at| usize::try_from(at).ok());
+    let order = order.as_array().and_then(|order| order.iter().map(whole).collect::<Option<Vec<usize>>>());
+    order.map(Some).ok_or_else(|| "`order` must be a list of whole numbers".to_owned())
+}
+
+/// An error unless `order` holds each position below `count` once.
+fn permutation(order: &[usize], count: usize) -> Result<(), String> {
+    let mut sorted = order.to_vec();
+    sorted.sort_unstable();
+    if sorted.into_iter().eq(0..count) {
+        return Ok(());
+    }
+    Err(format!("`order` {order:?} is not an order of the {count} options"))
+}
+
+/// The option `extracted` is as the entry writes it: the one shown at its position, mapped back
+/// through `order` when there is one.
+fn written_as<'o>(options: &'o [String], order: Option<&[usize]>, extracted: &'o str) -> &'o str {
+    let Some(order) = order else { return extracted };
+    let shown = options.iter().position(|option| option == extracted);
+    let original = shown.and_then(|at| order.get(at)).and_then(|at| options.get(*at));
+    original.map_or(extracted, String::as_str)
+}
+
+/// The entry's `options`; else the first `count` letters with an `order`, else A to D.
+fn options(config: &Map<String, Value>, count: Option<usize>) -> Result<Vec<String>, String> {
     if !config.contains_key("options") {
-        return Ok(DEFAULT.map(str::to_owned).to_vec());
+        let count = count.unwrap_or(DEFAULT.len());
+        if count > MOST {
+            return Err(format!("`order` lists {count}; at most {MOST}"));
+        }
+        return Ok(('A'..='Z').take(count).map(String::from).collect());
     }
     let options = read::texts(config, "options")?;
     if options.len() > MOST {

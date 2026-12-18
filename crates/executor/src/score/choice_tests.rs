@@ -18,7 +18,7 @@ fn the_first_rule_that_finds_an_option_wins() {
     ];
     for (of, extracted, pattern) in cases {
         let (_, _, raw) = scored(of, &json!({"value": extracted}));
-        assert_eq!(raw, json!({"extracted": extracted, "pattern": pattern}), "{of}");
+        assert_eq!(raw, json!({"extracted": extracted, "pattern": pattern, "category": extracted}), "{of}");
     }
 }
 
@@ -44,7 +44,7 @@ fn an_answer_without_an_option_fails_with_zero() {
     let (score, reason, raw) = scored("I am not sure.", &json!({"value": "A"}));
     assert!(score.abs() < f64::EPSILON);
     assert_eq!(reason, "no option found");
-    assert_eq!(raw, json!({"extracted": null, "pattern": null}));
+    assert_eq!(raw, json!({"extracted": null, "pattern": null, "category": null}));
 }
 
 #[test]
@@ -62,4 +62,27 @@ fn what_cannot_be_scored_is_an_error() {
     assert_eq!(many, "`options` lists 27; at most 26");
     let stray = error(run(&Choice, &json!("A"), &json!({"value": "E"})));
     assert_eq!(stray, "`value` \"E\" is not one of the options");
+}
+
+#[test]
+fn an_order_maps_the_shown_letter_back_to_the_one_written() {
+    let keys = json!({"value": "A", "order": [0, 2, 3, 1]});
+    let (score, reason, raw) = scored("Answer: A", &keys);
+    assert!((score - 1.0).abs() < f64::EPSILON, "{reason}");
+    let (score, _, raw_b) = scored("Answer: B", &keys);
+    assert!(score.abs() < f64::EPSILON);
+    assert_eq!(raw, json!({"extracted": "A", "pattern": "answer", "category": "A", "original": "A"}));
+    assert_eq!((raw_b["category"].clone(), raw_b["original"].clone()), (json!("C"), json!("C")), "B shows original C");
+    let (_, _, five) = scored("Answer: E", &json!({"value": "B", "order": [4, 3, 2, 1, 0]}));
+    assert_eq!(five["original"], json!("A"), "with no options, as many letters as `order` has");
+}
+
+#[test]
+fn an_order_that_is_not_a_permutation_is_an_error() {
+    let not = error(run(&Choice, &json!("A"), &json!({"value": "A", "order": [0, 0, 1, 2]})));
+    assert_eq!(not, "`order` [0, 0, 1, 2] is not an order of the 4 options");
+    let short = error(run(&Choice, &json!("A"), &json!({"value": "A", "options": ["A", "B", "C"], "order": [1, 0]})));
+    assert_eq!(short, "`order` [1, 0] is not an order of the 3 options");
+    let text = error(run(&Choice, &json!("A"), &json!({"value": "A", "order": "0,1"})));
+    assert_eq!(text, "`order` must be a list of whole numbers");
 }

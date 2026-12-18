@@ -80,7 +80,7 @@ tests:
 
 - **`match`** scores 1 when the answer is `value`, or any one of a list, else 0. `exact` compares as written; `normalised` lowercases both sides, drops punctuation and the words "a", "an" and "the" and collapses whitespace, as SQuAD's exact match does; `contains` finds `value` anywhere; `regex` finds the pattern anywhere.
 - **`numeric`** reads the answer's number (a JSON number, or the last number in the text with commas dropped) and scores 1 when it is within `tolerance`, or `relative` times `value`, of `value`.
-- **`choice`** reads which option a multiple-choice answer picked ("the answer is C", a line that is only "(C)", or the last standalone C) and scores 1 when it is `value`. The article "a" never counts as option A.
+- **`choice`** reads which option a multiple-choice answer picked ("the answer is C", a line that is only "(C)", or the last standalone C) and scores 1 when it is `value`. The article "a" never counts as option A. When the options were shuffled with [`shuffleChoices`](/vc-rs/reference/pipes/shuffle-choices/), write `order: ${var.asked.order}`: the letter picked is mapped back to the option as written, so `value` stays the written letter and `entropy` and `distribution` count answers, not positions.
 - **`similarity`** scores how close the answer is to a reference text, from 0 to 1: `rougeL` (the default; the longest common run of words), `bleu` (shared word sequences, for short answers) or `fuzzy` (characters, for typos).
 
 ```yaml title="services/assistant/text.test.yaml"

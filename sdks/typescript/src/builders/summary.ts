@@ -23,11 +23,13 @@ export interface SummaryEntry {
   readonly passAny?: number | SummaryGate;
   /** pass^k (τ-bench): a whole number k to measure it, or a gate. */
   readonly passAll?: number | SummaryGate;
-  /** An example column whose values make the groups. */
+  /** An example column whose values make the groups, or `tag:<ns>` for each row's tags in a namespace. */
   readonly groupBy?: string;
   /** The group `gap` is measured from. */
   readonly groupBaseline?: Scalar;
   readonly gap?: SummaryGate;
+  /** The lowest group mean; needs `groupBy`. */
+  readonly worstGroup?: SummaryGate;
   readonly entropy?: SummaryGate;
   /** Each category's share; with a `reference` summing to 1, `distance` gates the total variation. */
   readonly distribution?: {

@@ -41,6 +41,10 @@ const NOT_ON_A_MODEL_API: [&str; 6] = ["expect", "save", "cleanup", "poll", "str
 const WRITTEN: [(RubricInput, &str); 2] =
     [(RubricInput::Question, "question: ${var.question}"), (RubricInput::Reference, "reference: ${var.reference}")];
 
+/// `conversation`, which defaults to `${response.ai.messages}`, and the entry a fix inserts when
+/// the api scored has no `ai` block to give it.
+const CONVERSATION: (RubricInput, &str) = (RubricInput::Conversation, "conversation: ${var.conversation}");
+
 /// The key each mode needs.
 const MODE_KEYS: [(JudgeMode, &str); 2] = [(JudgeMode::Reference, "reference"), (JudgeMode::Pairwise, "against")];
 
@@ -100,8 +104,8 @@ pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
 pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
-        for entry in scores::entries(source) {
-            diagnostics.extend(problems(project, data.rubrics(), (source, &entry.value)));
+        for (entry, answers) in scores::answered(project, source) {
+            diagnostics.extend(problems(project, data.rubrics(), (source, &entry.value, answers)));
         }
     }
     for (full, asker) in model_apis(project) {
@@ -111,8 +115,13 @@ pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
     diagnostics
 }
 
-/// The problems of one entry, `node`, when it is a model score.
-fn problems(project: &Project<'_>, rubrics: &Rubrics, (source, node): (&Source<'_>, &Node)) -> Vec<Diagnostic> {
+/// The problems of one entry, `node`, when it is a model score; `answers` is what the api it
+/// scores answers with, when that is known.
+fn problems(
+    project: &Project<'_>,
+    rubrics: &Rubrics,
+    (source, node, answers): (&Source<'_>, &Node, Option<Answers>),
+) -> Vec<Diagnostic> {
     let Some((scorer, written)) = named(node) else { return Vec::new() };
     let mut found = Vec::new();
     match api(project, (source, written)) {
@@ -122,7 +131,7 @@ fn problems(project: &Project<'_>, rubrics: &Rubrics, (source, node): (&Source<'
     }
     if scorer == ScorerName::Judge {
         found.extend(modes(source, node));
-        found.extend(rubric(rubrics, (source, node)));
+        found.extend(rubric(rubrics, (source, node, answers)));
     }
     found
 }
@@ -290,14 +299,14 @@ fn modes(source: &Source<'_>, node: &Node) -> Vec<Diagnostic> {
 }
 
 /// V2302 at a templated `rubric`, V2220 at one no rubric has or whose needs the entry leaves out.
-fn rubric(rubrics: &Rubrics, (source, node): (&Source<'_>, &Node)) -> Vec<Diagnostic> {
+fn rubric(rubrics: &Rubrics, (source, node, answers): (&Source<'_>, &Node, Option<Answers>)) -> Vec<Diagnostic> {
     let Some(written) = node.get("rubric") else { return Vec::new() };
     let Some(id) = written.as_str() else { return Vec::new() };
     if id.contains("${") {
         return vec![templated(written)];
     }
     match rubrics.get(id) {
-        Lookup::Read(rubric) => needs(source, (node, written), &rubric),
+        Lookup::Read(rubric) => needs((source, answers), (node, written), &rubric),
         Lookup::Pending => Vec::new(),
         Lookup::Unknown => vec![unknown(rubrics, written, id)],
     }
@@ -311,12 +320,21 @@ fn unknown(rubrics: &Rubrics, written: &Node, id: &str) -> Diagnostic {
     suggest::hint(diagnostic, &Misspelling { word: id, span: written.span, known: &known })
 }
 
-/// V2220 at `rubric` for each input it needs that the entry `node` does not give.
-fn needs(source: &Source<'_>, (node, written): (&Node, &Node), rubric: &Rubric) -> Vec<Diagnostic> {
+/// V2220 at `rubric` for each input it needs that the entry `node` does not give: a written
+/// one, and `conversation` when the api it scores has no `ai` block, so no
+/// `${response.ai.messages}` stands in for it (D1475).
+fn needs(
+    (source, answers): (&Source<'_>, Option<Answers>),
+    (node, written): (&Node, &Node),
+    rubric: &Rubric,
+) -> Vec<Diagnostic> {
     let given_by_mode = |input: RubricInput| input == RubricInput::Reference && mode_of(node) == JudgeMode::Reference;
-    let missing = WRITTEN.iter().filter(|(input, _)| rubric.needs.contains(input) && node.get(input.key()).is_none());
+    let unread = answers.is_some_and(|answers| !answers.ai);
+    let conversation = std::iter::once(CONVERSATION).filter(|_| unread);
+    let missing = WRITTEN.iter().copied().chain(conversation);
+    let missing = missing.filter(|(input, _)| rubric.needs.contains(input) && node.get(input.key()).is_none());
     let missing = missing.filter(|(input, _)| !given_by_mode(*input));
-    missing.map(|(input, entry)| needed(source, (node, written), (rubric, *input, entry))).collect()
+    missing.map(|(input, entry)| needed(source, (node, written), (rubric, input, entry))).collect()
 }
 
 fn needed(

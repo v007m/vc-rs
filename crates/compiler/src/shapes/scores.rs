@@ -86,7 +86,7 @@ shape! {
         types::key("expected", Ty::Either(&[Ty::List(&Ty::Value), Ty::Template]))
             .doc("`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order; `embedding`: the text the answer is compared with")
             .example("[{name: lookupOrder, args: {orderId: [A1]}}]"),
-        types::key("order", Ty::Enum(&["any", "strict"])).default("any").doc("`toolCalls`: whether the calls must come in order"),
+        types::key("order", Ty::Value).default("`any`; `choice`: as shown").doc("`toolCalls`: `any` or `strict`, whether the calls must come in order; `choice`: the original index of the option shown at each position, as `shuffleChoices` gives it, so the pick is mapped back").example("strict"),
         types::key("allowExtra", Ty::Bool).default("false").doc("`toolCalls`: whether calls beyond `expected` are allowed"),
         types::key("words", COUNT).doc("`constraints`: the answer's word count").example("{min: 50, max: 120}"),
         types::key("sentences", COUNT).doc("`constraints`: the answer's sentence count").example("3"),

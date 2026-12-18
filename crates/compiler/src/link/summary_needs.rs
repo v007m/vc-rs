@@ -20,8 +20,9 @@ struct Need {
 }
 
 /// The keys of an entry that need a sibling key.
-const ENTRY_NEEDS: [Need; 5] = [
+const ENTRY_NEEDS: [Need; 6] = [
     Need { key: "gap", needs: "groupBy" },
+    Need { key: "worstGroup", needs: "groupBy" },
     Need { key: "groupBaseline", needs: "groupBy" },
     Need { key: "tpr", needs: "labels" },
     Need { key: "tnr", needs: "labels" },
@@ -33,6 +34,9 @@ const ENTRY_ROWS: [&str; 3] = ["groupBy", "labels", "diff"];
 
 /// The summary's own keys that read example rows.
 const SUMMARY_ROWS: [&str; 2] = ["cluster", "baseline"];
+
+/// How `groupBy` names a tag namespace instead of a column.
+const TAG_GROUPS: &str = "tag:";
 
 /// The keys that name an example column.
 const COLUMN_KEYS: [&str; 3] = ["groupBy", "labels", "cluster"];
@@ -60,7 +64,26 @@ fn rows_and_columns(cx: &Cx<'_, '_>, node: &Node, keys: &[&str]) -> Vec<Diagnost
     let Some(columns) = &cx.columns else { return written.map(|entry| missing(entry, "examples")).collect() };
     let Columns::Known(known) = columns else { return Vec::new() };
     let named = written.filter(|entry| COLUMN_KEYS.contains(&entry.key.as_str()));
-    named.filter_map(|entry| unknown_column(entry, known)).collect()
+    let check = |entry: &Entry| {
+        tag_namespace(entry).map_or_else(|| unknown_column(entry, known), |namespace| tag_groups(entry, namespace))
+    };
+    named.filter_map(check).collect()
+}
+
+/// The namespace of `groupBy: tag:<ns>`, which groups rows by their tags in it (D1453), not by
+/// a column.
+fn tag_namespace(entry: &Entry) -> Option<&str> {
+    entry.value.as_str()?.strip_prefix(TAG_GROUPS).filter(|_| entry.key == "groupBy")
+}
+
+/// V2222 when the `<ns>` of `groupBy: tag:<ns>` is not lower kebab-case words.
+fn tag_groups(entry: &Entry, namespace: &str) -> Option<Diagnostic> {
+    if crate::naming::is_tag(namespace) {
+        return None;
+    }
+    let message = format!("`groupBy: {TAG_GROUPS}{namespace}` names no tag namespace");
+    let diagnostic = Diagnostic::new(Code::V2222, entry.value.span, message).label("not a namespace");
+    Some(diagnostic.help("write the namespace's leading tag words in lower kebab-case: `tag:owasp`, `tag:acme-pii`"))
 }
 
 fn missing(entry: &Entry, needs: &str) -> Diagnostic {

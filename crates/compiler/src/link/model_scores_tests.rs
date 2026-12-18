@@ -327,3 +327,29 @@ fn a_judge_entry_keeps_its_inputs_criteria_and_samples_as_settings() {
     assert_eq!(spec.config.keys().collect::<Vec<_>>(), keys);
     assert!(spec.gates());
 }
+
+/// A rubric that reads the whole conversation (D1475).
+const REMEMBERS: &str = "\
+name: Remembers
+needs: [conversation]
+output: {kind: passFail}
+system: You grade whether an assistant keeps track of what it was told.
+criteria: Pass when the assistant never asks again for a detail the user already gave.
+";
+
+#[test]
+fn a_rubric_that_needs_the_conversation_takes_the_answer_s_messages_unless_the_api_has_no_ai_block() {
+    let rubric = [("rubrics/remembers.yaml", REMEMBERS)];
+    assert_eq!(found(&project(JUDGES, &tests(&judge("remembers", "")), &rubric)), []);
+    let plain = "baseUrl: https://llm.acme.test\napis:\n  - id: ask\n    method: POST\n    path: /chat\n";
+    let calls = tests(&judge("remembers", "          of: ${response.body}\n")).replace("assistant#ask", "plain#ask");
+    let files = [rubric[0], ("services/plain/plain.api.yaml", plain)];
+    let missing = one(&project(JUDGES, &calls, &files));
+    assert_eq!(
+        (missing.code, missing.message.as_str()),
+        (Code::V2220, "the rubric `remembers` needs `conversation`, which the entry does not give")
+    );
+    assert_eq!(fixes(&missing), ["conversation: ${var.conversation}\n          "]);
+    let given = calls.replace("          of:", "          conversation: ${response.body.messages}\n          of:");
+    assert_eq!(found(&project(JUDGES, &given, &files)), []);
+}

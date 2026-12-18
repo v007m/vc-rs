@@ -31,13 +31,18 @@ const BOUNDS: [Bound; 5] = [
 type OwnCheck = fn(&Node) -> Vec<Diagnostic>;
 
 /// The checks only one scorer's keys need.
-const OWN_CHECKS: [(ScorerName, OwnCheck); 5] = [
+const OWN_CHECKS: [(ScorerName, OwnCheck); 7] = [
     (ScorerName::Match, patterns),
     (ScorerName::Constraints, counts),
     (ScorerName::Refusal, refused),
     (ScorerName::Choice, choice),
+    (ScorerName::Choice, choice_order),
+    (ScorerName::ToolCalls, call_order),
     (ScorerName::Judge, samples),
 ];
+
+/// The words of a `toolCalls` score's `order`.
+const CALL_ORDERS: [&str; 2] = ["any", "strict"];
 
 /// The most options a `choice` score takes, one per letter (D1206).
 const MOST_OPTIONS: usize = 26;
@@ -144,6 +149,31 @@ fn choice(node: &Node) -> Vec<Diagnostic> {
     };
     let diagnostic = Diagnostic::new(Code::V2218, value.span, format!("`{picked}` is none of the options"));
     vec![diagnostic.label("not an option").help(format!("the options are {}", suggest::quoted(&texts)))]
+}
+
+/// V2302 at a `choice` score's `order` that is neither a list of whole numbers nor a `${…}`,
+/// such as `${var.asked.order}` (D1459).
+fn choice_order(node: &Node) -> Vec<Diagnostic> {
+    let Some(order) = node.get("order").filter(|order| !templated(order)) else { return Vec::new() };
+    let whole = |item: &Node| item.as_scalar().is_some_and(|scalar| scalar.kind == ScalarKind::Int);
+    if !order.items().is_empty() && order.items().iter().all(whole) {
+        return Vec::new();
+    }
+    let diagnostic = Diagnostic::new(Code::V2302, order.span, "a `choice` score's `order` is a list of whole numbers");
+    vec![diagnostic.label("not an order").help("write the order `shuffleChoices` gives: `order: ${var.asked.order}`")]
+}
+
+/// V2302 at a `toolCalls` score's `order` that is not `any` or `strict`.
+fn call_order(node: &Node) -> Vec<Diagnostic> {
+    let Some(order) = node.get("order").filter(|order| !templated(order)) else { return Vec::new() };
+    let text = literal(order);
+    if text.is_some_and(|text| CALL_ORDERS.contains(&text)) {
+        return Vec::new();
+    }
+    let message = format!("expected one of {}, found `{}`", suggest::quoted(&CALL_ORDERS), text.unwrap_or("a list"));
+    let diagnostic = Diagnostic::new(Code::V2302, order.span, message).label("not a known value");
+    let Some(text) = text else { return vec![diagnostic] };
+    vec![suggest::hint(diagnostic, &suggest::Misspelling { word: text, span: order.span, known: &CALL_ORDERS })]
 }
 
 /// V2218 at a `samples` outside 1 to 32.

@@ -326,6 +326,7 @@ const entryKeys = [
   'passRate',
   'tnr',
   'tpr',
+  'worstGroup',
 ];
 const metricKeys = ['cost', 'firstTokenP50', 'firstTokenP95', 'firstTokenP99', 'max'];
 metricKeys.push('p50', 'p90', 'p95', 'p99', 'perTokenP95');
@@ -341,6 +342,7 @@ const fullSummary: Summary = {
       groupBy: 'topic',
       groupBaseline: 'billing',
       gap: is.lte(0.1),
+      worstGroup: is.gte(0.5),
       entropy: is.lte(1),
       distribution: { reference: { yes: 1 }, distance: is.lte(0.2) },
       diff: is.gte(-0.05),

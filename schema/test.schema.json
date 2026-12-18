@@ -1082,10 +1082,8 @@
           "type": "array"
         },
         "order": {
-          "default": "any",
-          "description": "`toolCalls`: whether the calls must come in order",
-          "enum": [
-            "any",
+          "description": "`toolCalls`: `any` or `strict`, whether the calls must come in order; `choice`: the original index of the option shown at each position, as `shuffleChoices` gives it, so the pick is mapped back",
+          "examples": [
             "strict"
           ]
         },
@@ -1691,7 +1689,7 @@
           ]
         },
         "groupBy": {
-          "description": "The example column whose values group the rows; needs `examples`",
+          "description": "The example column whose values group the rows, or `tag:<ns>` for each row's tags in a namespace; needs `examples`",
           "examples": [
             "topic"
           ],
@@ -1833,6 +1831,23 @@
           "examples": [
             {
               "$gte": "80%"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "worstGroup": {
+          "description": "The lowest group mean; needs `groupBy`",
+          "examples": [
+            {
+              "$gte": 0.9
             }
           ],
           "propertyNames": {

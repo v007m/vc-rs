@@ -85,8 +85,8 @@ fn only_score_checks_with_a_label_are_samples() {
 #[test]
 fn a_choice_category_is_what_it_extracted_or_none() {
     let mut collector = Collector::default();
-    let picked = score("choice", Verdict::Pass, Some(1.0), json!({"extracted": "B", "pattern": null}));
-    let none = score("choice", Verdict::Fail, Some(0.0), json!({"extracted": null}));
+    let picked = score("choice", Verdict::Pass, Some(1.0), json!({"extracted": "B", "pattern": null, "category": "B"}));
+    let none = score("choice", Verdict::Fail, Some(0.0), json!({"extracted": null, "category": null}));
     collector.hear(&[check("pick", picked), check("pick", none)], &[]);
     assert_eq!(collector.samples().labels["pick"].categories, ["B", "none"]);
 }

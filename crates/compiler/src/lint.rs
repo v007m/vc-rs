@@ -36,6 +36,7 @@ mod sigv4_secrets;
 mod skip_reasons;
 mod source_headers;
 mod status_kinds;
+mod tag_ns;
 mod test_cache;
 #[cfg(test)]
 mod tests;
@@ -116,6 +117,7 @@ impl LintRegistry {
             Box::new(item_ids::ApiIds),
             Box::new(names::FileNames),
             Box::new(names::Labels),
+            Box::new(tag_ns::NamespacedTags),
             Box::new(urls::ApiUrls),
             Box::new(placeholders::PathPlaceholders),
             Box::new(path_encode::PathEncode),

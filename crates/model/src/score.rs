@@ -120,8 +120,9 @@ const CONSTRAINTS: ScorerKeys = text(
 );
 const REFUSAL: ScorerKeys = text(&["refused", "phrases"], &["refused"]);
 const LEAK: ScorerKeys = text(&["secret", "limit"], &["secret"]);
-/// The option a `choice` answer picks is its category; `none` when it picks none.
-const CHOICE: ScorerKeys = ScorerKeys { category: "/extracted", ..text(&["value", "options"], &["value"]) };
+/// The option a `choice` answer picks is its category, mapped back through `order` to the
+/// option as written (D1459); `none` when it picks none.
+const CHOICE: ScorerKeys = ScorerKeys { category: "/category", ..text(&["value", "options", "order"], &["value"]) };
 /// A judge api grading against a rubric (D1232–D1242).
 const JUDGE: ScorerKeys = ScorerKeys {
     modes: &["single", "reference", "pairwise"],

@@ -2303,10 +2303,8 @@
           "type": "array"
         },
         "order": {
-          "default": "any",
-          "description": "`toolCalls`: whether the calls must come in order",
-          "enum": [
-            "any",
+          "description": "`toolCalls`: `any` or `strict`, whether the calls must come in order; `choice`: the original index of the option shown at each position, as `shuffleChoices` gives it, so the pick is mapped back",
+          "examples": [
             "strict"
           ]
         },

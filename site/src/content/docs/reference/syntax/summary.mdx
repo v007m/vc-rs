@@ -99,9 +99,10 @@ An entry under `scores`. Every entry reports its rows, samples and exclusions, `
 | `k` | whole number from 1 | | The k of `passAny` and `passAll`; the samples per row unless written. Above the test's `repeat` is [V2222](/vc-rs/reference/diagnostics/v2222/), with a fix that raises `repeat`. |
 | `passAny` | a whole number k, or ordering, a share | `repeat` above 1 ([V4026](/vc-rs/reference/diagnostics/v4026/)) | pass@k: the chance that at least one of k samples passes. A number measures it with that k. |
 | `passAll` | a whole number k, or ordering, a share | `repeat` above 1 ([V4026](/vc-rs/reference/diagnostics/v4026/)) | pass^k: the chance that all k samples pass. A k beside another `k` is [V2214](/vc-rs/reference/diagnostics/v2214/). |
-| `groupBy` | an `examples` column | `examples` ([V2211](/vc-rs/reference/diagnostics/v2211/)) | Reports each group's mean, with its interval. A column the rows lack is [V2103](/vc-rs/reference/diagnostics/v2103/). |
+| `groupBy` | an `examples` column, or `tag:<ns>` | `examples` ([V2211](/vc-rs/reference/diagnostics/v2211/)) | Reports each group's mean, with its interval. A column the rows lack is [V2103](/vc-rs/reference/diagnostics/v2103/). `tag:nist600` groups each row by its tags in that namespace: its `tags` cell plus the test's and file's tags. |
 | `groupBaseline` | a value of that column | `groupBy` | `gap` is measured from this group. |
 | `gap` | ordering, a number | `groupBy` | The largest difference between two groups' means, or from `groupBaseline`'s. |
+| `worstGroup` | ordering, a number | `groupBy` | The lowest group mean: a per-group floor, such as one per hazard. With many small groups the lowest is pulled down by noise. |
 | `entropy` | ordering, a number in bits | `repeat` above 1, or `groupBy` ([V4026](/vc-rs/reference/diagnostics/v4026/)) | The mean entropy of the verdicts (or a `choice` score's options) within each row, or group. |
 | `distribution` | `{}`, or `{reference: {<category>: <share>}, distance: <ordering>}` | | Each category's share. With `reference` (shares summing to 1, [V2222](/vc-rs/reference/diagnostics/v2222/)), `distance` is the total variation from it, from 0 to 1. |
 | `diff` | ordering, a number | `summary.baseline` | The paired difference of row means from the baseline, with the pairs and their correlation. |

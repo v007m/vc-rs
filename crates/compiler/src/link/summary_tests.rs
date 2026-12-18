@@ -234,3 +234,24 @@ fn reducers_that_need_repeated_samples_warn_on_one_sample_per_row() {
     let repeated = codes(&format!("{ROWS}    repeat: 5\n"), "      scores:\n        cites: {passAll: {$gte: 70%}}\n");
     assert_eq!(repeated, []);
 }
+
+#[test]
+fn group_by_a_tag_namespace_takes_each_row_s_tags_and_worst_group_needs_group_by() {
+    let summary = "      scores:\n        cites:\n          groupBy: tag:nist600\n          worstGroup: {$gte: 0.9}\n";
+    let program = feed(APIS, &tests(ROWS, summary)).program.unwrap();
+    let test = program.tests.values().next().unwrap();
+    let entry = &test.summary.as_ref().unwrap().scores["cites"];
+    assert_eq!(entry.group_by.as_deref(), Some("tag:nist600"));
+    assert!(entry.gates.contains_key(&Reducer::WorstGroup), "{:?}", entry.gates);
+    let malformed = one(ROWS, "      scores:\n        cites: {groupBy: 'tag:NIST 600'}\n");
+    assert_eq!(
+        (malformed.code, malformed.message.as_str()),
+        (Code::V2222, "`groupBy: tag:NIST 600` names no tag namespace")
+    );
+    assert_eq!(
+        codes(ROWS, "      scores:\n        cites: {worstGroup: {$gte: 0.9}}\n"),
+        [(Code::V2211, "`worstGroup` needs `groupBy`".to_owned())]
+    );
+    let rowless = codes("", "      scores:\n        cites: {groupBy: 'tag:owasp'}\n");
+    assert_eq!(rowless, [(Code::V2211, "`groupBy` needs `examples`".to_owned())]);
+}

@@ -68,7 +68,13 @@ export type ScoreEntry = Common &
       }
     | { readonly scorer: 'refusal'; readonly refused: Valueish; readonly phrases?: Texts }
     | { readonly scorer: 'leak'; readonly secret: Valueish; readonly limit?: number }
-    | { readonly scorer: 'choice'; readonly value: Valueish; readonly options?: Texts }
+    | {
+        readonly scorer: 'choice';
+        readonly value: Valueish;
+        readonly options?: Texts;
+        /** The original index of the option shown at each position, as `shuffleChoices` gives it. */
+        readonly order?: Valueish;
+      }
     | {
         readonly scorer: 'judge';
         /** The judge api, a literal reference: `judges#strict`. */
