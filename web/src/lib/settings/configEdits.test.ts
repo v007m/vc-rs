@@ -31,7 +31,11 @@ describe('draftOf', () => {
   it('keeps only what the config file itself sets, and the profiles in file order', () => {
     expect(base()).toEqual({
       project: 'shop',
-      fields: { 'defaults.timeout': '10s', 'limits.concurrency': '', 'limits.connectionsPerHost': '' },
+      fields: {
+        'defaults.timeout': '10s',
+        'limits.concurrency': '',
+        'limits.connectionsPerHost': '',
+      },
       vars: { usersUrl: 'http://localhost:8080', token: MASKED },
       resolved: ['usersUrl'],
       profiles: [

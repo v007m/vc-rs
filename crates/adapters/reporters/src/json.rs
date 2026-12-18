@@ -8,6 +8,7 @@ use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, SummaryStatus, Test
 use crate::collect::Collector;
 use crate::failure::BLOCKED;
 use crate::judges::JudgeTally;
+use crate::plugin_scores::PluginTally;
 use crate::summary_view::{self, SummaryView};
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
@@ -38,16 +39,19 @@ impl JsonReporter {
     }
 
     /// The `summary` line for `run`, with this reporter's names, and the run's `judges` when it
-    /// had a model score (D1294).
+    /// had a model score (D1294) and `pluginScores` when it had a plugin score (D1412).
     #[must_use]
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
         let setup = self.teardown.setup_failures(&self.collector.lifecycle);
         let summaries = summary_view::counts(&self.summaries);
         let mut more = json!({"teardownFailures": failures, "setupFailures": setup, "summaries": summaries});
-        if let (Some(judges), Some(more)) = (JudgeTally::of_collected(&self.collector).to_json(), more.as_object_mut())
-        {
-            more.insert("judges".to_owned(), judges);
+        let totals = [
+            ("judges", JudgeTally::of_collected(&self.collector).to_json()),
+            ("pluginScores", PluginTally::of_collected(&self.collector).to_json()),
+        ];
+        if let Some(more) = more.as_object_mut() {
+            more.extend(totals.into_iter().filter_map(|(key, totals)| Some((key.to_owned(), totals?))));
         }
         with(summary(&self.names, run), more)
     }

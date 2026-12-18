@@ -831,6 +831,13 @@ pub struct Score { pub scorer: String, pub value: Option<Number>, pub verdict: V
 /// `cached`; the spec line marks `grounded unknown ?` (the warning colour) and `… ✓ cached`, and `judges::JudgeTally` sums every
 /// model score's block (cached ones count only as cached) into the summary's `judges: N calls · M cached · $cost · K unknown · R refused`
 /// line, the json summary's, CTRF's `results.extra` and the HTML summary's `judges` object; JUnit adds `.model`, `.rubricHash`, `.cached`.
+/// Plugin scores (D1412, D1425): a score whose scorer is no built-in name is a plugin's; `plugin_scores::PluginTally` sums them
+/// (`score_view::collected`, shared with `JudgeTally`) into `plugin scores: N · M cached · $cost · K unknown · E errors`
+/// under the judges line and the json summary's `pluginScores`, a cached one's cost left out; JUnit adds `.cached` and `.plugin`
+/// (`raw.plugin.id`). The TUI's critique and the web drawer (`modelOf` reads a `plugin` block as `ScoreChip.plugin`) show
+/// `plugin <id>@<version> · <categories> · said <verdict>`. The wire `PluginManifest.scorers` and `PluginPermissions.redacted`
+/// (presence: absent reads true) carry a scorer plugin to Settings → Plugins, which tags `redacted: false` as
+/// `inputs without redact.rules (redacted: false)` under both Asks to reach and Granted.
 
 /// `summary` and `matrix` on a test (E7, D1300–D1330; `model/src/summary.rs`, `matrix.rs`, `summary_result.rs`): `Test.summary:
 /// Option<Box<Summary>>` and `Test.matrix: Option<Matrix>`. `Reducer` (12 words) and `SummaryMetric` (10) are word tables with

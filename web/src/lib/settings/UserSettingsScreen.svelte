@@ -168,7 +168,9 @@
       {:else}
         <Caption id="{uid}-keys">
           You can set <code>profiles</code> (the profiles a run uses when none is named),
-          <code>limits.&lt;name&gt;</code>, <code>defaults.&lt;name&gt;</code>, <code>reports.&lt;name&gt;</code> and
+          <code>limits.&lt;name&gt;</code>, <code>defaults.&lt;name&gt;</code>,
+          <code>reports.&lt;name&gt;</code>
+          and
           <code>vars.&lt;name&gt;</code>.
         </Caption>
       {/if}

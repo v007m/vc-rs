@@ -2456,6 +2456,9 @@ pub struct PluginManifest {
     /// What it asks to reach.
     #[prost(message, optional, tag="6")]
     pub permissions: ::core::option::Option<PluginPermissions>,
+    /// The scorers a scorer plugin adds (D1395), by name.
+    #[prost(string, repeated, tag="7")]
+    pub scorers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PluginPermissions {
@@ -2468,6 +2471,10 @@ pub struct PluginPermissions {
     /// Project files it may read.
     #[prost(string, repeated, tag="3")]
     pub files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Whether a scorer plugin's inputs pass `redact.rules` (D1401): absent or true unless the
+    /// manifest asks, or the lock grants, `redacted: false`. Secrets are masked either way.
+    #[prost(bool, optional, tag="4")]
+    pub redacted: ::core::option::Option<bool>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PluginAddRequest {

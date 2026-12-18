@@ -18,6 +18,18 @@
             {scoreText(check.score)}<span class="vc-sr">, {check.score.verdict}</span>
           </span>
           {#if check.score.reason}<div class="value">{cut(check.score.reason)}</div>{/if}
+          {#if check.score.plugin}
+            {@const plugin = check.score.plugin}
+            <div class="value judge vc-mono">
+              {[
+                `plugin ${plugin.id}${plugin.version ? `@${plugin.version}` : ''}`,
+                plugin.categories.join(', '),
+                plugin.verdict && `said ${plugin.verdict}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          {/if}
           {#if check.score.model}
             {@const model = check.score.model}
             <div class="value judge vc-mono">

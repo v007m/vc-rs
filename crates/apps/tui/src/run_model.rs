@@ -3,6 +3,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use serde_json::Value;
+
 use vc_engine::{
     ActionId, CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, SummaryGrid, SummaryResult,
     SummaryStatus, TestResult, TestStatus, Totals, Transcript, summary_grid,
@@ -46,8 +48,9 @@ pub struct CheckLine {
     pub score: Option<String>,
     /// Whether its score is `unknown`, which is marked `?` in the warning colour.
     pub unknown: bool,
-    /// A model score's reason, which holds the judge's critique, when the check held (a failed
-    /// check's `detail` has it): masked by the run, and cut to [`CRITIQUE_CHARS`] (D1249).
+    /// A model or plugin score's reason, which holds the judge's critique, when the check held (a
+    /// failed check's `detail` has it): masked by the run, and cut to [`CRITIQUE_CHARS`] (D1249);
+    /// then a plugin score's plugin, categories and own verdict (D1412).
     pub critique: Option<String>,
 }
 
@@ -316,8 +319,29 @@ fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
         detail,
         score: score.map(score_text),
         unknown: score.is_some_and(Score::is_unknown),
-        critique: score.filter(|score| check.passed && score.by_model()).map(|score| cut(&clean(&score.reason))),
+        critique: score.and_then(|score| critique(check.passed, score)),
     }
+}
+
+/// A held model or plugin score's reason (a failed check's `detail` has it), then a plugin
+/// score's plugin, categories and own verdict (D1412).
+fn critique(passed: bool, score: &Score) -> Option<String> {
+    let said = (passed && (score.by_model() || score.by_plugin())).then(|| cut(&clean(&score.reason)));
+    let parts: Vec<String> = said.into_iter().chain(plugin_detail(&score.raw)).collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+/// `plugin toxicity@0.1.0 · insult, toxicity · said fail`, from a plugin score's `raw.plugin`.
+fn plugin_detail(raw: &Value) -> Option<String> {
+    let block = raw.get("plugin")?;
+    let text = |key: &str| block.get(key).and_then(Value::as_str);
+    let version = text("version").map(|version| format!("@{version}")).unwrap_or_default();
+    let mut parts = vec![format!("plugin {}{version}", text("id")?)];
+    let categories = block.get("categories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let words: Vec<&str> = categories.iter().filter_map(Value::as_str).collect();
+    parts.extend((!words.is_empty()).then(|| words.join(", ")));
+    parts.extend(text("verdict").map(|verdict| format!("said {verdict}")));
+    Some(clean(&parts.join(" · ")))
 }
 
 /// `0.82`, `0.82 measured`, `unknown`, `error`, then ` cached` for a verdict from the cache.

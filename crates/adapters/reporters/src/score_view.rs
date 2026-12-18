@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 use vc_model::{CheckResult, Score, Verdict};
 
+use crate::collect::Collector;
+use crate::view::{RunSnapshot, TestView};
+
 /// What a scorer made of a call's answer, and the entry it was judged by.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScoreView {
@@ -70,7 +73,8 @@ impl ScoreView {
 
     /// The `JUnit` properties of the score written under `label`: `score.<label>` is its value
     /// in its shortest form (`0`, `0.82`; empty when it has none), then its verdict, scorer and
-    /// reason; a model score's (D1248) adds its model, rubric hash and whether it was cached.
+    /// reason; a model score's (D1248) adds its model, rubric hash and whether it was cached, and
+    /// a plugin score's (D1412) whether it was cached and its plugin.
     pub fn properties(&self, label: &str) -> Vec<(String, String)> {
         let value = self.value.as_ref().and_then(Number::as_f64).map(|value| value.to_string()).unwrap_or_default();
         let mut pairs = vec![
@@ -86,6 +90,8 @@ impl ScoreView {
             pairs.extend(text.map(|text| (format!("score.{label}.{key}"), text.to_owned())));
         }
         pairs.push((format!("score.{label}.cached"), Score::cached(&self.raw).to_string()));
+        let plugin = self.raw.pointer("/plugin/id").and_then(Value::as_str);
+        pairs.extend(plugin.map(|id| (format!("score.{label}.plugin"), id.to_owned())));
         pairs
     }
 }
@@ -118,6 +124,20 @@ pub fn of_checks<'a>(checks: impl Iterator<Item = &'a CheckResult>) -> Vec<(Stri
         Some((label(&vc_model::check_label(check)).to_owned(), ScoreView::of(score)))
     });
     latest(scores)
+}
+
+/// Every score of the collector's tests and lifecycle actions, as the run totals count them.
+pub fn collected(collector: &Collector) -> Vec<ScoreView> {
+    let steps = collector.tests.iter().flat_map(|record| &record.steps).chain(&collector.lifecycle);
+    let checks = steps.flat_map(|step| &step.checks);
+    checks.filter_map(|check| check.score.as_ref().map(ScoreView::of)).collect()
+}
+
+/// Every score of a snapshot's tests and lifecycle actions, as the run totals count them.
+pub fn in_snapshot(snapshot: &RunSnapshot) -> impl Iterator<Item = &ScoreView> {
+    let lifecycle = snapshot.lifecycle.iter().flat_map(|step| &step.checks);
+    let checks = snapshot.tests.iter().flat_map(TestView::checks).chain(lifecycle);
+    checks.filter_map(|check| check.score.as_ref())
 }
 
 /// `scores  citesPolicy 1.00 ✓ · closeToReference 0.82 (measured)`, each part through `paint`,

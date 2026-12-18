@@ -118,6 +118,37 @@ describe('CheckList', () => {
   });
 });
 
+describe('CheckList plugin scores', () => {
+  it("shows a plugin score's plugin, categories and own verdict", () => {
+    render(CheckList, {
+      checks: [
+        {
+          label: 'civil',
+          passed: false,
+          expected: '{"$gte":0.5}',
+          score: {
+            value: 0.12,
+            verdict: 'fail',
+            gates: true,
+            reason: 'insult 0.88 (plugin toxicity)',
+            cached: false,
+            plugin: {
+              id: 'toxicity',
+              version: '0.1.0',
+              categories: ['insult', 'toxicity'],
+              verdict: 'fail',
+            },
+          },
+        },
+      ],
+    });
+    const list = screen.getByRole('list', { name: 'Checks' });
+    const [civil] = within(list).getAllByRole('listitem');
+    expect(text(civil)).toContain('insult 0.88 (plugin toxicity)');
+    expect(text(civil)).toContain('plugin toxicity@0.1.0 · insult, toxicity · said fail');
+  });
+});
+
 describe('ExchangeView', () => {
   const exchange = (body: string, loads: string[]): ExchangeLine => ({
     method: 'GET',

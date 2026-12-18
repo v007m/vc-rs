@@ -37,6 +37,13 @@ pub const fn status(status: TestStatus) -> &'static str {
     }
 }
 
+/// A USD sum rounded to the picodollar, so that summed costs read as they add up (`0.3`, not
+/// `0.30000000000000004`).
+pub fn exact_usd(cost: f64) -> f64 {
+    const PER_USD: f64 = 1e12;
+    (cost * PER_USD).round() / PER_USD
+}
+
 /// Milliseconds, saturating.
 #[must_use]
 pub fn millis(time: Duration) -> u64 {

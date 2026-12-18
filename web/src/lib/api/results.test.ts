@@ -129,6 +129,21 @@ describe('checkLine', () => {
         samples: [{ verdict: 'fail', critique: 'Says 30 days.' }],
       },
     });
+    const plugin = JSON.stringify({
+      plugin: {
+        id: 'toxicity',
+        version: '0.1.0',
+        categories: ['insult', 3],
+        verdict: 'fail',
+        cached: false,
+      },
+    });
+    expect(judged(plugin)).toEqual({
+      verdict: 'unknown',
+      gates: true,
+      cached: false,
+      plugin: { id: 'toxicity', version: '0.1.0', categories: ['insult'], verdict: 'fail' },
+    });
     expect(judged('{"matched": true}')).toEqual({ verdict: 'unknown', gates: true });
     expect(judged('not json')).toEqual({ verdict: 'unknown', gates: true });
   });

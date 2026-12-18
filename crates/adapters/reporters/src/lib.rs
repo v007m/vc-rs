@@ -38,6 +38,7 @@ mod loop_view;
 mod names_tests;
 mod noop;
 mod plugin;
+mod plugin_scores;
 mod record;
 mod registry;
 mod rows;

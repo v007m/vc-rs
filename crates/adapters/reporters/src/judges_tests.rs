@@ -4,7 +4,7 @@ use vc_model::{Score, Verdict};
 use super::JudgeTally;
 use crate::score_view::ScoreView;
 
-fn score(scorer: &str, verdict: Verdict, raw: Value) -> ScoreView {
+pub fn score(scorer: &str, verdict: Verdict, raw: Value) -> ScoreView {
     ScoreView::of(&Score {
         scorer: scorer.to_owned(),
         value: (verdict != Verdict::Unknown).then(|| Number::from(1)),

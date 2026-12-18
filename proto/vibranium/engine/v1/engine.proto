@@ -1793,6 +1793,8 @@ message PluginManifest {
   repeated string args = 5;
   // What it asks to reach.
   PluginPermissions permissions = 6;
+  // The scorers a scorer plugin adds (D1395), by name.
+  repeated string scorers = 7;
 }
 
 message PluginPermissions {
@@ -1802,6 +1804,9 @@ message PluginPermissions {
   repeated string secrets = 2;
   // Project files it may read.
   repeated string files = 3;
+  // Whether a scorer plugin's inputs pass `redact.rules` (D1401): absent or true unless the
+  // manifest asks, or the lock grants, `redacted: false`. Secrets are masked either way.
+  optional bool redacted = 4;
 }
 
 message PluginAddRequest {

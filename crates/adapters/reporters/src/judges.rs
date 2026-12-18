@@ -4,15 +4,12 @@
 
 use serde::Serialize;
 use serde_json::Value;
-use vc_model::{CheckResult, Score, ScorerName, Verdict};
+use vc_model::{Score, ScorerName, Verdict};
 
 use crate::collect::Collector;
-use crate::score_view::ScoreView;
+use crate::score_view::{self, ScoreView};
 use crate::text;
-use crate::view::{RunSnapshot, TestView};
-
-/// Picodollars per USD, the unit a cost is summed in so that it adds up exactly.
-const PER_USD: f64 = 1e12;
+use crate::view::RunSnapshot;
 
 /// What the run's model scores asked and got: the run summary's `judges` (D1294).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -42,27 +39,18 @@ impl JudgeTally {
         for score in scores.filter(|score| is_model(&score.scorer)) {
             tally.add(score);
         }
-        tally.cost = tally.cost.map(|cost| (cost * PER_USD).round() / PER_USD);
+        tally.cost = tally.cost.map(text::exact_usd);
         tally
-    }
-
-    /// The totals of the scores among `checks`.
-    pub fn of_checks<'a>(checks: impl Iterator<Item = &'a CheckResult>) -> Self {
-        let scores: Vec<ScoreView> = checks.filter_map(|check| check.score.as_ref().map(ScoreView::of)).collect();
-        Self::of(scores.iter())
     }
 
     /// The totals of the collector's tests and lifecycle actions.
     pub fn of_collected(collector: &Collector) -> Self {
-        let steps = collector.tests.iter().flat_map(|record| &record.steps).chain(&collector.lifecycle);
-        Self::of_checks(steps.flat_map(|step| &step.checks))
+        Self::of(score_view::collected(collector).iter())
     }
 
     /// The totals of a snapshot's tests and lifecycle actions.
     pub fn of_snapshot(snapshot: &RunSnapshot) -> Self {
-        let lifecycle = snapshot.lifecycle.iter().flat_map(|step| &step.checks);
-        let checks = snapshot.tests.iter().flat_map(TestView::checks).chain(lifecycle);
-        Self::of(checks.filter_map(|check| check.score.as_ref()))
+        Self::of(score_view::in_snapshot(snapshot))
     }
 
     fn add(&mut self, score: &ScoreView) {
@@ -120,4 +108,4 @@ fn block(raw: &Value) -> Option<&serde_json::Map<String, Value>> {
 
 #[cfg(test)]
 #[path = "judges_tests.rs"]
-mod tests;
+pub mod tests;

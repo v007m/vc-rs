@@ -107,3 +107,12 @@ fn a_model_scores_junit_properties_add_its_model_rubric_hash_and_cache() {
     let last = embedded.properties("close").pop().map(|(name, value)| format!("{name}={value}"));
     assert_eq!(last.as_deref(), Some("score.close.cached=false"), "no model or hash, no property");
 }
+
+#[test]
+fn a_plugin_scores_junit_properties_add_whether_it_was_cached_and_its_plugin() {
+    let raw = json!({"plugin": {"id": "toxicity", "version": "0.1.0", "categories": ["insult"], "cached": true}});
+    let scored = ScoreView { scorer: "toxicity".to_owned(), raw, ..score(Some(0.12), Verdict::Fail, true) };
+    let names: Vec<String> = scored.properties("civil").iter().map(|(name, value)| format!("{name}={value}")).collect();
+    assert_eq!(names[2..3], ["score.civil.scorer=toxicity"]);
+    assert_eq!(names[4..], ["score.civil.cached=true", "score.civil.plugin=toxicity"]);
+}

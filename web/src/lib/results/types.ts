@@ -39,6 +39,17 @@ export type ScoreChip = Readonly<{
   cached?: boolean;
   /** What a judge or embedding score asked (D1248); absent for any other score. */
   model?: ModelDetail;
+  /** Which scorer plugin gave the score, and what it said (D1412); absent for any other. */
+  plugin?: PluginDetail;
+}>;
+
+/** A plugin score's detail: the plugin, its categories and its own verdict, which the
+ * threshold in force may overrule. */
+export type PluginDetail = Readonly<{
+  id: string;
+  version?: string;
+  categories: readonly string[];
+  verdict?: string;
 }>;
 
 /** A model score's detail: the model and rubric it was graded by, and each sample's critique. */
@@ -80,17 +91,21 @@ const isObject = (value: unknown): value is Json =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
-/** A model score's cache flag and detail from its `raw` JSON text: the one block, `judge` or
- * `embedding`, that carries `cached`. Anything else, or text that does not parse, has none. */
-export function modelOf(raw: string | null | undefined): Pick<ScoreChip, 'cached' | 'model'> {
+/** A model or plugin score's cache flag and detail from its `raw` JSON text: the one block,
+ * `judge`, `embedding` or `plugin`, that carries `cached`. Anything else, or text that does not
+ * parse, has none. */
+export function modelOf(
+  raw: string | null | undefined,
+): Pick<ScoreChip, 'cached' | 'model' | 'plugin'> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw ?? '');
   } catch {
     return {};
   }
-  const block = isObject(parsed) ? Object.values(parsed)[0] : undefined;
+  const [key, block] = isObject(parsed) ? (Object.entries(parsed)[0] ?? []) : [];
   if (!isObject(block) || typeof block.cached !== 'boolean') return {};
+  if (key === 'plugin') return { cached: block.cached, plugin: pluginOf(block) };
   const samples = Array.isArray(block.samples) ? block.samples.filter(isObject) : [];
   return {
     cached: block.cached,
@@ -104,6 +119,17 @@ export function modelOf(raw: string | null | undefined): Pick<ScoreChip, 'cached
         return { verdict: String(sample.verdict ?? ''), critique: critique && cut(critique) };
       }),
     },
+  };
+}
+
+/** A plugin score's `raw.plugin` block as the drawer shows it. */
+function pluginOf(block: Json): PluginDetail {
+  const categories = Array.isArray(block.categories) ? block.categories : [];
+  return {
+    id: textOf(block.id) ?? 'plugin',
+    version: textOf(block.version),
+    categories: categories.filter((one): one is string => typeof one === 'string'),
+    verdict: textOf(block.verdict),
   };
 }
 

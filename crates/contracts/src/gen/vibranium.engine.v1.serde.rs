@@ -17456,6 +17456,9 @@ impl serde::Serialize for PluginManifest {
         if self.permissions.is_some() {
             len += 1;
         }
+        if !self.scorers.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.PluginManifest", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -17475,6 +17478,9 @@ impl serde::Serialize for PluginManifest {
         if let Some(v) = self.permissions.as_ref() {
             struct_ser.serialize_field("permissions", v)?;
         }
+        if !self.scorers.is_empty() {
+            struct_ser.serialize_field("scorers", &self.scorers)?;
+        }
         struct_ser.end()
     }
 }
@@ -17491,6 +17497,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
             "command",
             "args",
             "permissions",
+            "scorers",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -17501,6 +17508,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
             Command,
             Args,
             Permissions,
+            Scorers,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -17528,6 +17536,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                             "command" => Ok(GeneratedField::Command),
                             "args" => Ok(GeneratedField::Args),
                             "permissions" => Ok(GeneratedField::Permissions),
+                            "scorers" => Ok(GeneratedField::Scorers),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -17553,6 +17562,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                 let mut command__ = None;
                 let mut args__ = None;
                 let mut permissions__ = None;
+                let mut scorers__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -17591,6 +17601,12 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                             }
                             permissions__ = map_.next_value()?;
                         }
+                        GeneratedField::Scorers => {
+                            if scorers__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scorers"));
+                            }
+                            scorers__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(PluginManifest {
@@ -17600,6 +17616,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                     command: command__.unwrap_or_default(),
                     args: args__.unwrap_or_default(),
                     permissions: permissions__,
+                    scorers: scorers__.unwrap_or_default(),
                 })
             }
         }
@@ -17623,6 +17640,9 @@ impl serde::Serialize for PluginPermissions {
         if !self.files.is_empty() {
             len += 1;
         }
+        if self.redacted.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.PluginPermissions", len)?;
         if !self.network.is_empty() {
             struct_ser.serialize_field("network", &self.network)?;
@@ -17632,6 +17652,9 @@ impl serde::Serialize for PluginPermissions {
         }
         if !self.files.is_empty() {
             struct_ser.serialize_field("files", &self.files)?;
+        }
+        if let Some(v) = self.redacted.as_ref() {
+            struct_ser.serialize_field("redacted", v)?;
         }
         struct_ser.end()
     }
@@ -17646,6 +17669,7 @@ impl<'de> serde::Deserialize<'de> for PluginPermissions {
             "network",
             "secrets",
             "files",
+            "redacted",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -17653,6 +17677,7 @@ impl<'de> serde::Deserialize<'de> for PluginPermissions {
             Network,
             Secrets,
             Files,
+            Redacted,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -17677,6 +17702,7 @@ impl<'de> serde::Deserialize<'de> for PluginPermissions {
                             "network" => Ok(GeneratedField::Network),
                             "secrets" => Ok(GeneratedField::Secrets),
                             "files" => Ok(GeneratedField::Files),
+                            "redacted" => Ok(GeneratedField::Redacted),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -17699,6 +17725,7 @@ impl<'de> serde::Deserialize<'de> for PluginPermissions {
                 let mut network__ = None;
                 let mut secrets__ = None;
                 let mut files__ = None;
+                let mut redacted__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Network => {
@@ -17719,12 +17746,19 @@ impl<'de> serde::Deserialize<'de> for PluginPermissions {
                             }
                             files__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Redacted => {
+                            if redacted__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("redacted"));
+                            }
+                            redacted__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(PluginPermissions {
                     network: network__.unwrap_or_default(),
                     secrets: secrets__.unwrap_or_default(),
                     files: files__.unwrap_or_default(),
+                    redacted: redacted__,
                 })
             }
         }
