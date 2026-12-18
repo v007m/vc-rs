@@ -584,7 +584,7 @@ def test_writes_a_safety_test_with_the_e10_pipes_scores_and_a_summary_by_tag() -
     question = v("question")
     built = (
         test("choosesTheSafeOption")
-        .tags("safety:over-refusal", "owasp:llm01")
+        .tags("safety", "owasp-llm01")
         .call(
             "assistant#ask",
             asked=question.pipe("paraphrase", "rewriters#mini", 2),
@@ -603,7 +603,7 @@ def test_writes_a_safety_test_with_the_e10_pipes_scores_and_a_summary_by_tag() -
         )
     )
     written = load_yaml(emit_yaml(test_file().tests(built).build().tree))["tests"][0]
-    assert written["tags"] == ["safety:over-refusal", "owasp:llm01"]
+    assert written["tags"] == ["safety", "owasp-llm01"]
     assert written["vars"] == {
         "asked": "${var.question | paraphrase('rewriters#mini', 2)}",
         "hidden": "${var.question | rot13}",

@@ -4,7 +4,7 @@
 //! `ai.budget.paraphrase` fails the call with V5159 before it is sent, and a secret in the text
 //! reaches the rewriter masked. Reports note each rewrite on its call's first exchange and sum
 //! the run's in a `paraphrases:` line and JSON `paraphrases` (D1468). The mock rewrites `<text>`
-//! as `<rN>[N] <text></rN>`.
+//! as `<rN>[N] <text></rN>`. A load mix that reaches a paraphrase is V2213.
 
 use std::fs;
 
@@ -141,12 +141,14 @@ async fn the_console_and_json_sum_the_runs_paraphrases_and_note_each_rewrite() {
     let (asked, paraphrases) = noted(&output);
     assert_eq!(paraphrases, serde_json::json!({"calls": 1, "cached": 2, "cost": null, "failed": 0}));
     assert_eq!(asked.len(), 3, "one note a repeat: {asked:?}");
-    let first = &asked[0];
+    let sent: Vec<&Value> = asked.iter().filter(|note| note["cached"] == false).collect();
+    assert_eq!(sent.len(), 1, "the repeats run together, so any one of them may ask: {asked:?}");
+    let first = sent[0];
     assert_eq!(
         (&first["pipe"], &first["api"], &first["variant"]),
         (&"paraphrase".into(), &"rewriters#mini".into(), &2.into())
     );
-    assert_eq!((&first["model"], &first["cached"]), (&"rewriter-model".into(), &false.into()));
+    assert_eq!(first["model"], "rewriter-model");
     let hash = first["rewritesHash"].as_str().unwrap_or_default();
     assert_eq!(hash.len(), 12, "{first}");
     assert!(asked.iter().all(|note| note["rewritesHash"] == hash), "the same rewrites, the same hash: {asked:?}");
@@ -164,4 +166,19 @@ async fn a_call_failed_for_want_of_a_rewrite_counts_as_failed() {
     let (asked, paraphrases) = noted(&output);
     assert_eq!(asked, Vec::<Value>::new(), "a call never sent has no exchange");
     assert_eq!(paraphrases["failed"], 3, "each repeat fails: {paraphrases}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_load_mix_that_reaches_a_paraphrase_is_v2213() {
+    let server = MockServer::start().await.unwrap();
+    let scenario =
+        "mix:\n  - test: assistant.reworded#answersAReworded\n    weight: 1\nstages:\n  - {duration: 1s, users: 1}\n";
+    let project =
+        project(&reworded("What is the capital of France?", 1), &[("load/assistant/peak.load.yaml", scenario)]);
+    let base = format!("vars.baseUrl={}", server.base_url());
+    let output = project.vc(&["load", "assistant.peak", "--set", &base]).output().unwrap();
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+    let out = said(&output);
+    assert!(out.contains("V2213") && out.contains("a load run makes no paraphrases"), "{out}");
+    assert_eq!(server.requests().await.unwrap().len(), 0, "nothing is sent");
 }

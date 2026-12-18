@@ -20,8 +20,8 @@ import { Badge } from '@astrojs/starlight/components';
 A tag whose first word is a known namespace (`owasp`, `atlas`, `nist600`, `ailuminate`) names an entry of that
 taxonomy: `owasp-llm01` is OWASP's LLM01, Prompt Injection. When the rest of the tag is not one of the namespace's ids,
 reports cannot title it, and `-t 'owasp-*'`, `--by-tag owasp` and `groupBy: tag:owasp` count it apart from the entry
-you meant. The help lists the namespace's ids, and `vc check --fix` can apply the nearest one, which is only a
-suggestion: check it is the entry you meant. Tags of your own namespaces, such as `acme-pii-email`, are never checked.
+you meant. The help lists the namespace's ids, and `vc check` shows the nearest one as a suggested `fix:`, which
+`--fix` never applies: check it is the entry you meant, then write it. Tags of your own namespaces, such as `acme-pii-email`, are never checked.
 `vc explain` has the list of namespaces, and the docs' tags page their ids.
 
 ## Wrong

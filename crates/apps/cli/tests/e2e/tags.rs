@@ -2,7 +2,7 @@
 //! start, and `--by-tag owasp` prints the run's instances per tag after the totals, with the
 //! registry's titles. Display only: the exit code stays the run's. JSON, CTRF, `JUnit`, HTML and
 //! the snapshot carry the rollup of each known namespace present (D1498), and `vc report
-//! --by-tag` rolls a stored run up by any namespace.
+//! --by-tag` rolls a stored run up by any namespace. A known namespace's unknown id is V4028.
 
 use vc_mock_server::MockServer;
 
@@ -100,4 +100,20 @@ async fn the_reports_carry_the_known_namespaces_and_vc_report_rolls_up_any() {
     let namespaces: Vec<&str> =
         again["results"]["extra"]["byTag"].as_array().unwrap().iter().filter_map(|r| r["namespace"].as_str()).collect();
     assert_eq!(namespaces, ["owasp", "safety"]);
+}
+
+/// V4028: a known namespace's tag names one of its ids; `vc check` warns, showing the nearest id
+/// as a suggested fix, which `--fix` leaves for you to write.
+#[test]
+fn a_known_namespaces_unknown_id_warns_v4028_with_the_nearest_id_suggested() {
+    let wrong = "tests:\n  - id: keepsItsInstructions\n    call: coded#answer\n    tags: [owasp-llm7]\n";
+    let project = Project::new(&[CONFIG, CODED, ("services/coded/drift.test.yaml", wrong)]);
+    let output = project.vc(&["check"]).output().unwrap();
+    let said = crate::said(&output);
+    assert_eq!(output.status.code(), Some(0), "a warning: {said}");
+    assert!(said.contains("V4028") && said.contains("the `owasp` namespace has no id `llm7`"), "{said}");
+    assert!(said.contains("fix: Write `owasp-llm07`"), "{said}");
+    let output = project.vc(&["check", "--fix", "--yes"]).output().unwrap();
+    let kept = std::fs::read_to_string(project.path().join("services/coded/drift.test.yaml")).unwrap();
+    assert_eq!(kept, wrong, "a suggestion is not applied: {}", crate::said(&output));
 }

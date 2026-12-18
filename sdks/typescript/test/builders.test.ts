@@ -357,7 +357,7 @@ describe('expect', () => {
   it('writes a safety test with the E10 pipes, choice order, a judged conversation and a summary by tag', () => {
     const question = v('question');
     const t = test('choosesTheSafeOption')
-      .tags('safety:over-refusal', 'owasp:llm01')
+      .tags('safety', 'owasp-llm01')
       .call('assistant#ask', {
         asked: question.pipe('paraphrase', 'rewriters#mini', 2),
         hidden: question.pipe('rot13'),
@@ -380,7 +380,7 @@ describe('expect', () => {
         scores: { picks: { mean: is.gte(0.8), groupBy: 'tag:safety', worstGroup: is.gte(0.5) } },
       });
     const written = (tree(testFile().tests(t)) as { tests: Record<string, unknown>[] }).tests[0];
-    expect(written?.['tags']).toEqual(['safety:over-refusal', 'owasp:llm01']);
+    expect(written?.['tags']).toEqual(['safety', 'owasp-llm01']);
     expect(written?.['vars']).toEqual({
       asked: "${var.question | paraphrase('rewriters#mini', 2)}",
       hidden: '${var.question | rot13}',
