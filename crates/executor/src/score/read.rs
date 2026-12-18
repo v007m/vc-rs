@@ -85,7 +85,8 @@ fn scalar(value: &Value) -> Option<String> {
     }
 }
 
-const fn kind(value: &Value) -> &'static str {
+/// What `value` is, as a message names it: `a list`, `text`.
+pub const fn kind(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Array(_) => "a list",

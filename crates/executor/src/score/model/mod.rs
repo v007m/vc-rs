@@ -15,6 +15,7 @@ mod scoring;
 mod settle;
 
 pub use budget::{Booking, Budget};
+pub(in crate::score) use judge::cut;
 pub use pending::Pending;
 pub use registry::ModelScorers;
 pub use scorer::{Asks, ModelInput, ModelScorer};

@@ -13,6 +13,8 @@ mod leak;
 mod matching;
 mod model;
 mod numeric;
+#[cfg_attr(not(test), expect(dead_code, reason = "the plugin score driver uses it from the next PR (#180 PR 7)"))]
+mod plugin;
 mod read;
 mod refusal;
 mod registry;

@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use vc_model::{JudgeMode, Rubric, RubricInput};
 
 use self::mode::{Mode, Sample};
+pub(in crate::score) use self::output::cut;
 use self::output::{Graded, Reading, Weighing};
 pub use self::prompt::PROMPT_VERSION;
 use self::prompt::{Inputs, Parts};

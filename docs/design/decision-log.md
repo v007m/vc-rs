@@ -2128,6 +2128,12 @@ Round 155 (18 December 2026; E9 scorer plugins under D1155; E9 design §15, renu
 | D1414 | Docs | Tutorial chapter 23 (a stand-in toxicity classifier in standard-library Python, outside the shop project, run by an e2e test from the chapter's own code blocks); the `ai/scorers.mdx` section; `reference/plugins/scorer-plugins.mdx` | refines D1170 |
 | D1415 | Codes | New V2328 and V5157; V2327's title broadened; V2302, V1005, V5118–V5120 and V5146–V5148 reused | — |
 | D1416 | Format plugins join E9 (**Sarath**) | Response `format` plugins land in E9 as PRs 13–15, after the scorer PRs: an async seam beside the sync `AiFormat` registry and a `format/read` protocol method | refines D1166, keeping its E9 schedule |
+| D1417 | Where a plugin scorer is told from a typo | The shape check takes any camelCase `scorer` (`Ty::Pluggable(SCORERS, Naming::SCORER)`); link gives V2302 for one no locked plugin adds, its fix over built-in and plugin scorers. A `Shape` may name a `variant` and be `open`, so a plugin entry's own keys (`mode: fast` included) never meet the built-in shape | refines D1399 |
+| D1418 | Compile input | `PluginScorerInput { plugin, schema, of, state }` carries no `redacted`: the compiler never reads it, and the run takes it from the manifest. A locked scorer whose plugin is not installed compiles as a `text` scorer, unchecked, since the lock records only names | refines D1397, D1399 |
+| D1419 | A built-in name in the lock | `vc plugin add` refuses it (D1396); a hand-edited lock that gives a scorer a built-in's name, or `plugin`, has it dropped from the compile with a notice, and two plugins naming one scorer keep the first | refines D1396 |
+| D1420 | Media kinds | A data URL whose media type is the other kind's (`audio/*` for an `image` scorer, or the reverse) is `error`, as sniffed base64 is; any other type, `video/mp4` included, is sent. MP4 is `audio/mp4` only with the `M4A ` brand | refines D1402 |
+| D1421 | Answer edges | A `verdict` of `unknown` or `error` is honoured even beside a `score`; a null field counts as absent; with no `reason` the reason is the honoured verdict, else `scored 0.12`; an answer that is not a score reports no cost | refines D1403 |
+| D1422 | Category pointer | `Score::category_pointer()` is `/plugin/categories/*` for any scorer no built-in names, and the samples fall back to the verdict word only for such a score when the pointer finds nothing | refines D1411 |
 
 ## Open
 
