@@ -111,6 +111,7 @@ mod tests {
             args: Vec::new(),
             permissions: PluginPermissions { secrets: vec!["ssoKey".into()], ..PluginPermissions::default() },
             types: Vec::new(),
+            scorers: Vec::new(),
         }
     }
 

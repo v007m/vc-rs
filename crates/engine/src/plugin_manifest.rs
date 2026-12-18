@@ -9,8 +9,10 @@
 //! permissions: {hosts: [], secrets: [reportToken], files: [.vibranium/reports]}
 //! ```
 //!
-//! An executor plugin also lists the api types it adds (`types`, [`crate::plugin_manifest_types`]).
-//! Keys this vc does not know, such as a later version's `scorers`, are left alone.
+//! An executor plugin also lists the api types it adds (`types`, [`crate::plugin_manifest_types`]),
+//! and a scorer plugin the scorers it adds (`scorers`, [`crate::plugin_manifest_scorers`]); only
+//! a scorer plugin may ask for inputs that skip `redact.rules` (`permissions.redacted: false`,
+//! D1401). Keys this vc does not know are left alone.
 
 use vc_interfaces::{PluginKind, PluginManifest, PluginPermissions};
 use vc_model::SourceFileId;
@@ -39,8 +41,15 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
     let args = texts(Some(entry), "args")?;
     let permissions = permissions(root.get("permissions"))?;
+    if !permissions.redacted && kind != PluginKind::Scorer {
+        let kind = vc_compiler::article(kind.name());
+        return Err(format!(
+            "it is {kind} plugin and sets `permissions.redacted: false`; only a scorer plugin's inputs skip redact.rules"
+        ));
+    }
     let types = crate::plugin_manifest_types::types(root.get("types"), kind)?;
-    Ok(PluginManifest { id, version, kind, command, args, permissions, types })
+    let scorers = crate::plugin_manifest_scorers::scorers(root.get("scorers"), kind)?;
+    Ok(PluginManifest { id, version, kind, command, args, permissions, types, scorers })
 }
 
 /// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
@@ -74,13 +83,28 @@ pub fn required(node: &Node, key: &str) -> Result<String, String> {
     text.filter(|text| !text.is_empty()).ok_or_else(|| format!("it has no `{key}`"))
 }
 
-/// The `hosts`, `secrets` and `files` lists under `node`; each is empty when left out.
+/// The `hosts`, `secrets` and `files` lists under `node`, each empty when left out, and
+/// `redacted`, `true` when left out (D1401).
 ///
 /// # Errors
 ///
-/// When one is not a list of text.
+/// When a list is not a list of text, or `redacted` is not `true` or `false`.
 pub fn permissions(node: Option<&Node>) -> Result<PluginPermissions, String> {
-    Ok(PluginPermissions { network: hosts(node)?, secrets: texts(node, "secrets")?, files: texts(node, "files")? })
+    Ok(PluginPermissions {
+        network: hosts(node)?,
+        secrets: texts(node, "secrets")?,
+        files: texts(node, "files")?,
+        redacted: redacted(node)?,
+    })
+}
+
+/// `redacted` under `node`; `true` when left out.
+fn redacted(node: Option<&Node>) -> Result<bool, String> {
+    let Some(written) = node.and_then(|node| node.get("redacted")) else { return Ok(true) };
+    match vc_compiler::to_json(written) {
+        serde_json::Value::Bool(redacted) => Ok(redacted),
+        _ => Err(format!("`redacted` is {}, not true or false", written.kind_name())),
+    }
 }
 
 /// `hosts`; a lock written before D885 holds the same list as `network`.
@@ -124,6 +148,7 @@ mod tests {
             network: Vec::new(),
             secrets: vec!["reportToken".to_owned()],
             files: vec![".vibranium/reports".to_owned()],
+            redacted: true,
         };
         assert_eq!(read.permissions, expected);
     }
@@ -139,7 +164,7 @@ mod tests {
         );
         assert_eq!(
             wrong("id: a\nversion: 1\ntype: pager\n"),
-            "its type `pager` is none of reporter, auth, importer, executor"
+            "its type `pager` is none of reporter, auth, importer, executor, scorer"
         );
         assert_eq!(wrong("id: a\nversion: 1\ntype: auth\nentry: {}\n"), "it has no `entry.command`");
         assert_eq!(

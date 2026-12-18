@@ -850,6 +850,38 @@ impl serde_core::ser::Serialize for vc_model::PartSpec
 pub fn vc_model::PartSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::PartSpec
 pub fn vc_model::PartSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum vc_model::PluginScorerOf
+pub vc_model::PluginScorerOf::Audio
+pub vc_model::PluginScorerOf::Image
+pub vc_model::PluginScorerOf::Text
+pub vc_model::PluginScorerOf::ToolCalls
+pub vc_model::PluginScorerOf::Value
+impl vc_model::PluginScorerOf
+pub const vc_model::PluginScorerOf::ALL: [Self; 5]
+pub const fn vc_model::PluginScorerOf::field(self) -> core::option::Option<&'static str>
+pub fn vc_model::PluginScorerOf::from_word(&str) -> core::option::Option<Self>
+pub const fn vc_model::PluginScorerOf::word(self) -> &'static str
+impl core::clone::Clone for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginScorerOf
+impl core::cmp::Ord for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::default() -> Self
+impl core::fmt::Debug for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for vc_model::PluginScorerOf
+impl core::marker::StructuralPartialEq for vc_model::PluginScorerOf
+impl serde_core::ser::Serialize for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginScorerOf
+pub fn vc_model::PluginScorerOf::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::Protocol
 pub vc_model::Protocol::Graphql
 pub vc_model::Protocol::Grpc

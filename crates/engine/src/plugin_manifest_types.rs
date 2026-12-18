@@ -48,13 +48,22 @@ pub fn types(node: Option<&Node>, kind: PluginKind) -> Result<Vec<PluginType>, S
 fn one(item: &Node) -> Result<PluginType, String> {
     let name = item.get("name").and_then(Node::as_str).ok_or_else(|| "a `types` item has no `name`".to_owned())?;
     taken(name)?;
-    let schema = item.get("schema").ok_or_else(|| format!("its type `{name}` has no `schema`"))?;
+    Ok(PluginType { name: name.to_owned(), schema: schema(item, ("type", name))? })
+}
+
+/// The inline JSON Schema of the `what` called `name` in `item`.
+///
+/// # Errors
+///
+/// When it is missing or does not compile, with where it breaks.
+pub fn schema(item: &Node, (what, name): (&str, &str)) -> Result<serde_json::Value, String> {
+    let schema = item.get("schema").ok_or_else(|| format!("its {what} `{name}` has no `schema`"))?;
     let schema = vc_compiler::to_json(schema);
     let compiled = vc_template::compile_schema(&IndexMap::from([(name.to_owned(), schema.clone())]), name);
-    if let Err(error) = compiled {
-        return Err(format!("the schema of its type `{name}` does not compile: {}", invalid(&error)));
+    match compiled {
+        Ok(_) => Ok(schema),
+        Err(error) => Err(format!("the schema of its {what} `{name}` does not compile: {}", invalid(&error))),
     }
-    Ok(PluginType { name: name.to_owned(), schema })
 }
 
 /// The validator's reason a schema does not compile, at the pointer where it breaks.
@@ -90,11 +99,26 @@ fn taken(name: &str) -> Result<(), String> {
 ///
 /// The first clash, with how to resolve it.
 pub fn clash(id: &str, types: &[PluginType], locked: &[Locked]) -> Result<(), String> {
+    let names: Vec<&str> = types.iter().map(|plugin_type| plugin_type.name.as_str()).collect();
+    clash_in((id, "type", &names), locked, |other| &other.types)
+}
+
+/// Why the plugin `id` adding the `what`s `names` cannot be added beside the `locked` plugins:
+/// another of them adds one of the same name, as `added` reads its lock entry.
+///
+/// # Errors
+///
+/// The first clash, with how to resolve it.
+pub fn clash_in(
+    (id, what, names): (&str, &str, &[&str]),
+    locked: &[Locked],
+    added: fn(&Locked) -> &[String],
+) -> Result<(), String> {
     for other in locked.iter().filter(|other| other.id != id) {
-        if let Some(name) = types.iter().map(|plugin_type| &plugin_type.name).find(|name| other.types.contains(name)) {
+        if let Some(name) = names.iter().find(|name| added(other).iter().any(|taken| taken == *name)) {
+            let other = &other.id;
             return Err(format!(
-                "its type `{name}` is added by the plugin `{}` already: rename the type, or `vc plugin remove {}` first",
-                other.id, other.id
+                "its {what} `{name}` is added by the plugin `{other}` already: rename the {what}, or `vc plugin remove {other}` first"
             ));
         }
     }

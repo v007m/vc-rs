@@ -71,6 +71,7 @@ mod piped;
 mod playground;
 mod plugin;
 mod plugin_executor;
+mod plugin_scorer;
 mod plugin_types;
 mod redaction;
 mod report_dir;

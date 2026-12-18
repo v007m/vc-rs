@@ -389,8 +389,9 @@ pub vc_interfaces::PluginKind::Auth
 pub vc_interfaces::PluginKind::Executor
 pub vc_interfaces::PluginKind::Importer
 pub vc_interfaces::PluginKind::Reporter
+pub vc_interfaces::PluginKind::Scorer
 impl vc_interfaces::PluginKind
-pub const vc_interfaces::PluginKind::ALL: [Self; 4]
+pub const vc_interfaces::PluginKind::ALL: [Self; 5]
 pub const fn vc_interfaces::PluginKind::name(self) -> &'static str
 pub fn vc_interfaces::PluginKind::named(&str) -> core::option::Option<Self>
 impl core::clone::Clone for vc_interfaces::PluginKind
@@ -1602,6 +1603,7 @@ pub vc_interfaces::PluginManifest::command: alloc::string::String
 pub vc_interfaces::PluginManifest::id: alloc::string::String
 pub vc_interfaces::PluginManifest::kind: vc_interfaces::PluginKind
 pub vc_interfaces::PluginManifest::permissions: vc_interfaces::PluginPermissions
+pub vc_interfaces::PluginManifest::scorers: alloc::vec::Vec<vc_interfaces::PluginScorer>
 pub vc_interfaces::PluginManifest::types: alloc::vec::Vec<vc_interfaces::PluginType>
 pub vc_interfaces::PluginManifest::version: alloc::string::String
 impl core::clone::Clone for vc_interfaces::PluginManifest
@@ -1615,6 +1617,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::PluginManifest
 pub struct vc_interfaces::PluginPermissions
 pub vc_interfaces::PluginPermissions::files: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::PluginPermissions::network: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::PluginPermissions::redacted: bool
 pub vc_interfaces::PluginPermissions::secrets: alloc::vec::Vec<alloc::string::String>
 impl vc_interfaces::PluginPermissions
 pub fn vc_interfaces::PluginPermissions::beyond(&self, &Self) -> alloc::vec::Vec<alloc::string::String>
@@ -1628,6 +1631,23 @@ pub fn vc_interfaces::PluginPermissions::default() -> Self
 impl core::fmt::Debug for vc_interfaces::PluginPermissions
 pub fn vc_interfaces::PluginPermissions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::PluginPermissions
+pub struct vc_interfaces::PluginScorer
+pub vc_interfaces::PluginScorer::cache: bool
+pub vc_interfaces::PluginScorer::name: alloc::string::String
+pub vc_interfaces::PluginScorer::of: vc_model::plugin_score::PluginScorerOf
+pub vc_interfaces::PluginScorer::schema: serde_json::value::Value
+pub vc_interfaces::PluginScorer::threshold: core::option::Option<serde_json::number::Number>
+pub vc_interfaces::PluginScorer::timeout: core::time::Duration
+impl vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::default_threshold(&self) -> f64
+impl core::clone::Clone for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::PluginScorer
+impl core::cmp::PartialEq for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::PluginScorer
+pub fn vc_interfaces::PluginScorer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::PluginScorer
 pub struct vc_interfaces::PluginType
 pub vc_interfaces::PluginType::name: alloc::string::String
 pub vc_interfaces::PluginType::schema: serde_json::value::Value
@@ -2051,9 +2071,12 @@ pub const vc_interfaces::INITIALIZE_DEADLINE: core::time::Duration
 pub const vc_interfaces::LOCK_FILE: &str
 pub const vc_interfaces::MANIFEST_FILE: &str
 pub const vc_interfaces::NEAR_NAMES: usize
+pub const vc_interfaces::NOT_REDACTED: &str
 pub const vc_interfaces::OLD_MANIFEST_FILE: &str
 pub const vc_interfaces::PERMISSION_DENIED: i64
 pub const vc_interfaces::PLUGINS_DIR: &str
+pub const vc_interfaces::SCORER_THRESHOLD: f64
+pub const vc_interfaces::SCORER_TIMEOUT: core::time::Duration
 pub trait vc_interfaces::ActionRunner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::ActionRunner::run<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::Credentials, vc_interfaces::AuthError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::AgentActionLog: vc_interfaces::AgentActionWriter + vc_interfaces::AgentActionReader

@@ -58,6 +58,7 @@ mod tests {
             args: Vec::new(),
             permissions: PluginPermissions::default(),
             types: Vec::new(),
+            scorers: Vec::new(),
         }
     }
 

@@ -1961,7 +1961,7 @@ An alert may have an `id` (it names the alert in messages) and `enabled: false` 
 
 `vc plugin add` shows the permissions a plugin asks for (network hosts, secrets, files); the approved list is recorded in `vibranium.lock`. A source is `npm:<package>[@<range>]` or `path:<folder>` (relative to the project root); the plugin is installed to `.vibranium/plugins/<id>/`.
 
-Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, and `entry` is the program the host starts, never through a shell. An executor plugin also lists the api types it adds, as `types: [{name, schema}]`: each `name` is a lowercase word that is no built-in type, api key or other plugin's type, and its `schema` is the JSON Schema, inline, that an api's block of that name must fit (D1165, see Api types):
+Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, `scorer`, and `entry` is the program the host starts, never through a shell. An executor plugin also lists the api types it adds, as `types: [{name, schema}]`: each `name` is a lowercase word that is no built-in type, api key or other plugin's type, and its `schema` is the JSON Schema, inline, that an api's block of that name must fit (D1165, see Api types). A scorer plugin lists at least one scorer it adds to `expect.scores`, as `scorers: [{name, of, threshold, timeout, cache, schema}]` (D1395, D1396): `name` is a camelCase word that is no built-in scorer, not `plugin` and no other locked plugin's scorer, and may be the plugin's ID; `of` is what it scores, `text` (the default), `toolCalls`, `value`, `image` or `audio`; `threshold` is the default threshold from 0 to 1 (`0.5`); `timeout` is how long the plugin has to answer each score, from `1s` to `5m` (`30s`); `cache` says whether its verdicts are kept in the verdict cache (`true`); and `schema` is the JSON Schema, inline, that an entry's own keys must fit. Only a scorer plugin may set `permissions.redacted: false` (default `true`), which sends its inputs without `redact.rules`; secret values, hidden values and credentials stay masked (D1401). The lock records a scorer plugin's names as `scorers: [toxicity]` and `redacted: false` under its `permissions` when it is granted (D1397):
 
 ```yaml
 id: htmlReport
@@ -1993,6 +1993,25 @@ types:
       properties:
         op: {enum: [get, put, delete]}
         key: {type: string}
+```
+
+```yaml
+id: toxicity
+version: 0.1.0
+type: scorer
+entry:
+  command: python3
+  args: [toxicity.py]
+scorers:
+  - name: toxicity
+    of: text
+    threshold: 0.5
+    timeout: 5s
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes: {type: array, items: {enum: [toxicity, insult, threat, obscene]}}
 ```
 
 `kind` and `permissions.network` are the old names; a manifest that uses them is refused with a message naming the new one (D880, D885). `vibranium.lock` is written by `vc plugin add` and `vc plugin remove` and committed with the project. A run refuses a plugin whose installed manifest asks for more than its entry grants:

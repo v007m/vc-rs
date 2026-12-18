@@ -30,6 +30,7 @@ pub fn suite_plugin_manifest() -> PluginManifest {
         args: Vec::new(),
         permissions: PluginPermissions { secrets: vec![DECLARED.to_owned()], ..PluginPermissions::default() },
         types: Vec::new(),
+        scorers: Vec::new(),
     }
 }
 

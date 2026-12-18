@@ -112,11 +112,12 @@ impl Engine {
         }
     }
 
-    /// `manifest`, unless another plugin in `vibranium.lock` adds one of its types (D1165). A lock
-    /// that cannot be read is left to the approval, which refuses it.
+    /// `manifest`, unless another plugin in `vibranium.lock` adds one of its types (D1165) or
+    /// scorers (D1396). A lock that cannot be read is left to the approval, which refuses it.
     fn unclashed(&self, manifest: PluginManifest) -> Result<PluginManifest, String> {
         let locked = self.locked().map(|(_, locked)| locked).unwrap_or_default();
         crate::plugin_manifest_types::clash(&manifest.id, &manifest.types, &locked)?;
+        crate::plugin_manifest_scorers::clash(&manifest.id, &manifest.scorers, &locked)?;
         Ok(manifest)
     }
 
@@ -348,6 +349,7 @@ fn locked(offer: &PluginOffer) -> Locked {
         resolved: offer.resolved.clone(),
         integrity: offer.integrity.clone(),
         types: offer.manifest.types.iter().map(|plugin_type| plugin_type.name.clone()).collect(),
+        scorers: offer.manifest.scorers.iter().map(|scorer| scorer.name.clone()).collect(),
         permissions: offer.manifest.permissions.clone(),
     }
 }

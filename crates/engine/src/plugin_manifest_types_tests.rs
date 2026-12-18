@@ -41,8 +41,8 @@ fn an_executor_lists_its_types_each_with_its_inline_schema() {
 }
 
 #[test]
-fn a_later_key_such_as_scorers_is_left_alone() {
-    let later = executor(&format!("{KV}scorers:\n  - name: tone\n    schema: {{type: object}}\n"));
+fn a_key_this_vc_does_not_know_is_left_alone() {
+    let later = executor(&format!("{KV}later:\n  - name: tone\n    schema: {{type: object}}\n"));
     assert_eq!(manifest(&later).unwrap().types.len(), 2);
     let described = executor("types:\n  - name: kv\n    description: a key-value store\n    schema: {}\n");
     assert_eq!(manifest(&described).unwrap().types[0].schema, json!({}));
@@ -99,6 +99,7 @@ fn locked(id: &str, types: &[&str]) -> Locked {
         resolved: format!("plugins/{id}"),
         integrity: "blake3-abc".to_owned(),
         types: types.iter().map(|name| (*name).to_owned()).collect(),
+        scorers: Vec::new(),
         permissions: PluginPermissions::default(),
     }
 }

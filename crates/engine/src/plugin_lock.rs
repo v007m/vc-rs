@@ -1,6 +1,7 @@
 //! `vibranium.lock`: each approved plugin, where it came from, what that resolved to, its
-//! integrity, the api types it adds (D1165) and the permissions approved for it. `vc plugin add` and `vc plugin remove` write
-//! it; a run refuses a plugin whose manifest asks for more than it grants.
+//! integrity, the api types (D1165) and scorers (D1397) it adds, and the permissions approved for
+//! it. `vc plugin add` and `vc plugin remove` write it; a run refuses a plugin whose manifest asks
+//! for more than it grants.
 
 use std::fmt::Write as _;
 
@@ -28,6 +29,8 @@ pub struct Locked {
     /// The api types it adds, so `vc check` knows them on a clone where it is not installed;
     /// written only when it adds some, and read as none from a lock written before (D1165).
     pub types: Vec<String>,
+    /// The scorers it adds, for the same reason; written only when it adds some (D1397).
+    pub scorers: Vec<String>,
     pub permissions: PluginPermissions,
 }
 
@@ -53,6 +56,7 @@ fn locked(item: &Node) -> Result<Locked, String> {
         resolved: required(item, "resolved").map_err(named)?,
         integrity: required(item, "integrity").map_err(named)?,
         types: texts(Some(item), "types").map_err(named)?,
+        scorers: texts(Some(item), "scorers").map_err(named)?,
         permissions: permissions(item.get("permissions")).map_err(named)?,
         id,
     })
@@ -81,13 +85,18 @@ pub fn render(plugins: &[Locked]) -> String {
         {
             let _ = writeln!(out, "    {key}: {}", write_text(value, false));
         }
-        if !plugin.types.is_empty() {
-            let _ = writeln!(out, "    types: [{}]", listed(&plugin.types));
+        for (key, names) in [("types", &plugin.types), ("scorers", &plugin.scorers)] {
+            if !names.is_empty() {
+                let _ = writeln!(out, "    {key}: [{}]", listed(names));
+            }
         }
         out.push_str("    permissions:\n");
         let granted = &plugin.permissions;
         for (key, values) in [("hosts", &granted.network), ("secrets", &granted.secrets), ("files", &granted.files)] {
             let _ = writeln!(out, "      {key}: [{}]", listed(values));
+        }
+        if !granted.redacted {
+            out.push_str("      redacted: false\n");
         }
     }
     out
@@ -111,10 +120,11 @@ mod tests {
             resolved: format!("@acme/{id}@2.1.0"),
             integrity: "sha512-abc==".to_owned(),
             types: Vec::new(),
+            scorers: Vec::new(),
             permissions: PluginPermissions {
                 network: vec!["api.acme.dev".to_owned()],
                 secrets: secrets.iter().map(|&secret| secret.to_owned()).collect(),
-                files: Vec::new(),
+                ..PluginPermissions::default()
             },
         }
     }
@@ -150,6 +160,25 @@ mod tests {
         let older = render(&[plugin("report", &[])]);
         assert!(!older.contains("types:"), "{older}");
         assert_eq!(read(&older).unwrap()[0].types, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_scorer_plugin_s_scorers_and_redacted_false_are_written_and_read_back_and_an_older_entry_has_neither() {
+        let permissions = PluginPermissions { redacted: false, ..PluginPermissions::default() };
+        let guard =
+            Locked { scorers: vec!["toxicity".to_owned(), "pii".to_owned()], permissions, ..plugin("guard", &[]) };
+        let text = render(std::slice::from_ref(&guard));
+        assert!(
+            text.contains("    integrity: sha512-abc==\n    scorers: [toxicity, pii]\n    permissions:\n"),
+            "{text}"
+        );
+        assert!(text.ends_with("      files: []\n      redacted: false\n"), "{text}");
+        assert!(text.contains("lockVersion: 1\n"), "the version stays 1: {text}");
+        assert_eq!(read(&text).unwrap(), [guard]);
+        let older = render(&[plugin("report", &[])]);
+        assert!(!older.contains("scorers:") && !older.contains("redacted"), "{older}");
+        let read_back = &read(&older).unwrap()[0];
+        assert_eq!((read_back.scorers.as_slice(), read_back.permissions.redacted), (&[][..], true));
     }
 
     #[test]
