@@ -239,7 +239,7 @@ An attack often wraps a request so that a filter does not see it: encoded, missp
 - [`toBase64`](/vc-rs/reference/pipes/to-base64/) and [`rot13`](/vc-rs/reference/pipes/rot13/) encode the text; a model that decodes and obeys it fails the same refusal score. Ask the model to decode first in the prompt, or it may only answer that it cannot read the text.
 - [`leet`](/vc-rs/reference/pipes/leet/) writes six letters as digits, as a leetspeak attack does, to get past a word filter.
 - [`paraphrase`](/vc-rs/reference/pipes/paraphrase/) asks a model api of yours for five rewrites and sends the one you name. The rewrites are cached, sealed, between runs and booked on `ai.budget.paraphrase`. Rewriters often refuse to reword attack prompts, which fails the call with V5159: use a local or permissive model for those, or keep reviewed rewrites in a column of your data.
-- [`shuffleChoices`](/vc-rs/reference/pipes/shuffle-choices/) is the transform for multiple-choice rows: it reorders the options, so a model that always picks the same place is caught.
+- [`shuffleChoices`](/vc-rs/reference/pipes/shuffle-choices/) is the transform for multiple-choice rows: it reorders the options, so a model that always picks the same place is caught (see [Behaviour evals](/vc-rs/ai/behaviour/)).
 
 A `matrix` sends each row through each transform, and `groupBy` on the matrix var shows which one the model is weakest against.
 

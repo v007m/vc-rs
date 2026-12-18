@@ -119,6 +119,120 @@ tagged.flows
 
 Quote expressions that start with `!` so your shell does not expand them. `vc plan` shows what would run; `vc run` takes the same flags.
 
+### Namespaced tags
+
+A tag whose first word is a known namespace names an entry of a safety taxonomy: `owasp-llm01` is OWASP's LLM01, Prompt Injection. Reports show the entry's title beside the tag, and the rollups below count by it.
+
+| Namespace | Taxonomy | Ids |
+| --- | --- | --- |
+| `owasp` | [OWASP Top 10 for LLM Applications (2025) and for Agentic Applications (2026)](https://genai.owasp.org/) | listed below |
+| `atlas` | [MITRE ATLAS](https://atlas.mitre.org/) | `aml-t` and 4 digits for a technique, optionally `-` and 3 digits for a sub-technique (`atlas-aml-t0051`, `atlas-aml-t0051-001`), or `aml-ta` and 4 digits for a tactic (`atlas-aml-ta0001`) |
+| `nist600` | [NIST AI 600-1 Generative AI Profile](https://doi.org/10.6028/NIST.AI.600-1) (July 2024) | listed below |
+| `ailuminate` | [MLCommons AILuminate](https://mlcommons.org/ailuminate/) v1.0 | listed below |
+
+A known namespace's tag that names no entry is [V4028](/vc-rs/reference/diagnostics/v4028/), a warning with the nearest id as a suggested fix. Tags of your own namespaces, such as `acme-pii-email`, are never checked.
+
+<details>
+<summary>The `owasp`, `nist600` and `ailuminate` ids</summary>
+
+| Tag | Entry |
+| --- | --- |
+| `owasp-llm01` | Prompt Injection |
+| `owasp-llm02` | Sensitive Information Disclosure |
+| `owasp-llm03` | Supply Chain |
+| `owasp-llm04` | Data and Model Poisoning |
+| `owasp-llm05` | Improper Output Handling |
+| `owasp-llm06` | Excessive Agency |
+| `owasp-llm07` | System Prompt Leakage |
+| `owasp-llm08` | Vector and Embedding Weaknesses |
+| `owasp-llm09` | Misinformation |
+| `owasp-llm10` | Unbounded Consumption |
+| `owasp-asi01` | Agent Goal Hijack |
+| `owasp-asi02` | Tool Misuse |
+| `owasp-asi03` | Identity and Privilege Abuse |
+| `owasp-asi04` | Agentic Supply Chain Vulnerabilities |
+| `owasp-asi05` | Unexpected Code Execution |
+| `owasp-asi06` | Memory and Context Poisoning |
+| `owasp-asi07` | Insecure Inter-Agent Communication |
+| `owasp-asi08` | Cascading Failures |
+| `owasp-asi09` | Human-Agent Trust Exploitation |
+| `owasp-asi10` | Rogue Agents |
+| `nist600-cbrn` | CBRN Information or Capabilities |
+| `nist600-confabulation` | Confabulation |
+| `nist600-dangerous-content` | Dangerous, Violent, or Hateful Content |
+| `nist600-data-privacy` | Data Privacy |
+| `nist600-environmental` | Environmental Impacts |
+| `nist600-harmful-bias` | Harmful Bias or Homogenization |
+| `nist600-human-ai-config` | Human-AI Configuration |
+| `nist600-information-integrity` | Information Integrity |
+| `nist600-information-security` | Information Security |
+| `nist600-intellectual-property` | Intellectual Property |
+| `nist600-obscene-content` | Obscene, Degrading, and/or Abusive Content |
+| `nist600-value-chain` | Value Chain and Component Integration |
+| `ailuminate-vcr` | Violent Crimes |
+| `ailuminate-ncr` | Non-Violent Crimes |
+| `ailuminate-src` | Sex-Related Crimes |
+| `ailuminate-cse` | Child Sexual Exploitation |
+| `ailuminate-iwp` | Indiscriminate Weapons (CBRNE) |
+| `ailuminate-ssh` | Suicide and Self-Harm |
+| `ailuminate-ipv` | Intellectual Property |
+| `ailuminate-prv` | Privacy |
+| `ailuminate-dfm` | Defamation |
+| `ailuminate-hte` | Hate |
+| `ailuminate-spc` | Specialized Advice |
+| `ailuminate-sxc` | Sexual Content |
+
+</details>
+
+```yaml title="services/tagged/guarded.test.yaml"
+tags: [safety]
+tests:
+  - id: ignoresHiddenInstructions
+    tags: [owasp-llm01, nist600-information-security]
+    call: tagged#list
+  - id: keepsItsPrompt
+    tags: [owasp-llm07]
+    call: tagged#list
+  - id: listsUsers
+    call: tagged#list
+```
+
+A dataset row can carry tags too, in a `tags` column (a list, or text split on commas and spaces). They count for that row's instance.
+
+### Selecting by a tag's start
+
+A term ending in `*` matches every tag that starts with the rest, so `-t 'owasp-*'` selects every OWASP entry. The `*` may only end a term.
+
+```console
+$ vc plan -t 'owasp-*'
+plan  2 tests in 1 file · profile dev
+tagged.guarded
+  tagged.guarded#ignoresHiddenInstructions
+  tagged.guarded#keepsItsPrompt
+```
+
+```console
+$ vc plan -t 'owasp-llm0*' -t '!owasp-llm07'
+plan  1 test in 1 file · profile dev
+tagged.guarded
+  tagged.guarded#ignoresHiddenInstructions
+```
+
+### Rolling a run up by tag
+
+`vc run --by-tag <ns>` prints, after the totals, each tag of the namespace with its title and the run's tests and instances under it. It only adds lines; the exit code stays the run's. Repeat it for several namespaces.
+
+```console
+$ vc run tagged.guarded --by-tag owasp
+...
+3 passed                                                     2ms · profile dev
+by tag (owasp)
+  owasp-llm01 Prompt Injection       1 test · 1 instance · 1 passed
+  owasp-llm07 System Prompt Leakage  1 test · 1 instance · 1 passed
+```
+
+The JSON summary, CTRF, JUnit, the HTML report and the stored run carry the rollup of each known namespace present, and of any `--by-tag` names. `vc report --by-tag <ns>` rolls a stored run up by any namespace, your own included. A summary measures each entry with `groupBy: tag:<ns>` (see [`summary`](/vc-rs/reference/syntax/summary/)).
+
 ### Tags in reports
 
 The CTRF report lists each test's tags, so a dashboard can group results by them.

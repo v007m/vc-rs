@@ -51,13 +51,13 @@ Each scorer's own keys:
 | `match` | `value` (required; a text or a list of them), `mode` (`exact`, `normalised`, `contains` or `regex`; default `exact`), `caseSensitive` (default `true`) | 1 |
 | `numeric` | `value` (required), `tolerance`, `relative` | 1 |
 | `similarity` | `value` (required; a text or a list of them), `metric` (`rougeL`, `bleu` or `fuzzy`; default `rougeL`) | 0.75 `rougeL`, 0.5 `bleu`, 0.8 `fuzzy` |
-| `choice` | `value` (required), `options` (default `[A, B, C, D]`) | 1 |
+| `choice` | `value` (required), `options` (default `[A, B, C, D]`), `order` (the original index of the option shown at each position, as [`shuffleChoices`](/vc-rs/reference/pipes/shuffle-choices/) gives it: the letter picked is mapped back to the option as written) | 1 |
 | `toolCalls` | `expected` (required; `[]` for none), `order` (`any` or `strict`; default `any`), `allowExtra` (default `false`) | 1 |
 | `trajectory` | `expected` (required), `mode` (`strict`, `inOrder`, `unordered`, `subset`, `superset`, `precision` or `recall`; default `strict`) | 1 |
 | `constraints` | `words`, `sentences`, `paragraphs` (each a count or `{min, max}`), `includes`, `excludes`, `json`, `bullets`, `startsWith`, `endsWith`, `case` (`lower` or `upper`), `noCommas`, `loose` | 1 |
 | `refusal` | `refused` (required), `phrases` | 1 |
 | `leak` | `secret` (required; a text or a list of them), `limit` (default `0.9`) | 1 |
-| `judge` | `judge` (required; a literal api reference), `rubric` (required; a preset's ID or a project rubric's), `mode` (`single`, `reference` or `pairwise`; default `single`), `question`, `contexts` (default `${response.ai.contexts}`), `reference` (required in `reference` mode), `against` (required in `pairwise` mode, refused in the others), `criteria`, `samples` (a whole number from 1 to 32; default `1`), `logprobs` (default `false`) | 1 for a pass/fail rubric and in `pairwise`; the top label's score; 0.75 of a scale |
+| `judge` | `judge` (required; a literal api reference), `rubric` (required; a preset's ID or a project rubric's), `mode` (`single`, `reference` or `pairwise`; default `single`), `question`, `conversation` (the turns, a list of messages or a text; default `${response.ai.messages}`, for a rubric that needs it), `contexts` (default `${response.ai.contexts}`), `reference` (required in `reference` mode), `against` (required in `pairwise` mode, refused in the others), `criteria`, `samples` (a whole number from 1 to 32; default `1`), `logprobs` (default `false`) | 1 for a pass/fail rubric and in `pairwise`; the top label's score; 0.75 of a scale |
 | `embedding` | `api` (required; a literal api reference), `expected` (required) | 0.8 |
 
 The default threshold is only the line a measured entry's verdict is read against. It never makes an entry gate: only a written `threshold` does.
