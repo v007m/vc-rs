@@ -12,6 +12,7 @@ mod normalise;
 mod openai_chat;
 mod openai_embeddings;
 mod openai_responses;
+mod plugin;
 mod price;
 mod registry;
 mod speed;
@@ -23,6 +24,10 @@ use std::fmt;
 use serde_json::{Map, Value, json};
 
 pub use logprobs::{TokenLogprob, weighted};
+pub use plugin::{
+    FormatPlugin, METHOD as FORMAT_READ, PluginFormats, answer as format_answer, response as format_response,
+    sent as format_params,
+};
 pub use price::{Pricing, usd, usd_text};
 pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;

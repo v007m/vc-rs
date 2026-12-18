@@ -72,6 +72,7 @@ mod playground;
 mod plugin;
 mod plugin_executor;
 mod plugin_format;
+mod plugin_format_runs;
 mod plugin_scorer;
 mod plugin_scorer_runs;
 mod plugin_scorer_security;

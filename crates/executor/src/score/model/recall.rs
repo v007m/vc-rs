@@ -11,7 +11,8 @@ use crate::Redactor;
 use crate::action::Prepared;
 
 /// blake3 of the prompt version, the scorer, the api's full ID, and each request's method, URL
-/// and body, in order, each length-prefixed. Headers, which carry the api's credentials, stay
+/// and body, in order, then the lock integrity of the format plugin reading its answer when one
+/// does (D1439), each length-prefixed. Headers, which carry the api's credentials, stay
 /// out; the store keys it again with the cache secret.
 pub fn key((scorer, api): (&str, &str), prepared: &[Prepared]) -> VerdictKey {
     let mut hasher = blake3::Hasher::new_derive_key("vibranium verdict key v1");
@@ -21,10 +22,13 @@ pub fn key((scorer, api): (&str, &str), prepared: &[Prepared]) -> VerdictKey {
     for text in [PROMPT_VERSION.to_string().as_str(), scorer, api] {
         part(text.as_bytes());
     }
-    for request in prepared.iter().map(Prepared::request) {
+    for (request, integrity) in prepared.iter().map(|prepared| (prepared.request(), prepared.integrity())) {
         part(request.method.as_str().as_bytes());
         part(request.uri.to_string().as_bytes());
         part(&request.body);
+        if let Some(integrity) = integrity {
+            part(integrity.as_bytes());
+        }
     }
     VerdictKey::new(*hasher.finalize().as_bytes())
 }

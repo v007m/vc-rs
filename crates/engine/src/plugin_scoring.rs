@@ -28,13 +28,23 @@ impl Engine {
 
 /// `scorers` and those `entry` records, answered by its plugin's host among `plugins`.
 fn added(scorers: PluginScorers, entry: &Locked, plugins: &Hosts) -> PluginScorers {
-    let host = plugins.of(PluginKind::Scorer).find(|host| host.manifest().id == entry.id);
-    let Some(host) = host else {
-        let unusable = plugins.unusable().find(|(id, _)| *id == entry.id);
-        let why = unusable.map_or(UNLISTED, |(_, reason)| reason);
-        return entry.scorers.iter().fold(scorers, |scorers, name| scorers.unusable(name, (&entry.id, why)));
-    };
-    entry.scorers.iter().fold(scorers, |scorers, name| answered(scorers, (entry, &host), name))
+    match locked_host(plugins, (entry, PluginKind::Scorer)) {
+        Ok(host) => entry.scorers.iter().fold(scorers, |scorers, name| answered(scorers, (entry, &host), name)),
+        Err(why) => entry.scorers.iter().fold(scorers, |scorers, name| scorers.unusable(name, (&entry.id, why))),
+    }
+}
+
+/// The `kind` plugin `entry` locks, among the run's `plugins`; why the run cannot use it when
+/// it cannot (not started, or not listed in `plugins:`).
+pub fn locked_host<'h>(
+    plugins: &'h Hosts,
+    (entry, kind): (&Locked, PluginKind),
+) -> Result<Arc<dyn PluginHost>, &'h str> {
+    if let Some(host) = plugins.of(kind).find(|host| host.manifest().id == entry.id) {
+        return Ok(host);
+    }
+    let unusable = plugins.unusable().find(|(id, _)| *id == entry.id);
+    Err(unusable.map_or(UNLISTED, |(_, reason)| reason))
 }
 
 /// `scorers` and the scorer `name`, which `host`, the plugin of `entry`, answers.

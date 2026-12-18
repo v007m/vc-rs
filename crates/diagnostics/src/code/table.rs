@@ -183,7 +183,7 @@ code_table! {
     V5139 = 5139, Error, "A JSON-RPC answer is an error, or is not a JSON-RPC answer";
     V5140 = 5140, Error, "A `command:` step's folder is not inside the project";
     V5141 = 5141, Error, "A plugin's `executor/send` answer is not a response";
-    V5142 = 5142, Error, "A plugin call's request holds a secret its plugin is not granted";
+    V5142 = 5142, Error, "A plugin call holds a secret its plugin is not sent";
     V5143 = 5143, Error, "An `ai` api's response does not fit its format";
     V5144 = 5144, Warning, "An `ai` api's answer has no price, so its cost is null";
     V5145 = 5145, Error, "A gating score is below its threshold";
@@ -199,4 +199,5 @@ code_table! {
     V5155 = 5155, Warning, "A tool's result could not be made";
     V5156 = 5156, Error, "The conversation could not go on";
     V5157 = 5157, Error, "A scorer plugin's answer is not a score";
+    V5158 = 5158, Error, "A format plugin's answer is not an answer";
 }

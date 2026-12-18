@@ -104,7 +104,13 @@ impl Shell<'_, '_> {
         let ai = ai.unwrap_or(Value::Null);
         let (conversed, exchange) = self.log.conversed((transcript, ai));
         let exchange = exchange.ok_or_else(|| broke("the model was never asked"))?;
-        Ok(Answer { exchange, items: last.items, checks: last.checks, conversed: Some(Box::new(conversed)) })
+        Ok(Answer {
+            exchange,
+            items: last.items,
+            checks: last.checks,
+            conversed: Some(Box::new(conversed)),
+            read: None,
+        })
     }
 
     /// `response.ai.messages`: the last request's conversation and the model's last turn (D1356).

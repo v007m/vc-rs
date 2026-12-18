@@ -44,6 +44,7 @@ use tower::Service;
 use vc_interfaces::{Clock, HookRunner, SendContext, StreamMode, StreamTransport, Transport, TransportError};
 use vc_model::{Exchange, RenderedRequest};
 
+use crate::ai::PluginFormats;
 use crate::score::ModelScoring;
 
 pub use host_limit::{HostLimit, HostLimits};
@@ -129,6 +130,9 @@ pub struct PipelineParts {
     pub streams: Option<Arc<dyn StreamTransport>>,
     /// What a call's model scores ask their apis with (D1232). With none, each is `error`.
     pub models: Option<ModelScoring>,
+    /// The format plugins that read an `ai` api's answers (D1432); with none, a call whose
+    /// format a plugin adds fails with V5118 before it is sent.
+    pub formats: Arc<PluginFormats>,
 }
 
 impl PipelineParts {
@@ -138,7 +142,8 @@ impl PipelineParts {
         let (retry, auth, hooks, sign) =
             (Arc::new(NoRetry), Arc::new(Unchanged), Arc::new(Unchanged), Arc::new(Unchanged));
         let (clock, hook_runner, streams, models) = (None, None, None, None);
-        Self { transport, limits, retry, auth, hooks, sign, clock, hook_runner, streams, models }
+        let formats = Arc::default();
+        Self { transport, limits, retry, auth, hooks, sign, clock, hook_runner, streams, models, formats }
     }
 
     /// These parts, signing requests at the time `clock` tells.
@@ -157,6 +162,12 @@ impl PipelineParts {
     #[must_use]
     pub fn with_models(self, models: ModelScoring) -> Self {
         Self { models: Some(models), ..self }
+    }
+
+    /// These parts, reading answers with the format plugins in `formats` (D1432).
+    #[must_use]
+    pub fn with_formats(self, formats: PluginFormats) -> Self {
+        Self { formats: Arc::new(formats), ..self }
     }
 
     /// These parts, running hooks with `runner`.

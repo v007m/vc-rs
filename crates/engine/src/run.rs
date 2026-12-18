@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::broadcast;
 use vc_executor::{
     ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
-    MaskRules, ModelScoring, PipelineParts, RuleHooks, RunInputs, RunOptions,
+    MaskRules, ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
 use vc_model::{ActionId, Part, RunStatus, SummaryResult, Template, TemplateValue, Totals};
@@ -60,6 +60,9 @@ pub struct RunReport {
     /// Each summarised test's summary, masked, in the order they were reduced (D1323).
     pub summaries: Vec<SummaryResult>,
 }
+
+/// What reads a call's answers besides its api type: model scores and format plugins.
+type Readers = (ModelScoring, PluginFormats);
 
 impl Engine {
     /// Runs what `request` selects. The reporters print to stdout and write the report files,
@@ -195,7 +198,8 @@ impl Engine {
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
     /// masked by the config's redact rules (a `script:` rule through the hook runner, with
     /// `inputs'` secrets) and what `secured` hides, model scores through `models` and plugin scores
-    /// through the scorer plugins among `plugins` (D1407), and the apis the active profiles refuse
+    /// through the scorer plugins among `plugins` (D1407), answers read by its format plugins
+    /// (D1432), and the apis the active profiles refuse
     /// to `call:` tools (D1375). Every run, call and cache cleanup starts
     /// from it.
     pub(crate) fn action_cx(
@@ -208,8 +212,8 @@ impl Engine {
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
         let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
-        let models = models.with_plugins(self.plugin_scorers(plugins));
-        let executors = self.executors(prepared, (secured, transport, models), hooks);
+        let readers = (models.with_plugins(self.plugin_scorers(plugins)), self.plugin_format_readers(plugins));
+        let executors = self.executors(prepared, (secured, transport, readers), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
         let active = Scope { program: &prepared.program, ids: &prepared.profiles, names: &prepared.names };
         let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone()).with_refused_tools(refused_tools(&active));
@@ -219,20 +223,21 @@ impl Engine {
 
     /// The action executors for `prepared`: HTTP and the executor plugins' types through
     /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, model
-    /// scores through `models` (D1232), streams
+    /// scores through `models` (D1232), answers read by the format plugins in `formats` (D1432),
+    /// streams
     /// through the builder's stream transport, else `secured`'s (D428), hooks through `hooks`,
     /// `command:` through the command runner.
     fn executors(
         &self,
         prepared: &Prepared,
-        (secured, transport, models): (&Secured, Arc<dyn Transport>, ModelScoring),
+        (secured, transport, (models, formats)): (&Secured, Arc<dyn Transport>, Readers),
         hooks: Option<Arc<dyn HookRunner>>,
     ) -> Arc<ActionExecutors> {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
-        let mut parts =
-            PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock)).with_models(models);
+        let parts = PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock));
+        let mut parts = parts.with_models(models).with_formats(formats);
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));
         }

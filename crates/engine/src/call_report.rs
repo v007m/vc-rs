@@ -123,11 +123,18 @@ async fn response(redactor: &Redactor, viewed: Option<Value>, answered: Option<&
 }
 
 /// `viewed` with the `exchange` items of the call's own `response`, masked, when it is a
-/// stream call's (D380, D429), and the `ai.cost` only the call prices (D1176).
+/// stream call's (D380, D429), the `ai.cost` only the call prices (D1176), and the call's `ai`,
+/// masked, when only a format plugin could read it (D1441).
 async fn with_items(redactor: &Redactor, mut viewed: Value, answered: Option<&Value>) -> Value {
     let cost = answered.and_then(|answered| answered.get("ai")?.get("cost")).cloned();
     if let Some((ai, cost)) = viewed.get_mut("ai").and_then(Value::as_object_mut).zip(cost) {
         drop(ai.insert("cost".to_owned(), cost));
+    }
+    if let Some(read) = unread(&viewed, answered) {
+        let masked = redactor.masked(read.clone()).await;
+        if let Some(root) = viewed.as_object_mut() {
+            drop(root.insert("ai".to_owned(), masked));
+        }
     }
     let items = answered.and_then(|answered| answered.get("exchange"));
     match (viewed, items) {
@@ -137,6 +144,13 @@ async fn with_items(redactor: &Redactor, mut viewed: Value, answered: Option<&Va
         }
         (viewed, _) => viewed,
     }
+}
+
+/// The `ai` the call's own `answered` holds when `viewed` has none: an answer a format plugin
+/// read, which the re-viewed exchange cannot read again (D1441).
+fn unread<'a>(viewed: &Value, answered: Option<&'a Value>) -> Option<&'a Value> {
+    let ai = answered?.get("ai").filter(|ai| ai.is_object())?;
+    viewed.get("ai").is_some_and(Value::is_null).then_some(ai)
 }
 
 /// Whether `value` reads a part of `response`, the masked response, that is masked, or one

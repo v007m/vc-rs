@@ -15,6 +15,7 @@ mod encode;
 #[cfg_attr(not(test), expect(dead_code, reason = "the stream driver uses it from the next PR (#92, #93)"))]
 mod exchange;
 mod flight;
+mod format_read;
 mod graphql;
 mod grpc;
 mod grpc_wire;

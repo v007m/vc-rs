@@ -14,13 +14,14 @@ use vc_model::{Check, CheckKind, CheckResult, Exchange, Failure, HookRef, Poll, 
 
 use super::call::Nested;
 use super::call::{bound, subject};
+use super::format_read::{FormatRead, FormatReader};
 use super::hooks::{self, HookBridge, HookStage};
 use super::protocol::ProtocolRuntime;
 use super::request;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
 use crate::score::Pending;
 use crate::{
-    ActionReport, Call, ExchangeNote, LoopReport, Opening, PendingCleanup, Pipeline, PipelineParts, Render,
+    ActionReport, AiAnswer, Call, ExchangeNote, LoopReport, Opening, PendingCleanup, Pipeline, PipelineParts, Render,
     StreamPipeline,
 };
 
@@ -36,6 +37,7 @@ pub struct Flight {
     runtime: Arc<dyn ProtocolRuntime>,
     named: Option<Named>,
     nested: Option<Nested>,
+    reader: Option<FormatReader>,
 }
 
 /// A call's checks once judged, and the warnings its model scores raised (V5149).
@@ -72,6 +74,8 @@ pub struct Answer {
     pub checks: Vec<CheckResult>,
     /// A looped call's conversation (D1349); `None` for any other call.
     pub conversed: Option<Box<Conversed>>,
+    /// What its format plugin read in a 2xx response (D1432); `None` when none read it.
+    pub read: Option<Box<FormatRead>>,
 }
 
 /// What a looped call's conversation held besides its last turn (D1355, D1363).
@@ -92,10 +96,13 @@ pub struct Conversed {
 }
 
 impl Answer {
-    /// The `response` root: as `runtime` reads the exchange, with its `exchange` items, and a
-    /// looped call's whole-conversation `ai`.
+    /// The `response` root: as `runtime` reads the exchange, with the answer its format plugin
+    /// read, its `exchange` items, and a looped call's whole-conversation `ai`.
     pub fn response(&self, runtime: &dyn ProtocolRuntime) -> Value {
         let mut response = runtime.response(&self.exchange);
+        if let Some(Ok(read)) = self.read.as_deref() {
+            read.dress(&mut response, &self.exchange);
+        }
         if let (Some(items), Some(root)) = (&self.items, response.as_object_mut()) {
             drop(root.insert("exchange".to_owned(), Value::Array(items.clone())));
         }
@@ -104,11 +111,29 @@ impl Answer {
         }
         response
     }
+
+    /// What `response` holds that holds back the api's saves and cleanup: why its format
+    /// plugin could not read it, else what `runtime` finds.
+    ///
+    /// # Errors
+    ///
+    /// The format plugin's failure (V5118, V5119, V5142, V5143, V5158), or the runtime's.
+    pub fn errors(&self, runtime: &dyn ProtocolRuntime, response: &Value) -> Result<Vec<Value>, Failure> {
+        match self.read.as_deref() {
+            Some(Err(failure)) => Err(failure.clone()),
+            _ => runtime.errors(response),
+        }
+    }
+
+    /// The answer its format plugin read, or why it could not; `None` when no plugin read it.
+    pub fn answered(&self) -> Option<Result<&AiAnswer, &Failure>> {
+        self.read.as_deref().map(|read| read.as_ref().map(|read| &read.answer))
+    }
 }
 
 impl From<Exchange> for Answer {
     fn from(exchange: Exchange) -> Self {
-        Self { exchange, items: None, checks: Vec::new(), conversed: None }
+        Self { exchange, items: None, checks: Vec::new(), conversed: None, read: None }
     }
 }
 
@@ -167,7 +192,8 @@ impl Flight {
         let streams = opens.map(|opens| crate::stream_pipeline(parts.clone(), opens));
         let pipeline = crate::pipeline(parts);
         let after = hooks.after_response;
-        Self { pipeline, streams, bridge, after, refused, matchers, runtime, named: None, nested: None }
+        let (named, nested, reader) = (None, None, None);
+        Self { pipeline, streams, bridge, after, refused, matchers, runtime, named, nested, reader }
     }
 
     /// The same flight whose request timeouts name `api` and the `tries` an attempt may be one of.
@@ -180,6 +206,17 @@ impl Flight {
     #[must_use]
     pub fn nesting(self, nested: Nested) -> Self {
         Self { nested: Some(nested), ..self }
+    }
+
+    /// The same flight reading its 2xx answers with `reader` (D1432).
+    #[must_use]
+    pub fn reading(self, reader: FormatReader) -> Self {
+        Self { reader: Some(reader), ..self }
+    }
+
+    /// The format plugin reading its answers, if one does.
+    pub const fn reader(&self) -> Option<&FormatReader> {
+        self.reader.as_ref()
     }
 
     /// What its model scores' and simulated user's calls are sent with; `None` when the
@@ -227,9 +264,22 @@ impl Flight {
             Err(never) => match never {},
         };
         let exchange = delivery.result.map_err(|error| self.failed(&error, delivery.attempts))?;
-        let answer = Answer::from(exchange);
+        let answer = self.read(exchange).await;
         self.after(&answer.exchange, || answer.response(&*self.runtime)).await?;
         Ok(answer)
+    }
+
+    /// `exchange` as answered: read by the format plugin when one reads the api's answers and
+    /// it is a 2xx; any other status is left to the status check, unread.
+    async fn read(&self, exchange: Exchange) -> Answer {
+        let mut answer = Answer::from(exchange);
+        let Some(reader) = &self.reader else { return answer };
+        if !(200..300).contains(&self.runtime.status(&answer.exchange)) {
+            return answer;
+        }
+        let root = self.runtime.response(&answer.exchange);
+        answer.read = Some(Box::new(reader.read(&root).await));
+        answer
     }
 
     /// Runs the `afterResponse` hooks on `exchange`, whose `response` root `response` gives.

@@ -12,6 +12,7 @@ use vc_model::{
 use super::call_parts::{cleanup, judged, saves};
 use super::converse;
 use super::flight::{Answer, Checked, Conversed, Flight, Halted};
+use super::format_read;
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
@@ -106,7 +107,12 @@ impl CallExecutor {
             timeout: timeout(program, api, action),
             ctx: SendContext { client_cert, ..SendContext::default() },
         };
+        let format_reader = format_read::reader(&self.parts, (cx, api, runtime.stream().is_some()), pricing.clone())?;
         let trip = self.flight(cx, render, (api, action, Arc::clone(&runtime)))?;
+        let trip = match format_reader {
+            Some(found) => trip.reading(found),
+            None => trip,
+        };
         Ok(Ready { call, trip, runtime, pricing })
     }
 
@@ -119,10 +125,10 @@ impl CallExecutor {
         let expected = converse::defaulted(judged(request, action, api), (request.action, action));
         let Checked { mut checks, warnings: scored } =
             trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
+        let held = Held::new(answer.errors(&*runtime, &response)).judged_as(api);
         let Answer { exchange, checks: made, conversed, .. } = answer;
         checks.extend(made.into_iter().map(|check| render.redactor().check(check)));
         converse::worded(&mut checks, (action, conversed.as_ref().map(|conversed| &conversed.transcript)));
-        let held = Held::new(runtime.errors(&response)).judged_as(api);
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));

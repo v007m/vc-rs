@@ -1,0 +1,59 @@
+---
+title: "V5158 — A format plugin's answer is not an answer"
+description: "An api whose ai.format a format plugin adds has each 2xx response read by that plugin with format/read."
+sidebar:
+  label: "V5158 A format plugin's answer is not an answer"
+  order: 5158
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5158` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An api whose `ai.format` a format plugin adds has each 2xx response read by that plugin with `format/read`. The
+plugin answers either the answer, an object of `text`, `toolCalls` (each with a `name` in text, and an optional `id`
+and `args`), `contexts`, `finishReason`, `model`, `usage` (each count a whole number or null), and the optional
+`logprobs` and `vectors`; or `{"mismatch": {"path", "expected", "message"}}` when the body is not in its format, which
+is V5143. Any other result is not an answer: the call fails with this code, naming the first field that is wrong, and
+it is judged as V5143 is: `response.ai` is null, no `expect.ai` check is judged, and the api's saves and cleanup are
+held back. A broken plugin never passes quietly. Fix the plugin's answer.
+
+## Wrong
+
+The plugin's `format/read` handler answers the text as a number.
+
+```python skip title="plugins/gemini-array/gemini_array.py"
+def read(params):
+    return {"text": 3, "finishReason": "STOP"}
+```
+
+## Right
+
+```python skip title="plugins/gemini-array/gemini_array.py"
+def read(params):
+    return {"text": "echo: hi", "finishReason": "STOP"}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5158
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

@@ -558,6 +558,7 @@ An `ai` block (D1150, D1171–D1178) says how a model's answer is read from an a
 - `ai: false` on an api reads no answer where its file's block would apply; `ai: true` is V2302 (D1178).
 - `paths` beside a format other than `custom` is V2213, with a certain fix that removes it. The file's `paths` reach only the apis whose format stays `custom`.
 - `format: custom` with no `paths` on either level is V2211, and `custom` read by an `sse` api is V2213: it reads whole bodies only.
+- A format a format plugin adds is read by the plugin at run time (D1432–D1439): each 2xx response is sent to its `format/read` (status, headers with the hidden ones `••••`, body; masked by `redact.rules` unless the plugin's manifest and lock both say `redacted: false`), and its answer is `response.ai`, priced by `ai.price` or the model it names. A response holding a secret, credential or hidden value is never sent (V5142); a plugin the run cannot use fails the call before it is sent (V5118); the plugin's `mismatch` is V5143 and an answer that is not one V5158; each is judged as V5143 is.
 - An `http` api with an `ai` block that asks for a stream, with `stream: true` in its body or a `path` ending in `:streamGenerateContent` (before any query), warns V4023: an `http` api reads the body whole, so the format cannot read the stream. The certain fix writes `type: sse` on the api (over its own `type`, else as its first key).
 
 ```yaml

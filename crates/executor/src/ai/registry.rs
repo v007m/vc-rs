@@ -12,11 +12,13 @@ use super::gemini::Gemini;
 use super::openai_chat::OpenaiChat;
 use super::openai_embeddings::OpenaiEmbeddings;
 use super::openai_responses::OpenaiResponses;
+use super::plugin::Pending;
 
 /// Makes the format an api's block names; it takes the block because `custom` reads its `paths`.
 pub type AiFormatFactory = fn(&AiSpec) -> Arc<dyn AiFormat>;
 
-/// Every format by its `ai.format` name; a plugin format is one more entry (E9).
+/// Every format by its `ai.format` name; every format plugin's is the one `plugin` entry, read
+/// by its plugin in the call (D1432).
 #[derive(Clone, Debug, Default)]
 pub struct AiFormats {
     factories: BTreeMap<&'static str, AiFormatFactory>,
@@ -33,6 +35,7 @@ impl AiFormats {
             .with(AiFormatName::Gemini.key(), |_| Arc::new(Gemini))
             .with(AiFormatName::Custom.key(), |spec| Arc::new(Custom::new(spec)))
             .with(AiFormatName::OpenaiEmbeddings.key(), |_| Arc::new(OpenaiEmbeddings))
+            .with(AiFormatName::Plugin.key(), |_| Arc::new(Pending))
     }
 
     /// These formats and `name`, made by `factory`, in place of any format of that name.

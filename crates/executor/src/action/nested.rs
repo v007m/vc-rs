@@ -8,6 +8,7 @@ use serde_json::Value;
 use vc_diagnostics::Code;
 use vc_model::{Action, ActionId, ActionKind, Api, ApiId, Failure, Program, RenderedRequest};
 
+use super::super::format_read::FormatReader;
 use super::{CallExecutor, Ready};
 use crate::score::ModelScoring;
 use crate::{ActionCx, AiAnswer, HostLimits, Redactor, Render};
@@ -45,6 +46,13 @@ impl Prepared {
     #[must_use]
     pub const fn request(&self) -> &RenderedRequest {
         &self.ready.call.request
+    }
+
+    /// The lock integrity of the format plugin reading its answer; `None` when the api's
+    /// format is a built-in. A verdict's key holds it (D1439).
+    #[must_use]
+    pub fn integrity(&self) -> Option<&str> {
+        self.ready.trip.reader().map(FormatReader::integrity)
     }
 }
 
@@ -107,7 +115,9 @@ impl Nested {
         if !(200..300).contains(&status) {
             return Err(self.named(api, &format!("it answered {status}")));
         }
-        let answer = self.answer(api, &sent.response(&*runtime)).map_err(|why| self.named(api, &why))?;
+        let read = |read: Result<&AiAnswer, &Failure>| read.cloned().map_err(plugin_failed);
+        let answer = sent.answered().map_or_else(|| self.answer(api, &sent.response(&*runtime)), read);
+        let answer = answer.map_err(|why| self.named(api, &why))?;
         let cost = pricing.and_then(|pricing| pricing.cost(&answer));
         Ok(Reply { answer, cost, sent_model })
     }
@@ -141,4 +151,9 @@ impl Nested {
     fn api(&self, id: ApiId) -> Result<&Api, Failure> {
         self.cx.program.apis.get(&id).ok_or_else(|| Failure::new("the score's api is not in the program"))
     }
+}
+
+/// Why a format plugin could not read a nested call's answer, with its code first.
+fn plugin_failed(failure: &Failure) -> String {
+    failure.code.as_ref().map_or_else(|| failure.message.clone(), |code| format!("{code}: {}", failure.message))
 }
