@@ -34,7 +34,7 @@ A message that is not a framed JSON-RPC object stops the plugin for the rest of 
 | Step | Direction | Deadline | Params | Result |
 | --- | --- | --- | --- | --- |
 | `initialize` | host → plugin | 5 s | `{"protocolVersion": 1, "plugin": "<id>", "config": <plugins[].config or null>}` | Anything; any result means ready |
-| calls for its type | host → plugin | 30 s each; a scorer's own `timeout` | see below | see below |
+| calls for its type | host → plugin | 30 s each (a format plugin's `format/read` too); a scorer's own `timeout` | see below | see below |
 | `shutdown` | host → plugin | 1 s | none | ignored |
 
 An error or timeout in `initialize` fails every call to that plugin in the run. On a slow CI machine, `VC_PLUGINS_INITIALIZE_TIMEOUT` (whole seconds, 1 to 300) gives `initialize` longer than 5 s.
@@ -52,6 +52,7 @@ Once `vc run` or `vc load` has written its reports and sent its alerts, and once
 | auth | `auth/credentials` | `{"auth": "<auth id>", "config": <the auth's config or null>}` | `{"headers": {…}, "query": {…}, "cookies": {…}, "expiresIn": <seconds>}` |
 | executor | `executor/send` | `{"api": "<api full ID>", "type": "<type>", "request": <the api's rendered block>, "timeoutMs": <attempt timeout>}` | `{"status": <100–999, default 200>, "headers": {"<name>": "<text>"}, "body": <any JSON>}` |
 | scorer | `scorer/score` | `{"scorer": "<name>", "of": <the value scored>, "config": <the entry's own keys>, "timeoutMs": <the scorer's timeout>}` | `{"score": <0 to 1>, "verdict": "…", "reason": "…", "categories": […], "raw": <any JSON>, "cost": <USD>}` |
+| format | `format/read` | `{"format": "<name>", "response": {"status": <2xx>, "headers": {"<name>": "<text>"}, "body": <any JSON or text>}, "timeoutMs": 30000}` | `{"text": "…", "toolCalls": […], "finishReason": "…", "model": "…", "usage": {…}, …}`, or `{"mismatch": {"path": "…", "expected": "…", "message": "…"}}` |
 
 Events have the same shape as the `json` console format prints. See [reporter plugins](/vc-rs/reference/plugins/reporter-plugins/) for a full run and [auth plugins](/vc-rs/reference/plugins/auth-plugins/) for the credential rules.
 
@@ -83,6 +84,19 @@ A scorer plugin gets one `scorer/score` for each `expect.scores` entry whose `sc
 ```json
 {"id": 7, "jsonrpc": "2.0", "method": "scorer/score", "params": {"scorer": "toxicity", "of": "Katherine Johnson", "config": {"attributes": ["toxicity", "insult"]}, "timeoutMs": 5000}}
 {"id": 7, "jsonrpc": "2.0", "result": {"score": 0.99, "reason": "nothing over 0.50", "categories": [], "raw": {"probabilities": {"toxicity": 0.01, "insult": 0.01}}}}
+```
+
+### `format/read`
+
+A format plugin gets one `format/read` for each 2xx response of an api whose `ai.format` it adds: after the call's last attempt (a retried attempt is not read; each `poll` response is) and before its `afterResponse` hooks. It works under `vc run`, `vc call` and `vc load`, and for judge, embedding and simulated-user apis. [Format plugins](/vc-rs/reference/plugins/format-plugins/) has the whole contract.
+
+- The params hold the format's name and the response's status, headers and body, and nothing else: no request, vars, auth or api. Hidden headers (`Authorization`, `Cookie`, `Set-Cookie`, API key headers and your `redact.headers`) read `••••`, and the response is masked by your `redact.rules` unless the plugin has `permissions.redacted: false`.
+- A response that holds a secret value, a credential or a hidden value is never sent, whatever the lock grants: the call fails with [V5142](/vc-rs/reference/diagnostics/v5142/).
+- The answer becomes `response.ai`. Every field may be left out; `vc` normalises the finish reason, parses text `args`, and prices the tokens by `ai.price` or the `model` you name. `{"mismatch": …}` fails the call with [V5143](/vc-rs/reference/diagnostics/v5143/) in your words; an answer that is not an answer fails it with [V5158](/vc-rs/reference/diagnostics/v5158/); a JSON-RPC error, a crash or no answer within 30 s with [V5118](/vc-rs/reference/diagnostics/v5118/).
+
+```json
+{"id": 4, "jsonrpc": "2.0", "method": "format/read", "params": {"format": "gemini-array", "response": {"status": 200, "headers": {"content-type": "application/json"}, "body": [{"candidates": [{"content": {"parts": [{"text": "echo:"}], "role": "model"}, "index": 0}], "modelVersion": "gemini-2.5-flash"}, {"candidates": [{"content": {"parts": [{"text": " hi"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "modelVersion": "gemini-2.5-flash", "usageMetadata": {"candidatesTokenCount": 2, "promptTokenCount": 1, "totalTokenCount": 3}}]}, "timeoutMs": 30000}}
+{"id": 4, "jsonrpc": "2.0", "result": {"text": "echo: hi", "toolCalls": [], "finishReason": "STOP", "model": "gemini-2.5-flash", "usage": {"inputTokens": 1, "outputTokens": 2}}}
 ```
 
 ## Methods the plugin calls

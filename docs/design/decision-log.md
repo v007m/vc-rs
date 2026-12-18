@@ -2163,6 +2163,7 @@ Round 156 (18 December 2026; E9 format plugins under D1416; the format-plugin de
 | D1444 | Codes | New V5158; V5142's title broadened to cover the format net; V2302, V2213, V2224, V5118–V5120, V5143 and V5144 reused | — |
 | D1445 | Format read order and wording | The net runs on the raw response with the hidden headers already `••••`, before `redact.rules`, so a secret a rule would also mask still fails closed (V5142); the rules then mask the `response` only. Params over the cap are V5143 ("the response is n bytes as sent; a format plugin is sent at most 16 MiB less 64 KiB"); a stopped per-host limiter is V5118. A read failure in a nested call (judge, embedding, simulated user) is its reason, `<code>: <message>` | refines D1433, D1434, D1436 |
 | D1446 | Format readers at run | The lock's formats are read by the plugin's host only when its installed manifest still lists the format; otherwise the format is unusable ("its installed manifest does not list the format; `vc plugin add` it again", V5118), as a scorer is. The host lookup is shared with the scorers (`locked_host`) | D1424 parity |
+| D1447 | Chapter 24's server | `vc demo` serves no model routes, so chapter 24 calls `vc-mock-server` (`mise run mock`, `localhost:18080`), and its authoring test runs the chapter's own blocks against an in-process mock, every break included. The chapter helpers shared with chapter 23 move to `tests/authoring/chapter.rs` | refines D1439 |
 
 ## Open
 

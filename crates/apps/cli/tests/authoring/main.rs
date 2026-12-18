@@ -9,6 +9,7 @@
 
 mod build;
 mod call;
+mod chapter;
 mod completion;
 mod config;
 mod demo;
@@ -25,6 +26,7 @@ mod fix_expect;
 mod fix_graphql;
 mod fix_grpc;
 mod fmt;
+mod format_chapter;
 mod init;
 mod new;
 mod new_auth;

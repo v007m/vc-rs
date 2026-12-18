@@ -231,7 +231,33 @@ A call the provider sent without an ID gets `vc_<turn>_<n>`. See [`tools`](/vc-r
 
 Anthropic counts cached input apart from `input_tokens`, and Gemini counts reasoning apart from output; vc adds them in, so `inputTokens` and `outputTokens` mean the same for every format.
 
-A server that copies one of these shapes, as Ollama, vLLM and most gateways copy Chat Completions, is read with that format. Anything else is read with `format: custom` and its `paths`.
+A server that copies one of these shapes, as Ollama, vLLM and most gateways copy Chat Completions, is read with that format. Anything else is read with `format: custom` and its `paths`, or, when paths cannot say where the answer is, by a format plugin.
+
+## Formats vc does not ship: plugins
+
+Some answers no path can read: Gemini's `streamGenerateContent` without `?alt=sse` sends one JSON array of chunks, each holding a piece of the text, and an NDJSON api sends one JSON object a line. A **format plugin** reads them. It is a program you write, in any language, that adds a format name; an api that names it in `ai.format` has each 2xx response sent to the plugin, and the plugin's answer is `response.ai`, checked, priced and reported as a built-in format's.
+
+```yaml skip title="services/assistant/gemini.api.yaml"
+baseUrl: https://generativelanguage.googleapis.com
+headers:
+  x-goog-api-key: ${secret.GEMINI_API_KEY}
+ai: {format: gemini-array, price: gemini-2.5-flash}
+apis:
+  - id: ask
+    method: POST
+    path: /v1beta/models/gemini-2.5-flash:streamGenerateContent
+    body:
+      contents:
+        - role: user
+          parts: [{text: "${var.question}"}]
+```
+
+- `vc check` knows the format once `vc plugin add` has recorded the plugin in `vibranium.lock`; before that it is [V2302](/vc-rs/reference/diagnostics/v2302/), with the add command in its help. A plugin the run cannot use is a warning at check ([V5120](/vc-rs/reference/diagnostics/v5120/)) and fails each call before it is sent ([V5118](/vc-rs/reference/diagnostics/v5118/)).
+- A plugin format reads whole bodies: an `sse` api is [V2213](/vc-rs/reference/diagnostics/v2213/), and so is `paths`. A `loop` cannot converse through one yet ([V2224](/vc-rs/reference/diagnostics/v2224/)). Judges, embeddings and simulated users may use one.
+- The plugin sees the response only, its hidden headers as `••••`, masked by your `redact.rules`. A rule's match therefore reads `••••` in `response.ai` too, and an `expect.ai` check or a `leak` score on that part reads the mask; a plugin with `permissions.redacted: false`, granted in its manifest and the lock, is sent the rule's matches as they are. A response holding a secret, a credential or a hidden value is never sent ([V5142](/vc-rs/reference/diagnostics/v5142/)).
+- The cost comes from `ai.price`, else the model the plugin names ([V5144](/vc-rs/reference/diagnostics/v5144/) when neither is priced). Under `vc load` every response is read, so tokens and cost add up in the `ai` line.
+
+[Read a model api vc does not know](/vc-rs/tutorial/your-own-format/) builds the `gemini-array` plugin step by step, and [format plugins](/vc-rs/reference/plugins/format-plugins/) gives the whole contract.
 
 ## Images and other input
 

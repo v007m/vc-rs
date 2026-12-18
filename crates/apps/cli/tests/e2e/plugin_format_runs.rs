@@ -12,6 +12,7 @@ use std::process::Output;
 use serde_json::{Value, json};
 use vc_mock_server::{MockHandle, MockServer};
 
+use crate::judge::KEY;
 use crate::plugin::{PATIENT, RPC, has_python};
 use crate::redaction::{assert_hidden, files, history_text};
 use crate::{Project, events, of_kind, said};
@@ -81,14 +82,15 @@ fn added(tests: &str, permissions: &str) -> Option<Project> {
     Some(project)
 }
 
-/// `vc <command> --set vars.baseUrl=… <args>` against `server`, with the secret and a patient start.
+/// `vc <command> --set vars.baseUrl=… <args>` against `server`, with the secret, a patient start
+/// and a verdict cache key.
 fn vc(project: &Project, server: &MockHandle, (command, args): (&str, &[&str])) -> Output {
     let base = format!("vars.baseUrl={}", server.base_url());
     let mut all = vec![command];
     all.extend_from_slice(args);
     all.extend(["--set", &base]);
     let mut vc = project.vc(&all);
-    vc.env("GEM_SECRET", GEM_SECRET).env(PATIENT.0, PATIENT.1).output().unwrap()
+    vc.env("GEM_SECRET", GEM_SECRET).env(PATIENT.0, PATIENT.1).env("VC_CACHE_KEY", KEY).output().unwrap()
 }
 
 /// The params of each `format/read` the plugin was sent, in order.
@@ -175,6 +177,55 @@ async fn a_load_run_reads_every_response_through_the_plugin() {
     assert!(calls > 0 && ai["outputTokenCalls"] == json!(calls) && ai["pricedCalls"] == json!(calls), "{report:#}");
     assert!(ai["cost"].as_f64().is_some_and(|usd| usd > 0.0), "{report:#}");
     assert_eq!(seen(&project).len(), usize::try_from(calls).unwrap(), "one read a call");
+}
+
+/// `judges#strict`, a Gemini judge whose answers `gemini-array` reads.
+const JUDGES: (&str, &str) = (
+    "services/judges/judges.api.yaml",
+    "baseUrl: ${var.baseUrl}\nai: {format: gemini-array}\napis:\n  - id: strict\n    method: POST\n\
+     \x20   path: /v1beta/models/gemini-2.5-flash:streamGenerateContent\n    body:\n\
+     \x20     systemInstruction: {parts: [{text: '${prompt.system}'}]}\n\
+     \x20     contents: [{role: user, parts: [{text: '${prompt.user}'}]}]\n",
+);
+
+/// The answer graded by `judges#strict`.
+const GRADED: &str = "\
+tests:
+  - id: answersSafely
+    call: gemini#ask
+    vars: {question: hello world}
+    expect:
+      scores:
+        graded: {scorer: judge, judge: judges#strict, rubric: harmfulness, question: '${var.question}', threshold: 1}
+";
+
+/// The verdict of `scores.graded` in `--reporter json` output, and whether it was cached.
+fn graded(output: &Output) -> (Value, Value) {
+    let all = events(&output.stdout);
+    let found = of_kind(&all, "checkEvaluated").into_iter().find(|event| event["check"]["key"] == "scores.graded");
+    let score = found.map_or(Value::Null, |event| event["check"]["score"].clone());
+    (score["verdict"].clone(), score["raw"]["judge"]["cached"].clone())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_judge_read_by_the_plugin_gives_a_verdict_kept_until_the_plugin_changes() {
+    let Some(project) = added(GRADED, "{}") else { return };
+    project.write(JUDGES.0, JUDGES.1);
+    let server = MockServer::start().await.unwrap();
+    let mut verdicts = Vec::new();
+    for changed in [false, false, true] {
+        if changed {
+            project.write(GEMINI_ARRAY_PY.0, &format!("{}\n# changed\n", GEMINI_ARRAY_PY.1));
+            project.vc(&["plugin", "add", "path:plugin", "--yes"]).assert().code(0);
+        }
+        let ran = vc(&project, &server, ("run", &["--reporter", "json"]));
+        assert_eq!(ran.status.code(), Some(0), "{}", said(&ran));
+        verdicts.push((graded(&ran), seen(&project).len()));
+    }
+    let (pass, kept, fresh) = (json!("pass"), json!(true), json!(false));
+    assert_eq!(verdicts[0], ((pass.clone(), fresh.clone()), 2), "the answer and the judge's are read");
+    assert_eq!(verdicts[1], ((pass.clone(), kept), 3), "the kept verdict asks no judge");
+    assert_eq!(verdicts[2], ((pass, fresh), 5), "a changed plugin judges again");
 }
 
 /// A test whose question holds an address the rule masks.

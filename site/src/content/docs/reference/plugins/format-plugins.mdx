@@ -1,0 +1,118 @@
+---
+title: "Format plugins"
+description: "A format plugin adds ai.format values: vc sends it each 2xx response of an api that names one, masked, and its answer is response.ai, normalised, priced and checked like a built-in format's."
+sidebar: { order: 11 }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A format plugin adds values to [`ai.format`](/vc-rs/reference/syntax/ai/): a way to read a model's answer that no built-in format has, such as Gemini's JSON array of chunks or an NDJSON api. `vc` sends it each 2xx response of an api that names one of its formats, and it answers with the text, the tool calls, the finish reason and the token counts. From there the answer is `response.ai`, as for a built-in format: `expect.ai` checks it, scorers and judges read it, `ai.price` prices it, and reports show it.
+
+[Read a model api vc does not know](/vc-rs/tutorial/your-own-format/) walks through one from manifest to test.
+
+## The manifest
+
+A format plugin has `type: format` and lists at least one format.
+
+```yaml title="plugins/gemini-array/vibranium.plugin.yaml"
+id: geminiArray
+version: 0.1.0
+type: format
+entry:
+  command: python3
+  args: [gemini_array.py]
+formats:
+  - name: gemini-array
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `name` | — | The `ai.format` an api writes. A lowercase word, dashes allowed; not a built-in format and not `plugin`; no two locked plugins may add the same one |
+| `streams` | `false` | Reserved: `true` is refused, as a plugin format reads whole bodies only |
+| `converses` | `false` | Reserved: `true` is refused, as a `loop` cannot converse through a plugin format yet |
+
+A format takes no keys of its own. Add a format per variant, or read plugin-wide settings from [`plugins[].config`](/vc-rs/reference/plugins/plugins-config/), which arrives with `initialize`. The [manifest page](/vc-rs/reference/plugins/manifest/) lists every key, and `vc plugin add` shows the formats a plugin adds before you approve it.
+
+## Where a format may be used
+
+| Api | Read |
+| --- | --- |
+| An `http` api, or its api file's `ai` block | Each 2xx response, whole |
+| A judge, embedding or simulated-user api | The same way; a judge's verdict cache key holds the plugin's integrity, so a changed plugin judges again |
+| An `sse` api, or `paths` beside the format | [V2213](/vc-rs/reference/diagnostics/v2213/) at check |
+| A `loop` | [V2224](/vc-rs/reference/diagnostics/v2224/) at check |
+
+`vc check` knows a format from `vibranium.lock`, so a fresh clone checks without starting the plugin. A format no locked plugin adds is [V2302](/vc-rs/reference/diagnostics/v2302/), with `vc plugin add <source>` in its help. A locked plugin the run cannot use (left out of `plugins:`, not installed, not approved) is a warning, [V5120](/vc-rs/reference/diagnostics/v5120/), and each call to its apis fails before it is sent.
+
+## The request and the answer
+
+Each 2xx response sends one `format/read` ([the protocol](/vc-rs/reference/plugins/protocol/#formatread)), after the call's last attempt and before its `afterResponse` hooks, which see `response.ai`. A retried attempt is not read; each `poll` response is. A non-2xx response is not read: `response.ai` is null and the status check decides.
+
+```json
+{"id": 4, "jsonrpc": "2.0", "method": "format/read", "params": {"format": "gemini-array", "response": {"status": 200, "headers": {"content-type": "application/json"}, "body": [{"candidates": [{"content": {"parts": [{"text": "echo: hi"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "modelVersion": "gemini-2.5-flash", "usageMetadata": {"candidatesTokenCount": 2, "promptTokenCount": 1}}]}, "timeoutMs": 30000}}
+{"id": 4, "jsonrpc": "2.0", "result": {"text": "echo: hi", "finishReason": "STOP", "model": "gemini-2.5-flash", "usage": {"inputTokens": 1, "outputTokens": 2}}}
+```
+
+Every field of the answer may be left out:
+
+| Field | Rule | `response.ai` |
+| --- | --- | --- |
+| `text` | Text | `text` |
+| `toolCalls` | A list of `{name, args, id}`; `args` an object, or JSON text that is parsed (empty is `{}`) | `toolCalls` |
+| `contexts` | A list | `contexts` |
+| `finishReason` | Text; the provider's own word is normalised as a built-in format's (`STOP` and `end_turn` read `stop`) | `finishReason` |
+| `model` | Text: the model that answered, which prices the tokens when the api has no `ai.price` | `model` |
+| `usage` | `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens`, `reasoningTokens`, each a whole number of at least 0. Count reasoning in `outputTokens` too, as the built-in formats do | `usage` |
+| `logprobs` | In the `openai-chat` shape: `[{token, logprob, top_logprobs}]` | `logprobs` |
+| `vectors` | A list of lists of numbers, for an embeddings api | `vectors` |
+| `mismatch` | `{path, expected, message?}`: the response is not the format's | the call fails, [V5143](/vc-rs/reference/diagnostics/v5143/) |
+
+Other keys are ignored. `cost` is never read from the plugin: it is worked out from `usage` at `ai.price`, else at `model`'s price, and is null with [V5144](/vc-rs/reference/diagnostics/v5144/) when neither is priced. `messages` is null, since a plugin format cannot converse. `response.rate.outputTokens` is the output tokens over the whole response's time, as for any whole body.
+
+## Failures
+
+A failed read fails the call as an answer a built-in format cannot read does: `response.ai` is null, no `expect.ai` check is judged, its saves and cleanup are held back, and the `afterResponse` hooks still run.
+
+| What happened | Code |
+| --- | --- |
+| The plugin answered `mismatch` | [V5143](/vc-rs/reference/diagnostics/v5143/): ``The response does not fit `ai.format: gemini-array`: `body`: expected a list of chunks`` |
+| The answer is not an answer: `text` a number, a call with no `name`, … | [V5158](/vc-rs/reference/diagnostics/v5158/), naming the first wrong field |
+| A JSON-RPC error, a crash, no answer within 30 s | [V5118](/vc-rs/reference/diagnostics/v5118/) |
+| A plugin the run cannot use, or whose installed manifest no longer lists the format | V5118 "could not start", before the call is sent |
+| A plugin that cannot be confined | [V5119](/vc-rs/reference/diagnostics/v5119/) |
+| The response holds a secret, a credential or a hidden value | [V5142](/vc-rs/reference/diagnostics/v5142/): nothing is sent |
+| The response is over 16 MiB less 64 KiB as sent | V5143: nothing is sent |
+
+## What the plugin is sent
+
+The params hold the format's name, the response's status, headers and body, and `timeoutMs`. Nothing else: no request, vars, auth, api or test.
+
+- **Hidden headers** read `••••`: `Authorization`, `Cookie`, `Set-Cookie`, `x-api-key`, `x-goog-api-key` and your `redact.headers`.
+- **Secrets never go.** Before sending, `vc` looks for every value the run masks: secret values, credentials and hidden values of four characters or more, in the body's keys, text and numbers, and the header values. A response that holds one is not sent, and the call fails with V5142. A secret the lock grants the plugin is no exception, and neither is `redacted: false`. A short secret that is a common word can fail reads this way; keep secrets long.
+- **Your `redact.rules`** mask the response before it is sent. A rule's match therefore reads `••••` in `response.ai` as well, and an `expect.ai` check or a `leak` score on that part reads the mask.
+
+A format plugin whose answers your checks must read word for word may ask to skip the rules with `permissions.redacted: false`:
+
+```yaml title="plugins/gemini-array/vibranium.plugin.yaml (excerpt)"
+type: format
+permissions:
+  redacted: false
+```
+
+`vc plugin add` shows it as `inputs without redact.rules (redacted: false)`, and the lock records it, so asking for it later needs approval again. It is granted only when the manifest and the lock both say it. It skips only the rules: hidden headers still read `••••`, and a response holding a secret is still never sent. Whatever the plugin answers is masked again, rules included, before any report, history row or console line.
+
+## Load runs and concurrency
+
+- **`vc load` reads every response.** Each 2xx answer goes through the plugin, so the `ai` line counts its tokens and cost. A slow plugin bounds the load rate: keep a format plugin fast, and do the work in its own process rather than calling out.
+- **One process a run.** `vc` starts the plugin on its first read, and sends reads at once up to the run's per-host limit (`limits.connectionsPerHost`), which counts each plugin as one host. A plugin may answer requests out of order, matching each answer to its `id`.
+- **No network needed.** A format plugin reads what it is sent. Ask for no `hosts`, and where `vc` can confine a plugin it has no network.
+
+<Aside type="tip" title="Try a built-in format first">
+A provider that copies OpenAI, Anthropic or Gemini's shape is read by that format, and one whose answer sits at fixed places is read by `format: custom` and its `paths`. A plugin is for answers no path can read: a list of chunks to join, NDJSON lines, or an answer in another encoding.
+</Aside>
+
+## Related
+
+- [Formats vc does not ship](/vc-rs/ai/llm-apis/#formats-vc-does-not-ship-plugins) in the AI guide.
+- [Read a model api vc does not know](/vc-rs/tutorial/your-own-format/), the tutorial chapter.
+- [The protocol](/vc-rs/reference/plugins/protocol/#formatread), [permissions](/vc-rs/reference/plugins/permissions/) and [`vibranium.lock`](/vc-rs/reference/plugins/vibranium-lock/).

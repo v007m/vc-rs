@@ -315,6 +315,10 @@ Each of these is a mistake a plugin scorer makes easy. Make it, read the error, 
 - **Answer out of order.** A call's plugin entries are sent at once, so a plugin may answer each by its `id` as it finishes, or batch the ones in flight for a GPU model.
 - **A real model.** Detoxify downloads its weights, so either grant its host in `permissions.hosts`, or download them into the plugin's data folder (`$VC_PLUGIN_DATA`) once and load them from there. Perspective is a remote API: grant its host, and read its key with `secrets/get` under `permissions.secrets`, never as `${secret…}` in the entry. A PII classifier, which must see what your `redact.rules` hide, may ask for `permissions.redacted: false`.
 
+<Aside type="tip" title="Next: a format plugin">
+A scorer plugin judges an answer. A format plugin reads one, from a model api no built-in format knows: [chapter 24](/vc-rs/tutorial/your-own-format/) builds one for Gemini's JSON array of chunks, the same way.
+</Aside>
+
 ## Go deeper
 
 - [Scorer plugins](/vc-rs/reference/plugins/scorer-plugins/) gives the whole contract: the request, the answer, failures, masking, cache and budget.
