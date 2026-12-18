@@ -104,6 +104,7 @@ full_api = (
     .jsonrpc(path="/rpc")
     .sse(reconnect=True)
     .ai("openai-chat", price="gpt-4o-mini")
+    .tools(searchPolicy="Refunds take 5 days.")
     .before_request("/hooks/sign.ts#sign")
     .after_response("/hooks/log.ts#log")
     .apis(api("get").get("/users/{userId}"))
@@ -133,6 +134,33 @@ full_load = (
     )
     .abort_on("errorRate")
 )
+
+
+FULL_TOOLS: dict[str, Any] = {
+    "shipped": "shipped",
+    "fromFile": file("tools/order.json"),
+    "inTurn": {"results": [{"status": "processing"}, {"status": "shipped"}]},
+    "cancelOrder": {
+        "call": "orders#cancel",
+        "vars": {"orderId": "${tool.args.orderId}"},
+        "result": {"ok": True},
+    },
+    "failing": {"error": "unavailable"},
+}
+
+
+def tool_entry(name: str) -> Any:
+    return at(built(call("a").loop().tools(FULL_TOOLS)), "tools", name)
+
+
+TOOL_TABLE: dict[str, Thunk] = {
+    "$file": lambda: tool_entry("fromFile"),
+    "call": lambda: tool_entry("cancelOrder"),
+    "error": lambda: tool_entry("failing"),
+    "result": lambda: tool_entry("cancelOrder"),
+    "results": lambda: tool_entry("inTurn"),
+    "vars": lambda: tool_entry("cancelOrder"),
+}
 
 
 def tree(file_builder: Any) -> Any:
@@ -351,6 +379,7 @@ TEST_TABLES: Table = {
         "forEach": lambda: built(call("a").for_each([1, 2])),
         "headers": lambda: built(call("a").headers(a="1")),
         "id": lambda: built(call("a").id("made")),
+        "loop": lambda: built(call("a").loop(max=8)),
         "parallel": lambda: built(call("a").for_each([1, 2]).parallel(2)),
         "poll": lambda: built(call("a").poll(**POLL)),
         "query": lambda: built(call("a").query(q="x")),
@@ -361,8 +390,13 @@ TEST_TABLES: Table = {
         "script": lambda: built(fn("/hooks/seed.ts#seed")),
         "test": lambda: built(reuse("shared.flows#logsIn")),
         "timeout": lambda: built(call("a").timeout("5s")),
+        "tools": lambda: built(call("a").loop().tools(lookupOrder="shipped")),
         "vars": lambda: built(call("a", {"a": 1})),
     },
+    "agentLoop": same(
+        ["max", "until"], lambda: at(built(call("a").loop(max=8, until=[status(200)])), "loop")
+    ),
+    "tool": TOOL_TABLE,
     "allowFailure": reason_until("allowFailure"),
     "skip": reason_until("skip"),
     "summary": same(["baseline", "cluster", "overall", "scores", *METRIC_KEYS], summary_part),
@@ -425,6 +459,8 @@ TEST_TABLES: Table = {
         "headers": lambda: built(test("t").call("a").headers(a="1")),
         "id": lambda: built(test("t").call("a")),
         "name": lambda: built(test("t", "A test").call("a")),
+        "loop": lambda: built(test("t").call("a").loop(max=4)),
+        "tools": lambda: built(test("t").call("a").loop().tools(lookupOrder="shipped")),
         "poll": lambda: built(test("t").call("a").poll(**POLL)),
         "query": lambda: built(test("t").call("a").query(q="x")),
         "repeat": lambda: built(test("t").call("a").repeat(3)),
@@ -482,6 +518,7 @@ API_TABLES: Table = {
             "profiles",
             "source",
             "sse",
+            "tools",
             "type",
             "vars",
         ],
@@ -513,9 +550,11 @@ API_TABLES: Table = {
         "saveOn": lambda: built(api("a").save_on(201)),
         "sse": lambda: built(api("a").sse(reconnect=False)),
         "timeout": lambda: built(api("a").timeout("5s")),
+        "tools": lambda: built(api("a").tools(lookupOrder="shipped")),
         "type": lambda: built(api("a").type("sse")),
         "vars": lambda: built(api("a").vars(a=1)),
     },
+    "tool": TOOL_TABLE,
     "aiBlock": same(["format", "paths", "price"], lambda: at(built(custom_ai), "ai")),
     "aiPaths": same(
         ["contexts", "finishReason", "model", "text", "toolCalls", "usage", "vectors"],

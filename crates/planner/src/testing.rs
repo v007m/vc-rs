@@ -207,7 +207,6 @@ fn list(group: FileId, id: ApiId) -> Api {
         deprecated: false,
         operation_id: None,
         ai: None,
-        tools: indexmap::IndexMap::new(),
         span: span(),
     }
 }

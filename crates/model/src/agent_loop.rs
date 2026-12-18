@@ -4,7 +4,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::{ActionId, Effect, Expect, SourceSpan, Template, TemplateValue};
+use crate::{ActionId, Expect, SourceSpan, Template, TemplateValue};
 
 /// A call's `loop`, with its `tools` merged over its api's (D1350, D1357).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,9 +78,6 @@ pub struct ToolCall {
     pub action: ActionId,
     /// `result`, rendered against the tool's response; `${response.body}` when not written.
     pub result: TemplateValue,
-    /// What the called api does to its service (D849), which the active profiles' `agents.call`
-    /// must allow before vc sends it (D1375).
-    pub effects: Vec<Effect>,
 }
 
 /// The kinds of `tools` entry, as written.

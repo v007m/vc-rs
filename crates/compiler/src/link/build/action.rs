@@ -7,7 +7,7 @@ use vc_model::{
 };
 use vc_parser::Node;
 
-use super::{Build, Built, auth, exchange, expect, read};
+use super::{Build, Built, agent_loop, auth, exchange, expect, read};
 use crate::link::project;
 use crate::link::project::Source;
 use crate::shapes;
@@ -45,6 +45,7 @@ impl<'a> Build<'_, 'a> {
     pub fn action(&mut self, source: &Source<'a>, node: &Node, place: &Place<'_>) -> Built<Option<Action>> {
         let Some(kind) = self.kind(source, node)? else { return Ok(None) };
         let cache = self.cache(source, node, place.owner)?;
+        let tools = self.tools(source, node, place.owner)?;
         let origin = place.test.map_or(self.builder.next_action().map(Origin::Action)?, Origin::Test);
         let defaults = place.defaults.filter(|_| matches!(kind, ActionKind::Call(_)));
         let (request, expect, poll) = self.sent(source, (node, &kind), (origin, defaults))?;
@@ -71,7 +72,7 @@ impl<'a> Build<'_, 'a> {
             implied,
             cache,
             repeat: self.looping(source, node).filter(|_| place.test.is_none()),
-            agent_loop: None,
+            agent_loop: agent_loop::agent_loop(source, node, (tools, origin)),
             span: node.span,
         }))
     }

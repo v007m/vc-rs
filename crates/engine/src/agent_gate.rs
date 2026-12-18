@@ -5,7 +5,6 @@
 //! approved before anything goes out; and the log entry once it is done, or once it fails
 //! before the gate (D204).
 
-mod effects;
 mod sends;
 
 use std::collections::BTreeSet;
@@ -266,7 +265,7 @@ impl<'p> Reach<'p> {
     /// classifies, code, which always asks.
     fn api_methods(&mut self, id: ApiId) {
         let Some(api) = self.program.apis.get(&id) else { return };
-        for effect in effects::effects(api) {
+        for effect in vc_compiler::effects(api) {
             self.effect(effect);
         }
         match sends::sends(api) {

@@ -430,6 +430,18 @@ pub struct UsagePaths {                   // each None reads as null
 // metric table and its reducers with their own (V2306, V2301). `link/build/summary.rs` builds
 // `Summary` (a whole-number `passAny`/`passAll` goes to `measured` with that `k`; a matrix without
 // a summary gets `Summary::measured`) and `Matrix`.
+// `loop` and `tools` (E8, D1350, D1357, D1367): `shapes/agent_loop.rs` declares `loop` (`max`
+// 1–100, `until` an `expect` in CALL scope) and the `tools` entry (`result`, `results`, `call`,
+// `vars`, `error`, `$file`; a string or list is shorthand), on the `request` mixin, the api and the
+// api file, in the new `Scope::TOOL` that adds the `tool` root. `link/agent_loop.rs` checks where a
+// loop fits (V2224 for an api that cannot converse; V2214 with `poll`; V2211 for `tools` without
+// `loop`; V2213 for `scores` in `until` and `ai.loop`/`ai.turns` reads on a call without one);
+// `action_keys` refuses both on `test:`, `script` and `command` actions. `link/tools.rs` checks each
+// entry (forms, names, count, sizes, the `call:` api) and `link/tool_reach.rs` the host rule.
+// `link/build/agent_loop.rs` builds `AgentLoop`: the merged tools, each `call:` tool an action of
+// its own built before the looped one (as `cache.verify` is), and a `{$file: …}` result read from
+// the data the engine gave the compile (`tools::files` adds the paths to `DataWanted`).
+// `lint/loop_setup.rs` gives V4027 over the program.
 // `link/model_scores.rs` checks the model scores (E6, D1232–D1243): `judge:` and `api:` are
 // literal references (a template is V2302, an unknown api V2003 through `refs::api`), and each api
 // a model score names (`model_apis`) must serve it (V2219): an `ai` block (the suggested fix
@@ -795,8 +807,9 @@ pub struct Matrix { pub vars: IndexMap<String, Vec<Value>> }
 /// redactor masks cell labels, group and category names and the failure (`executor/src/summary_mask.rs`). `Totals.summaries_failed`
 /// (`summariesFailed`) counts in `failures()`, not in `total()`, and `summary()` ends `· 1 summary failed` (D1319).
 
-/// `loop` and `tools` on a call (E8, D1350–D1375; `model/src/agent_loop.rs`, `transcript.rs`): `Action.agent_loop:
-/// Option<Box<AgentLoop>>`, `Api.tools: IndexMap<String, Tool>` (the api's entries over its file's). `ToolKind` (`result`, `results`,
+/// `loop` and `tools` on a call (E8, D1350–D1377; `model/src/agent_loop.rs`, `transcript.rs`): `Action.agent_loop:
+/// Option<Box<AgentLoop>>`, whose `tools` the compiler has merged (the api file's, then the api's, then the call's, by name; the
+/// api keeps no copy, D1377). `ToolKind` (`result`, `results`,
 /// `call`, `error`) and `Stopped` (`answered`, `until`, `max`, `error`, `user`, `turns`) are word tables with `ALL`, `key`, `from_key`;
 /// `LoopLimits` holds the limits of D1366 and `is_tool_name` the providers' name rule. `AiFormatName::converses()` and `declares()`
 /// come from the `READS` table: the four chat formats converse, and `declares` is the pointer at which a literal body names its tools
@@ -805,7 +818,7 @@ pub struct Matrix { pub vars: IndexMap<String, Vec<Value>> }
 pub struct AgentLoop { pub max: u32, pub until: Option<Expect>, pub tools: IndexMap<String, Tool>, pub span: SourceSpan }   // tools merged with the api's
 pub struct Tool { pub source: ToolSource, pub span: SourceSpan }
 pub enum ToolSource { Result(TemplateValue), Results(Vec<TemplateValue>), Call(ToolCall), Error(Template) }
-pub struct ToolCall { pub action: ActionId, pub result: TemplateValue, pub effects: Vec<Effect> }   // effects judged by the profile (D1375)
+pub struct ToolCall { pub action: ActionId, pub result: TemplateValue }   // the engine judges the api's effects by the profile (D1375)
 /// `Event::Conversed { action, owner, transcript: Box<Transcript> }` (D1368): `Transcript { stopped, elapsed_ms, opening, turns:
 /// Vec<TranscriptTurn { exchange, text, finish_reason, model, elapsed_ms, first_token_ms, usage, cost, tools: Vec<ToolRecord { id,
 /// name, args, result, error, kind, exchange }>, user: Option<UserLine> }>, usage, cost, user: Option<UserSpend> }`; usage is the
@@ -1764,7 +1777,7 @@ In the engine, `policy.rs` judges and `approvals.rs` gates:
   - An `AgentCall` holds the agent, the tool, `--profile`, the effects it would have (D849), whether it runs tests or writes files, a summary and the arguments.
   - The pure `judge` takes each active profile's `AgentPolicy` and judges each field on its own; the most restrictive profile wins (`Refuse` < `Ask` < `Allow`):
     - `runs` follows `run` (`allow`, `ask`, `deny`);
-    - each effect (read, change, delete; derived in `agent_gate/effects.rs`) follows its `call` entry;
+    - each effect (read, change, delete; derived by `vc_compiler::effects`, `compiler/src/effects.rs`, which the loop lint shares, D1375) follows its `call` entry;
     - `writes` follows `write`.
   - A project with no profile is judged under the default policy, which allows reads only. The effect of an api is its own `effect:`, else (D849): an `http` or `sse` api has its method's (GET, HEAD and OPTIONS read; POST, PUT and PATCH change; DELETE delete), a `graphql` api its operation's (a query reads, a mutation changes; a document the engine cannot read fails closed to change), a `grpc` or `jsonrpc` call and a WebSocket send change (D1143), and a protocol the table lacks changes, so a new type fails closed.
   - `Permission::Ask { profile, effects, runs, writes, code }` names the active profiles comma-joined. `effects` holds each effect that asks, once. `runs` is true when `run` is `ask`, and then no standing rule skips the ask: an always-allow never turns a run that asks into an allow (D849). It becomes `Allow` when every such effect has a standing rule for those profiles and that tool, and nothing is run, written or code.
@@ -1776,7 +1789,7 @@ In the engine, `policy.rs` judges and `approvals.rs` gates:
 - `approvals_list(pending_only)` and `approvals_decide(id, verdict)` back `vc approvals` and `vc approve`. The decider is the OS user (`USER`/`USERNAME`).
 - `EngineBuilder::approvals(queue, log)` replaces the default `SqliteApprovals` over `.vibranium/history.db`. `vc_testkit::MemoryApprovals` is the in-memory pair: `answering(verdict)` decides each request at once.
 - `call(&CallRequest)` with `agent: Some(name)` is gated as the tool `call_api` with the api's effect and, unless `cleanup: false`, the effects of its cleanup chain (D178). A refusal is `EngineError::Refused { reason, help }` and nothing is sent.
-- `run(&RunRequest)` with `agent: Some(name)` is gated once, before anything runs, as `run_tests` with `runs` and every effect its plan can have (`agent_gate.rs`, with the effect of each api by its protocol in `agent_gate/effects.rs` and the sends of an exchange in `agent_gate/sends.rs`: `beforeRun`, each file's `beforeAll`, `beforeEach`, tests and their steps, `afterEach`, `afterAll`, `afterRun`, and each api's cleanups, each api and test walked once). The run is quiet (`Setup.quiet`): the console reporter prints nothing, so stdout stays free for the MCP protocol, while the report files are still saved. `RunReport.run` gives the run's number in the history, so an agent can look its results up.
+- `run(&RunRequest)` with `agent: Some(name)` is gated once, before anything runs, as `run_tests` with `runs` and every effect its plan can have (`agent_gate.rs`, with the effect of each api by its protocol from `vc_compiler::effects` and the sends of an exchange in `agent_gate/sends.rs`: `beforeRun`, each file's `beforeAll`, `beforeEach`, tests and their steps, `afterEach`, `afterAll`, `afterRun`, and each api's cleanups, each api and test walked once). The run is quiet (`Setup.quiet`): the console reporter prints nothing, so stdout stays free for the MCP protocol, while the report files are still saved. `RunReport.run` gives the run's number in the history, so an agent can look its results up.
 - `write_definition(&WriteRequest { path, text, agent, profiles })` (`agent_write.rs`) writes one api, test or load file whole. The path must be one of those in the project, and never `vibranium.config.yaml`, which holds the rules that judge the agent. The text passes the compile guard first, so nothing that would break the project is put to a person; then `write` gates it.
 - A gated call, run or write is logged once it ends, as `ok` or `failed`, with who approved it.
 
@@ -1942,7 +1955,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2221 | error | `${prompt.*}` outside an api a model score names, or a step, test, mix entry or `cleanup` that calls such an api (D1234; the template roots' `LIMITED` table, `link/prompt_root.rs`) | — (help: a judge api is called by a `judge` score, not a step) |
 | V2222 | error | A `summary` value does not fit its test (D1300, D1305, D1307, D1311): a `summary.scores` label that is no `expect.scores` label of the test's body after merging, `ci` not 80, 90, 95 or 99, `k` below 1 or above the literal `repeat`, `ci` beside a `passAny`/`passAll` gate without `examples`, `distribution.reference` shares not summing to 1, `overall.passRate` with no gating entry (`link/summary.rs`) | the closest label (suggested); `repeat: <k>` (suggested) |
 | V2223 | error | A `matrix` or `baseline` does not fit (D1310, D1314): an empty or duplicate value list, a value that is not a scalar, more than 8 vars or 64 cells, a matrix var also in the test's `vars`, a baseline cell not in the matrix, both or neither of `cell` and `test`, a baseline test that is this test or has other `examples` or another matrix (`link/matrix.rs`) | a duplicate value is deleted |
-| V2224 | error | A `loop` or `tools` entry does not fit its call (D1350, D1357, D1367): the api has no `ai` block, its format does not converse (`custom`, `openai-embeddings`) or its body is not JSON; `loop` with `cache`; `loop` on an api a model score names; a tools entry with none or two of `result`, `results`, `call`, `error`; a bad tool name or more than 64 entries; a `call:` tool naming the looped api, a model score's api or a streaming api; a model-chosen var reaching the called api's `baseUrl`, `url`, host or `auth`; a literal result over 256 KiB (`link/agent_loop.rs`) | `cache` is deleted; an unknown key in a tools entry is wrapped in `result:` (V1004) |
+| V2224 | error | A `loop` or `tools` entry does not fit its call (D1350, D1357, D1367): the api has no `ai` block, its format does not converse (`custom`, `openai-embeddings`) or its body is not JSON (text, `$file`, `$base64`); `loop` with `cache`; `loop` on an api a model score names (`link/agent_loop.rs`); a tools entry with none or two of `result`, `results`, `call`, `error` (`result` goes beside `call`), or `vars` without `call`; a bad tool name or more than 64 entries; a `call:` tool naming the looped api, a model score's api or an `sse` or `websocket` api; a var set from `tool` reaching the called api's `baseUrl`, the host part of its `path`, its `auth` or the auth definition it names (`link/tool_reach.rs`); a written or `$file` result over 256 KiB (`link/tools.rs`) | `cache` is deleted (an unknown key in a tools entry is V1004, whose help says a map result goes under `result:`, D1377) |
 | V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`); a unit on a load threshold of `rps` or `iterations`, which count per second (D959) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
 | V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954; a map or a list where the other goes says what to write, "`notify` takes a list: write `notify: [{slack: …}]`", D962); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest); a load file with `mix: []` (D959) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
@@ -2006,7 +2019,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4024 | warning | A score entry's `threshold` beside a literal `weight: 0`: the entry is measured only, so the threshold gates nothing (D1195, D1209, `lint/scores.rs`) | — (help: remove `weight: 0` to gate, or `threshold` to measure only) |
 | V4025 | warning | A `judge` score's judge api sends the same literal `body.model` to the same host as the api it scores (D1251, D1266; `lint/scores.rs`); a judge that is the api it scores is already V2219 or V2221 | — (help: judges prefer their own answers; use another model family) |
 | V4026 | warning | A reducer needs repeated samples the test does not take (D1307, D1309): `passAny` or `passAll` on a test whose literal `repeat` is 1, or `entropy` without `groupBy` and with one sample per row | — (help: set `repeat: 5` or more) |
-| V4027 | warning | A loop's setup cannot do what it says (D1357, D1375): a tool its literal body declares with no `tools` entry, an entry no literal declaration names, or a `call:` tool whose api changes or deletes data when no profile's `agents.call` allows that effect (`lint/agent_loop.rs`) | — (help: add `tools.<name>`, or allow the effect in the test profile) |
+| V4027 | warning | A loop's setup cannot do what it says (D1357, D1375): a tool its literal body declares with no `tools` entry, an entry no literal declaration names, or a `call:` tool whose api changes or deletes data when no profile's `agents.call` allows that effect (`lint/loop_setup.rs`, over the program: the declarations at `AiFormatName::declares()` in the action's or api's JSON body, skipped when a template stands there) | — (help: add `tools.<name>`, or allow the effect in the test profile) |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |

@@ -27,7 +27,7 @@ result may not pass 256 KiB.
 
 ## Wrong
 
-```yaml skip title="services/support/support.api.yaml"
+```yaml wrong V2224 title="services/support/support.api.yaml"
 baseUrl: https://llm.acme.test
 apis:
   - id: agent
@@ -40,7 +40,7 @@ apis:
         - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
 ```
 
-```yaml skip title="services/support/orders.test.yaml"
+```yaml wrong V2224 title="services/support/orders.test.yaml"
 tests:
   - id: findsTheOrder
     call: support#agent
@@ -52,7 +52,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/support/support.api.yaml"
+```yaml title="services/support/support.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -67,7 +67,7 @@ apis:
         - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
 ```
 
-```yaml skip title="services/support/orders.test.yaml"
+```yaml title="services/support/orders.test.yaml"
 tests:
   - id: findsTheOrder
     call: support#agent

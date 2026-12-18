@@ -3,6 +3,7 @@
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
 mod action_keys;
+mod agent_loop;
 mod ai_budget;
 mod ai_keys;
 mod ai_load;
@@ -53,6 +54,8 @@ mod summary;
 mod summary_labels;
 mod summary_needs;
 mod tls;
+mod tool_reach;
+mod tools;
 mod uses;
 
 #[cfg(test)]
@@ -219,6 +222,8 @@ fn always(
     diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));
+    diagnostics.extend(agent_loop::check(project));
+    diagnostics.extend(tools::check(project, data));
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
     diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));

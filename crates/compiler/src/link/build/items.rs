@@ -166,7 +166,6 @@ impl<'a> Build<'_, 'a> {
             deprecated: read::flag(shapes::api(), node, "deprecated"),
             operation_id: read::owned(node, "operationId"),
             ai: ai::spec(self.project, source, node),
-            tools: IndexMap::new(),
             span: node.span,
         }))
     }

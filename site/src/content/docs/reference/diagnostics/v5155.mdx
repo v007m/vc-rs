@@ -22,55 +22,13 @@ its result did not render or passed 256 KiB, or the active profile does not allo
 whose api changes or deletes data is sent only when the profile's `agents.call` allows that effect (`deny` unless the
 profile says otherwise), so real tools cannot change data under a profile that is not meant for it. In every case the
 model gets an error result, the run warns naming the tool and the api, and the conversation goes on; a follow-up call
-that reads the final state is what decides the outcome. Allow the effect in the profile you test with.
+that reads the final state is what decides the outcome. Below, the cancel api answers `{status: cancelled}`, so a
+result that reads `response.body.order` cannot render. When the profile is the cause, allow the effect in the profile
+you test with (`vc check` warns V4027 when no profile does).
 
 ## Wrong
 
-```yaml skip title="vibranium.config.yaml"
-syntaxVersion: 2
-profiles:
-  - id: test
-    default: true
-```
-
-```yaml skip title="services/orders/orders.api.yaml"
-baseUrl: https://orders.acme.test
-apis:
-  - id: cancel
-    method: POST
-    path: /orders/${var.orderId}/cancel
-```
-
-```yaml skip title="services/support/support.api.yaml"
-baseUrl: https://llm.acme.test
-ai:
-  format: openai-chat
-apis:
-  - id: agent
-    method: POST
-    path: /v1/chat/completions
-    body:
-      model: gpt-4.1-mini
-      messages: [{role: user, content: "${var.ask}"}]
-      tools:
-        - {type: function, function: {name: cancelOrder, parameters: {type: object}}}
-```
-
-```yaml skip title="services/support/cancel.test.yaml"
-tests:
-  - id: cancelsTheOrder
-    call: support#agent
-    vars: {ask: Cancel order 4411.}
-    loop: {max: 4}
-    tools:
-      cancelOrder:
-        call: orders#cancel
-        vars: {orderId: "${tool.args.orderId}"}
-```
-
-## Right
-
-```yaml skip title="vibranium.config.yaml"
+```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: test
@@ -79,7 +37,7 @@ profiles:
       call: {read: allow, change: allow}
 ```
 
-```yaml skip title="services/orders/orders.api.yaml"
+```yaml title="services/orders/orders.api.yaml"
 baseUrl: https://orders.acme.test
 apis:
   - id: cancel
@@ -87,7 +45,7 @@ apis:
     path: /orders/${var.orderId}/cancel
 ```
 
-```yaml skip title="services/support/support.api.yaml"
+```yaml title="services/support/support.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -102,7 +60,7 @@ apis:
         - {type: function, function: {name: cancelOrder, parameters: {type: object}}}
 ```
 
-```yaml skip title="services/support/cancel.test.yaml"
+```yaml title="services/support/cancel.test.yaml"
 tests:
   - id: cancelsTheOrder
     call: support#agent
@@ -112,6 +70,54 @@ tests:
       cancelOrder:
         call: orders#cancel
         vars: {orderId: "${tool.args.orderId}"}
+        result: {status: "${response.body.order.status}"}
+```
+
+## Right
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: test
+    default: true
+    agents:
+      call: {read: allow, change: allow}
+```
+
+```yaml title="services/orders/orders.api.yaml"
+baseUrl: https://orders.acme.test
+apis:
+  - id: cancel
+    method: POST
+    path: /orders/${var.orderId}/cancel
+```
+
+```yaml title="services/support/support.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: agent
+    method: POST
+    path: /v1/chat/completions
+    body:
+      model: gpt-4.1-mini
+      messages: [{role: user, content: "${var.ask}"}]
+      tools:
+        - {type: function, function: {name: cancelOrder, parameters: {type: object}}}
+```
+
+```yaml title="services/support/cancel.test.yaml"
+tests:
+  - id: cancelsTheOrder
+    call: support#agent
+    vars: {ask: Cancel order 4411.}
+    loop: {max: 4}
+    tools:
+      cancelOrder:
+        call: orders#cancel
+        vars: {orderId: "${tool.args.orderId}"}
+        result: {status: "${response.body.status}"}
 ```
 
 

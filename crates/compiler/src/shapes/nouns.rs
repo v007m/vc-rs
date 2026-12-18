@@ -24,6 +24,10 @@ const CLEANUP_HELP: &str = "a test's own call always cleans up; write the call a
 /// Why `retry` is not a key of an api (R5.10).
 const API_RETRY_HELP: &str = "a test's `retry` goes on the test; the transport retry is `http.retry`";
 
+/// Why a key is not one of a `tools` entry's: a map result is written under `result:`.
+const TOOL_HELP: &str = "a tool's answer is one of `result`, `results`, `call` and `error`; a map result goes under \
+    `result:`, as in `lookupOrder: {result: {status: shipped}}`";
+
 const NOUNS: &[Noun] = &[
     plain("config", "the config"),
     plain("api", "an api file"),
@@ -116,6 +120,8 @@ const NOUNS: &[Noun] = &[
     plain("summaryEntry", "a `summary` entry"),
     plain("summaryDistribution", "`distribution`"),
     plain("summaryBaseline", "`summary.baseline`"),
+    plain("agentLoop", "`loop`"),
+    Noun { title: "tool", phrase: "a `tools` entry", any_key: Some(TOOL_HELP), keys: &[] },
 ];
 
 fn find(title: &str) -> Option<&'static Noun> {

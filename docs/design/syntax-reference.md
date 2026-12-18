@@ -327,6 +327,7 @@ File-level keys:
 | `sse.reconnect` | boolean | The `sse.reconnect` of each `sse` api in the file that sets none; `false` when left out (D385). Only on a `type: sse` file: on a file of another type it is V2213, with a certain fix that removes it |
 | `ai` | block | The default `ai` block of the file's `http` and `sse` apis: each api's own keys win, key by key (see Reading a model's answer, D1173). Only on an `http` or `sse` file: on a file of another type it is V2213, with a certain fix that removes it (D1178) |
 | `baseUrl` | template | Prefixed to every `path`; written without a trailing `/` (V4005) |
+| `tools` | tools by name | How a looped call of any api in the file answers the model's tools; an api's and a call's entries replace them by name (see Talking in turns, D1357) |
 | `auth` | auth ID, or `none` | Default auth for the file |
 | `headers` | map | Default headers |
 | `vars` | map | Defaults for every api in the file |
@@ -362,6 +363,7 @@ Each item in `apis`:
 | `saveOn` | status: code, list of codes, class (`2xx`) or matcher | the type's success status: `2xx`, `101` on `websocket`, `OK` on `grpc` | The statuses on which `save` runs (D191, D386, D856) |
 | `effect` | `read`, `change` or `delete` | from the method, the GraphQL operation or the protocol | What the call does to the service, as the agents policy judges it (D849); wins over the derived effect |
 | `cleanup` | `call` + `vars` | — | How to undo a successful call; registered automatically (see Cleanup on an api) |
+| `tools` | tools by name | the file's | How a looped call of this api answers the model's tools; a call's entries replace them by name (see Talking in turns, D1357) |
 | `operationId` | text | — | Link to the OpenAPI operation, kept by sync |
 | `beforeRequest`, `afterResponse` | lists of functions | — | Run around this api's requests, after the file's |
 | `deprecated` | boolean | false | Set by sync when the operation leaves the spec, or by hand; vc check warns (V3203) where tests still call it, saying the operation left the spec only for an api with an `operationId` or in a file with a `source` |
@@ -637,6 +639,47 @@ ai:
 
 A price that is not a number of at least 0 is V2302.
 
+#### Talking in turns: `loop` and `tools`
+
+`loop` on a `call` (a step, an action or a test with `call`) talks with the api's model in turns (D1350): vc sends the request, answers each tool the model calls from `tools`, appends the model's turn and the results to the request and sends again, until the model answers without calling a tool, `until` holds, or `max` model calls were made (D1351). The request body's own `tools` tells the model what it may call; the `tools:` key says how vc answers each call. The executor's side lands with the later E8 PRs (#179); until then a looped call sends its first request only.
+
+| `loop` key | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `max` | integer, 1 to 100 | `10` | Most calls to the model in this conversation, the first included; outside the range is V2302 |
+| `until` | checks, as `expect` | none | Judged after each model turn against that turn's response; when they hold, the loop stops without running that turn's tools. `scores` here is V2213: a conversation's scores are judged once, in the call's `expect` |
+
+| `tools` entry | Purpose |
+| --- | --- |
+| `<name>: <text, list or {$file: …}>` | Shorthand for `{result: …}` |
+| `result` | The same result on every call: a value, a template over `tool` and the step's roots, or `{$file: …}`, a JSON or YAML file read at `vc check` (V2004 when it is missing) |
+| `results` | One result per call of this tool, in order; the last repeats |
+| `call` | A project api (literal: a template is V2302, an unknown api V2003), run with `tool` bound; `vars` beside it sets its vars and `result` is rendered over its response, `${response.body}` when left out |
+| `error` | The model gets an error result with this text |
+
+- `tools` goes on a looped call, on its api, and on the api file; a call's entries replace its api's, and an api's its file's, by name (D1357). On a call without `loop` it is V2211, with a certain fix that adds `loop: {max: 10}`; beside a test's `steps`, `loop` and `tools` are V2211 as `poll` is, and on a `test:`, `script` or `command` action V2213.
+- The `tool` root (D1358) holds `name`, `id`, `args`, `turn`, `index` and `calls`, and exists only inside a `tools` entry; elsewhere it is V2105.
+- V2224, the loop does not fit: the api has no `ai` block, its format cannot converse (`custom`, `openai-embeddings`), its body is not JSON (text, `$file`, `$base64`), or a model score names it; `loop` beside `cache` (the certain fix removes `cache`); an entry with none or two of `result`, `results`, `call` and `error` (`result` goes beside `call` only), or `vars` without `call`; a name a model cannot call (`^[A-Za-z0-9_-]{1,64}$`); more than 64 entries; a written or `$file` result over 256 KiB; a `call:` naming the looped api, an api a model score names, or an `sse` or `websocket` api. A key of an entry that is none of these is V1004, whose help says that a map result goes under `result:`. `loop` beside `poll` is V2214, with a fix that removes `poll`.
+- The host rule (D1367): a var a `call:` tool's `vars` sets from `tool` may not be read by the called api's `baseUrl`, the part of its `path` before the first `/`, its or its file's `auth`, or the auth definition they name (V2224): the model's arguments go only where they are encoded, as path segments, query values and the body (D278).
+- A `call:` tool goes through the agents policy (D849, D1375): one whose api reads is sent; one that changes or deletes is sent only when the active profiles' `agents.call` allows that effect. `vc check` warns V4027 when no profile in the config allows it, and when the request's literal `tools` declares a tool no entry answers or an entry answers a tool no declaration names (the declarations are read at `/tools/*/function/name` for `openai-chat`, `/tools/*/name` for `openai-responses` and `anthropic`, `/tools/*/functionDeclarations/*/name` for `gemini`; a templated list is not read).
+- On a call without `loop`, an `expect.ai` path or a `${response.ai…}` read under `loop` or `turns` is V2213: only a conversation has them (D1355).
+
+```yaml
+# services/support/cancel.test.yaml
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars: {ask: "Cancel order 4411 if it has not shipped."}
+    loop: {max: 8}
+    tools:
+      lookupOrder: {$file: tools/order-4411.json}
+      cancelOrder:
+        call: orders#cancel
+        vars: {orderId: "${tool.args.orderId}"}
+        result: {status: "${response.status}"}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
 ### Request body
 
 | You write | Sent as | Default `content-type` |
@@ -810,6 +853,7 @@ Each item in `tests`:
 | `expect` | checks | the api's `expect` | Merged with the api's checks (see Checks and matchers) |
 | `save` | map of templates over `response` | — | Name values for later steps, `after` and `afterEach`; on a test with `call` only (beside `steps` it is V2211; write it on a step) |
 | `poll` | `until`, `every`, `timeout` | none: all three are required (D156) | Re-send until `until` (checks) holds, then check `expect`. Only the last exchange is reported, also when the poll gives up (V5104) |
+| `loop`, `tools` | `max`, `until`; tools by name | none | Talk with the api's model in turns, answering its tool calls (a test with `call`; see Talking in turns) |
 | `examples` | list of maps, `$file`, or one template giving a list of maps | — | One test instance per row; values in `${example.*}`; each column is also a var, one scope level below the test's `vars` (D850), so a test var of the same name hides it (V4019, with a suggested fix that deletes the test var when it just repeats `${example.<same>}`). A row's `name` labels its instance, and is also a column like any other (`users.pages#listsEachPage › first page`), inline, from a template or from a `$file`; a row without one is labelled by its number (`[row 2]`), and rows of one test sharing a `name` carry both (`› Bob [row 3]`). A row's `name` goes through the run's redactor first, a `vc load` run's too, so one holding a secret's value reads `› ••••`. A `$file` row's `name` is its `name` column. The history keeps each label as the run printed it. `vc plan`, which never loads secrets and never shows a value drawn from the environment, shows only names written inline in the test file, masked by `redact.rules` (a `script` rule masks the whole name), and rows from a `$file`, a dataset or a template by number (D316). A template is read once before the run, from `var`, `env` and `dataset` only. A run skips a test given no rows, with a warning |
 | `repeat` | integer, at least 1 | `1` | Run the whole test this many times, each reported as its own instance and labelled `[repeat n]`, the same as with `vc run --repeat`; with `examples` every row runs that many times (rows × repeat, rows outermost), as `--repeat` does to an `examples` test (D915); a test has no `forEach`. `${iteration.count}` follows `--repeat` too |
 | `retry` | a count, or `max` and `delay` | `defaults.retry` | Re-run the whole test instance after a failure, up to `max` more times (`retry: 2` is `retry: {max: 2}`), cleanups included; a pass after a failure is reported as flaky (D126, D862). `attempts` is the old name for `max`, V1019. A failure that repeats across attempts is shown once, under the attempts it happened in (`attempts 1, 2 and 3 of 3:`) |
@@ -996,7 +1040,7 @@ beforeAll:
       background: {ready: {url: 'http://localhost:8080/health'}, within: 20s}
 ```
 
-`call` actions also take `id`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange`, `retry`, `timeout`, `cleanup`, `cache` and the loop keys `repeat`, `forEach` and `parallel`, each meaning the same as on a test; `cleanup: false` keeps what the call made. A `test:` action runs the reused test as written (D270), so it takes `id`, `vars`, `retry`, `cleanup`, `cache`, `timeout`, `saves` and the loop keys, and the request keys (`headers`, `expect`, `auth`, `query`, `body`, `poll`, `exchange`) and `save` are V2213: set them in the reused test or in a step of the test that holds the action (D851), and declare what it saves with `saves:`. `script` and `command` take `id`, `vars`, `timeout`, `retry` and the same loop keys, and `command` also takes `expect` and `save` (D1149; a `command` map's own keys are `run`, `args`, `dir`, `env` and `background`; any other is V1004; a background `command` takes neither `expect`, `save`, `retry`, `repeat` nor `forEach`, V2213); the request keys, `cleanup` and `cache` are V2213 on both, and so are `expect` and `save` on a `script` and `saves` on a `command` (one table, `link/action_keys`, D937). A loop runs any action kind once per turn. `timeout` on an action is that action's own limit (D192): a `command`'s process timeout, a `script`'s run budget (200 ms by default), a `call`'s limit on each request attempt (it wins over the api's `timeout` and `defaults.timeout`), and a reused `test`'s limit on all its calls together (past it the call in flight fails with V5104). Without it, each kind keeps its usual limit. `script` and `test` actions may also declare `saves` (below); on a `call` or inline action it is V1004, on a `command` V2213.
+`call` actions also take `id`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange`, `loop`, `tools`, `retry`, `timeout`, `cleanup`, `cache` and the loop keys `repeat`, `forEach` and `parallel`, each meaning the same as on a test; `cleanup: false` keeps what the call made. A `test:` action runs the reused test as written (D270), so it takes `id`, `vars`, `retry`, `cleanup`, `cache`, `timeout`, `saves` and the loop keys, and the request keys (`headers`, `expect`, `auth`, `query`, `body`, `poll`, `exchange`, `loop`, `tools`) and `save` are V2213: set them in the reused test or in a step of the test that holds the action (D851), and declare what it saves with `saves:`. `script` and `command` take `id`, `vars`, `timeout`, `retry` and the same loop keys, and `command` also takes `expect` and `save` (D1149; a `command` map's own keys are `run`, `args`, `dir`, `env` and `background`; any other is V1004; a background `command` takes neither `expect`, `save`, `retry`, `repeat` nor `forEach`, V2213); the request keys, `cleanup` and `cache` are V2213 on both, and so are `expect` and `save` on a `script` and `saves` on a `command` (one table, `link/action_keys`, D937). A loop runs any action kind once per turn. `timeout` on an action is that action's own limit (D192): a `command`'s process timeout, a `script`'s run budget (200 ms by default), a `call`'s limit on each request attempt (it wins over the api's `timeout` and `defaults.timeout`), and a reused `test`'s limit on all its calls together (past it the call in flight fails with V5104). Without it, each kind keeps its usual limit. `script` and `test` actions may also declare `saves` (below); on a `call` or inline action it is V1004, on a `command` V2213.
 
 In `beforeRun` and `beforeAll` every action that produces values needs an `id`, and everything it saves, including its api's `save`, is shared under that id: `${var.catalog.productIds}`. In per-test blocks and steps, saved names are plain (`${var.userId}`), as for any step. `${var.<id>.…}` reads the values an action saved under its `id` in every block, and `${step.<id>.…}` reads its response; an action `id` that equals a var name in scope is V2215 (D869).
 

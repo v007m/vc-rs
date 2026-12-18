@@ -25,7 +25,7 @@ tool results, or an `until` that stops once the answer you need has come.
 
 ## Wrong
 
-```yaml skip title="services/support/support.api.yaml"
+```yaml title="services/support/support.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -40,7 +40,7 @@ apis:
         - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
 ```
 
-```yaml skip title="services/support/orders.test.yaml"
+```yaml title="services/support/orders.test.yaml"
 tests:
   - id: listsTheOrders
     call: support#agent
@@ -52,7 +52,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/support/support.api.yaml"
+```yaml title="services/support/support.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -67,7 +67,7 @@ apis:
         - {type: function, function: {name: lookupOrder, parameters: {type: object}}}
 ```
 
-```yaml skip title="services/support/orders.test.yaml"
+```yaml title="services/support/orders.test.yaml"
 tests:
   - id: listsTheOrders
     call: support#agent

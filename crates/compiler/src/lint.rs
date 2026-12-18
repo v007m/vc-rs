@@ -23,6 +23,7 @@ mod item_ids;
 mod jwt_keys;
 mod load_ranges;
 mod lone_keys;
+mod loop_setup;
 mod metric_thresholds;
 mod names;
 mod path_encode;
@@ -129,6 +130,7 @@ impl LintRegistry {
             Box::new(ai::StreamsOverHttp),
             Box::new(scores::IdleThresholds),
             Box::new(scores::SelfJudges),
+            Box::new(loop_setup::LoopSetup),
         ];
         Self { lints }
     }

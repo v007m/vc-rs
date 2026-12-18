@@ -16,7 +16,7 @@ import {
   type InlineBeforeRequest,
 } from './callback.js';
 import { type Matcher } from './matchers.js';
-import { type Auth, type ValueMap, reasonUntil } from './request.js';
+import { type Auth, type Tools, type ValueMap, reasonUntil } from './request.js';
 import { type CallSite, captureSite } from './site.js';
 import { type TestBuilder } from './test.js';
 
@@ -149,6 +149,12 @@ export class ApiFileBuilder extends VarsFileBuilder {
   /** An `sse` file's stream options. */
   sse(sse: SseOptions): this {
     return this.with('sse', sse as unknown as Valueish);
+  }
+
+  /** How a looped call of any api in the file answers the model's tools; an api's and a step's
+   * entries replace them by name. */
+  tools(tools: Tools): this {
+    return this.with('tools', tools as Valueish, 'merge');
   }
 
   /** How every `http` and `sse` api reads a model's answer, unless it writes its own. */

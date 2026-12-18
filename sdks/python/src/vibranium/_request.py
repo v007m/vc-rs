@@ -1,4 +1,5 @@
-"""The keys a request shares: vars, auth, headers, query, body, expect, save, timeout, retry, poll."""
+"""The keys a request shares: vars, auth, headers, query, body, expect, save, timeout, tools,
+retry, poll, repeat and loop."""
 
 from __future__ import annotations
 
@@ -69,6 +70,12 @@ class RequestNode(Node):
         """The messages of a stream or socket, from `send(…)` and `receive(…)`."""
         return self._with("exchange", list(items))
 
+    def tools(self, values: ValueMap | None = None, /, **more: Valueish) -> Self:
+        """How a looped call answers the model's tools, by name (D1357): `{'result': …}`,
+        `{'results': [...]}`, `{'call': 'orders#cancel', 'vars': {...}}` or `{'error': …}`; text,
+        a list or `file(…)` is shorthand for `{'result': …}`. Merged into earlier ones."""
+        return self._with("tools", merged(values, more), "merge")
+
 
 class RunnableNode(RequestNode):
     """A node that runs: a test or an action."""
@@ -90,3 +97,11 @@ class RunnableNode(RequestNode):
 
     def repeat(self, times: int) -> Self:
         return self._with("repeat", times)
+
+    def loop(
+        self, *, max: int | Unset = UNSET, until: CheckLike | Sequence[CheckLike] | Unset = UNSET
+    ) -> Self:
+        """Talks with the api's model in turns, answering its tools from `tools` (D1350):
+        `loop(max=8)`, and `until=[...]` checks that end the conversation early."""
+        checked: Valueish | Unset = UNSET if isinstance(until, Unset) else _checks_of(until)
+        return self._with("loop", {"max": max, "until": checked})

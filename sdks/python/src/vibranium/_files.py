@@ -173,6 +173,11 @@ class ApiFileBuilder(VarsFileBuilder):
         """An `sse` file's stream options."""
         return self._with("sse", {"reconnect": _opt(reconnect)})
 
+    def tools(self, values: ValueMap | None = None, /, **more: Valueish) -> Self:
+        """How a looped call of any api in the file answers the model's tools; an api's and a
+        step's entries replace them by name."""
+        return self._with("tools", merged(values, more), "merge")
+
     def ai(
         self, format: AiFormat, *, price: str | None = None, paths: ValueMap | None = None
     ) -> Self:

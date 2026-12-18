@@ -53,7 +53,7 @@ fn misplaced_saves(node: &Node) -> Option<Diagnostic> {
 }
 
 /// The keys of a request, which only a call sends.
-const REQUEST_KEYS: [&str; 7] = ["headers", "expect", "auth", "query", "body", "poll", "exchange"];
+const REQUEST_KEYS: [&str; 9] = ["headers", "expect", "auth", "query", "body", "poll", "exchange", "loop", "tools"];
 
 /// One kind of action and the keys that do not apply to it: the executor never reads them.
 struct Refused {
@@ -83,26 +83,29 @@ const REFUSED: [Refused; 4] = [
         does: "a background command keeps running; it has no result to check, save or repeat",
         keys: &[
             "headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "saves", "cleanup", "cache",
-            "repeat", "forEach", "retry",
+            "repeat", "forEach", "retry", "loop", "tools",
         ],
     },
     Refused {
         path: &["command"],
         kind: "`command:`",
         does: "a `command:` action runs a shell line and sends no request",
-        keys: &["headers", "auth", "query", "body", "poll", "exchange", "saves", "cleanup", "cache"],
+        keys: &["headers", "auth", "query", "body", "poll", "exchange", "saves", "cleanup", "cache", "loop", "tools"],
     },
     Refused {
         path: &["script"],
         kind: "`script:`",
         does: "a `script:` action calls a hook and sends no request",
-        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "cleanup", "cache"],
+        keys: &[
+            "headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "cleanup", "cache", "loop",
+            "tools",
+        ],
     },
     Refused {
         path: &["test"],
         kind: "`test:`",
         does: "a `test:` action runs the reused test as written",
-        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save"],
+        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "loop", "tools"],
     },
 ];
 

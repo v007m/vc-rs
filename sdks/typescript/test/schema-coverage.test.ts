@@ -6,6 +6,7 @@ import {
   type Baseline,
   type ScoreEntry,
   type Summary,
+  type Tools,
   ai,
   api,
   apiFile,
@@ -81,6 +82,31 @@ const checks = (...items: Parameters<ReturnType<typeof test>['expect']>): unknow
     'expect',
   );
 
+const fullTools: Tools = {
+  shipped: 'shipped',
+  fromFile: file('tools/order.json'),
+  inTurn: { results: [{ status: 'processing' }, { status: 'shipped' }] },
+  cancelOrder: {
+    call: 'orders#cancel',
+    vars: { orderId: '${tool.args.orderId}' },
+    result: { ok: true },
+  },
+  failing: { error: 'unavailable' },
+};
+
+/** The `tools` entry `name` of a looped call action. */
+const toolEntry = (name: string): unknown =>
+  at(built(call('a').loop().tools(fullTools)), 'tools', name);
+
+const toolTable: Record<string, Thunk> = {
+  $file: () => toolEntry('fromFile'),
+  call: () => toolEntry('cancelOrder'),
+  error: () => toolEntry('failing'),
+  result: () => toolEntry('cancelOrder'),
+  results: () => toolEntry('inTurn'),
+  vars: () => toolEntry('cancelOrder'),
+};
+
 const fullApi = apiFile('Users')
   .type('http')
   .baseUrl('https://example.com')
@@ -98,6 +124,7 @@ const fullApi = apiFile('Users')
   .jsonrpc({ path: '/rpc' })
   .sse({ reconnect: true })
   .ai({ format: 'openai-chat', price: 'gpt-4o-mini' })
+  .tools({ searchPolicy: 'Refunds take 5 days.' })
   .beforeRequest('/hooks/sign.ts#sign')
   .afterResponse('/hooks/log.ts#log')
   .apis(api('get').get('/users/{userId}'));
@@ -363,6 +390,7 @@ const testTables: Table = {
     forEach: () => action(call('a').forEach([1, 2])),
     headers: () => action(call('a').headers({ a: '1' })),
     id: () => action(call('a').id('made')),
+    loop: () => action(call('a').loop({ max: 8 })),
     parallel: () => action(call('a').forEach([1, 2]).parallel(2)),
     poll: () => action(call('a').poll({ until: [status(200)], every: '1s', timeout: '30s' })),
     query: () => action(call('a').query({ q: 'x' })),
@@ -373,8 +401,13 @@ const testTables: Table = {
     script: () => action(fn('/hooks/seed.ts#seed')),
     test: () => action(reuse('shared.flows#logsIn')),
     timeout: () => action(call('a').timeout('5s')),
+    tools: () => action(call('a').loop().tools({ lookupOrder: 'shipped' })),
     vars: () => action(call('a', { a: 1 })),
   },
+  agentLoop: each(['max', 'until'], () =>
+    at(action(call('a').loop({ max: 8, until: [status(200)] })), 'loop'),
+  ),
+  tool: toolTable,
   allowFailure: reasonUntil('allowFailure'),
   skip: reasonUntil('skip'),
   summary: keyed(['baseline', 'cluster', 'overall', 'scores', ...metricKeys], summaryPart()),
@@ -498,6 +531,8 @@ const testTables: Table = {
     headers: () => testEntry(test('t').call('a').headers({ a: '1' })),
     id: () => testEntry(test('t').call('a')),
     name: () => testEntry(test('t', 'A test').call('a')),
+    loop: () => testEntry(test('t').call('a').loop({ max: 4 })),
+    tools: () => testEntry(test('t').call('a').loop().tools({ lookupOrder: 'shipped' })),
     poll: () =>
       testEntry(
         test('t')
@@ -550,6 +585,7 @@ const apiTables: Table = {
       'profiles',
       'source',
       'sse',
+      'tools',
       'type',
       'vars',
     ].map((key) => [key, () => fullApi.build().tree]),
@@ -580,6 +616,7 @@ const apiTables: Table = {
     saveOn: () => apiEntry(api('a').saveOn(201)),
     sse: () => apiEntry(api('a').sse({ reconnect: false })),
     timeout: () => apiEntry(api('a').timeout('5s')),
+    tools: () => apiEntry(api('a').tools({ lookupOrder: 'shipped' })),
     type: () => apiEntry(api('a').type('sse')),
     vars: () => apiEntry(api('a').vars({ a: 1 })),
   },
@@ -611,6 +648,7 @@ const apiTables: Table = {
     ]),
   ),
   bodyExpect: shared.bodyExpect as Record<string, Thunk>,
+  tool: toolTable,
   cleanup: {
     call: () => at(apiEntry(api('a').cleanup('users#delete', { a: 1 })), 'cleanup'),
     vars: () => at(apiEntry(api('a').cleanup('users#delete', { a: 1 })), 'cleanup'),

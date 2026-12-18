@@ -117,6 +117,11 @@ impl<'a> Data<'a> {
         self.given.get(path).copied()
     }
 
+    /// The tree of the data file the `{$file: …}` at `node` names, when the compile was given it.
+    pub fn file_at(&self, source: &Source<'_>, node: &Node) -> Option<&'a Node> {
+        self.given.get(self.path_at(source, node)?.as_str()).copied()
+    }
+
     /// The text of the GraphQL document file at `path`, when the compile was given it.
     pub fn document(&self, path: &str) -> Option<&'a str> {
         self.documents.text(path)
@@ -142,7 +147,8 @@ impl<'a> Data<'a> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
         wanted.extend(self.sets.values().map(|set| (set.path.clone(), set.root.clone())));
         for source in &project.sources {
-            let rows = loops(source).into_iter().filter_map(|node| self.path_at(source, node));
+            let results = super::tools::files(source);
+            let rows = loops(source).into_iter().chain(results).filter_map(|node| self.path_at(source, node));
             let schemas =
                 body_schema::nodes(source.root).into_iter().filter_map(|node| body_schema::path(source, node));
             let documents =

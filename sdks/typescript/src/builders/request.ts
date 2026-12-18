@@ -17,6 +17,28 @@ export interface Poll {
   readonly timeout: string;
 }
 
+/** `loop`: talk with the api's model until it answers (D1350): at most `max` model calls, and
+ * `until` checks that end it early. */
+export interface Loop {
+  readonly max?: number;
+  readonly until?: readonly CheckLike[];
+}
+
+/**
+ * How vc answers one tool the model calls (D1357): `{result}`, `{results}` (one per call),
+ * `{call, vars, result}` (a project api) or `{error}`; text, a list or `file(…)` is shorthand for
+ * `{result}`.
+ */
+export type ToolAnswer =
+  | Valueish
+  | { readonly result: Valueish }
+  | { readonly results: readonly Valueish[] }
+  | { readonly call: string; readonly vars?: ValueMap; readonly result?: Valueish }
+  | { readonly error: string };
+
+/** `tools`: how vc answers each tool the model calls, by name. */
+export type Tools = { readonly [name: string]: ToolAnswer };
+
 /** An `exchange` item that sends one message (`websocket` only). */
 export const send = (message: Valueish): Valueish => ({ send: message });
 
@@ -75,6 +97,11 @@ export abstract class RequestNode extends Node {
   exchange(items: readonly Valueish[]): this {
     return this.with('exchange', items);
   }
+
+  /** How a looped call answers the model's tools: `tools({lookupOrder: {result: {status: 'shipped'}}})`. */
+  tools(tools: Tools): this {
+    return this.with('tools', tools as Valueish, 'merge');
+  }
 }
 
 /** The keys a test and a `call` action share beyond the request: retries, polling, repeats. */
@@ -93,5 +120,11 @@ export abstract class RunnableNode extends RequestNode {
 
   repeat(times: number): this {
     return this.with('repeat', times);
+  }
+
+  /** Talks with the api's model in turns, answering its tools from `tools`: `loop({max: 8})`. */
+  loop(loop: Loop = {}): this {
+    const until = loop.until === undefined ? undefined : checks(loop.until);
+    return this.with('loop', { max: loop.max, until } as Valueish);
   }
 }

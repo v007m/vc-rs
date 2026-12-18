@@ -77,6 +77,9 @@ export {
   type Auth,
   type Retry,
   type Poll,
+  type Loop,
+  type ToolAnswer,
+  type Tools,
   send,
   receive,
 } from './builders/request.js';

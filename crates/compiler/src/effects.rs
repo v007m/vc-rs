@@ -1,17 +1,17 @@
 //! What an api does to the service it calls, by its protocol (D849): the effect the agents policy
-//! judges. An api's own `effect:` wins. A protocol that is not in the table counts as a change,
-//! so a new protocol fails closed.
+//! judges, for an agent's calls and a loop's `call:` tools (D1375). An api's own `effect:` wins.
+//! A protocol that is not in the table counts as a change, so a new protocol fails closed.
 
 use vc_model::{Api, BodySpec, Effect, ExchangeKind, Protocol};
 use vc_parser::OperationKind;
 
 /// The effects one api of a protocol has.
-pub(super) type Effects = fn(&Api) -> Vec<Effect>;
+pub type Effects = fn(&Api) -> Vec<Effect>;
 
 /// Each protocol's rule. HTTP and SSE have their method's effect; a GraphQL operation has its
 /// kind's; a gRPC, JSON-RPC or plugin call changes (D1143); a WebSocket is opened with its method
 /// and its sends change.
-pub(super) const EFFECTS: [(Protocol, Effects); 7] = [
+pub const EFFECTS: [(Protocol, Effects); 7] = [
     (Protocol::Http, by_method),
     (Protocol::Sse, by_method),
     (Protocol::Graphql, graphql),
@@ -23,11 +23,12 @@ pub(super) const EFFECTS: [(Protocol, Effects); 7] = [
 
 /// The effects `api` has: the one it states, else its protocol's rule; a protocol with no rule
 /// changes.
+#[must_use]
 pub fn effects(api: &Api) -> Vec<Effect> {
     effects_by(&EFFECTS, api)
 }
 
-pub(super) fn effects_by(table: &[(Protocol, Effects)], api: &Api) -> Vec<Effect> {
+pub fn effects_by(table: &[(Protocol, Effects)], api: &Api) -> Vec<Effect> {
     if let Some(stated) = api.effect {
         return vec![stated];
     }
@@ -62,4 +63,21 @@ fn graphql(api: &Api) -> Vec<Effect> {
 fn websocket(api: &Api) -> Vec<Effect> {
     let sends = api.exchange.iter().any(|item| matches!(item.kind, ExchangeKind::Send(_)));
     if sends { vec![Effect::of_method(api.method), Effect::Change] } else { vec![Effect::of_method(api.method)] }
+}
+
+#[cfg(test)]
+mod tests {
+    use vc_model::Effect;
+
+    use super::{EFFECTS, effects, effects_by};
+    use crate::testing::{feed_api, feed_program};
+
+    #[test]
+    fn a_protocol_with_no_rule_changes_and_a_stated_effect_wins() {
+        let program = feed_program(
+            "type: jsonrpc\nbaseUrl: ${var.apiUrl}\napis:\n  - id: get\n    jsonrpc: {method: users.get}\n  - id: peek\n    effect: read\n    jsonrpc: {method: users.peek}\n",
+        );
+        assert_eq!(effects_by(&EFFECTS[..1], feed_api(&program, "get")), [Effect::Change], "fails closed");
+        assert_eq!(effects(feed_api(&program, "peek")), [Effect::Read]);
+    }
 }

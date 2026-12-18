@@ -13,6 +13,7 @@ macro_rules! shape {
     };
 }
 
+mod agent_loop;
 mod agents;
 mod agents_moves;
 #[cfg(test)]
@@ -202,8 +203,16 @@ mod tests {
 
     #[test]
     fn gives_each_scope_its_own_root() {
-        let all =
-            [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS, Scope::FIELD, Scope::PROMPT];
+        let all = [
+            Scope::CALL,
+            Scope::EXAMPLES,
+            Scope::LOOP,
+            Scope::FOR_EACH,
+            Scope::ROWS,
+            Scope::FIELD,
+            Scope::PROMPT,
+            Scope::TOOL,
+        ];
         for (index, scope) in all.iter().enumerate() {
             assert!(!Scope::NONE.has(*scope));
             assert_eq!(scope.with(*scope), *scope);

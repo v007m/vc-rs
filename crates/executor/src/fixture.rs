@@ -144,7 +144,6 @@ impl Fixture {
             deprecated: false,
             operation_id: None,
             ai: None,
-            tools: indexmap::IndexMap::new(),
             span: span(),
         };
         self.program.apis.insert(id, api);

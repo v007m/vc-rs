@@ -3,6 +3,7 @@
 use vc_diagnostics::Code;
 use vc_model::Effect;
 
+use super::agent_loop;
 use super::ai;
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
@@ -30,6 +31,7 @@ shape! {
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("jsonrpc", Ty::Obj(jsonrpc)).doc("Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"),
         types::key("ai", Ty::Obj(ai::ai)).doc("How the file's `http` and `sse` apis read a model's answer; each api's own `ai` keys win"),
+        types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools a model calls in a `loop`, for every api in the file; an api's and a step's entries replace them by name"),
         types::key("apis", Ty::List(&Ty::Obj(api))).scope(Scope::PROMPT).doc("The apis"),
     ])
     .renamed(&[common::FILE_ID])
@@ -132,6 +134,7 @@ shape! {
         types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),
         types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),
+        types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools the model calls when a `loop` calls this api; a step's entries replace them by name"),
         types::key("operationId", Ty::Text).doc("Link to the OpenAPI operation, kept by sync"),
         types::key("beforeRequest", HOOKS).doc("Scripts run before this api's requests, after the file's"),
         types::key("afterResponse", HOOKS).doc("Scripts run after this api's responses, after the file's"),

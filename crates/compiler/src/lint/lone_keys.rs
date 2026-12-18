@@ -1,8 +1,8 @@
 //! V2211: a key that does something only beside another one that is missing: `parallel`
 //! without `repeat` or `forEach`, an `abortOn` metric no threshold names, and in an
 //! `http.tls.clients` entry `cert` without `key`, `key` without `cert`, or `passphrase` without
-//! `pkcs12` (D350); on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` and `save`
-//! beside `steps`, which no step takes from the test (D851).
+//! `pkcs12` (D350); on a test, `defaults` without `steps`, and `body`, `poll`, `exchange`, `save`,
+//! `loop` and `tools` beside `steps`, which no step takes from the test (D851).
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::FileKind;
@@ -20,8 +20,10 @@ const TLS_PARTNERS: [(&str, &str, &str); 3] = [
 ];
 
 /// The keys a test with `steps` cannot write beside them: a step sends its own `body`, `poll` and
-/// `exchange` and saves its own values; the other four have moved into `defaults` (D851).
-const BESIDE_STEPS: [&str; 8] = ["body", "poll", "exchange", "save", "auth", "headers", "query", "expect"];
+/// `exchange` and saves its own values, and loops with its own `loop` and `tools` (D1350); the
+/// other four have moved into `defaults` (D851).
+const BESIDE_STEPS: [&str; 10] =
+    ["body", "poll", "exchange", "save", "auth", "headers", "query", "expect", "loop", "tools"];
 
 /// The keys of [`BESIDE_STEPS`] that `defaults` can hold.
 const SHAREABLE: [&str; 4] = ["auth", "headers", "query", "expect"];

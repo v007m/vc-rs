@@ -104,6 +104,8 @@ impl Scope {
     pub const COMMAND: Self = Self(1 << 7);
     /// `prompt`: an api, whose request reads it when a model score names the api (D1234).
     pub const PROMPT: Self = Self(1 << 8);
+    /// `tool`: a `tools` entry, about the call it answers (D1358).
+    pub const TOOL: Self = Self(1 << 9);
 
     /// Both scopes.
     #[must_use]
