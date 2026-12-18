@@ -12,6 +12,7 @@ use vc_model::{
 use crate::blocks::FileBlocks;
 use crate::collect::{Collector, TestRecord};
 use crate::judges::JudgeTally;
+use crate::loop_view::{self, Part};
 use crate::teardown::Teardown;
 use crate::{Color, Destination, ReporterContext, failure, score_view, summary_block, text};
 
@@ -88,7 +89,8 @@ impl SpecReporter {
     }
 
     /// The test's line, its scores' line when it has any (D1208), an unknown score in the warning
-    /// colour (D1247), and its failure block when it failed (allowed or not) or was blocked.
+    /// colour (D1247), each looped step's loop line (D1383), and its failure block when it failed
+    /// (allowed or not) or was blocked.
     fn test(&self, record: &TestRecord) -> String {
         let result = &record.result;
         let (glyph, tone) = mark(result.status);
@@ -104,10 +106,25 @@ impl SpecReporter {
         if let Some(line) = score_view::line(&scores, paint) {
             let _ = writeln!(out, "  {line}");
         }
-        if matches!(result.status, TestStatus::Failed | TestStatus::Blocked | TestStatus::AllowedFailure) {
+        let failed = matches!(result.status, TestStatus::Failed | TestStatus::Blocked | TestStatus::AllowedFailure);
+        out.push_str(&self.looped(record, failed));
+        if failed {
             out.push_str(&failure::block(&self.names, record, self.color));
         }
         out
+    }
+
+    /// Each looped step's loop line and, under a test that failed, its transcript (D1383).
+    fn looped(&self, record: &TestRecord, rows: bool) -> String {
+        let paint = |part: Part, text: &str| match part {
+            Part::Quiet => self.paint(text, Tone::Quiet),
+            Part::Failed => self.paint(text, Tone::Fail),
+            Part::Plain => text.to_owned(),
+        };
+        let looped = record.steps.iter().filter_map(|step| Some((step.action, step.transcript.as_deref()?)));
+        let block =
+            |(action, transcript)| loop_view::block(&self.names.action(action), transcript, (rows, "  ", &paint));
+        looped.map(block).collect()
     }
 
     /// A `beforeRun`, `beforeAll`, `afterAll` or `afterRun` action, shown only when it failed.

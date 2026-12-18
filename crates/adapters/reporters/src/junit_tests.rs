@@ -120,3 +120,22 @@ fn a_summarised_test_adds_a_summary_case_with_its_statistics() {
     assert!(xml.contains(r#"type="V5150""#), "{xml}");
     assert!(xml.contains(r#"<skipped message="partial: "#), "{xml}");
 }
+
+#[test]
+fn a_looped_step_adds_its_loop_properties_and_its_transcript_as_system_out() {
+    let xml = rendered(&crate::conversation_testing::snapshot());
+    for property in
+        [".turns\" value=\"2\"", ".tools\" value=\"2\"", ".stopped\" value=\"max\"", ".cost\" value=\"0.0008\""]
+    {
+        assert!(xml.contains(property), "{property}: {xml}");
+    }
+    assert!(xml.contains(".stopped\" value=\"answered\""), "the passed test's too: {xml}");
+    let outs: Vec<&str> =
+        xml.split("<system-out>").skip(1).filter_map(|part| part.split("</system-out>").next()).collect();
+    assert_eq!(outs.len(), 3, "the two looped tests' and the flaky one's: {xml}");
+    let failed = outs.iter().find(|out| out.contains("· max ·")).expect("the failed test's transcript");
+    assert!(failed.contains("2 turns · 2 tool calls (lookupOrder, sendEmail)"), "{failed}");
+    assert!(failed.contains("Your order 4411 is processing."), "the failed test's texts: {failed}");
+    let passed = outs.iter().find(|out| out.contains("· answered ·")).expect("the passed test's transcript");
+    assert!(!passed.contains("Your order"), "no texts where no bodies are kept: {passed}");
+}

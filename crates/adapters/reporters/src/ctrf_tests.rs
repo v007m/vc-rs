@@ -175,3 +175,18 @@ fn a_summarised_test_adds_a_summary_case_counted_with_the_rest() {
     let counts = &document["results"]["extra"]["summaries"];
     assert_eq!(counts, &serde_json::json!({"passed": 1, "failed": 1, "partial": 1, "allowedFailure": 1}));
 }
+
+#[test]
+fn a_looped_call_s_conversation_is_under_its_test_s_extra() {
+    let document = rendered(&crate::conversation_testing::snapshot());
+    let tests = document["results"]["tests"].as_array().unwrap();
+    let conversations = |at: usize| tests[at]["extra"]["conversations"].clone();
+    let failed = &conversations(1)[0];
+    assert_eq!((&failed["owner"]["kind"], &failed["owner"]["instance"]), (&"instance".into(), &1.into()), "{failed}");
+    assert!(failed["action"].as_str().is_some_and(|action| !action.is_empty()), "{failed}");
+    assert_eq!(failed["transcript"]["stopped"], "max");
+    assert_eq!(failed["transcript"]["turns"][1]["text"], "Your order 4411 is processing.");
+    assert_eq!(conversations(0)[0]["transcript"]["turns"][1]["text"], "", "a passed test keeps no texts");
+    assert_eq!(conversations(2), Value::Null, "a test with no loop has none");
+    assert_eq!(document["results"]["extra"]["conversations"], Value::Null, "no lifecycle loop");
+}

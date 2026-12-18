@@ -62,6 +62,7 @@ mod template;
 mod test;
 mod tls;
 mod transcript;
+mod transcript_text;
 mod units;
 mod verbs;
 
@@ -139,5 +140,6 @@ pub use template::{
 pub use test::{Action, ActionKind, InlineRequest, Test, TestBody, TestFile};
 pub use tls::{ClientCert, ClientMaterial, TlsClient, TlsConfig, inline_pem};
 pub use transcript::{ToolRecord, Transcript, TranscriptTurn, UserLine, UserSpend};
+pub use transcript_text::{SHOWN_TURNS, Speaker, TEXT_CHARS, TranscriptRow, TranscriptRows, duration_text, usd_text};
 pub use units::{Duration, Size};
 pub use verbs::{is_third_person, third_person};

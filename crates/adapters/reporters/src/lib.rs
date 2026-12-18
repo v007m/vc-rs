@@ -33,6 +33,7 @@ mod html_data;
 mod json;
 mod judges;
 mod junit;
+mod loop_view;
 #[cfg(test)]
 mod names_tests;
 mod noop;

@@ -47,3 +47,12 @@ pub fn conversed(events: Vec<Event>) -> Vec<Event> {
     }
     out
 }
+
+/// The snapshot of the scripted run with the two conversations: the passed test's kept without
+/// its texts, the failed test's with them, as `history.bodies: failed` keeps bodies.
+pub fn snapshot() -> crate::RunSnapshot {
+    let (capture, _captured) = crate::testing::Capture::new();
+    let context = crate::testing::context(capture);
+    let events = conversed(crate::testing::script(&context.program(), context.plan()));
+    crate::testing::record(&context, &events).1
+}

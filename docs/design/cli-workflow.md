@@ -806,6 +806,20 @@ A test with a `summary` (every `matrix` test has one) prints its summary block o
   ✕ summary failed: summary.scores.grounded.passRate (model=claude-sonnet-5-5): expected {"$gte":0.9} at the 95% lower bound, got 0.79 (V5150)
 ```
 
+A step with a tool `loop` prints its loop line under its test's line: the step, its turns, its tool calls with each tool named once, why it stopped, its wall time and, when every turn was priced, its cost (D1368, D1383). Under a failed, blocked or allowed-failure test the transcript follows, masked: the opening, each model turn with its time, tokens and cost (and the finish reason of a turn that called no tool), and each tool's result or error with the entry that answered it, each text on one line cut to 200 characters, at most 20 turns and then `… 8 more turns`. A passed test shows only the loop line; there is no `--verbose` yet. `--reporter json` prints a `conversed` line per looped call with the whole transcript; CTRF puts it under the test's `extra.conversations` (a lifecycle block's under `results.extra.conversations`), JUnit adds `vc.loop.<step>.turns|tools|stopped|cost` properties and the transcript as `<system-out>`, and the HTML report shows it in the test's pane. Texts follow `history.bodies` in the reports, as bodies do (D1382):
+
+```
+✕ support.cancel#cancelsUnshippedOrder                         2.3s
+  chat  3 turns · 2 tool calls (lookupOrder, cancelOrder) · max · 2.1s · $0.0012
+       user       Where is order 4411? Cancel it if it has not shipped.
+     1 assistant  → lookupOrder {"orderId":"4411"}                          812ms · 210/18 tok · $0.0004
+       tool       lookupOrder ← {"orderId":"4411","status":"processing"}    result
+     2 assistant  → cancelOrder {"orderId":"4411"}                          640ms · 230/16 tok · $0.0004
+       tool       cancelOrder ← {"status":200}                              call
+     3 assistant  → cancelOrder {"orderId":"4411"}                          600ms · 240/16 tok · $0.0004
+  error[V5153]: the loop stopped at `max: 3` with the model still calling tools (cancelOrder)
+```
+
 Console formats: `spec` (above, the default in a terminal), `json` (one event per line, for tools). A `vc run --reporter json` (or `--json`) that the project's errors refuse prints one line on stdout, `{"event":"runRefused","check":<the `vc check --json` report>}`, with the diagnostics as text on stderr, and exits 2 (D965). In CI, where there is no terminal, colour and progress bars switch off and output stays line-based. When the reader of stdout goes away (`vc run | head -1`), the rest of the output is dropped quietly and the command ends with the exit code it would have had.
 
 | Exit code | Means |

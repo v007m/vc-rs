@@ -22,6 +22,18 @@ impl ConversationView {
         Self { action: names.action(action), owner: encode::owner(names, owner), transcript: transcript.clone() }
     }
 
+    /// The conversations of `all` that ran in test instance `instance`; none for a test that never
+    /// ran.
+    pub fn of_instance(all: &[Self], instance: Option<u32>) -> Vec<&Self> {
+        let ran = |view: &&Self| matches!((&view.owner, instance), (OwnerView::Instance { instance: ran }, Some(wanted)) if *ran == wanted);
+        all.iter().filter(ran).collect()
+    }
+
+    /// The conversations of `all` that ran in the run's or a file's lifecycle.
+    pub fn of_lifecycle(all: &[Self]) -> Vec<&Self> {
+        all.iter().filter(|view| !matches!(view.owner, OwnerView::Instance { .. })).collect()
+    }
+
     /// The conversation with its texts when `texts` says, else without them.
     #[must_use]
     pub fn kept(self, texts: bool) -> Self {

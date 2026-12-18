@@ -1,0 +1,10 @@
+---
+source: crates/adapters/reporters/src/loop_view_tests.rs
+expression: whole
+---
+  chat  2 turns · 2 tool calls (lookupOrder, sendEmail) · max · 2.1s · $0.0008
+       user       Where is order 4411?
+     1 assistant  → lookupOrder {"orderId":"4411"}  → sendEmail {"orderId":"4411"}  812ms · 210/18 tok · $0.0004
+       tool       lookupOrder ← {"orderId":"4411","status":"processing"}    result
+       tool       sendEmail ✕ unknown tool sendEmail                        no entry
+     2 assistant  Your order 4411 is processing.                            812ms · 210/18 tok · $0.0004 · stop

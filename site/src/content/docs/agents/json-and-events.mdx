@@ -299,6 +299,7 @@ A passing test with a cleanup adds a `cleanupFinished` line after the test's act
 | `fileStarted` | A file's first work begins | `file` |
 | `actionStarted` | A call, step or lifecycle action begins | `action`, `owner` |
 | `exchanged` | A request got a response | `method`, `url`, `status`, `ms`; `messages` (how many a stream call received, when any) |
+| `conversed` | A step with a tool `loop` finished its conversation: after its `exchanged` lines, before its checks | `action`, `owner`, `transcript` `{stopped, elapsedMs, opening, turns, usage, cost, user}`, each turn `{exchange, text, finishReason, model, elapsedMs, firstTokenMs, usage, cost, tools, user}` and each tool `{id, name, args, result, error, kind, exchange}`; masked |
 | `checkEvaluated` | One `expect` check ran | `check`: `key`, `passed`, `expected`, `actual`, `diff`, `code`, `location`, `origin` |
 | `warned` | An action reported a warning that does not fail it | `warning` |
 | `actionFinished` | An action ended | `status`, `failure` |

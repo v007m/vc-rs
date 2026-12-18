@@ -861,7 +861,7 @@ pub struct ToolCall { pub action: ActionId, pub result: TemplateValue }   // the
 /// `ToolRecord`, `UserLine`, `UserSpend`; usage, args and results as JSON text, the stop word and tool kind as words) in
 /// `engine.v1.RunEvent.conversed = 19`, its texts only under `history.bodies: all`; the recorder files each under its action and
 /// test (`reporters/src/filing.rs`) into `RunSnapshot.conversations` (`ConversationView { action, owner, transcript }`, kept with
-/// texts where the test's bodies are kept, D1382).
+/// texts where the test's bodies are kept, D1382). `model/src/transcript_text.rs` words it once (D1383): `Transcript::headline()` is the loop line (`3 turns · 2 tool calls (lookupOrder, cancelOrder) · answered · 2.1s · $0.0012`) and `Transcript::rows()` the `TranscriptRow { turn, speaker, text, meta, failed }`s (texts one line, cut at 200 characters, at most 20 turns, `more` counting the rest), with `duration_text` and `usd_text`, which the reporters' durations and judge totals use too; `reporters/src/loop_view.rs` lays them out for the console (painted) and `JUnit` (plain).
 
 /// Vars set at one level; the executor stacks levels at run time (see Vars, templates and CEL).
 pub struct VarDefs { pub values: IndexMap<VarName, TemplateValue>, pub by_profile: IndexMap<ProfileId, IndexMap<VarName, TemplateValue>> }

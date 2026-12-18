@@ -124,3 +124,15 @@ fn keeps_each_summary_as_its_grid_beside_the_run() {
     let (_, plain) = rendered(HtmlLayout::Single, &testing::snapshot());
     assert_eq!(packed_data(&plain[0].1)["summary"]["summaries"], serde_json::json!([]));
 }
+
+/// D1368: a test's looped calls carry their transcript and the console's loop line.
+#[test]
+fn keeps_each_looped_call_with_its_test() {
+    let (_, saved) = rendered(HtmlLayout::Single, &crate::conversation_testing::snapshot());
+    let data = packed_data(&saved[0].1);
+    let failed = &data["tests/0"]["1"]["conversations"][0];
+    assert!(failed["headline"].as_str().is_some_and(|line| line.starts_with("2 turns · 2 tool calls")), "{failed}");
+    assert_eq!(failed["transcript"]["stopped"], "max");
+    assert_eq!(failed["transcript"]["turns"][0]["tools"][1]["error"], "unknown tool sendEmail");
+    assert_eq!(data["tests/0"]["2"]["conversations"], serde_json::json!([]));
+}

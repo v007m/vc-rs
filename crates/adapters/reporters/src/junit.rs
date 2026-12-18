@@ -2,13 +2,17 @@
 //! test file, one `<testcase>` per instance. Each suite's `<properties>` hold the run's `seed`
 //! (D131) and the file's `name`; a case's hold its test's `name` and its scores (D1208). Each failed teardown block is
 //! one `<system-err>` on `<testsuites>`, and changes no count (D304). A summarised test adds a case
-//! `<id> › summary`, its statistics as `summary.<cell>.<label>.<reducer>` properties (D1326).
+//! `<id> › summary`, its statistics as `summary.<cell>.<label>.<reducer>` properties (D1326). A
+//! looped step adds `vc.loop.<step>.turns|tools|stopped|cost` properties and its transcript in the
+//! case's `<system-out>` (D1368).
 
 use std::fmt::Write as _;
 
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::{SummaryStatus, TestStatus, Totals, stat_value};
 
+use crate::conversation_view::ConversationView;
+use crate::loop_view::{self, Part};
 use crate::score_view;
 use crate::summary_view::SummaryView;
 use crate::teardown::TeardownView;
@@ -29,16 +33,17 @@ impl Format for JunitFormat {
     }
 }
 
-/// One file's suite: its instances and its tests' summaries.
+/// One file's suite: its instances and its tests' summaries, and the run's conversations.
 struct Suite<'a> {
     file: &'a str,
     tests: Vec<&'a TestView>,
     summaries: Vec<&'a SummaryView>,
+    conversations: &'a [ConversationView],
 }
 
 impl<'a> Suite<'a> {
-    const fn empty(file: &'a str) -> Self {
-        Self { file, tests: Vec::new(), summaries: Vec::new() }
+    const fn empty(file: &'a str, conversations: &'a [ConversationView]) -> Self {
+        Self { file, tests: Vec::new(), summaries: Vec::new(), conversations }
     }
 }
 
@@ -61,7 +66,8 @@ fn teardown_failure(failed: &TeardownView) -> String {
 /// The tests by file: files in the order they started, then any file only a test names; each
 /// summary in its test's file.
 fn suites(snapshot: &RunSnapshot) -> Vec<Suite<'_>> {
-    let mut suites: Vec<Suite<'_>> = snapshot.files.iter().map(|file| Suite::empty(file)).collect();
+    let conversations = snapshot.conversations.as_slice();
+    let mut suites: Vec<Suite<'_>> = snapshot.files.iter().map(|file| Suite::empty(file, conversations)).collect();
     for view in &snapshot.tests {
         let at = place(&mut suites, &view.file);
         suites.get_mut(at).into_iter().for_each(|found| found.tests.push(view));
@@ -76,7 +82,8 @@ fn suites(snapshot: &RunSnapshot) -> Vec<Suite<'_>> {
 /// Where `file`'s suite is, adding it when no test of it ran.
 fn place<'a>(suites: &mut Vec<Suite<'a>>, file: &'a str) -> usize {
     suites.iter().position(|found| found.file == file).unwrap_or_else(|| {
-        suites.push(Suite::empty(file));
+        let conversations = suites.first().map_or(&[][..], |first| first.conversations);
+        suites.push(Suite::empty(file, conversations));
         suites.len() - 1
     })
 }
@@ -92,7 +99,7 @@ fn suite(found: &Suite<'_>, seed: Option<u64>) -> String {
     let name = found.tests.iter().find_map(|view| view.file_name.clone());
     let shown = [seed.map(|seed| ("seed".to_owned(), seed.to_string())), name.map(|name| ("name".to_owned(), name))];
     let mut body = properties(&shown, "    ");
-    body.extend(found.tests.iter().map(|view| case(found.file, view)));
+    body.extend(found.tests.iter().map(|view| case(found.file, view, found.conversations)));
     body.extend(found.summaries.iter().map(|view| summary_case(found.file, view)));
     format!("  {}\n{body}  </testsuite>\n", xml::open("testsuite", &counts(found.file, totals, time)))
 }
@@ -165,14 +172,17 @@ fn properties(pairs: &[Option<(String, String)>], indent: &str) -> String {
     if lines.is_empty() { lines } else { format!("{indent}<properties>\n{lines}{indent}</properties>\n") }
 }
 
-fn case(file: &str, view: &TestView) -> String {
+fn case(file: &str, view: &TestView, conversations: &[ConversationView]) -> String {
     let mut attrs =
         vec![("name", view.label.clone()), ("classname", file.to_owned()), ("time", xml::seconds(view.duration_ms()))];
     if let Some(at) = &view.location {
         attrs.extend([("file", at.path.clone()), ("line", at.line.to_string())]);
     }
-    let mut body = properties(&case_properties(view), "      ");
-    body.push_str(&outcome(view));
+    let looped = ConversationView::of_instance(conversations, view.instance);
+    let mut pairs = case_properties(view);
+    pairs.extend(looped.iter().flat_map(|found| loop_properties(found)));
+    let mut body = properties(&pairs, "      ");
+    body.push_str(&outcome(view, &transcripts(&looped)));
     if body.is_empty() {
         return format!("    {}\n", xml::element("testcase", &attrs, None));
     }
@@ -190,7 +200,34 @@ fn case_properties(view: &TestView) -> Vec<Option<(String, String)>> {
     std::iter::once(name).chain(latest.iter().flat_map(|(label, score)| score.properties(label)).map(Some)).collect()
 }
 
-fn outcome(view: &TestView) -> String {
+/// `vc.loop.<step>.turns`, `.tools`, `.stopped` and, when priced, `.cost` (D1368).
+fn loop_properties(found: &ConversationView) -> Vec<Option<(String, String)>> {
+    let (key, transcript) = (format!("vc.loop.{}", found.action), &found.transcript);
+    let cost = transcript.cost.as_ref().map(|cost| (format!("{key}.cost"), cost.to_string()));
+    vec![
+        Some((format!("{key}.turns"), transcript.turns.len().to_string())),
+        Some((format!("{key}.tools"), transcript.tool_calls().to_string())),
+        Some((format!("{key}.stopped"), transcript.stopped.key().to_owned())),
+        cost,
+    ]
+}
+
+/// Each conversation's loop line and rows, as the console shows a failed test's; empty with none.
+fn transcripts(looped: &[&ConversationView]) -> String {
+    let plain = |_: Part, text: &str| text.to_owned();
+    looped.iter().map(|found| loop_view::block(&found.action, &found.transcript, (true, "", &plain))).collect()
+}
+
+/// The case's outcome, then `out` (its transcripts) as its `<system-out>`; a flaky case's one
+/// `<system-out>` holds both.
+fn outcome(view: &TestView, out: &str) -> String {
+    let own = out.is_empty() || view.status == TestStatus::Flaky;
+    let system_out =
+        if own { String::new() } else { format!("      {}\n", xml::element("system-out", &[], Some(out))) };
+    format!("{}{system_out}", verdict(view, out))
+}
+
+fn verdict(view: &TestView, out: &str) -> String {
     let message = view.failure.as_ref().map(|failed| failed.message.clone()).unwrap_or_default();
     let code = view.failure.as_ref().and_then(|failed| failed.code.clone()).unwrap_or_default();
     let element = match view.status {
@@ -198,7 +235,10 @@ fn outcome(view: &TestView) -> String {
         TestStatus::Failed => xml::element("failure", &[("message", message), ("type", code)], Some(&view.detail)),
         TestStatus::Blocked => xml::element("error", &[("message", message), ("type", code)], Some(&view.detail)),
         TestStatus::Skipped => xml::element("skipped", &[("message", view.reason.clone().unwrap_or_default())], None),
-        TestStatus::Flaky => xml::element("system-out", &[], Some(&flaky(view, &message))),
+        TestStatus::Flaky => {
+            let text = format!("{}\n{out}", flaky(view, &message));
+            xml::element("system-out", &[], Some(text.trim_end()))
+        }
         TestStatus::AllowedFailure => {
             xml::element("skipped", &[("message", allowed(view, &message))], Some(&view.detail))
         }

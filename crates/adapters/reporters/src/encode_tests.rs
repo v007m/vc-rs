@@ -65,7 +65,8 @@ fn encodes_failures_outcomes_steps_and_cleanups() {
     let (status, failed) = outcome(&names, &outcome_failed);
     assert_eq!((status, json!(failed)), ("failed", encoded.clone()));
     let checks = vec![failing(test)];
-    let record = StepRecord { action: seed, owner: OwnerKey::Run, outcome: outcome_failed.clone(), checks };
+    let record =
+        StepRecord { action: seed, owner: OwnerKey::Run, outcome: outcome_failed.clone(), checks, transcript: None };
     let stepped = json!(step(&names, &record));
     assert_eq!(stepped["action"], "seed");
     assert_eq!(stepped["owner"], json!({"kind": "run"}));

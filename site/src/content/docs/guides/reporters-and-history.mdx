@@ -102,9 +102,24 @@ A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a testcase name
 </testcase>
 ```
 
+A test whose step runs a tool [`loop`](/vc-rs/ai/llm-apis/) gets four properties per looped step, named by the step's ID: `vc.loop.<step>.turns`, `.tools` (the tool calls), `.stopped` and, when every turn was priced, `.cost`. Its transcript goes in the testcase's `<system-out>`, as the console prints it under a failed test, its texts kept only where [`history.bodies`](/vc-rs/reference/config/history/) keeps bodies:
+
+```xml title="junit.xml (a looped step, shortened)"
+<property name="vc.loop.chat.turns" value="3"/>
+<property name="vc.loop.chat.tools" value="2"/>
+<property name="vc.loop.chat.stopped" value="answered"/>
+<system-out>chat  3 turns · 2 tool calls (lookupOrder, cancelOrder) · answered · 2.1s · $0.0012
+     user       Where is order 4411? Cancel it if it has not shipped.
+   1 assistant  → lookupOrder {"orderId":"4411"}    812ms · 210/18 tok · $0.0004
+     tool       lookupOrder ← {"orderId":"4411","status":"processing"}    result
+...</system-out>
+```
+
 ### CTRF
 
 Each test has the standard CTRF fields (`name`, `status`, `duration`, `message`, `filePath`, `line`, `tags`, `retries`, `flaky`). `name` is the full test ID. Everything else is under `extra`: the test's and its file's `name` (`name`, `fileName`), each step with its checks (expected, actual, where it was set), the lifecycle actions, the cleanups, a stream call's messages (`streams`: `action`, `url`, `messages`, `truncated`, kept as bodies are), and, in `results.extra`, the run's totals, profiles, `profileNames` and `seed`.
+
+A test with a tool `loop` carries each looped step's conversation under `extra.conversations`: `action`, `owner` and `transcript`, which holds `stopped`, `elapsedMs`, `opening`, `turns` (each with its `text`, `finishReason`, `model`, `elapsedMs`, `usage`, `cost` and `tools`: `id`, `name`, `args`, `result`, `error`, `kind`), `usage` and `cost`. A looped call in `beforeAll` or `beforeRun` is under `results.extra.conversations`. Texts, arguments and results are masked, and dropped where `history.bodies` drops bodies; the stop reason, names, counts, timing, tokens and cost stay.
 
 A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a test named `<test ID> › summary`: `failed` with the gate that missed as its `message`, `passed`, `skipped` when partial (the reason as `message`), or `other` when its failure is allowed. Its `extra.summary` holds every cell's statistics and gates, and `results.extra.summaries` counts the summaries by status (`passed`, `failed`, `partial`, `allowedFailure`).
 
@@ -125,7 +140,7 @@ A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a test named `<
 
 ### HTML
 
-The HTML report lists every test with its status, time, file and tags, and opens one in a detail pane with its steps, checks and the requests and responses it sent, with the messages a stream call received. Secrets are masked. By default it is `index.html` with a `data/` folder it loads as you click. For one file to attach to a ticket or an email, use `--single-file` or set `reports.html.layout: single`:
+The HTML report lists every test with its status, time, file and tags, and opens one in a detail pane with its steps, checks and the requests and responses it sent, with the messages a stream call received, and each tool loop's conversation under its loop line. Secrets are masked. By default it is `index.html` with a `data/` folder it loads as you click. For one file to attach to a ticket or an email, use `--single-file` or set `reports.html.layout: single`:
 
 ```console
 $ vc run --report html --single-file --out build/share

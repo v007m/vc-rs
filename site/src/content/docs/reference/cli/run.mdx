@@ -212,6 +212,7 @@ $ vc run --changed --reporter json
 | `fileStarted` / `fileFinished` | `file`; `fileFinished` adds `totals` |
 | `actionStarted` | `action` (`call sample#listUsers`, `command`, …), `owner` `{instance, kind}` |
 | `exchanged` | `action`, `owner`, `method`, `url`, `status`, `ms`; `messages` (the count, for a stream call that received any) |
+| `conversed` | `action`, `owner`, `transcript` `{stopped, elapsedMs, opening, turns [{text, finishReason, model, elapsedMs, usage, cost, tools [{id, name, args, result, error, kind}]}], usage, cost}`: a tool `loop`'s conversation, after its exchanges and before its checks, masked |
 | `checkEvaluated` | `action`, `owner`, `check` `{key, expected, actual, passed, diff, error, code, origin, location {path, line, column}}` |
 | `actionFinished` | `action`, `owner`, `status`, `failure` |
 | `runRefused` | `check` (the check report: `diagnostics` and `summary`). Printed alone when the project has errors, so nothing ran; the human text goes to stderr and the exit code is 2 |

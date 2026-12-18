@@ -3,7 +3,8 @@
 //! objects. A failed teardown block changes no count (D304). An `unknown` score holds, so its
 //! test keeps its status; the score says `unknown` under the test's checks, and the run's
 //! `judges` totals count it (D1295). Each summarised test adds a case, `<id> › summary`, so a
-//! dashboard shows the summary that failed the run (D1326).
+//! dashboard shows the summary that failed the run (D1326). A looped call's conversation is under
+//! its test's `extra.conversations`, a lifecycle block's under the run's (D1368).
 
 use std::collections::BTreeMap;
 
@@ -12,6 +13,7 @@ use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::{SummaryStatus, TestStatus};
 
+use crate::conversation_view::ConversationView;
 use crate::judges::JudgeTally;
 use crate::summary_view::{self, SummaryView};
 use crate::teardown::TeardownView;
@@ -103,6 +105,9 @@ struct RunExtra<'a> {
     /// The summaries by status (D1326), when the run had one.
     #[serde(skip_serializing_if = "Option::is_none")]
     summaries: Option<Value>,
+    /// The looped calls of the lifecycle blocks (D1368), when any ran.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    conversations: Vec<&'a ConversationView>,
 }
 
 #[derive(Serialize)]
@@ -148,6 +153,9 @@ struct TestExtra<'a> {
     steps: &'a [StepView],
     #[serde(skip_serializing_if = "Vec::is_empty")]
     streams: Vec<Stream<'a>>,
+    /// Its looped calls' conversations (D1368), when any ran.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    conversations: Vec<&'a ConversationView>,
 }
 
 /// A stream call's kept messages under its action and URL (D429).
@@ -167,7 +175,7 @@ fn document(snapshot: &RunSnapshot) -> Document<'_> {
         tests: snapshot
             .tests
             .iter()
-            .map(|view| test(view, run.started_ms))
+            .map(|view| test(view, (run.started_ms, &snapshot.conversations)))
             .chain(snapshot.summaries.iter().map(|view| summarised(view, run.started_ms)))
             .collect(),
         environment: Environment { app_name: snapshot.project() },
@@ -192,10 +200,11 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         judges: Some(JudgeTally::of_snapshot(snapshot)).filter(JudgeTally::ran),
         summaries: (!snapshot.summaries.is_empty())
             .then(|| summary_view::counts(snapshot.summaries.iter().map(|view| &view.status))),
+        conversations: ConversationView::of_lifecycle(&snapshot.conversations),
     }
 }
 
-fn test(view: &TestView, started_ms: u64) -> Test<'_> {
+fn test<'a>(view: &'a TestView, (started_ms, conversations): (u64, &'a [ConversationView])) -> Test<'a> {
     let start = view.start_ms.map_or(0, |start| started_ms.saturating_add(start));
     let stop = view.start_ms.map_or(0, |_| started_ms.saturating_add(view.stop_ms));
     Test {
@@ -211,7 +220,7 @@ fn test(view: &TestView, started_ms: u64) -> Test<'_> {
         line: view.location.as_ref().map(|at| at.line),
         retries: view.attempts.saturating_sub(1),
         flaky: view.status == TestStatus::Flaky,
-        extra: CaseExtra::Test(test_extra(view)),
+        extra: CaseExtra::Test(test_extra(view, ConversationView::of_instance(conversations, view.instance))),
     }
 }
 
@@ -246,7 +255,7 @@ const fn summary_status(status: SummaryStatus) -> (&'static str, &'static str) {
     (ctrf, status.key())
 }
 
-fn test_extra(view: &TestView) -> TestExtra<'_> {
+fn test_extra<'a>(view: &'a TestView, conversations: Vec<&'a ConversationView>) -> TestExtra<'a> {
     let streamed = view.exchanges.iter().filter(|exchange| !exchange.messages.is_empty());
     TestExtra {
         id: &view.id,
@@ -261,6 +270,7 @@ fn test_extra(view: &TestView) -> TestExtra<'_> {
         checks: view.checks().collect(),
         steps: &view.steps,
         streams: streamed.map(stream).collect(),
+        conversations,
     }
 }
 

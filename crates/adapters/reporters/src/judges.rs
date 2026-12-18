@@ -101,7 +101,7 @@ impl JudgeTally {
             return None;
         }
         let mut parts = vec![text::count(self.calls, "call"), format!("{} cached", self.cached)];
-        parts.extend(self.cost.map(usd));
+        parts.extend(self.cost.map(vc_model::usd_text));
         parts.extend((self.unknown > 0).then(|| format!("{} unknown", self.unknown)));
         parts.extend((self.refused > 0).then(|| format!("{} refused", self.refused)));
         Some(format!("judges: {}", parts.join(" · ")))
@@ -116,11 +116,6 @@ fn is_model(scorer: &str) -> bool {
 /// The scorer's block of `raw`: its one object, `judge` or `embedding`.
 fn block(raw: &Value) -> Option<&serde_json::Map<String, Value>> {
     raw.as_object()?.values().next()?.as_object()
-}
-
-/// `$0.0213`; `<$0.0001` for a cost too small to show in four places.
-fn usd(cost: f64) -> String {
-    if cost > 0.0 && cost < 0.000_05 { "<$0.0001".to_owned() } else { format!("${cost:.4}") }
 }
 
 #[cfg(test)]

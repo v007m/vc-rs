@@ -143,3 +143,22 @@ async fn a_summary_is_a_line_of_its_own_and_the_run_counts_summaries_by_status()
     let counts = &lines.last().unwrap()["summaries"];
     assert_eq!(counts, &json!({"passed": 0, "failed": 1, "partial": 1, "allowedFailure": 0}));
 }
+
+#[tokio::test]
+async fn a_conversation_is_a_line_of_its_own_with_its_action_owner_and_transcript() {
+    let (capture, captured) = Capture::new();
+    let context = testing::context(capture);
+    let mut reporter = JsonReporter::new(&context);
+    let events = crate::conversation_testing::conversed(testing::script(&context.program(), context.plan()));
+    testing::run(&mut reporter, &events, &testing::summary()).await;
+    let lines: Vec<Value> = captured.take().0.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let conversed: Vec<&Value> = lines.iter().filter(|line| line["event"] == "conversed").collect();
+    assert_eq!(conversed.len(), 2);
+    let failed = conversed[1];
+    assert_eq!(
+        (&failed["owner"], &failed["transcript"]["stopped"]),
+        (&json!({"kind": "instance", "instance": 1}), &json!("max"))
+    );
+    assert_eq!(failed["transcript"]["turns"][0]["tools"][0]["name"], "lookupOrder");
+    assert!(failed["action"].as_str().is_some_and(|action| !action.is_empty()), "{failed}");
+}

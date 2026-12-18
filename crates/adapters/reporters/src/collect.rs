@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use vc_model::{ActionId, ActionOutcome, CheckResult, CleanupRecord, Event, FileId, InstanceId, OwnerKey, TestResult};
+use vc_model::{
+    ActionId, ActionOutcome, CheckResult, CleanupRecord, Event, FileId, InstanceId, OwnerKey, TestResult, Transcript,
+};
 
 use crate::Stopwatch;
 
@@ -17,6 +19,8 @@ pub struct StepRecord {
     pub outcome: ActionOutcome,
     /// Its checks, in the order evaluated.
     pub checks: Vec<CheckResult>,
+    /// A looped call's conversation (D1368), masked.
+    pub transcript: Option<Box<Transcript>>,
 }
 
 /// One finished test instance, or a skipped test.
@@ -49,6 +53,8 @@ pub struct Collector {
     stopwatch: Arc<dyn Stopwatch>,
     /// Checks evaluated by actions that have not finished yet.
     pending: HashMap<(OwnerKey, ActionId), Vec<CheckResult>>,
+    /// Conversations of actions that have not finished yet.
+    conversed: HashMap<(OwnerKey, ActionId), Box<Transcript>>,
     /// Steps and start time of instances that have not finished yet.
     open: HashMap<InstanceId, (Duration, Vec<StepRecord>)>,
     /// The files that started, in order.
@@ -69,6 +75,7 @@ impl Collector {
         Self {
             stopwatch,
             pending: HashMap::new(),
+            conversed: HashMap::new(),
             open: HashMap::new(),
             files: Vec::new(),
             tests: Vec::new(),
@@ -85,6 +92,9 @@ impl Collector {
             Event::ActionStarted { owner: OwnerKey::Instance(instance), .. } => self.start(*instance),
             Event::CheckEvaluated { action, owner, check } => {
                 self.pending.entry((*owner, *action)).or_default().push(check.as_ref().clone());
+            }
+            Event::Conversed { action, owner, transcript } => {
+                self.conversed.insert((*owner, *action), transcript.clone());
             }
             Event::ActionFinished { action, owner, outcome } => self.finish_action(*action, *owner, outcome),
             Event::CleanupFinished { cleanup } => self.cleanups.push(cleanup.clone()),
@@ -103,7 +113,8 @@ impl Collector {
 
     fn finish_action(&mut self, action: ActionId, owner: OwnerKey, outcome: &ActionOutcome) {
         let checks = self.pending.remove(&(owner, action)).unwrap_or_default();
-        let step = StepRecord { action, owner, outcome: outcome.clone(), checks };
+        let transcript = self.conversed.remove(&(owner, action));
+        let step = StepRecord { action, owner, outcome: outcome.clone(), checks, transcript };
         match owner {
             OwnerKey::Instance(instance) => self.open.entry(instance).or_default().1.push(step),
             OwnerKey::Run | OwnerKey::File(_) => self.lifecycle.push(step),
