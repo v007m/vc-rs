@@ -1,8 +1,12 @@
 //! The pure state machines that decide a run: [`RunOrchestrator`], [`FileOrchestrator`] and
-//! [`InstanceWorkflow`]. Each is `transition(state, input) -> (state, commands)` with no I/O, no
-//! clock and no async; the shells in `crate::shell` carry out the commands and feed back inputs.
+//! [`InstanceWorkflow`], and inside a looped call, its `ConversationWorkflow` (D1349). Each is
+//! `transition(state, input) -> (state, commands)` with no I/O, no clock and no async; the shells
+//! in `crate::shell` (and the conversation shell in the call executor) carry out the commands and
+//! feed back inputs.
 //! A load run's shared lifecycle is a fixed order, so [`LoadLifecycle`] gives it as a list.
 
+#[cfg_attr(not(test), expect(dead_code, reason = "the conversation shell drives it from #179 PR 6"))]
+mod conversation;
 mod file;
 mod instance;
 mod lifecycle;
@@ -207,6 +211,8 @@ impl SharedActions {
 
 #[cfg(test)]
 mod abort_props;
+#[cfg(test)]
+mod conversation_props;
 #[cfg(test)]
 mod props;
 #[cfg(test)]
