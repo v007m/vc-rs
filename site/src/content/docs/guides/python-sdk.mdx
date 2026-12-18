@@ -240,6 +240,93 @@ Such a test runs only from code: `vc check` and `vc run` on the files on disk re
 p = project(".", on_callback_error=lambda error, entry: print(entry.site, repr(error)))
 ```
 
+## Summaries and matrices
+
+`matrix()` runs a test once per combination of its values, and `summary()` writes the run-level statistics over its scores and calls, gated as the YAML gates them ([`summary`](/vc-rs/reference/syntax/summary/), [statistics](/vc-rs/ai/statistics/)). `summary()` takes its keys as YAML writes them (`passRate`, `firstTokenP95`), typed for mypy and your editor: a key the schema lacks, a `ci` other than 80, 90, 95 or 99, or a matrix value that is not a literal is a type error. A gate is a matcher from `is_`, and a share is written as a percentage.
+
+```python title="services/support/answers.vc.py"
+from vibranium import is_, score, test, test_file
+
+answers = test_file("Support answers").tests(
+    test("answersInPolicy", "Answers within the refund policy")
+    .call("support#ask")
+    .examples(
+        [
+            {"question": "How long do refunds take?", "topic": "refunds"},
+            {"question": "Can I change my card?", "topic": "billing"},
+        ]
+    )
+    .repeat(5)
+    .matrix(model=["gpt-4.1-mini", "o3"])
+    .expect(score("mentionsDays", "match", mode="contains", value="working days", threshold=1))
+    .summary(
+        scores={
+            "mentionsDays": {
+                "passRate": is_.gte("90%"),
+                "ci": 95,
+                "passAll": is_.gte("80%"),
+                "groupBy": "topic",
+            }
+        },
+        baseline={"cell": {"model": "gpt-4.1-mini"}},
+        p95=is_.lt("2s"),
+    )
+)
+```
+
+```yaml
+name: Support answers
+
+tests:
+  - id: answersInPolicy
+    name: Answers within the refund policy
+    call: support#ask
+    examples:
+      - question: How long do refunds take?
+        topic: refunds
+      - question: Can I change my card?
+        topic: billing
+    repeat: 5
+    matrix:
+      model: [gpt-4.1-mini, o3]
+    expect:
+      scores:
+        mentionsDays:
+          scorer: match
+          mode: contains
+          value: working days
+          threshold: 1
+    summary:
+      scores:
+        mentionsDays:
+          passRate:
+            $gte: 90%
+          ci: 95
+          passAll:
+            $gte: 80%
+          groupBy: topic
+      baseline:
+        cell:
+          model: gpt-4.1-mini
+      p95:
+        $lt: 2s
+```
+
+A run's result keeps each summary the run reduced, in `summaries`, and `totals.summaries_failed` counts the ones whose gates failed; each of those fails the run. `summary_stat()` finds a statistic by score label and reducer, in a cell when the test has a matrix, and `summary_gate()` a gate by where it is written:
+
+```python
+from vibranium import project, summary_gate, summary_stat
+
+with project(".") as p:
+    result = p.run(select="support.answers").result()
+    for summary in result.summaries:
+        stat = summary_stat(summary, "mentionsDays", "passRate", cell="model=o3")
+        gate = summary_gate(summary, "scores.mentionsDays.passRate", cell="model=o3")
+        print(summary.test, stat.value if stat else None, gate.verdict if gate else None)
+```
+
+The same summary comes as the `summaryFinished` event, so `summary_of(event)` reads it from `events()` as the run goes.
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/py/` plus the path of the module that called `test_file()` (pass a second argument to choose the path). The file ID comes from that path as for any file, so `services/users/signup.vc.py` gives `users.signup`. A `test_` prefix or a `_test` suffix is dropped too, so `test_signup.py` and `signup_test.py` also give `users.signup`.

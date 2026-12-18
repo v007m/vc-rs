@@ -90,9 +90,23 @@ A testcase is named by its label, the full test ID. A failure keeps the short me
 </testcase>
 ```
 
+A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a testcase named `<test ID> › summary`, after the test's own: a failure with the gate that missed and the type `V5150` or `V5151`, a `<skipped>` when the summary is partial or an allowed failure, and a property per statistic, `summary.<cell>.<label>.<reducer>`, valued as the console shows it:
+
+```xml title="junit.xml (a summary case, shortened)"
+<testcase name="assistant.refunds#answersInWorkingDays › summary" classname="assistant.refunds" time="0.000" file="services/assistant/refunds.test.yaml" line="2">
+  <properties>
+    <property name="summary.style=briefly.saysWorkingDays.passRate" value="0.50 [0.19, 0.81]"/>
+    ...
+  </properties>
+  <failure message="summary.scores.saysWorkingDays.passRate (style=briefly): expected {&quot;$gte&quot;:0.9} at the 95% lower bound, got 0.1876" type="V5150">...</failure>
+</testcase>
+```
+
 ### CTRF
 
 Each test has the standard CTRF fields (`name`, `status`, `duration`, `message`, `filePath`, `line`, `tags`, `retries`, `flaky`). `name` is the full test ID. Everything else is under `extra`: the test's and its file's `name` (`name`, `fileName`), each step with its checks (expected, actual, where it was set), the lifecycle actions, the cleanups, a stream call's messages (`streams`: `action`, `url`, `messages`, `truncated`, kept as bodies are), and, in `results.extra`, the run's totals, profiles, `profileNames` and `seed`.
+
+A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a test named `<test ID> › summary`: `failed` with the gate that missed as its `message`, `passed`, `skipped` when partial (the reason as `message`), or `other` when its failure is allowed. Its `extra.summary` holds every cell's statistics and gates, and `results.extra.summaries` counts the summaries by status (`passed`, `failed`, `partial`, `allowedFailure`).
 
 ```json title="ctrf.json (one test, shortened)"
 {

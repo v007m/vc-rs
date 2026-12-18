@@ -317,7 +317,7 @@ A judge is only as good as its agreement with a person who knows the domain. Bef
 3. Run the judge over the test set and count separately how many of the expert's passes it passed (the true positive rate) and how many of the expert's fails it failed (the true negative rate). A judge that passes everything scores 95% agreement on a set where 5% fail, which is why one agreement number misleads.
 4. Below about 60 labelled answers, these rates are too uncertain to trust; aim for 30 to 50 of each verdict, and grade again after a model update.
 
-Agreement statistics computed for you, over a labelled dataset, are planned.
+vc computes these for you: put the expert's verdicts in an `examples` column and name it in the test's [`summary`](/vc-rs/reference/syntax/summary/) with `labels`, and the summary reports the judge's `tpr`, `tnr` and Cohen's `kappa`, with intervals, and gates them. See [Judge agreement](/vc-rs/ai/statistics/#judge-agreement).
 
 ## Cost and the budget
 

@@ -208,6 +208,98 @@ Such a test runs only from code: `vc check` and `vc run` on the files on disk re
 await using p = project({ root: '.', onCallbackError: (error) => console.error(error) });
 ```
 
+## Summaries and matrices
+
+`matrix()` runs a test once per combination of its values, and `summary()` writes the run-level statistics over its scores and calls, gated as the YAML gates them ([`summary`](/vc-rs/reference/syntax/summary/), [statistics](/vc-rs/ai/statistics/)). Both are typed: a key the schema lacks, a `ci` other than 80, 90, 95 or 99, or a matrix value that is not a literal is a type error. A gate is a matcher from `is`, and a share is written as a percentage.
+
+```ts title="services/support/answers.vc.ts"
+import { is, score, test, testFile } from '@v007m/vibranium-sdk';
+
+export const answers = testFile('Support answers').tests(
+  test('answersInPolicy', 'Answers within the refund policy')
+    .call('support#ask')
+    .examples([
+      { question: 'How long do refunds take?', topic: 'refunds' },
+      { question: 'Can I change my card?', topic: 'billing' },
+    ])
+    .repeat(5)
+    .matrix({ model: ['gpt-4.1-mini', 'o3'] })
+    .expect(
+      score('mentionsDays', {
+        scorer: 'match',
+        mode: 'contains',
+        value: 'working days',
+        threshold: 1,
+      }),
+    )
+    .summary({
+      scores: {
+        mentionsDays: {
+          passRate: is.gte('90%'),
+          ci: 95,
+          passAll: is.gte('80%'),
+          groupBy: 'topic',
+        },
+      },
+      baseline: { cell: { model: 'gpt-4.1-mini' } },
+      p95: is.lt('2s'),
+    }),
+);
+```
+
+```yaml
+name: Support answers
+
+tests:
+  - id: answersInPolicy
+    name: Answers within the refund policy
+    call: support#ask
+    examples:
+      - question: How long do refunds take?
+        topic: refunds
+      - question: Can I change my card?
+        topic: billing
+    repeat: 5
+    matrix:
+      model: [gpt-4.1-mini, o3]
+    expect:
+      scores:
+        mentionsDays:
+          scorer: match
+          mode: contains
+          value: working days
+          threshold: 1
+    summary:
+      scores:
+        mentionsDays:
+          passRate:
+            $gte: 90%
+          ci: 95
+          passAll:
+            $gte: 80%
+          groupBy: topic
+      baseline:
+        cell:
+          model: gpt-4.1-mini
+      p95:
+        $lt: 2s
+```
+
+A run's result keeps each summary the run reduced, in `summaries`, and `totals.summariesFailed` counts the ones whose gates failed; each of those fails the run. `summaryStat()` finds a statistic by cell, score label and reducer, and `summaryGate()` a gate by where it is written:
+
+```ts
+import { summaryGate, summaryStat } from '@v007m/vibranium-sdk';
+
+const result = await p.run({ select: 'support.answers' });
+for (const summary of result.summaries) {
+  const at = { cell: 'model=o3', label: 'mentionsDays', reducer: 'passRate' };
+  console.log(summary.test, summaryStat(summary, at)?.value);
+  console.log(summaryGate(summary, 'scores.mentionsDays.passRate', 'model=o3')?.verdict);
+}
+```
+
+The same summary comes as the `summaryFinished` event, so `summaryOf(event)` reads it from `events()` as the run goes.
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.
