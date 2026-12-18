@@ -208,7 +208,7 @@ class Timing(_message.Message):
     def __init__(self, dns_ms: _Optional[float] = ..., connect_ms: _Optional[float] = ..., tls_ms: _Optional[float] = ..., first_byte_ms: _Optional[float] = ..., download_ms: _Optional[float] = ..., total_ms: _Optional[float] = ...) -> None: ...
 
 class Exchange(_message.Message):
-    __slots__ = ("action", "api", "method", "url", "status", "timing", "request_headers", "response_headers", "request_body", "response_body", "body_truncated", "wire_size", "connection_reused", "protocol")
+    __slots__ = ("action", "api", "method", "url", "status", "timing", "request_headers", "response_headers", "request_body", "response_body", "body_truncated", "wire_size", "connection_reused", "protocol", "asked")
     ACTION_FIELD_NUMBER: _ClassVar[int]
     API_FIELD_NUMBER: _ClassVar[int]
     METHOD_FIELD_NUMBER: _ClassVar[int]
@@ -223,6 +223,7 @@ class Exchange(_message.Message):
     WIRE_SIZE_FIELD_NUMBER: _ClassVar[int]
     CONNECTION_REUSED_FIELD_NUMBER: _ClassVar[int]
     PROTOCOL_FIELD_NUMBER: _ClassVar[int]
+    ASKED_FIELD_NUMBER: _ClassVar[int]
     action: str
     api: str
     method: str
@@ -237,7 +238,26 @@ class Exchange(_message.Message):
     wire_size: int
     connection_reused: bool
     protocol: Protocol
-    def __init__(self, action: _Optional[str] = ..., api: _Optional[str] = ..., method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ..., timing: _Optional[_Union[Timing, _Mapping]] = ..., request_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., response_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., request_body: _Optional[bytes] = ..., response_body: _Optional[bytes] = ..., body_truncated: _Optional[bool] = ..., wire_size: _Optional[int] = ..., connection_reused: _Optional[bool] = ..., protocol: _Optional[_Union[Protocol, str]] = ...) -> None: ...
+    asked: _containers.RepeatedCompositeFieldContainer[Asked]
+    def __init__(self, action: _Optional[str] = ..., api: _Optional[str] = ..., method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ..., timing: _Optional[_Union[Timing, _Mapping]] = ..., request_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., response_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., request_body: _Optional[bytes] = ..., response_body: _Optional[bytes] = ..., body_truncated: _Optional[bool] = ..., wire_size: _Optional[int] = ..., connection_reused: _Optional[bool] = ..., protocol: _Optional[_Union[Protocol, str]] = ..., asked: _Optional[_Iterable[_Union[Asked, _Mapping]]] = ...) -> None: ...
+
+class Asked(_message.Message):
+    __slots__ = ("pipe", "api", "model", "variant", "cached", "cost", "rewrites_hash")
+    PIPE_FIELD_NUMBER: _ClassVar[int]
+    API_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    VARIANT_FIELD_NUMBER: _ClassVar[int]
+    CACHED_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    REWRITES_HASH_FIELD_NUMBER: _ClassVar[int]
+    pipe: str
+    api: str
+    model: str
+    variant: int
+    cached: bool
+    cost: float
+    rewrites_hash: str
+    def __init__(self, pipe: _Optional[str] = ..., api: _Optional[str] = ..., model: _Optional[str] = ..., variant: _Optional[int] = ..., cached: _Optional[bool] = ..., cost: _Optional[float] = ..., rewrites_hash: _Optional[str] = ...) -> None: ...
 
 class Check(_message.Message):
     __slots__ = ("kind", "target", "origin", "span", "passed", "expected", "actual", "diff", "error", "code", "score")
@@ -316,6 +336,26 @@ class Test(_message.Message):
     reason: str
     cell: int
     def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ..., status: _Optional[_Union[TestStatus, str]] = ..., attempts: _Optional[int] = ..., duration_ms: _Optional[float] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., blocked_by: _Optional[str] = ..., skip_reason: _Optional[str] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., exchanges: _Optional[_Iterable[_Union[Exchange, _Mapping]]] = ..., reason: _Optional[str] = ..., cell: _Optional[int] = ...) -> None: ...
+
+class TagRollup(_message.Message):
+    __slots__ = ("namespace", "rows")
+    NAMESPACE_FIELD_NUMBER: _ClassVar[int]
+    ROWS_FIELD_NUMBER: _ClassVar[int]
+    namespace: str
+    rows: _containers.RepeatedCompositeFieldContainer[TagRow]
+    def __init__(self, namespace: _Optional[str] = ..., rows: _Optional[_Iterable[_Union[TagRow, _Mapping]]] = ...) -> None: ...
+
+class TagRow(_message.Message):
+    __slots__ = ("tag", "title", "tests", "totals")
+    TAG_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    TESTS_FIELD_NUMBER: _ClassVar[int]
+    TOTALS_FIELD_NUMBER: _ClassVar[int]
+    tag: str
+    title: str
+    tests: int
+    totals: Totals
+    def __init__(self, tag: _Optional[str] = ..., title: _Optional[str] = ..., tests: _Optional[int] = ..., totals: _Optional[_Union[Totals, _Mapping]] = ...) -> None: ...
 
 class Run(_message.Message):
     __slots__ = ("id", "kind", "started_ms", "finished_ms", "profiles", "selector", "seed", "git_commit", "git_branch", "vc_version", "status", "totals", "call", "schedule")
@@ -458,12 +498,14 @@ class Stat(_message.Message):
     def __init__(self, reducer: _Optional[str] = ..., value: _Optional[float] = ..., lo: _Optional[float] = ..., hi: _Optional[float] = ..., se: _Optional[float] = ..., n_eff: _Optional[float] = ..., k: _Optional[int] = ..., df: _Optional[int] = ..., pairs: _Optional[int] = ..., r: _Optional[float] = ...) -> None: ...
 
 class SummaryPart(_message.Message):
-    __slots__ = ("name", "stat")
+    __slots__ = ("name", "stat", "title")
     NAME_FIELD_NUMBER: _ClassVar[int]
     STAT_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
     name: str
     stat: Stat
-    def __init__(self, name: _Optional[str] = ..., stat: _Optional[_Union[Stat, _Mapping]] = ...) -> None: ...
+    title: str
+    def __init__(self, name: _Optional[str] = ..., stat: _Optional[_Union[Stat, _Mapping]] = ..., title: _Optional[str] = ...) -> None: ...
 
 class MetricSummary(_message.Message):
     __slots__ = ("metric", "value", "calls", "of")

@@ -15,6 +15,10 @@
           "description": "The documents the answer drew on, when the rubric needs them",
           "type": "string"
         },
+        "conversation": {
+          "description": "The conversation's turns as text, when the rubric needs them",
+          "type": "string"
+        },
         "critique": {
           "description": "Why",
           "examples": [
@@ -161,6 +165,7 @@
       "items": {
         "enum": [
           "question",
+          "conversation",
           "answer",
           "contexts",
           "reference"

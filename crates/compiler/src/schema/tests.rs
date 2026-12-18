@@ -186,5 +186,20 @@ fn a_rubric_file_has_a_schema_with_the_keys_the_parser_reads() {
     assert_eq!(rubric["required"], json!(["output", "system", "criteria"]));
     assert_eq!(rubric["$defs"]["rubricOutput"]["properties"]["kind"]["enum"], json!(["passFail", "labels", "scale"]));
     let needs = &rubric["properties"]["needs"]["items"]["enum"];
-    assert_eq!(needs, &json!(["question", "answer", "contexts", "reference"]));
+    assert_eq!(needs, &json!(["question", "conversation", "answer", "contexts", "reference"]));
+    let inputs = rubric["$defs"]["rubricExample"]["properties"].as_object().unwrap();
+    let all: Vec<&str> = vc_model::RubricInput::ALL.iter().map(|input| input.key()).collect();
+    assert!(all.iter().all(|input| inputs.contains_key(*input)), "an example may give every input: {inputs:?}");
+}
+
+/// E10 (D1533): the keys the safety and behaviour work added are in the editors' schemas.
+#[test]
+fn the_e10_keys_are_in_the_schemas() {
+    let text = schema(FileKind::Test).to_string();
+    for key in [r#""order":"#, r#""conversation":"#, r#""worstGroup":"#] {
+        assert!(text.contains(key), "{key} is in the test schema");
+    }
+    assert!(text.contains("`tag:<ns>`"), "groupBy names its tag form");
+    let config = schema(FileKind::Config).to_string();
+    assert!(config.contains(r##""paraphrase":{"$ref":"#/$defs/paraphraseBudget""##), "ai.budget.paraphrase");
 }

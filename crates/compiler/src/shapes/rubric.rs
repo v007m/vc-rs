@@ -9,6 +9,7 @@ use super::types::{Shape, Ty};
 /// The inputs a rubric may read, in [`RubricInput::ALL`] order.
 const INPUTS: &[&str] = &[
     RubricInput::Question.key(),
+    RubricInput::Conversation.key(),
     RubricInput::Answer.key(),
     RubricInput::Contexts.key(),
     RubricInput::Reference.key(),
@@ -59,6 +60,7 @@ shape! {
     /// One graded example.
     example = Shape::new("rubricExample", "A graded example: the inputs the rubric needs, the verdict, and why", &[
         types::key("question", Ty::Text).doc("The question, when the rubric needs it"),
+        types::key("conversation", Ty::Text).doc("The conversation's turns as text, when the rubric needs them"),
         types::key("answer", Ty::Text).doc("The answer graded").example("Your refund is on its way."),
         types::key("contexts", Ty::Text).doc("The documents the answer drew on, when the rubric needs them"),
         types::key("reference", Ty::Text).doc("The right answer, when the rubric needs it"),

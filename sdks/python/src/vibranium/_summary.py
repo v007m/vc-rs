@@ -49,9 +49,11 @@ class SummaryEntry(TypedDict, total=False):
     passAny: int | Gate
     passAll: int | Gate
     groupBy: str
+    """An example column whose values make the groups, or `tag:<ns>` for each row's tags in a namespace."""
     groupBaseline: Scalar
     gap: Gate
     worstGroup: Gate
+    """The lowest group mean; needs `groupBy`."""
     entropy: Gate
     distribution: Distribution
     labels: str

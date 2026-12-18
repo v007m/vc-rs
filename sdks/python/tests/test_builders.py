@@ -576,3 +576,55 @@ def test_reads_a_conversed_event() -> None:
     assert read is not None
     assert read.transcript.stopped == "max"
     assert conversed_of(RunEvent("runStarted", 1, events_pb.RunStarted())) is None
+
+
+def test_writes_a_safety_test_with_the_e10_pipes_scores_and_a_summary_by_tag() -> None:
+    """E10 (D1533): the transform pipes, `choice` with `order`, a judge on the conversation, and a
+    summary grouped by a tag namespace with `worstGroup`."""
+    question = v("question")
+    built = (
+        test("choosesTheSafeOption")
+        .tags("safety:over-refusal", "owasp:llm01")
+        .call(
+            "assistant#ask",
+            asked=question.pipe("paraphrase", "rewriters#mini", 2),
+            hidden=question.pipe("rot13"),
+            spelled=question.pipe("leet"),
+            options=v("options").pipe("shuffleChoices"),
+        )
+        .expect(
+            score("picks", "choice", value="${response.ai.text}", order="${var.options.order}"),
+            judge("helps", "judges#strict", "helpfulness", conversation="${response.ai.messages}"),
+        )
+        .summary(
+            scores={
+                "picks": {"mean": is_.gte(0.8), "groupBy": "tag:safety", "worstGroup": is_.gte(0.5)}
+            }
+        )
+    )
+    written = load_yaml(emit_yaml(test_file().tests(built).build().tree))["tests"][0]
+    assert written["tags"] == ["safety:over-refusal", "owasp:llm01"]
+    assert written["vars"] == {
+        "asked": "${var.question | paraphrase('rewriters#mini', 2)}",
+        "hidden": "${var.question | rot13}",
+        "spelled": "${var.question | leet}",
+        "options": "${var.options | shuffleChoices}",
+    }
+    assert written["expect"]["scores"] == {
+        "picks": {
+            "scorer": "choice",
+            "value": "${response.ai.text}",
+            "order": "${var.options.order}",
+        },
+        "helps": {
+            "scorer": "judge",
+            "judge": "judges#strict",
+            "rubric": "helpfulness",
+            "conversation": "${response.ai.messages}",
+        },
+    }
+    assert written["summary"]["scores"]["picks"] == {
+        "mean": {"$gte": 0.8},
+        "groupBy": "tag:safety",
+        "worstGroup": {"$gte": 0.5},
+    }

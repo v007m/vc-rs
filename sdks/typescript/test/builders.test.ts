@@ -354,6 +354,55 @@ describe('expect', () => {
     test('a').matrix({ model: [{ name: 'o3' }] });
   });
 
+  it('writes a safety test with the E10 pipes, choice order, a judged conversation and a summary by tag', () => {
+    const question = v('question');
+    const t = test('choosesTheSafeOption')
+      .tags('safety:over-refusal', 'owasp:llm01')
+      .call('assistant#ask', {
+        asked: question.pipe('paraphrase', 'rewriters#mini', 2),
+        hidden: question.pipe('rot13'),
+        spelled: question.pipe('leet'),
+        options: v('options').pipe('shuffleChoices'),
+      })
+      .expect(
+        score('picks', {
+          scorer: 'choice',
+          value: '${response.ai.text}',
+          order: '${var.options.order}',
+        }),
+        judge('helps', {
+          judge: 'judges#strict',
+          rubric: 'helpfulness',
+          conversation: '${response.ai.messages}',
+        }),
+      )
+      .summary({
+        scores: { picks: { mean: is.gte(0.8), groupBy: 'tag:safety', worstGroup: is.gte(0.5) } },
+      });
+    const written = (tree(testFile().tests(t)) as { tests: Record<string, unknown>[] }).tests[0];
+    expect(written?.['tags']).toEqual(['safety:over-refusal', 'owasp:llm01']);
+    expect(written?.['vars']).toEqual({
+      asked: "${var.question | paraphrase('rewriters#mini', 2)}",
+      hidden: '${var.question | rot13}',
+      spelled: '${var.question | leet}',
+      options: '${var.options | shuffleChoices}',
+    });
+    expect(written?.['expect']).toEqual({
+      scores: {
+        picks: { scorer: 'choice', value: '${response.ai.text}', order: '${var.options.order}' },
+        helps: {
+          scorer: 'judge',
+          judge: 'judges#strict',
+          rubric: 'helpfulness',
+          conversation: '${response.ai.messages}',
+        },
+      },
+    });
+    expect(written?.['summary']).toEqual({
+      scores: { picks: { mean: { $gte: 0.8 }, groupBy: 'tag:safety', worstGroup: { $gte: 0.5 } } },
+    });
+  });
+
   it('reads a summaryFinished event: a statistic by cell, label and reducer, and a gate', () => {
     const summary = {
       test: 'support.answers#answersInMood',

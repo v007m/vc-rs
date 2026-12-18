@@ -268,17 +268,19 @@ class Missed(_message.Message):
     def __init__(self, count: _Optional[int] = ...) -> None: ...
 
 class RunReport(_message.Message):
-    __slots__ = ("exit", "seed", "notices", "run", "html_report", "summaries")
+    __slots__ = ("exit", "seed", "notices", "run", "html_report", "summaries", "by_tag")
     EXIT_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
     NOTICES_FIELD_NUMBER: _ClassVar[int]
     RUN_FIELD_NUMBER: _ClassVar[int]
     HTML_REPORT_FIELD_NUMBER: _ClassVar[int]
     SUMMARIES_FIELD_NUMBER: _ClassVar[int]
+    BY_TAG_FIELD_NUMBER: _ClassVar[int]
     exit: int
     seed: int
     notices: _containers.RepeatedScalarFieldContainer[str]
     run: int
     html_report: str
     summaries: _containers.RepeatedCompositeFieldContainer[_results_pb2.Summary]
-    def __init__(self, exit: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., run: _Optional[int] = ..., html_report: _Optional[str] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ...) -> None: ...
+    by_tag: _containers.RepeatedCompositeFieldContainer[_results_pb2.TagRollup]
+    def __init__(self, exit: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., run: _Optional[int] = ..., html_report: _Optional[str] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ..., by_tag: _Optional[_Iterable[_Union[_results_pb2.TagRollup, _Mapping]]] = ...) -> None: ...

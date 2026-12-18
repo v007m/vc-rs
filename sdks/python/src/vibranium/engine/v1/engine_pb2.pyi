@@ -318,7 +318,7 @@ class PlanResponse(_message.Message):
     def __init__(self, line: _Optional[str] = ..., tree: _Optional[str] = ..., plan_json: _Optional[str] = ..., instances: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., planned: _Optional[_Iterable[_Union[_events_pb2.PlannedInstance, _Mapping]]] = ...) -> None: ...
 
 class RunRequest(_message.Message):
-    __slots__ = ("selection", "profiles", "sets", "repeat", "seed", "bail", "concurrency", "failed", "no_cache", "handle", "record", "strict", "reports", "out", "single_file", "program")
+    __slots__ = ("selection", "profiles", "sets", "repeat", "seed", "bail", "concurrency", "failed", "no_cache", "handle", "record", "strict", "reports", "out", "single_file", "program", "by_tag")
     SELECTION_FIELD_NUMBER: _ClassVar[int]
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     SETS_FIELD_NUMBER: _ClassVar[int]
@@ -335,6 +335,7 @@ class RunRequest(_message.Message):
     OUT_FIELD_NUMBER: _ClassVar[int]
     SINGLE_FILE_FIELD_NUMBER: _ClassVar[int]
     PROGRAM_FIELD_NUMBER: _ClassVar[int]
+    BY_TAG_FIELD_NUMBER: _ClassVar[int]
     selection: Selection
     profiles: _containers.RepeatedScalarFieldContainer[str]
     sets: _containers.RepeatedScalarFieldContainer[str]
@@ -351,7 +352,8 @@ class RunRequest(_message.Message):
     out: str
     single_file: bool
     program: str
-    def __init__(self, selection: _Optional[_Union[Selection, _Mapping]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., repeat: _Optional[int] = ..., seed: _Optional[int] = ..., bail: _Optional[bool] = ..., concurrency: _Optional[int] = ..., failed: _Optional[bool] = ..., no_cache: _Optional[bool] = ..., handle: _Optional[str] = ..., record: _Optional[bool] = ..., strict: _Optional[bool] = ..., reports: _Optional[_Iterable[str]] = ..., out: _Optional[str] = ..., single_file: _Optional[bool] = ..., program: _Optional[str] = ...) -> None: ...
+    by_tag: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, selection: _Optional[_Union[Selection, _Mapping]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., repeat: _Optional[int] = ..., seed: _Optional[int] = ..., bail: _Optional[bool] = ..., concurrency: _Optional[int] = ..., failed: _Optional[bool] = ..., no_cache: _Optional[bool] = ..., handle: _Optional[str] = ..., record: _Optional[bool] = ..., strict: _Optional[bool] = ..., reports: _Optional[_Iterable[str]] = ..., out: _Optional[str] = ..., single_file: _Optional[bool] = ..., program: _Optional[str] = ..., by_tag: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class CancelRequest(_message.Message):
     __slots__ = ("run", "level")
@@ -1308,16 +1310,18 @@ class GetRunRequest(_message.Message):
     def __init__(self, id: _Optional[int] = ...) -> None: ...
 
 class GetRunResponse(_message.Message):
-    __slots__ = ("run", "tests", "summaries", "conversations")
+    __slots__ = ("run", "tests", "summaries", "conversations", "by_tag")
     RUN_FIELD_NUMBER: _ClassVar[int]
     TESTS_FIELD_NUMBER: _ClassVar[int]
     SUMMARIES_FIELD_NUMBER: _ClassVar[int]
     CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
+    BY_TAG_FIELD_NUMBER: _ClassVar[int]
     run: _results_pb2.Run
     tests: _containers.RepeatedCompositeFieldContainer[_results_pb2.Test]
     summaries: _containers.RepeatedCompositeFieldContainer[_results_pb2.Summary]
     conversations: _containers.RepeatedCompositeFieldContainer[StoredConversation]
-    def __init__(self, run: _Optional[_Union[_results_pb2.Run, _Mapping]] = ..., tests: _Optional[_Iterable[_Union[_results_pb2.Test, _Mapping]]] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ..., conversations: _Optional[_Iterable[_Union[StoredConversation, _Mapping]]] = ...) -> None: ...
+    by_tag: _containers.RepeatedCompositeFieldContainer[_results_pb2.TagRollup]
+    def __init__(self, run: _Optional[_Union[_results_pb2.Run, _Mapping]] = ..., tests: _Optional[_Iterable[_Union[_results_pb2.Test, _Mapping]]] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ..., conversations: _Optional[_Iterable[_Union[StoredConversation, _Mapping]]] = ..., by_tag: _Optional[_Iterable[_Union[_results_pb2.TagRollup, _Mapping]]] = ...) -> None: ...
 
 class StoredConversation(_message.Message):
     __slots__ = ("action", "owner", "transcript")
