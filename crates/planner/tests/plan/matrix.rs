@@ -123,6 +123,16 @@ fn a_summary_names_its_baseline_test_when_that_is_planned_too() {
 }
 
 #[test]
+fn a_baseline_test_picked_by_n_is_partial_so_the_summary_pairs_with_none() {
+    let program = program();
+    let picked = ["users.matrix#gatesAgainstBaseline", "users.matrix#comparesPlain:1"];
+    let plan = plan_of(&program, &picked, &[]).unwrap();
+    assert_eq!(slots(&program, &plan, "users.matrix#comparesPlain").len(), 1, "the pick still runs");
+    let planned = summary(&program, &plan, "users.matrix#gatesAgainstBaseline").unwrap();
+    assert_eq!((planned.baseline, planned.partial), (None, false), "its diff is not judged (D1320)");
+}
+
+#[test]
 fn the_plan_shows_each_instance_s_cell() {
     let program = program();
     let plan = plan_of(&program, &["users.matrix#comparesModels"], &[]).unwrap();

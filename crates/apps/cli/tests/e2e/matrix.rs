@@ -71,3 +71,39 @@ fn the_plan_lists_each_cell() {
     assert!(tree.contains("  scripted.models#answers [model=gpt-6 · temperature=0.5]\n"), "{tree}");
     assert!(tree.contains("1 test (4 instances) in 1 file"), "{tree}");
 }
+
+/// `sendsTheTemperature` sends its cell's number and expects a number back.
+const TEMPERATURES: (&str, &str) = (
+    "services/scripted/temperatures.test.yaml",
+    "tests:\n  - id: sendsTheTemperature\n    call: scripted#echo\n    matrix:\n      temperature: [0, 0.5]\n\
+     \x20   body: {t: '${var.temperature}'}\n    expect:\n      body:\n        match: {body.t: {$type: number}}\n",
+);
+
+/// Narrowing by `--var` runs the cells whose value has that text, and `${var.<name>}` then reads
+/// the `--var` text, as `--var` does at every level (D871, D1334): a number cell sends a string.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_var_narrowing_a_number_cell_sends_its_own_text() {
+    let server = MockServer::start().await.unwrap();
+    let project = Project::new(&[CONFIG, SCRIPTED, TEMPERATURES]);
+    let whole = project.run(&server.base_url(), &[]).output().unwrap();
+    assert_eq!(whole.status.code(), Some(0), "each cell sends its number: {}", said(&whole));
+    let narrowed = project.run(&server.base_url(), &["--var", "temperature=0.5"]).output().unwrap();
+    assert_eq!(narrowed.status.code(), Some(1), "{}", said(&narrowed));
+    let shown = said(&narrowed);
+    assert!(shown.contains("[temperature=0.5]") && !shown.contains("[temperature=0]"), "{shown}");
+    assert!(shown.contains("expected {\"$type\":\"number\"}, got \"0.5\""), "{shown}");
+}
+
+#[test]
+fn examples_that_read_a_matrix_var_are_refused_by_check() {
+    let rows = (
+        "services/scripted/rows.test.yaml",
+        "tests:\n  - id: listsByMood\n    call: scripted#echo\n    matrix: {mood: [calm]}\n    examples: ${var.mood}\n",
+    );
+    let project = Project::new(&[CONFIG, SCRIPTED, rows]);
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(2), "{}", said(&checked));
+    let shown = said(&checked);
+    assert!(shown.contains("error[V2105]: `examples` reads `var.mood`, which has no value before the run"), "{shown}");
+    assert!(shown.contains("`var.mood` needs its matrix cell, which is bound only after the rows are read"), "{shown}");
+}

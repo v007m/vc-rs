@@ -155,7 +155,8 @@ pub struct Plan {
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
 pub struct PlannedSummary {
-    /// The `baseline` test, when it is planned too: the summary is reduced after it.
+    /// The `baseline` test, when it is planned too and in full (not picked by `:n`): the summary
+    /// is reduced after it.
     pub baseline: Option<TestId>,
     /// The plan picks only some of the test's instances (`:n`, or `--var` narrowing its cells),
     /// so its gates are not judged (D1320).

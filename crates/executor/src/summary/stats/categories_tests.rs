@@ -22,6 +22,12 @@ fn a_uniform_two_way_split_has_one_bit() {
 }
 
 #[test]
+fn one_category_has_no_entropy_and_it_is_a_positive_zero() {
+    let (mean, _) = entropy(&[unit(0, &[("pass", 4)])]);
+    assert_eq!(mean.map(f64::to_bits), Some(0.0_f64.to_bits()), "never -0, which reports print as -0.00");
+}
+
+#[test]
 fn entropy_averages_units_and_drops_those_with_one_observation() {
     let units = [unit(0, &[("a", 3), ("b", 1)]), unit(1, &[("a", 1), ("b", 1), ("c", 1)]), unit(2, &[("a", 1)])];
     let (mean, dropped) = entropy(&units);

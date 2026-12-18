@@ -63,8 +63,9 @@ impl<'p> Expander<'p> {
             }
         }
         let planned: BTreeSet<TestId> = expanded.files.iter().flat_map(|(_, all)| all).map(|one| one.test).collect();
+        let whole = |test: &TestId| planned.contains(test) && matches!(picked.get(test), Some(Pick::All));
         for summary in expanded.summaries.values_mut() {
-            summary.baseline = summary.baseline.filter(|baseline| planned.contains(baseline));
+            summary.baseline = summary.baseline.filter(whole);
         }
         Ok(expanded)
     }

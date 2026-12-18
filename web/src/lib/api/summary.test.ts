@@ -6,7 +6,7 @@ import {
   SummarySchema,
   SummaryStatus,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
-import { summaryGrid } from './summary.ts';
+import { fixed, summaryGrid } from './summary.ts';
 
 /** The reporters' sample (summary_testing.rs): two cells, the second failing at the lower bound. */
 function cell(index: number, label: string, [rate, lower]: [number, number], verdict: GateVerdict) {
@@ -109,5 +109,52 @@ describe('summaryGrid', () => {
     });
     expect(summaryGrid(odd).rows[1]?.values).toEqual(['— ? not json unknown']);
     expect(summaryGrid(odd).head).toBe('1 instance');
+  });
+
+  it("rounds a tie to even and writes a matcher's number as Rust does", () => {
+    const tied = create(SummarySchema, {
+      test: 't',
+      status: SummaryStatus.PASSED,
+      cells: [
+        {
+          label: '',
+          entries: [
+            { label: 'x', stats: [{ reducer: 'passRate', value: 0.625, lo: 0.125, hi: 0.875 }] },
+          ],
+          metrics: [{ metric: 'p95', value: 2.5, calls: 1, of: 1 }],
+          gates: [
+            {
+              target: 'scores.x.passRate',
+              expected: '{"$gte":1.0,"$lt":2}',
+              verdict: GateVerdict.PASS,
+            },
+            { target: 'p95', expected: '{"$lt":"800ms"}', verdict: GateVerdict.PASS },
+          ],
+        },
+      ],
+      planned: 1,
+    });
+    const rows = summaryGrid(tied).rows.map((row) => row.values[0]);
+    expect(rows).toEqual(['0 rows · 0 samples', '0.62 [0.12, 0.88] ✓ ≥1.0 <2', '2 ms ✓ <800ms']);
+  });
+});
+
+describe('fixed', () => {
+  it("rounds exact ties to even as Rust's {:.n} does, and everything else as toFixed", () => {
+    const cases: [number, number, string][] = [
+      [0.625, 2, '0.62'],
+      [0.375, 2, '0.38'],
+      [0.5, 0, '0'],
+      [1.5, 0, '2'],
+      [2.5, 0, '2'],
+      [-2.5, 0, '-2'],
+      [0.00005, 4, '0.0001'],
+      [0.12345, 4, '0.1235'],
+      [0.1, 2, '0.10'],
+      [812, 0, '812'],
+      [-0.001, 2, '-0.00'],
+    ];
+    for (const [value, digits, text] of cases)
+      expect([value, fixed(value, digits)]).toEqual([value, text]);
   });
 });

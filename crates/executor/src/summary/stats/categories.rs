@@ -37,9 +37,9 @@ fn bits(unit: &Unit) -> f64 {
     let observed = f64::from(unit.observed());
     let term = |&count: &u32| {
         let share = f64::from(count) / observed;
-        if share > 0.0 { -share * share.log2() } else { 0.0 }
+        if share > 0.0 { share * share.log2() } else { 0.0 }
     };
-    unit.counts.values().map(term).sum()
+    0.0 - unit.counts.values().map(term).sum::<f64>()
 }
 
 /// Each category's share, the mean over units of its share in the unit (Scherrer et al. 2023),

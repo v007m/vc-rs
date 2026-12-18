@@ -121,3 +121,21 @@ fn every_gate_verdict_has_its_mark() {
         assert_eq!(row(&grid.rows, "", "passRate")[0], format!("0.93 [0.85, 0.97] {mark}"));
     }
 }
+
+/// The web UI words the wire summary with the same text (web/src/lib/api/summary.test.ts).
+#[test]
+fn a_tie_rounds_to_even_and_a_matcher_keeps_its_number_as_written() {
+    let mut tied = result(SummaryStatus::Passed);
+    tied.cells.truncate(1);
+    let cell = &mut tied.cells[0];
+    cell.entries[0].stats = vec![stat(Reducer::PassRate, Some(0.625), Some((0.125, 0.875)))];
+    cell.metrics = vec![MetricSummary { metric: SummaryMetric::P95, value: number(2.5), calls: 1, of: 1 }];
+    let written = Gate {
+        expected: json!({"$gte": 1.0, "$lt": 2}),
+        ..gate("scores.grounded.passRate", (Judged::Point, 1.0), GateVerdict::Pass)
+    };
+    cell.gates = vec![written];
+    let grid = grid_of(&tied);
+    assert_eq!(row(&grid.rows, "", "passRate"), ["0.62 [0.12, 0.88] ✓ ≥1.0 <2"]);
+    assert_eq!(row(&grid.rows, "p95", ""), ["2 ms"]);
+}

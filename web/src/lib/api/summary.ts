@@ -26,6 +26,20 @@ const statuses: Readonly<Record<WireStatus, SummaryStatus>> = {
 /** The bound matchers a gate is written with, and how a grid shows them. */
 const bounds: Readonly<Record<string, string>> = { $gte: '≥', $gt: '>', $lte: '≤', $lt: '<' };
 
+/**
+ * `value` with `digits` decimals as Rust's `{:.n}` writes it: an exact tie rounds to even
+ * (`0.625` is `0.62`), where `toFixed` rounds it up; any other value rounds the same.
+ */
+export function fixed(value: number, digits: number): string {
+  const up = value.toFixed(digits);
+  const exact = Math.abs(value).toFixed(100);
+  const point = exact.indexOf('.');
+  if (!/^50*$/.test(exact.slice(point + 1 + digits))) return up;
+  const kept = exact.slice(0, digits === 0 ? point : point + 1 + digits);
+  const even = Number(kept.at(-1)) % 2 === 0;
+  return even ? `${value < 0 ? '-' : ''}${kept}` : up;
+}
+
 /** `1 cell`, `2 cells`. */
 function counted(count: number, word: string): string {
   return count === 1 ? `1 ${word}` : `${count} ${word}s`;
@@ -74,10 +88,10 @@ function measure(stat: Stat): string {
 /** `0.93 [0.85, 0.97]`, `0.93` without an interval, `—` with no value. */
 export function statText(stat: Stat | undefined): string {
   if (stat?.value === undefined) return '—';
-  const value = stat.value.toFixed(2);
+  const value = fixed(stat.value, 2);
   return stat.lo === undefined || stat.hi === undefined
     ? value
-    : `${value} [${stat.lo.toFixed(2)}, ${stat.hi.toFixed(2)}]`;
+    : `${value} [${fixed(stat.lo, 2)}, ${fixed(stat.hi, 2)}]`;
 }
 
 /** `0.4120 USD`, `812 ms`, with `(78 of 80 calls)` when some calls had no value. */
@@ -86,12 +100,21 @@ function metricText(metric: MetricSummary): string {
     metric.value === undefined
       ? '—'
       : metric.metric === 'cost'
-        ? `${metric.value.toFixed(4)} USD`
-        : `${metric.value.toFixed(0)} ms`;
+        ? `${fixed(metric.value, 4)} USD`
+        : `${fixed(metric.value, 0)} ms`;
   return metric.calls < metric.of ? `${value} (${metric.calls} of ${metric.of} calls)` : value;
 }
 
-/** A gate's matcher as written, compactly: `{"$gte": 0.9}` as `≥0.9`. */
+/** Each `"$name": <number>` of a matcher's text, by name, with the number as written. */
+function numbersAsWritten(text: string): Map<string, string> {
+  const written = /"(\$[A-Za-z]+)"\s*:\s*(-?\d[\d.eE+-]*)/g;
+  return new Map([...text.matchAll(written)].map(([, name = '', number = '']) => [name, number]));
+}
+
+/**
+ * A gate's matcher as written, compactly: `{"$gte": 0.9}` as `≥0.9`. A number keeps the text
+ * Rust wrote it with, so `1.0` stays `1.0` as the console shows it.
+ */
 function expectedText(text: string): string {
   let matcher: unknown;
   try {
@@ -100,18 +123,20 @@ function expectedText(text: string): string {
     return text;
   }
   if (typeof matcher !== 'object' || matcher === null || Array.isArray(matcher)) return text;
+  const numbers = numbersAsWritten(text);
+  const shown = (name: string, value: unknown): string => {
+    if (typeof value === 'string') return value;
+    return typeof value === 'number' ? (numbers.get(name) ?? String(value)) : JSON.stringify(value);
+  };
   return Object.entries(matcher as Record<string, unknown>)
-    .map(
-      ([name, value]) =>
-        `${bounds[name] ?? ''}${typeof value === 'string' ? value : JSON.stringify(value)}`,
-    )
+    .map(([name, value]) => `${bounds[name] ?? ''}${shown(name, value)}`)
     .join(' ');
 }
 
 /** `✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`, `? ≥0.9 unknown`, `! ≥0.9 not computed`, `– ≥0.9 not judged`. */
 function mark(gate: SummaryGate): string {
   const expected = expectedText(gate.expected);
-  const actual = gate.actual === undefined ? '' : gate.actual.toFixed(2);
+  const actual = gate.actual === undefined ? '' : fixed(gate.actual, 2);
   const bound =
     gate.judged === GateJudged.LOWER
       ? ` at lower ${actual}`

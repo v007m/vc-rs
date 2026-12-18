@@ -185,3 +185,12 @@ fn a_default_still_reads_a_defined_var_but_covers_one_only_a_save_sets() {
     let saved = "beforeAll:\n  - id: seeded\n    call: users#make\ntests:\n  - id: listsSeeded\n    call: users#get\n    examples: ${var.seeded | default('x')}\n";
     assert_eq!(unavailable(saved), [], "before the run the save has not run, so the default is given");
 }
+
+#[test]
+fn an_examples_template_may_not_read_a_matrix_var_which_its_cell_binds_after_the_rows() {
+    let direct =
+        "tests:\n  - id: listsByModel\n    call: users#get\n    matrix: {model: [a, b]}\n    examples: ${var.model}\n";
+    assert!(help_at(direct, 5).starts_with("`var.model` needs its matrix cell"), "{:?}", unavailable(direct));
+    let through = "tests:\n  - id: listsByModel\n    call: users#get\n    matrix: {model: [a, b]}\n    vars: {rows: '${var.model}'}\n    examples: ${var.rows}\n";
+    assert!(help_at(through, 6).starts_with("`var.model` needs its matrix cell"), "{:?}", unavailable(through));
+}
