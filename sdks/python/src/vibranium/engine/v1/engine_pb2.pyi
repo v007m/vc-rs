@@ -394,7 +394,7 @@ class RunLoadResponse(_message.Message):
     def __init__(self, tick: _Optional[_Union[_events_pb2.LoadTick, _Mapping]] = ..., report: _Optional[_Union[LoadReport, _Mapping]] = ...) -> None: ...
 
 class LoadReport(_message.Message):
-    __slots__ = ("exit", "scenario", "name", "ending", "seconds", "iterations", "errors", "rps", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "max_ms", "breaches", "tests", "error_kinds", "blocked", "run", "seed", "notices", "iterations_per_second")
+    __slots__ = ("exit", "scenario", "name", "ending", "seconds", "iterations", "errors", "rps", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "max_ms", "breaches", "tests", "error_kinds", "blocked", "run", "seed", "notices", "iterations_per_second", "ai")
     EXIT_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
@@ -416,6 +416,7 @@ class LoadReport(_message.Message):
     SEED_FIELD_NUMBER: _ClassVar[int]
     NOTICES_FIELD_NUMBER: _ClassVar[int]
     ITERATIONS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
+    AI_FIELD_NUMBER: _ClassVar[int]
     exit: int
     scenario: str
     name: str
@@ -437,7 +438,8 @@ class LoadReport(_message.Message):
     seed: int
     notices: _containers.RepeatedScalarFieldContainer[str]
     iterations_per_second: float
-    def __init__(self, exit: _Optional[int] = ..., scenario: _Optional[str] = ..., name: _Optional[str] = ..., ending: _Optional[_Union[LoadEnding, str]] = ..., seconds: _Optional[int] = ..., iterations: _Optional[int] = ..., errors: _Optional[int] = ..., rps: _Optional[float] = ..., p50_ms: _Optional[float] = ..., p90_ms: _Optional[float] = ..., p95_ms: _Optional[float] = ..., p99_ms: _Optional[float] = ..., max_ms: _Optional[float] = ..., breaches: _Optional[_Iterable[_Union[LoadBreach, _Mapping]]] = ..., tests: _Optional[_Iterable[_Union[LoadTestReport, _Mapping]]] = ..., error_kinds: _Optional[_Iterable[_Union[LoadErrorKind, _Mapping]]] = ..., blocked: _Optional[str] = ..., run: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., iterations_per_second: _Optional[float] = ...) -> None: ...
+    ai: LoadAi
+    def __init__(self, exit: _Optional[int] = ..., scenario: _Optional[str] = ..., name: _Optional[str] = ..., ending: _Optional[_Union[LoadEnding, str]] = ..., seconds: _Optional[int] = ..., iterations: _Optional[int] = ..., errors: _Optional[int] = ..., rps: _Optional[float] = ..., p50_ms: _Optional[float] = ..., p90_ms: _Optional[float] = ..., p95_ms: _Optional[float] = ..., p99_ms: _Optional[float] = ..., max_ms: _Optional[float] = ..., breaches: _Optional[_Iterable[_Union[LoadBreach, _Mapping]]] = ..., tests: _Optional[_Iterable[_Union[LoadTestReport, _Mapping]]] = ..., error_kinds: _Optional[_Iterable[_Union[LoadErrorKind, _Mapping]]] = ..., blocked: _Optional[str] = ..., run: _Optional[int] = ..., seed: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., iterations_per_second: _Optional[float] = ..., ai: _Optional[_Union[LoadAi, _Mapping]] = ...) -> None: ...
 
 class LoadBreach(_message.Message):
     __slots__ = ("metric", "test", "actual", "unit", "limit_json", "shown")
@@ -456,7 +458,7 @@ class LoadBreach(_message.Message):
     def __init__(self, metric: _Optional[str] = ..., test: _Optional[str] = ..., actual: _Optional[float] = ..., unit: _Optional[str] = ..., limit_json: _Optional[str] = ..., shown: _Optional[str] = ...) -> None: ...
 
 class LoadTestReport(_message.Message):
-    __slots__ = ("test", "iterations", "errors", "rps", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "max_ms", "iterations_per_second")
+    __slots__ = ("test", "iterations", "errors", "rps", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "max_ms", "iterations_per_second", "ai", "scores")
     TEST_FIELD_NUMBER: _ClassVar[int]
     ITERATIONS_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
@@ -467,6 +469,8 @@ class LoadTestReport(_message.Message):
     P99_MS_FIELD_NUMBER: _ClassVar[int]
     MAX_MS_FIELD_NUMBER: _ClassVar[int]
     ITERATIONS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
+    AI_FIELD_NUMBER: _ClassVar[int]
+    SCORES_FIELD_NUMBER: _ClassVar[int]
     test: str
     iterations: int
     errors: int
@@ -477,7 +481,57 @@ class LoadTestReport(_message.Message):
     p99_ms: float
     max_ms: float
     iterations_per_second: float
-    def __init__(self, test: _Optional[str] = ..., iterations: _Optional[int] = ..., errors: _Optional[int] = ..., rps: _Optional[float] = ..., p50_ms: _Optional[float] = ..., p90_ms: _Optional[float] = ..., p95_ms: _Optional[float] = ..., p99_ms: _Optional[float] = ..., max_ms: _Optional[float] = ..., iterations_per_second: _Optional[float] = ...) -> None: ...
+    ai: LoadAi
+    scores: _containers.RepeatedCompositeFieldContainer[LoadScore]
+    def __init__(self, test: _Optional[str] = ..., iterations: _Optional[int] = ..., errors: _Optional[int] = ..., rps: _Optional[float] = ..., p50_ms: _Optional[float] = ..., p90_ms: _Optional[float] = ..., p95_ms: _Optional[float] = ..., p99_ms: _Optional[float] = ..., max_ms: _Optional[float] = ..., iterations_per_second: _Optional[float] = ..., ai: _Optional[_Union[LoadAi, _Mapping]] = ..., scores: _Optional[_Iterable[_Union[LoadScore, _Mapping]]] = ...) -> None: ...
+
+class LoadAi(_message.Message):
+    __slots__ = ("calls", "first_token_p50_ms", "first_token_p95_ms", "first_token_p99_ms", "first_token_calls", "per_token_p95_ms", "per_token_calls", "output_tokens", "output_tokens_per_second", "output_token_calls", "cost", "priced_calls")
+    CALLS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_TOKEN_P50_MS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_TOKEN_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_TOKEN_P99_MS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_TOKEN_CALLS_FIELD_NUMBER: _ClassVar[int]
+    PER_TOKEN_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    PER_TOKEN_CALLS_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKENS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKEN_CALLS_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    PRICED_CALLS_FIELD_NUMBER: _ClassVar[int]
+    calls: int
+    first_token_p50_ms: float
+    first_token_p95_ms: float
+    first_token_p99_ms: float
+    first_token_calls: int
+    per_token_p95_ms: float
+    per_token_calls: int
+    output_tokens: int
+    output_tokens_per_second: float
+    output_token_calls: int
+    cost: float
+    priced_calls: int
+    def __init__(self, calls: _Optional[int] = ..., first_token_p50_ms: _Optional[float] = ..., first_token_p95_ms: _Optional[float] = ..., first_token_p99_ms: _Optional[float] = ..., first_token_calls: _Optional[int] = ..., per_token_p95_ms: _Optional[float] = ..., per_token_calls: _Optional[int] = ..., output_tokens: _Optional[int] = ..., output_tokens_per_second: _Optional[float] = ..., output_token_calls: _Optional[int] = ..., cost: _Optional[float] = ..., priced_calls: _Optional[int] = ...) -> None: ...
+
+class LoadScore(_message.Message):
+    __slots__ = ("label", "samples", "mean", "p50", "p95", "p99", "pass_rate", "unknown")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    MEAN_FIELD_NUMBER: _ClassVar[int]
+    P50_FIELD_NUMBER: _ClassVar[int]
+    P95_FIELD_NUMBER: _ClassVar[int]
+    P99_FIELD_NUMBER: _ClassVar[int]
+    PASS_RATE_FIELD_NUMBER: _ClassVar[int]
+    UNKNOWN_FIELD_NUMBER: _ClassVar[int]
+    label: str
+    samples: int
+    mean: float
+    p50: float
+    p95: float
+    p99: float
+    pass_rate: float
+    unknown: int
+    def __init__(self, label: _Optional[str] = ..., samples: _Optional[int] = ..., mean: _Optional[float] = ..., p50: _Optional[float] = ..., p95: _Optional[float] = ..., p99: _Optional[float] = ..., pass_rate: _Optional[float] = ..., unknown: _Optional[int] = ...) -> None: ...
 
 class LoadErrorKind(_message.Message):
     __slots__ = ("api", "test", "status", "code", "count")

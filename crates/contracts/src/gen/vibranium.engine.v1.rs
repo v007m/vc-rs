@@ -730,6 +730,9 @@ pub struct LoadReport {
     /// Iterations per second; `rps` counts requests.
     #[prost(double, tag="21")]
     pub iterations_per_second: f64,
+    /// The whole run's calls to `ai` apis; absent when it made none (D1191, D1394).
+    #[prost(message, optional, tag="22")]
+    pub ai: ::core::option::Option<LoadAi>,
 }
 /// A threshold the run breached.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -779,6 +782,65 @@ pub struct LoadTestReport {
     /// Iterations per second; `rps` counts requests.
     #[prost(double, tag="10")]
     pub iterations_per_second: f64,
+    /// Its calls to `ai` apis; absent when it made none (D1191, D1394).
+    #[prost(message, optional, tag="11")]
+    pub ai: ::core::option::Option<LoadAi>,
+    /// Each `expect.scores` label, by label, under `expect: all` (D1393).
+    #[prost(message, repeated, tag="12")]
+    pub scores: ::prost::alloc::vec::Vec<LoadScore>,
+}
+/// A load run's calls to `ai` apis, each model turn one call (D1191, D1363). A number no call had
+/// is absent; each `…_calls` says how many calls had it.
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct LoadAi {
+    #[prost(uint64, tag="1")]
+    pub calls: u64,
+    #[prost(double, optional, tag="2")]
+    pub first_token_p50_ms: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="3")]
+    pub first_token_p95_ms: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub first_token_p99_ms: ::core::option::Option<f64>,
+    #[prost(uint64, tag="5")]
+    pub first_token_calls: u64,
+    #[prost(double, optional, tag="6")]
+    pub per_token_p95_ms: ::core::option::Option<f64>,
+    #[prost(uint64, tag="7")]
+    pub per_token_calls: u64,
+    #[prost(uint64, optional, tag="8")]
+    pub output_tokens: ::core::option::Option<u64>,
+    #[prost(double, optional, tag="9")]
+    pub output_tokens_per_second: ::core::option::Option<f64>,
+    #[prost(uint64, tag="10")]
+    pub output_token_calls: u64,
+    /// In USD.
+    #[prost(double, optional, tag="11")]
+    pub cost: ::core::option::Option<f64>,
+    #[prost(uint64, tag="12")]
+    pub priced_calls: u64,
+}
+/// One score label over a load run's iterations (D1393). A number no sample had is absent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct LoadScore {
+    #[prost(string, tag="1")]
+    pub label: ::prost::alloc::string::String,
+    /// The iterations that scored it.
+    #[prost(uint64, tag="2")]
+    pub samples: u64,
+    #[prost(double, optional, tag="3")]
+    pub mean: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub p50: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="5")]
+    pub p95: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="6")]
+    pub p99: ::core::option::Option<f64>,
+    /// Passes over passes, fails and errors; absent when every sample was `unknown`.
+    #[prost(double, optional, tag="7")]
+    pub pass_rate: ::core::option::Option<f64>,
+    /// A judge or embedding score is always `unknown` under load (D1250).
+    #[prost(uint64, tag="8")]
+    pub unknown: u64,
 }
 /// Failed iterations of one kind.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

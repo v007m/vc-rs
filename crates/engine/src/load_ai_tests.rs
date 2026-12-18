@@ -53,3 +53,12 @@ fn a_number_no_call_had_is_null_not_zero() {
     }
     assert_eq!(json["outputTokenCalls"], 0);
 }
+
+#[test]
+fn the_cost_in_usd_is_exact_and_absent_when_no_call_was_priced() {
+    let mut ai = LoadAi::default();
+    (ai.cost_pico, ai.priced_calls) = (1_120_000_000, 32);
+    assert_eq!(ai.cost_usd(), Some(0.00112));
+    ai.priced_calls = 0;
+    assert_eq!(ai.cost_usd(), None);
+}

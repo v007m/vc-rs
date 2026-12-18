@@ -1,7 +1,7 @@
 //! A load run's report on the wire (D678), as `vc load --json` gives it.
 
 use vc_contracts::engine::v1 as wire;
-use vc_engine::{ErrorKind, LoadBreach, LoadEnding, LoadReport, LoadTestReport};
+use vc_engine::{ErrorKind, LoadAi, LoadBreach, LoadEnding, LoadReport, LoadScore, LoadTestReport};
 
 /// `report` on the wire.
 pub fn load_report(report: LoadReport) -> wire::LoadReport {
@@ -31,6 +31,7 @@ pub fn load_report(report: LoadReport) -> wire::LoadReport {
         seed: report.seed,
         notices: report.notices,
         iterations_per_second,
+        ai: report.ai.as_ref().map(ai),
     }
 }
 
@@ -62,6 +63,8 @@ fn test(test: LoadTestReport) -> wire::LoadTestReport {
         p95_ms,
         p99_ms,
         max_ms,
+        ai: calls,
+        scores,
         ..
     } = test;
     wire::LoadTestReport {
@@ -75,7 +78,36 @@ fn test(test: LoadTestReport) -> wire::LoadTestReport {
         p99_ms,
         max_ms,
         iterations_per_second,
+        ai: calls.as_ref().map(ai),
+        scores: scores.into_iter().map(score).collect(),
     }
+}
+
+/// The calls to `ai` apis on the wire (D1394); a number no call had is absent.
+fn ai(ai: &LoadAi) -> wire::LoadAi {
+    let [first_token_p50_ms, first_token_p95_ms, first_token_p99_ms] =
+        ai.first_token_ms.map(|at| at.map(Some)).unwrap_or_default();
+    let output = (ai.output_token_calls > 0).then_some((ai.output_tokens, ai.output_tokens_per_second));
+    wire::LoadAi {
+        calls: ai.calls,
+        first_token_p50_ms,
+        first_token_p95_ms,
+        first_token_p99_ms,
+        first_token_calls: ai.first_token_calls,
+        per_token_p95_ms: ai.per_token_p95_ms,
+        per_token_calls: ai.per_token_calls,
+        output_tokens: output.map(|(tokens, _)| tokens),
+        output_tokens_per_second: output.map(|(_, per_second)| per_second),
+        output_token_calls: ai.output_token_calls,
+        cost: ai.cost_usd(),
+        priced_calls: ai.priced_calls,
+    }
+}
+
+fn score(score: LoadScore) -> wire::LoadScore {
+    let LoadScore { label, samples, mean, percentiles, pass_rate, unknown, .. } = score;
+    let [p50, p95, p99] = percentiles.map(|at| at.map(Some)).unwrap_or_default();
+    wire::LoadScore { label, samples, mean, p50, p95, p99, pass_rate, unknown }
 }
 
 fn error_kind(kind: ErrorKind) -> wire::LoadErrorKind {

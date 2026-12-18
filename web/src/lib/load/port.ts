@@ -39,6 +39,35 @@ export type LoadBreach = Readonly<{ metric: string; test?: string; shown: string
 /** Latencies in ms, from a whole run or one mix test. */
 export type Latency = Readonly<{ p50: number; p90: number; p95: number; p99: number; max: number }>;
 
+/**
+ * A load run's calls to `ai` apis, each model turn one call (D1191, D1394). A number no call had
+ * is absent.
+ */
+export type LoadAi = Readonly<{
+  calls: number;
+  /** First-token times in ms. */
+  firstToken?: Readonly<{ p50: number; p95: number; p99: number }>;
+  perTokenP95?: number;
+  outputTokens?: number;
+  outputTokensPerSecond?: number;
+  /** In USD. */
+  cost?: number;
+}>;
+
+/** One `expect.scores` label over a load run's iterations (D1393); absent where no sample had it. */
+export type LoadScore = Readonly<{
+  label: string;
+  samples: number;
+  mean?: number;
+  p50?: number;
+  p95?: number;
+  p99?: number;
+  /** 0 to 1, over the samples that were not `unknown`. */
+  passRate?: number;
+  /** A judge or embedding score is always unknown under load. */
+  unknown: number;
+}>;
+
 /** One mix test's iterations over the whole run. */
 export type LoadTestLine = Readonly<{
   test: string;
@@ -48,6 +77,9 @@ export type LoadTestLine = Readonly<{
   rps: number;
   iterationsPerSecond: number;
   latency: Latency;
+  ai?: LoadAi;
+  /** Its score labels, under `expect: all`. */
+  scores: readonly LoadScore[];
 }>;
 
 /** Failed iterations of one kind: the api, test, last status and code they share. */
@@ -68,6 +100,7 @@ export type LoadReport = Readonly<{
   rps: number;
   iterationsPerSecond: number;
   latency: Latency;
+  ai?: LoadAi;
   breaches: readonly LoadBreach[];
   tests: readonly LoadTestLine[];
   errorKinds: readonly LoadErrorLine[];

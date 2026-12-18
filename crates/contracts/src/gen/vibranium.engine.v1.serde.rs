@@ -13753,6 +13753,330 @@ impl<'de> serde::Deserialize<'de> for ListSchedulesResponse {
         deserializer.deserialize_struct("vibranium.engine.v1.ListSchedulesResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for LoadAi {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.calls != 0 {
+            len += 1;
+        }
+        if self.first_token_p50_ms.is_some() {
+            len += 1;
+        }
+        if self.first_token_p95_ms.is_some() {
+            len += 1;
+        }
+        if self.first_token_p99_ms.is_some() {
+            len += 1;
+        }
+        if self.first_token_calls != 0 {
+            len += 1;
+        }
+        if self.per_token_p95_ms.is_some() {
+            len += 1;
+        }
+        if self.per_token_calls != 0 {
+            len += 1;
+        }
+        if self.output_tokens.is_some() {
+            len += 1;
+        }
+        if self.output_tokens_per_second.is_some() {
+            len += 1;
+        }
+        if self.output_token_calls != 0 {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        if self.priced_calls != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadAi", len)?;
+        if self.calls != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("calls", ToString::to_string(&self.calls).as_str())?;
+        }
+        if let Some(v) = self.first_token_p50_ms.as_ref() {
+            struct_ser.serialize_field("firstTokenP50Ms", v)?;
+        }
+        if let Some(v) = self.first_token_p95_ms.as_ref() {
+            struct_ser.serialize_field("firstTokenP95Ms", v)?;
+        }
+        if let Some(v) = self.first_token_p99_ms.as_ref() {
+            struct_ser.serialize_field("firstTokenP99Ms", v)?;
+        }
+        if self.first_token_calls != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("firstTokenCalls", ToString::to_string(&self.first_token_calls).as_str())?;
+        }
+        if let Some(v) = self.per_token_p95_ms.as_ref() {
+            struct_ser.serialize_field("perTokenP95Ms", v)?;
+        }
+        if self.per_token_calls != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("perTokenCalls", ToString::to_string(&self.per_token_calls).as_str())?;
+        }
+        if let Some(v) = self.output_tokens.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("outputTokens", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.output_tokens_per_second.as_ref() {
+            struct_ser.serialize_field("outputTokensPerSecond", v)?;
+        }
+        if self.output_token_calls != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("outputTokenCalls", ToString::to_string(&self.output_token_calls).as_str())?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        if self.priced_calls != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("pricedCalls", ToString::to_string(&self.priced_calls).as_str())?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for LoadAi {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "calls",
+            "first_token_p50_ms",
+            "firstTokenP50Ms",
+            "first_token_p95_ms",
+            "firstTokenP95Ms",
+            "first_token_p99_ms",
+            "firstTokenP99Ms",
+            "first_token_calls",
+            "firstTokenCalls",
+            "per_token_p95_ms",
+            "perTokenP95Ms",
+            "per_token_calls",
+            "perTokenCalls",
+            "output_tokens",
+            "outputTokens",
+            "output_tokens_per_second",
+            "outputTokensPerSecond",
+            "output_token_calls",
+            "outputTokenCalls",
+            "cost",
+            "priced_calls",
+            "pricedCalls",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Calls,
+            FirstTokenP50Ms,
+            FirstTokenP95Ms,
+            FirstTokenP99Ms,
+            FirstTokenCalls,
+            PerTokenP95Ms,
+            PerTokenCalls,
+            OutputTokens,
+            OutputTokensPerSecond,
+            OutputTokenCalls,
+            Cost,
+            PricedCalls,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "calls" => Ok(GeneratedField::Calls),
+                            "firstTokenP50Ms" | "first_token_p50_ms" => Ok(GeneratedField::FirstTokenP50Ms),
+                            "firstTokenP95Ms" | "first_token_p95_ms" => Ok(GeneratedField::FirstTokenP95Ms),
+                            "firstTokenP99Ms" | "first_token_p99_ms" => Ok(GeneratedField::FirstTokenP99Ms),
+                            "firstTokenCalls" | "first_token_calls" => Ok(GeneratedField::FirstTokenCalls),
+                            "perTokenP95Ms" | "per_token_p95_ms" => Ok(GeneratedField::PerTokenP95Ms),
+                            "perTokenCalls" | "per_token_calls" => Ok(GeneratedField::PerTokenCalls),
+                            "outputTokens" | "output_tokens" => Ok(GeneratedField::OutputTokens),
+                            "outputTokensPerSecond" | "output_tokens_per_second" => Ok(GeneratedField::OutputTokensPerSecond),
+                            "outputTokenCalls" | "output_token_calls" => Ok(GeneratedField::OutputTokenCalls),
+                            "cost" => Ok(GeneratedField::Cost),
+                            "pricedCalls" | "priced_calls" => Ok(GeneratedField::PricedCalls),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = LoadAi;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.engine.v1.LoadAi")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<LoadAi, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut calls__ = None;
+                let mut first_token_p50_ms__ = None;
+                let mut first_token_p95_ms__ = None;
+                let mut first_token_p99_ms__ = None;
+                let mut first_token_calls__ = None;
+                let mut per_token_p95_ms__ = None;
+                let mut per_token_calls__ = None;
+                let mut output_tokens__ = None;
+                let mut output_tokens_per_second__ = None;
+                let mut output_token_calls__ = None;
+                let mut cost__ = None;
+                let mut priced_calls__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Calls => {
+                            if calls__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("calls"));
+                            }
+                            calls__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::FirstTokenP50Ms => {
+                            if first_token_p50_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("firstTokenP50Ms"));
+                            }
+                            first_token_p50_ms__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::FirstTokenP95Ms => {
+                            if first_token_p95_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("firstTokenP95Ms"));
+                            }
+                            first_token_p95_ms__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::FirstTokenP99Ms => {
+                            if first_token_p99_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("firstTokenP99Ms"));
+                            }
+                            first_token_p99_ms__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::FirstTokenCalls => {
+                            if first_token_calls__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("firstTokenCalls"));
+                            }
+                            first_token_calls__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::PerTokenP95Ms => {
+                            if per_token_p95_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("perTokenP95Ms"));
+                            }
+                            per_token_p95_ms__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::PerTokenCalls => {
+                            if per_token_calls__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("perTokenCalls"));
+                            }
+                            per_token_calls__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::OutputTokens => {
+                            if output_tokens__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("outputTokens"));
+                            }
+                            output_tokens__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::OutputTokensPerSecond => {
+                            if output_tokens_per_second__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("outputTokensPerSecond"));
+                            }
+                            output_tokens_per_second__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::OutputTokenCalls => {
+                            if output_token_calls__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("outputTokenCalls"));
+                            }
+                            output_token_calls__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::PricedCalls => {
+                            if priced_calls__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pricedCalls"));
+                            }
+                            priced_calls__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(LoadAi {
+                    calls: calls__.unwrap_or_default(),
+                    first_token_p50_ms: first_token_p50_ms__,
+                    first_token_p95_ms: first_token_p95_ms__,
+                    first_token_p99_ms: first_token_p99_ms__,
+                    first_token_calls: first_token_calls__.unwrap_or_default(),
+                    per_token_p95_ms: per_token_p95_ms__,
+                    per_token_calls: per_token_calls__.unwrap_or_default(),
+                    output_tokens: output_tokens__,
+                    output_tokens_per_second: output_tokens_per_second__,
+                    output_token_calls: output_token_calls__.unwrap_or_default(),
+                    cost: cost__,
+                    priced_calls: priced_calls__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.engine.v1.LoadAi", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for LoadBreach {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -14248,6 +14572,9 @@ impl serde::Serialize for LoadReport {
         if self.iterations_per_second != 0. {
             len += 1;
         }
+        if self.ai.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadReport", len)?;
         if self.exit != 0 {
             struct_ser.serialize_field("exit", &self.exit)?;
@@ -14324,6 +14651,9 @@ impl serde::Serialize for LoadReport {
         if self.iterations_per_second != 0. {
             struct_ser.serialize_field("iterationsPerSecond", &self.iterations_per_second)?;
         }
+        if let Some(v) = self.ai.as_ref() {
+            struct_ser.serialize_field("ai", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -14362,6 +14692,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
             "notices",
             "iterations_per_second",
             "iterationsPerSecond",
+            "ai",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -14387,6 +14718,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
             Seed,
             Notices,
             IterationsPerSecond,
+            Ai,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -14429,6 +14761,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                             "seed" => Ok(GeneratedField::Seed),
                             "notices" => Ok(GeneratedField::Notices),
                             "iterationsPerSecond" | "iterations_per_second" => Ok(GeneratedField::IterationsPerSecond),
+                            "ai" => Ok(GeneratedField::Ai),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -14469,6 +14802,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                 let mut seed__ = None;
                 let mut notices__ = None;
                 let mut iterations_per_second__ = None;
+                let mut ai__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Exit => {
@@ -14623,6 +14957,12 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Ai => {
+                            if ai__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ai"));
+                            }
+                            ai__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(LoadReport {
@@ -14647,10 +14987,240 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                     seed: seed__.unwrap_or_default(),
                     notices: notices__.unwrap_or_default(),
                     iterations_per_second: iterations_per_second__.unwrap_or_default(),
+                    ai: ai__,
                 })
             }
         }
         deserializer.deserialize_struct("vibranium.engine.v1.LoadReport", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for LoadScore {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.label.is_empty() {
+            len += 1;
+        }
+        if self.samples != 0 {
+            len += 1;
+        }
+        if self.mean.is_some() {
+            len += 1;
+        }
+        if self.p50.is_some() {
+            len += 1;
+        }
+        if self.p95.is_some() {
+            len += 1;
+        }
+        if self.p99.is_some() {
+            len += 1;
+        }
+        if self.pass_rate.is_some() {
+            len += 1;
+        }
+        if self.unknown != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadScore", len)?;
+        if !self.label.is_empty() {
+            struct_ser.serialize_field("label", &self.label)?;
+        }
+        if self.samples != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("samples", ToString::to_string(&self.samples).as_str())?;
+        }
+        if let Some(v) = self.mean.as_ref() {
+            struct_ser.serialize_field("mean", v)?;
+        }
+        if let Some(v) = self.p50.as_ref() {
+            struct_ser.serialize_field("p50", v)?;
+        }
+        if let Some(v) = self.p95.as_ref() {
+            struct_ser.serialize_field("p95", v)?;
+        }
+        if let Some(v) = self.p99.as_ref() {
+            struct_ser.serialize_field("p99", v)?;
+        }
+        if let Some(v) = self.pass_rate.as_ref() {
+            struct_ser.serialize_field("passRate", v)?;
+        }
+        if self.unknown != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("unknown", ToString::to_string(&self.unknown).as_str())?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for LoadScore {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "label",
+            "samples",
+            "mean",
+            "p50",
+            "p95",
+            "p99",
+            "pass_rate",
+            "passRate",
+            "unknown",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Label,
+            Samples,
+            Mean,
+            P50,
+            P95,
+            P99,
+            PassRate,
+            Unknown,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "label" => Ok(GeneratedField::Label),
+                            "samples" => Ok(GeneratedField::Samples),
+                            "mean" => Ok(GeneratedField::Mean),
+                            "p50" => Ok(GeneratedField::P50),
+                            "p95" => Ok(GeneratedField::P95),
+                            "p99" => Ok(GeneratedField::P99),
+                            "passRate" | "pass_rate" => Ok(GeneratedField::PassRate),
+                            "unknown" => Ok(GeneratedField::Unknown),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = LoadScore;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.engine.v1.LoadScore")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<LoadScore, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut label__ = None;
+                let mut samples__ = None;
+                let mut mean__ = None;
+                let mut p50__ = None;
+                let mut p95__ = None;
+                let mut p99__ = None;
+                let mut pass_rate__ = None;
+                let mut unknown__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Label => {
+                            if label__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("label"));
+                            }
+                            label__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Samples => {
+                            if samples__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("samples"));
+                            }
+                            samples__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Mean => {
+                            if mean__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mean"));
+                            }
+                            mean__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::P50 => {
+                            if p50__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("p50"));
+                            }
+                            p50__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::P95 => {
+                            if p95__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("p95"));
+                            }
+                            p95__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::P99 => {
+                            if p99__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("p99"));
+                            }
+                            p99__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::PassRate => {
+                            if pass_rate__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("passRate"));
+                            }
+                            pass_rate__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Unknown => {
+                            if unknown__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unknown"));
+                            }
+                            unknown__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(LoadScore {
+                    label: label__.unwrap_or_default(),
+                    samples: samples__.unwrap_or_default(),
+                    mean: mean__,
+                    p50: p50__,
+                    p95: p95__,
+                    p99: p99__,
+                    pass_rate: pass_rate__,
+                    unknown: unknown__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.engine.v1.LoadScore", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for LoadTestReport {
@@ -14691,6 +15261,12 @@ impl serde::Serialize for LoadTestReport {
         if self.iterations_per_second != 0. {
             len += 1;
         }
+        if self.ai.is_some() {
+            len += 1;
+        }
+        if !self.scores.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadTestReport", len)?;
         if !self.test.is_empty() {
             struct_ser.serialize_field("test", &self.test)?;
@@ -14726,6 +15302,12 @@ impl serde::Serialize for LoadTestReport {
         if self.iterations_per_second != 0. {
             struct_ser.serialize_field("iterationsPerSecond", &self.iterations_per_second)?;
         }
+        if let Some(v) = self.ai.as_ref() {
+            struct_ser.serialize_field("ai", v)?;
+        }
+        if !self.scores.is_empty() {
+            struct_ser.serialize_field("scores", &self.scores)?;
+        }
         struct_ser.end()
     }
 }
@@ -14752,6 +15334,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
             "maxMs",
             "iterations_per_second",
             "iterationsPerSecond",
+            "ai",
+            "scores",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -14766,6 +15350,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
             P99Ms,
             MaxMs,
             IterationsPerSecond,
+            Ai,
+            Scores,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -14797,6 +15383,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                             "p99Ms" | "p99_ms" => Ok(GeneratedField::P99Ms),
                             "maxMs" | "max_ms" => Ok(GeneratedField::MaxMs),
                             "iterationsPerSecond" | "iterations_per_second" => Ok(GeneratedField::IterationsPerSecond),
+                            "ai" => Ok(GeneratedField::Ai),
+                            "scores" => Ok(GeneratedField::Scores),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -14826,6 +15414,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                 let mut p99_ms__ = None;
                 let mut max_ms__ = None;
                 let mut iterations_per_second__ = None;
+                let mut ai__ = None;
+                let mut scores__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Test => {
@@ -14906,6 +15496,18 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Ai => {
+                            if ai__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ai"));
+                            }
+                            ai__ = map_.next_value()?;
+                        }
+                        GeneratedField::Scores => {
+                            if scores__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scores"));
+                            }
+                            scores__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(LoadTestReport {
@@ -14919,6 +15521,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                     p99_ms: p99_ms__.unwrap_or_default(),
                     max_ms: max_ms__.unwrap_or_default(),
                     iterations_per_second: iterations_per_second__.unwrap_or_default(),
+                    ai: ai__,
+                    scores: scores__.unwrap_or_default(),
                 })
             }
         }

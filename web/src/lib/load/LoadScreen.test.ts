@@ -61,6 +61,7 @@ const REPORT: LoadReport = {
       rps: 1200,
       iterationsPerSecond: 1200,
       latency: LATENCY,
+      scores: [],
     },
   ],
   errorKinds: [{ api: 'checkout#pay', status: 502, code: 'V5101', count: 720 }],
@@ -130,6 +131,37 @@ it('offers the report of a finished run, with the thresholds it breached', async
   expect(mix.getByRole('row', { name: /buysOneItem/ }).textContent).toContain('0.5 %');
   expect(screen.queryAllByRole('figure')).toEqual([]);
   expect(screen.getByText('staging · #12')).toBeTruthy();
+});
+
+it("shows a run's model calls and each test's score labels, a judge's as unknown", async () => {
+  const ai = { calls: 32, firstToken: { p50: 65.9, p95: 67.5, p99: 72.4 }, cost: 0.00112 };
+  const scores = [
+    { label: 'saysThree', samples: 32, mean: 1, p50: 1, p95: 1, p99: 1, passRate: 1, unknown: 0 },
+    { label: 'graded', samples: 32, unknown: 32 },
+  ];
+  const tests = REPORT.tests.map((t) => ({ ...t, test: 'chat.answers#countsToFour', ai, scores }));
+  const finished: LoadUpdate = { finished: 'held', id: 12, report: { ...REPORT, ai, tests } };
+  const session = new LoadSession(portOf([TICK, finished], false));
+  await session.start('chat.scored');
+  render(LoadScreen, { session });
+  await userEvent.click(screen.getByRole('button', { name: 'Report' }));
+  const calls = within(screen.getByRole('region', { name: 'Model calls' }));
+  expect(calls.getByText('First token p95').nextElementSibling?.textContent).toBe('68 ms');
+  expect(calls.getByText('Cost').nextElementSibling?.textContent).toBe('0.00112 USD');
+  expect(calls.queryByText('Output tokens')).toBeNull();
+  const labels = within(screen.getByRole('region', { name: 'Scores' }));
+  expect(labels.getByRole('row', { name: /saysThree/ }).textContent).toContain('100 %');
+  expect(labels.getByRole('row', { name: /graded/ }).textContent).toMatch(/—.*32$/);
+});
+
+it('shows no model calls or scores for a run without them', async () => {
+  const finished: LoadUpdate = { finished: 'held', id: 12, report: REPORT };
+  const session = new LoadSession(portOf([TICK, finished], false));
+  await session.start('checkout.load');
+  render(LoadScreen, { session });
+  await userEvent.click(screen.getByRole('button', { name: 'Report' }));
+  expect(screen.queryByRole('region', { name: 'Model calls' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Scores' })).toBeNull();
 });
 
 it('lists the load scenarios and starts the one picked', async () => {

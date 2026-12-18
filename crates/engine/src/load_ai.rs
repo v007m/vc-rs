@@ -52,6 +52,12 @@ impl LoadAi {
         })
     }
 
+    /// The cost in USD, exact to the picodollar; `None` when no call was priced.
+    #[must_use]
+    pub fn cost_usd(&self) -> Option<f64> {
+        (self.priced_calls > 0).then(|| usd(self.cost_pico).as_f64()).flatten()
+    }
+
     /// `ai 40 calls · first token p50 120.0 ms · … (38 calls) · 1200 output tokens (30.0/s, 40
     /// calls) · cost 0.0012 USD (40 calls)`, each part only when some call had a value for it.
     pub(crate) fn line(&self) -> String {

@@ -1,10 +1,12 @@
 <script lang="ts">
   import { clock } from './chart.ts';
+  import LoadAiView from './LoadAiView.svelte';
   import type { LoadReport } from './port.ts';
 
   /**
    * A finished load run's report, as `vc load --json` gives it (D639, D678): the whole run's
-   * figures, the thresholds it breached, each mix test, and the failed iterations by kind.
+   * figures, the thresholds it breached, each mix test, the failed iterations by kind, and its
+   * model calls and score labels.
    */
   let { report }: { report: LoadReport } = $props();
 
@@ -108,6 +110,7 @@
       </tbody>
     </table>
   </section>
+  <LoadAiView {report} />
   {#each report.notices as notice (notice)}
     <p class="st-secondary wide" role="note">{notice}</p>
   {/each}

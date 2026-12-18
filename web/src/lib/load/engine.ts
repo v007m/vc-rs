@@ -4,17 +4,21 @@ import {
   DefinitionKind,
   LoadEnding,
   type EngineService,
+  type LoadAi as WireAi,
   type LoadReport as WireReport,
+  type LoadScore as WireScore,
   type RunLoadResponse,
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import type { LoadTick as WireTick } from '#lib/gen/vibranium/engine/v1/events_pb.ts';
 import { RunStatus, type Run } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import {
   loadNotYet,
+  type LoadAi,
   type LoadPhase,
   type LoadPort,
   type LoadReport,
   type LoadRun,
+  type LoadScore,
   type LoadTick,
   type LoadUpdate,
 } from './port.ts';
@@ -71,6 +75,43 @@ const latency = (l: {
   max: l.maxMs,
 });
 
+const count = (n: bigint | undefined) => (n === undefined ? undefined : Number(n));
+
+/** The `ai` calls as the Report view reads them; first-token times only when a call had them. */
+export function aiOf(ai: WireAi | undefined): LoadAi | undefined {
+  if (!ai) return undefined;
+  const { firstTokenP50Ms: p50, firstTokenP95Ms: p95, firstTokenP99Ms: p99 } = ai;
+  return {
+    calls: Number(ai.calls),
+    firstToken:
+      p50 === undefined || p95 === undefined || p99 === undefined ? undefined : { p50, p95, p99 },
+    perTokenP95: ai.perTokenP95Ms,
+    outputTokens: count(ai.outputTokens),
+    outputTokensPerSecond: ai.outputTokensPerSecond,
+    cost: ai.cost,
+  };
+}
+
+const scoreOf = ({
+  label,
+  samples,
+  mean,
+  p50,
+  p95,
+  p99,
+  passRate,
+  unknown,
+}: WireScore): LoadScore => ({
+  label,
+  samples: Number(samples),
+  mean,
+  p50,
+  p95,
+  p99,
+  passRate,
+  unknown: Number(unknown),
+});
+
 /** The wire report as the Report view reads it. */
 export function reportOf(report: WireReport): LoadReport {
   return {
@@ -80,6 +121,7 @@ export function reportOf(report: WireReport): LoadReport {
     rps: report.rps,
     iterationsPerSecond: report.iterationsPerSecond,
     latency: latency(report),
+    ai: aiOf(report.ai),
     breaches: report.breaches.map(({ metric, test, shown }) => ({ metric, test, shown })),
     tests: report.tests.map((t) => ({
       test: t.test,
@@ -88,6 +130,8 @@ export function reportOf(report: WireReport): LoadReport {
       rps: t.rps,
       iterationsPerSecond: t.iterationsPerSecond,
       latency: latency(t),
+      ai: aiOf(t.ai),
+      scores: t.scores.map(scoreOf),
     })),
     errorKinds: report.errorKinds.map((k) => ({ ...k, count: Number(k.count) })),
     blocked: report.blocked,

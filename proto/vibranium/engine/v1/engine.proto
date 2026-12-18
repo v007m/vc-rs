@@ -492,6 +492,8 @@ message LoadReport {
   repeated string notices = 20;
   // Iterations per second; `rps` counts requests.
   double iterations_per_second = 21;
+  // The whole run's calls to `ai` apis; absent when it made none (D1191, D1394).
+  optional LoadAi ai = 22;
 }
 
 // A threshold the run breached.
@@ -525,6 +527,43 @@ message LoadTestReport {
   double max_ms = 9;
   // Iterations per second; `rps` counts requests.
   double iterations_per_second = 10;
+  // Its calls to `ai` apis; absent when it made none (D1191, D1394).
+  optional LoadAi ai = 11;
+  // Each `expect.scores` label, by label, under `expect: all` (D1393).
+  repeated LoadScore scores = 12;
+}
+
+// A load run's calls to `ai` apis, each model turn one call (D1191, D1363). A number no call had
+// is absent; each `…_calls` says how many calls had it.
+message LoadAi {
+  uint64 calls = 1;
+  optional double first_token_p50_ms = 2;
+  optional double first_token_p95_ms = 3;
+  optional double first_token_p99_ms = 4;
+  uint64 first_token_calls = 5;
+  optional double per_token_p95_ms = 6;
+  uint64 per_token_calls = 7;
+  optional uint64 output_tokens = 8;
+  optional double output_tokens_per_second = 9;
+  uint64 output_token_calls = 10;
+  // In USD.
+  optional double cost = 11;
+  uint64 priced_calls = 12;
+}
+
+// One score label over a load run's iterations (D1393). A number no sample had is absent.
+message LoadScore {
+  string label = 1;
+  // The iterations that scored it.
+  uint64 samples = 2;
+  optional double mean = 3;
+  optional double p50 = 4;
+  optional double p95 = 5;
+  optional double p99 = 6;
+  // Passes over passes, fails and errors; absent when every sample was `unknown`.
+  optional double pass_rate = 7;
+  // A judge or embedding score is always `unknown` under load (D1250).
+  uint64 unknown = 8;
 }
 
 // Failed iterations of one kind.

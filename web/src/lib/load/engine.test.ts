@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DefinitionKind, LoadEnding } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { create } from '@bufbuild/protobuf';
+import {
+  DefinitionKind,
+  LoadEnding,
+  LoadReportSchema,
+} from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { RunStatus } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
-import { engineLoadPort, phaseOf } from './engine.ts';
+import { aiOf, engineLoadPort, phaseOf, reportOf } from './engine.ts';
 import { loadNotYet, type LoadUpdate } from './port.ts';
 
 const tick = {
@@ -37,6 +42,61 @@ const report = {
   run: 15n,
   seed: 42n,
 };
+
+describe('reportOf', () => {
+  it('reads the model calls and score labels, leaving out what no call or sample had', () => {
+    const ai = {
+      calls: 4n,
+      firstTokenP50Ms: 60,
+      firstTokenP95Ms: 70,
+      firstTokenP99Ms: 80,
+      firstTokenCalls: 4n,
+      perTokenCalls: 0n,
+      outputTokens: 24n,
+      outputTokenCalls: 4n,
+      pricedCalls: 0n,
+    };
+    const test = {
+      test: 'chat.answers#counts',
+      iterations: 4n,
+      errors: 0n,
+      rps: 1,
+      p50Ms: 1,
+      p90Ms: 1,
+      p95Ms: 1,
+      p99Ms: 1,
+      maxMs: 1,
+      iterationsPerSecond: 1,
+      ai,
+      scores: [{ label: 'graded', samples: 4n, unknown: 4n }],
+    };
+    const read = reportOf(create(LoadReportSchema, { ...report, ai, tests: [test] }));
+    expect(read.ai).toEqual({
+      calls: 4,
+      firstToken: { p50: 60, p95: 70, p99: 80 },
+      perTokenP95: undefined,
+      outputTokens: 24,
+      outputTokensPerSecond: undefined,
+      cost: undefined,
+    });
+    expect(read.tests[0]?.scores).toEqual([
+      {
+        label: 'graded',
+        samples: 4,
+        mean: undefined,
+        p50: undefined,
+        p95: undefined,
+        p99: undefined,
+        passRate: undefined,
+        unknown: 4,
+      },
+    ]);
+  });
+
+  it('has no ai for a run that made no model call', () => {
+    expect(aiOf(undefined)).toBeUndefined();
+  });
+});
 
 describe('engineLoadPort', () => {
   it('streams RunLoad as ticks, then the report with its verdict', async () => {

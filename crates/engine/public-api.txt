@@ -1364,6 +1364,8 @@ pub vc_engine::LoadAi::output_tokens_per_second: f64
 pub vc_engine::LoadAi::per_token_calls: u64
 pub vc_engine::LoadAi::per_token_p95_ms: core::option::Option<f64>
 pub vc_engine::LoadAi::priced_calls: u64
+impl vc_engine::LoadAi
+pub fn vc_engine::LoadAi::cost_usd(&self) -> core::option::Option<f64>
 impl core::clone::Clone for vc_engine::LoadAi
 pub fn vc_engine::LoadAi::clone(&self) -> Self
 impl core::cmp::PartialEq for vc_engine::LoadAi

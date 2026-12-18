@@ -9,7 +9,10 @@ use crossterm::event::KeyCode;
 use insta::assert_snapshot;
 use support::{Outcome, engine, press, screen, tui};
 use tokio::sync::mpsc;
-use vc_engine::{Engine, Event, ListKind, ListRequest, LoadEnding, LoadReport, LoadRequest, LoadWatch, interrupts};
+use vc_engine::{
+    Engine, Event, ListKind, ListRequest, LoadAi, LoadEnding, LoadReport, LoadRequest, LoadScore, LoadTestReport,
+    LoadWatch, interrupts,
+};
 use vc_tui::{Ask, Flight, Tui, Update};
 
 const SIZE: (u16, u16) = (120, 24);
@@ -124,6 +127,27 @@ fn the_summary_shows_once_the_run_is_over() {
     assert_eq!(status(&tui), "users.peak finished after 30 s · exit 0 · run #7");
     assert_snapshot!("load_summary", screen(&tui, SIZE));
     assert_eq!(press(&mut tui, &[KeyCode::Char('x')]), None, "the run is over");
+}
+
+#[test]
+fn the_summary_shows_each_test_s_model_calls_and_score_labels() {
+    let mut tui = on_load(&engine().unwrap()).unwrap();
+    press(&mut tui, &[KeyCode::Enter]);
+    let mut ai = LoadAi::default();
+    (ai.calls, ai.priced_calls, ai.cost_pico) = (32, 32, 1_120_000_000);
+    let mut score = LoadScore::default();
+    (score.label, score.samples, score.mean, score.percentiles) = ("saysThree".into(), 32, Some(1.0), Some([1.0; 3]));
+    score.pass_rate = Some(1.0);
+    let mut test = LoadTestReport::default();
+    (test.test, test.iterations, test.ai, test.scores) =
+        ("chat.answers#countsToFour".into(), 32, Some(ai), vec![score]);
+    let mut finished = report();
+    finished.tests = vec![test];
+    tui.update(&Update::Loaded(Box::new(finished)));
+    let shown = screen(&tui, (160, 24));
+    assert!(shown.contains("  ai 32 calls · cost 0.00112 USD (32 of them)"), "{shown}");
+    let scored = "  score saysThree · 32 samples · mean 1.00 · p50 1.00 · p95 1.00 · p99 1.00 · pass 100.0%";
+    assert!(shown.contains(scored), "{shown}");
 }
 
 /// The summary of a load run of `users.peak` that finished.
