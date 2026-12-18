@@ -1,8 +1,8 @@
 //! `vibranium.lock` as a compile reads it: each locked plugin with its installed manifest, if
-//! any, and whether a run can use it. What each plugin adds to the compile (api types, D1165)
-//! is read from this view.
+//! any, and whether a run can use it. What each plugin adds to the compile (api types, D1165,
+//! and scorers, D1399) is read from this view.
 
-use vc_compiler::TypeState;
+use vc_compiler::{PluginScorers, PluginTypes, TypeState};
 use vc_interfaces::PluginManifest;
 use vc_model::{FileKind, SourceFile, SourceFileId};
 use vc_parser::{Node, Syntax};
@@ -10,6 +10,7 @@ use vc_parser::{Node, Syntax};
 use crate::Engine;
 use crate::plugin_lock::Locked;
 use crate::plugins::{self, PluginState};
+use crate::{plugin_scorers, plugin_types};
 
 /// Why a run cannot use a plugin `vibranium.lock` approves and `plugins:` does not list.
 const UNLISTED: &str = "not listed in `plugins:` in vibranium.config.yaml";
@@ -25,10 +26,22 @@ pub struct LockedView {
 }
 
 impl Engine {
+    /// The api types and scorers the plugins in `vibranium.lock` add, for a compile of `files`;
+    /// a notice for each scorer a hand-edited lock gives a built-in's name goes to `notices`.
+    /// None when the lock cannot be read: `vc check` reports that at each `plugins` item (V5120).
+    pub(crate) fn plugins_added(
+        &self,
+        files: &[SourceFile],
+        notices: &mut Vec<String>,
+    ) -> (PluginTypes, PluginScorers) {
+        let views = self.lock_view(files);
+        (plugin_types::added(&views), plugin_scorers::added(&views, notices))
+    }
+
     /// Each plugin in `vibranium.lock`, for a compile of `files`, whose config says which
     /// plugins are listed. None when the lock cannot be read: `vc check` reports that at each
     /// `plugins` item (V5120).
-    pub(crate) fn lock_view(&self, files: &[SourceFile]) -> Vec<LockedView> {
+    fn lock_view(&self, files: &[SourceFile]) -> Vec<LockedView> {
         let Ok((_, locked)) = self.locked() else { return Vec::new() };
         let listed = listed(files);
         let view = |entry: Locked| {
