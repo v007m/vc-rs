@@ -5,7 +5,8 @@ use axum::routing;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, TokenLogprob, ToolCall, Usage};
+use super::llm::{self, Asked, Break, LlmQuery, Reply, TokenLogprob, ToolCall, Usage};
+use super::llm_tools;
 
 const CHAT_ID: &str = "chatcmpl-mock";
 const RESPONSE_ID: &str = "resp_mock";
@@ -22,7 +23,11 @@ pub fn routes() -> Router {
 
 async fn chat(Query(query): Query<LlmQuery>, Json(body): Json<Value>) -> Response {
     let messages = body["messages"].as_array().cloned().unwrap_or_default();
-    let reply = Reply::new(&body, &messages, &query);
+    let steps = llm_tools::chat(&messages);
+    if let Err(why) = steps.check() {
+        return llm_tools::refused(&why);
+    }
+    let reply = Reply::new(&Asked { body: &body, messages: &messages, steps: &steps }, &query);
     match (query.broken, reply.stream) {
         (Some(Break::Shape), stream) => llm::shapeless(stream),
         (_, false) => Json(chat_whole(&reply)).into_response(),
@@ -114,8 +119,12 @@ async fn responses(Query(query): Query<LlmQuery>, Json(body): Json<Value>) -> Re
         Value::Array(items) => items.clone(),
         _ => Vec::new(),
     };
+    let steps = llm_tools::responses(&messages);
+    if let Err(why) = steps.check() {
+        return llm_tools::refused(&why);
+    }
     messages.extend(body.get("instructions").map(|text| json!({ "role": "system", "content": text })));
-    let reply = Reply::new(&body, &messages, &query);
+    let reply = Reply::new(&Asked { body: &body, messages: &messages, steps: &steps }, &query);
     match (query.broken, reply.stream) {
         (Some(Break::Shape), stream) => llm::shapeless(stream),
         (_, false) => Json(response_whole(&reply)).into_response(),

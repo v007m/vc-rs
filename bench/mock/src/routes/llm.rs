@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::llm_judge::Judged;
 pub use super::llm_judge::TokenLogprob;
+use super::llm_tools::{Next, Steps};
 
 /// The two reasoning deltas a thinking model sends before its answer.
 pub const REASONING: [&str; 2] = ["Thinking", " it over."];
@@ -27,8 +28,8 @@ const fn five() -> u64 {
 }
 
 /// `?cached=n` and `?cacheWrite=n` set the cached and cache-written input tokens (clamped to
-/// the input), `?delay=ms` the pause between streamed events (5 when unset), `?tools=all` calls
-/// every declared tool rather than the first, and `?break=usage` or `?break=shape` break the
+/// the input), `?delay=ms` the pause between streamed events (5 when unset), `?tools=` which
+/// tools are called ([`Tools`]), and `?break=usage` or `?break=shape` break the
 /// answer. A judge prompt reads `?judge=` and `?logprobs=spread` ([`Judged`]).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,13 +50,27 @@ pub struct LlmQuery {
     pub logprobs: Option<String>,
 }
 
-/// Which declared tools `?tools=` calls: the first (the default) or `all`, in order.
+/// Which tools `?tools=` calls: the first declared (the default) or `all`, in order; `chain`
+/// calls the k-th declared tool in the k-th turn of a loop, `forever` calls the first in every
+/// turn, `unknown` calls one no request declares (E8, D1369). After a loop's results, every mode
+/// but `chain` and `forever` answers `done: <the results>` ([`super::llm_tools`]).
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Tools {
     #[default]
     First,
     All,
+    Chain,
+    Forever,
+    Unknown,
+}
+
+/// What a request asks: its body, its conversation as messages (a system prompt included), and
+/// its tool steps.
+pub struct Asked<'a> {
+    pub body: &'a Value,
+    pub messages: &'a [Value],
+    pub steps: &'a Steps,
 }
 
 /// How `?break=` breaks an answer: `usage` leaves the usage out, `shape` answers `{}`.
@@ -74,7 +89,7 @@ pub struct Reply {
     pub tokens: Vec<String>,
     /// [`REASONING`] for a thinking model (`o` and a digit, or `…-thinking`), else empty.
     pub reasoning: Vec<&'static str>,
-    /// The calls: none without `tools`, else the first tool's, or each tool's under `?tools=all`.
+    /// The calls: none without `tools`, else as `?tools=` and the conversation say ([`Tools`]).
     pub tools: Vec<ToolCall>,
     /// `None` under `?break=usage`.
     pub usage: Option<Usage>,
@@ -84,6 +99,8 @@ pub struct Reply {
 
 /// A call a request with `tools` gets: to a declared tool, with `{"q": <the last user text>}`.
 pub struct ToolCall {
+    /// How many turns of tool calls came before it in the conversation.
+    pub turn: usize,
     /// Its place among the calls, from 0.
     pub at: usize,
     pub name: String,
@@ -105,34 +122,27 @@ pub struct Usage {
 }
 
 impl Reply {
-    /// The reply to `body`, whose `messages` hold the conversation, a system prompt included.
-    pub fn new(body: &Value, messages: &[Value], query: &LlmQuery) -> Self {
+    /// The reply to `asked`: a tool call, or the answer to the user's line or to the results.
+    pub fn new(asked: &Asked<'_>, query: &LlmQuery) -> Self {
+        let (body, messages) = (asked.body, asked.messages);
         let model = body["model"].as_str().unwrap_or("mock").to_owned();
         let last = last_user(messages);
         let reasoning = if thinks(&model) { REASONING.to_vec() } else { Vec::new() };
         let names = tool_names(body);
-        let called = if query.tools == Tools::All { names.len() } else { names.len().min(1) };
+        let (tools, said) = match asked.steps.next(&names, query.tools) {
+            Next::Fresh => (fresh(&names, query.tools), format!("echo: {last}")),
+            Next::Call(called) => (called, String::new()),
+            Next::Say(text) => (Vec::new(), text),
+        };
+        let turn = asked.steps.turns();
         let tools: Vec<ToolCall> =
-            names.into_iter().take(called).enumerate().map(|(at, name)| ToolCall::new(at, name, &last)).collect();
-        let judged = Judged::of(messages, query);
-        let (tokens, logprobs) = match judged {
+            tools.iter().enumerate().map(|(at, name)| ToolCall::new((turn, at), name, &last)).collect();
+        let (tokens, logprobs) = match Judged::of(messages, query) {
             Some(judged) if tools.is_empty() => (judged.tokens, judged.logprobs),
-            _ if tools.is_empty() => (tokens(&last), None),
+            _ if tools.is_empty() => (tokens(&said), None),
             _ => (Vec::new(), None),
         };
-        let answered =
-            if tools.is_empty() { count(tokens.len()) } else { tools.iter().map(|call| words(&call.q)).sum() };
-        let input = messages.iter().map(|message| words(&text(&message["content"]))).sum::<u64>();
-        let cached = query.cached.min(input);
-        let reasoned = count(reasoning.len());
-        let usage = Usage {
-            input,
-            output: answered.saturating_add(reasoned),
-            cached,
-            cache_write: query.cache_write.min(input.saturating_sub(cached)),
-            reasoning: reasoned,
-        };
-        let usage = (query.broken != Some(Break::Usage)).then_some(usage);
+        let usage = Usage::of(messages, (answered(&tokens, &tools), reasoning.len()), query);
         Self { model, stream: body["stream"].as_bool().unwrap_or(false), tokens, reasoning, tools, usage, logprobs }
     }
 
@@ -142,17 +152,51 @@ impl Reply {
     }
 }
 
+impl Usage {
+    /// The counts of an answer of `output` words to `messages`, with `reasoning` tokens; `None`
+    /// under `?break=usage`.
+    fn of(messages: &[Value], (output, reasoning): (u64, usize), query: &LlmQuery) -> Option<Self> {
+        let input = messages.iter().map(|message| words(&text(&message["content"]))).sum::<u64>();
+        let cached = query.cached.min(input);
+        let reasoned = count(reasoning);
+        let usage = Self {
+            input,
+            output: output.saturating_add(reasoned),
+            cached,
+            cache_write: query.cache_write.min(input.saturating_sub(cached)),
+            reasoning: reasoned,
+        };
+        (query.broken != Some(Break::Usage)).then_some(usage)
+    }
+}
+
+/// The words of an answer: its tokens, or each tool call's `q`.
+fn answered(tokens: &[String], tools: &[ToolCall]) -> u64 {
+    if tools.is_empty() { count(tokens.len()) } else { tools.iter().map(|call| words(&call.q)).sum() }
+}
+
+/// The tools a user's line gets: none, the first declared, or `all`.
+fn fresh(names: &[&str], tools: Tools) -> Vec<String> {
+    let called = if tools == Tools::All { names.len() } else { names.len().min(1) };
+    names.iter().take(called).map(|name| (*name).to_owned()).collect()
+}
+
 impl ToolCall {
-    fn new(at: usize, name: &str, q: &str) -> Self {
+    fn new((turn, at): (usize, usize), name: &str, q: &str) -> Self {
         let args = json!({ "q": q }).to_string();
         let pieces =
             args.split_at_checked(5).map_or_else(|| vec![args.clone()], |(a, b)| vec![a.to_owned(), b.to_owned()]);
-        Self { at, name: name.to_owned(), q: q.to_owned(), args, pieces }
+        Self { turn, at, name: name.to_owned(), q: q.to_owned(), args, pieces }
     }
 
-    /// Its ID: `base` for the first call, `base_2` for the second and so on.
+    /// Its ID: `base` for the first call, `base_2` for the second and so on; in a loop's later
+    /// turns `base_t<turn>_<n>`, so no two calls of a conversation share one.
     pub fn id(&self, base: &str) -> String {
-        if self.at == 0 { base.to_owned() } else { format!("{base}_{}", self.at + 1) }
+        match (self.turn, self.at) {
+            (0, 0) => base.to_owned(),
+            (0, at) => format!("{base}_{}", at + 1),
+            (turn, at) => format!("{base}_t{turn}_{}", at + 1),
+        }
     }
 }
 
@@ -230,8 +274,8 @@ fn thinks(model: &str) -> bool {
     o_series || model.ends_with("-thinking")
 }
 
-fn tokens(last: &str) -> Vec<String> {
-    let answer = format!("echo: {last}");
+/// `answer` a token per word.
+fn tokens(answer: &str) -> Vec<String> {
     let mut words = answer.split_whitespace();
     let first = words.next().map(str::to_owned);
     first.into_iter().chain(words.map(|word| format!(" {word}"))).collect()

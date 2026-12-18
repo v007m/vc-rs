@@ -5,7 +5,8 @@ use axum::routing;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, ToolCall, Usage};
+use super::llm::{self, Asked, Break, LlmQuery, Reply, ToolCall, Usage};
+use super::llm_tools;
 
 const MESSAGE_ID: &str = "msg_mock";
 const TOOL_ID: &str = "toolu_mock";
@@ -19,8 +20,12 @@ pub fn routes() -> Router {
 
 async fn messages(Query(query): Query<LlmQuery>, Json(body): Json<Value>) -> Response {
     let mut messages = body["messages"].as_array().cloned().unwrap_or_default();
+    let steps = llm_tools::anthropic(&messages);
+    if let Err(why) = steps.check() {
+        return llm_tools::refused(&why);
+    }
     messages.extend(body.get("system").map(|system| json!({ "role": "system", "content": system })));
-    let reply = Reply::new(&body, &messages, &query);
+    let reply = Reply::new(&Asked { body: &body, messages: &messages, steps: &steps }, &query);
     match (query.broken, reply.stream) {
         (Some(Break::Shape), stream) => llm::shapeless(stream),
         (_, false) => Json(whole(&reply)).into_response(),

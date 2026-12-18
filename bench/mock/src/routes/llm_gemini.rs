@@ -6,7 +6,8 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, TokenLogprob, Usage};
+use super::llm::{self, Asked, Break, LlmQuery, Reply, TokenLogprob, Usage};
+use super::llm_tools;
 
 /// `?alt=sse`: stream server-sent events instead of a JSON array of chunks.
 #[derive(Deserialize)]
@@ -34,7 +35,12 @@ async fn generate(
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     let sse = stream && alt.alt.as_deref() == Some("sse");
-    let reply = Reply::new(&asked(model, stream, &body), &messages(&body), &query);
+    let steps = llm_tools::gemini(body["contents"].as_array().map_or(&[][..], Vec::as_slice));
+    if let Err(why) = steps.check() {
+        return llm_tools::refused(&why);
+    }
+    let (asked, messages) = (asked(model, stream, &body), messages(&body));
+    let reply = Reply::new(&Asked { body: &asked, messages: &messages, steps: &steps }, &query);
     match query.broken {
         Some(Break::Shape) => llm::shapeless(sse),
         _ if sse => llm::streamed(chunks(&reply).iter().map(llm::data).collect(), query.delay),

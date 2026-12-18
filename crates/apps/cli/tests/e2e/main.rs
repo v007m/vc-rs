@@ -52,6 +52,7 @@ mod lifecycle;
 mod load;
 mod load_ai;
 mod load_warnings;
+mod loop_formats;
 mod matrix;
 mod mcp;
 mod migrate;
