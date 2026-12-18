@@ -1,5 +1,5 @@
 //! One label's samples in one cell as rows (D1302, D1303): each row's valid samples with its
-//! cluster, group and human label, and the counts of the samples left out.
+//! cluster, groups and human label, and the counts of the samples left out.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,6 +7,7 @@ use serde_json::Number;
 use vc_model::{SampleCounts, Verdict};
 
 use super::columns::{Columns, human};
+use super::grouping::Grouping;
 use super::job::{LabelSample, Sampled, Slot};
 
 /// One row: an example row, or without `examples` one sample.
@@ -16,8 +17,8 @@ pub struct Row {
     pub key: u32,
     /// Its cluster: the row itself unless `cluster` groups rows (D1306).
     pub cluster: u32,
-    /// Its `groupBy` value.
-    pub group: Option<String>,
+    /// Its `groupBy` groups: none, one, or with `tag:<ns>` several (D1453).
+    pub groups: Vec<String>,
     /// Its human label.
     pub human: Option<bool>,
     /// Its valid samples' values.
@@ -58,7 +59,7 @@ pub struct Layout<'a> {
     clusters: BTreeMap<u32, u32>,
     /// `cluster` is set, so the counts state the clusters (D1346).
     clustered: bool,
-    group: Option<&'a str>,
+    group: Option<Grouping<'a>>,
     labels: Option<&'a str>,
 }
 
@@ -71,6 +72,7 @@ impl<'a> Layout<'a> {
         (group, labels): (Option<&'a str>, Option<&'a str>),
     ) -> Self {
         let clusters = cluster.map(|column| columns.clusters(column)).unwrap_or_default();
+        let group = group.map(|group_by| Grouping::new(group_by, &columns));
         Self { columns, clusters, clustered: cluster.is_some(), group, labels }
     }
 
@@ -83,7 +85,8 @@ impl<'a> Layout<'a> {
         let cluster = self.clusters.get(&key).copied().unwrap_or(key);
         let text = |column: Option<&str>| self.columns.text(key, column?);
         let human = text(self.labels).and_then(|label| human(&label));
-        Row { key, cluster, group: text(self.group), human, ..Row::default() }
+        let groups = self.group.as_ref().map(|group| group.of(&self.columns, key)).unwrap_or_default();
+        Row { key, cluster, groups, human, ..Row::default() }
     }
 }
 
@@ -112,6 +115,9 @@ impl Table {
         counts.clusters = layout.clustered.then(|| count(clusters.iter()));
         let unlabelled = rows.iter().filter(|row| row.valid() > 0 && row.human.is_none());
         counts.unlabelled = if layout.labels.is_some() { count(unlabelled) } else { 0 };
+        if let Some(group) = &layout.group {
+            grouped(&rows, group, &mut counts);
+        }
         Self { rows, counts }
     }
 
@@ -147,6 +153,13 @@ fn take(row: &mut Row, counts: &mut SampleCounts, sample: Option<LabelSample>) {
             row.left_out += 1;
         }
     }
+}
+
+/// The rows in no group, and with tag groups those in two or more (D1453).
+fn grouped(rows: &[Row], group: &Grouping<'_>, counts: &mut SampleCounts) {
+    let valid = || rows.iter().filter(|row| row.valid() > 0);
+    counts.ungrouped = Some(count(valid().filter(|row| row.groups.is_empty())));
+    counts.overlapping = group.overlaps().then(|| count(valid().filter(|row| row.groups.len() > 1)));
 }
 
 fn count<T>(items: impl Iterator<Item = T>) -> u32 {

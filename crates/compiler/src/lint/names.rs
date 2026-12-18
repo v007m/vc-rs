@@ -31,8 +31,7 @@ fn spots_of(tags: &Node) -> Vec<TagSpot<'_>> {
         let items = tags.items().iter().filter_map(|item| Some((item, item.as_str()?)));
         return items.map(|(item, text)| TagSpot { text, span: item.span, exact: exact(item, text) }).collect();
     };
-    let words: Vec<&str> =
-        cell.split(|c: char| c == ',' || c.is_whitespace()).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = vc_model::cell_tags(cell).collect();
     let alone = words.len() == 1 && exact(tags, cell);
     words.into_iter().map(|text| TagSpot { text, span: tags.span, exact: alone }).collect()
 }

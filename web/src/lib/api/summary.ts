@@ -70,7 +70,7 @@ function head(summary: Summary, status: SummaryStatus): string {
 
 /**
  * `40 rows · 12 clusters · 119 samples · 1 unknown`: the clusters when `cluster` is set, and each
- * exclusion there was.
+ * exclusion there was; `groups overlap: 3 rows in two or more` when tag groups overlap.
  */
 function countsText(counts: SampleCounts | undefined): string {
   const {
@@ -82,6 +82,8 @@ function countsText(counts: SampleCounts | undefined): string {
     short = 0,
     unlabelled = 0,
     clusters,
+    ungrouped = 0,
+    overlapping = 0,
   } = counts ?? {};
   const excluded: [number, string][] = [
     [unknown, 'unknown'],
@@ -89,12 +91,33 @@ function countsText(counts: SampleCounts | undefined): string {
     [missing, 'missing'],
     [short, 'short'],
     [unlabelled, 'unlabelled'],
+    [ungrouped, 'ungrouped'],
   ];
   const words = [counted(rows, 'row')];
   if (clusters !== undefined) words.push(counted(clusters, 'cluster'));
   words.push(counted(samples, 'sample'));
   for (const [count, word] of excluded) if (count > 0) words.push(`${count} ${word}`);
+  if (overlapping > 0) words.push(`groups overlap: ${counted(overlapping, 'row')} in two or more`);
   return words.join(' · ');
+}
+
+/** The group `worstGroup` names (D1454): the lowest group mean, the first of equal ones. */
+function worstGroup(entry: EntrySummary): string | undefined {
+  let worst: { name: string; mean: number } | undefined;
+  for (const part of entry.groups) {
+    const mean = part.stat?.value;
+    if (mean !== undefined && (worst === undefined || mean < worst.mean))
+      worst = { name: part.name, mean };
+  }
+  return worst?.name;
+}
+
+/** A stat's value, with the group `worstGroup` names: `0.50 [0.21, 0.79] · nist600-cbrn`. */
+function namedText(entry: EntrySummary, stat: Stat): string {
+  const value = statText(stat);
+  const group =
+    stat.reducer === 'worstGroup' && stat.value !== undefined ? worstGroup(entry) : undefined;
+  return group === undefined ? value : `${value} · ${group}`;
 }
 
 /** `passRate`, or `pass@3` and `pass^3` with their k. */
@@ -210,7 +233,7 @@ class Rows {
         label,
         measure(stat),
         column,
-        withMark(statText(stat), cell.gates, `${prefix}.${path}`),
+        withMark(namedText(entry, stat), cell.gates, `${prefix}.${path}`),
       );
     }
     for (const part of entry.groups)

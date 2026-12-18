@@ -6,6 +6,7 @@
 mod book;
 mod columns;
 mod gate;
+mod grouping;
 mod job;
 mod metrics;
 mod overall;

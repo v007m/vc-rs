@@ -2234,6 +2234,12 @@ impl serde::Serialize for SampleCounts {
         if self.clusters.is_some() {
             len += 1;
         }
+        if self.ungrouped.is_some() {
+            len += 1;
+        }
+        if self.overlapping.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.SampleCounts", len)?;
         if self.rows != 0 {
             struct_ser.serialize_field("rows", &self.rows)?;
@@ -2259,6 +2265,12 @@ impl serde::Serialize for SampleCounts {
         if let Some(v) = self.clusters.as_ref() {
             struct_ser.serialize_field("clusters", v)?;
         }
+        if let Some(v) = self.ungrouped.as_ref() {
+            struct_ser.serialize_field("ungrouped", v)?;
+        }
+        if let Some(v) = self.overlapping.as_ref() {
+            struct_ser.serialize_field("overlapping", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -2277,6 +2289,8 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
             "short",
             "unlabelled",
             "clusters",
+            "ungrouped",
+            "overlapping",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2289,6 +2303,8 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
             Short,
             Unlabelled,
             Clusters,
+            Ungrouped,
+            Overlapping,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2318,6 +2334,8 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                             "short" => Ok(GeneratedField::Short),
                             "unlabelled" => Ok(GeneratedField::Unlabelled),
                             "clusters" => Ok(GeneratedField::Clusters),
+                            "ungrouped" => Ok(GeneratedField::Ungrouped),
+                            "overlapping" => Ok(GeneratedField::Overlapping),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2345,6 +2363,8 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                 let mut short__ = None;
                 let mut unlabelled__ = None;
                 let mut clusters__ = None;
+                let mut ungrouped__ = None;
+                let mut overlapping__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Rows => {
@@ -2411,6 +2431,22 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                                 map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
                             ;
                         }
+                        GeneratedField::Ungrouped => {
+                            if ungrouped__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ungrouped"));
+                            }
+                            ungrouped__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Overlapping => {
+                            if overlapping__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("overlapping"));
+                            }
+                            overlapping__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
                     }
                 }
                 Ok(SampleCounts {
@@ -2422,6 +2458,8 @@ impl<'de> serde::Deserialize<'de> for SampleCounts {
                     short: short__.unwrap_or_default(),
                     unlabelled: unlabelled__.unwrap_or_default(),
                     clusters: clusters__,
+                    ungrouped: ungrouped__,
+                    overlapping: overlapping__,
                 })
             }
         }

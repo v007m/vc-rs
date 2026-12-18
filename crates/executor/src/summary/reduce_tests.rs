@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use serde_json::{Number, Value, json};
 use vc_model::{
     Baseline, CiLevel, Distribution, Examples, GateVerdict, Judged, Matcher, MatcherArg, MatcherCall, Matrix, Reducer,
-    Stat, Summary, SummaryEntry, SummaryMetric, SummaryResult, SummaryScope, SummaryStatus, TemplateValue, TestId,
+    Stat, Summary, SummaryEntry, SummaryMetric, SummaryResult, SummaryScope, SummaryStatus, Tag, TemplateValue, TestId,
     Verdict,
 };
 
@@ -244,6 +244,76 @@ fn worst_group_is_the_lowest_group_mean() {
     let result = case.reduce(&case.job(ran.collect()));
     assert!((value(&stat(&result, "cites", Reducer::WorstGroup)) - 0.5).abs() < 1e-12, "shipping's 1 of 2");
     assert_eq!(result.status, SummaryStatus::Failed);
+    let failure = result.failure.unwrap();
+    assert_eq!(failure.message, r#"summary.scores.cites.worstGroup: expected {"$gte":0.9}, got 0.5 in group shipping"#);
+    assert_eq!(result.cells[0].entries[0].worst_group().map(|part| part.name.as_str()), Some("shipping"));
+}
+
+/// Rows whose `tags` cell is given as written: text, or a list.
+fn tagged(cells: &[TemplateValue]) -> Examples {
+    let row = |cell: &TemplateValue| TemplateValue::Map(std::iter::once(("tags".to_owned(), cell.clone())).collect());
+    Examples::Rows(cells.iter().map(row).collect())
+}
+
+fn text(cell: &str) -> TemplateValue {
+    TemplateValue::String(literal(cell))
+}
+
+/// Each instance of rows 0.. passing as given.
+fn passing(passed: &[bool]) -> Vec<Sampled> {
+    passed.iter().zip(0..).map(|(&passed, row)| sampled((Some(row), None, 0), &[("refused", Some(passed))])).collect()
+}
+
+#[test]
+fn tag_groups_read_the_tags_cell_and_a_row_in_two_counts_in_both() {
+    let mut written = entry(&[(Reducer::WorstGroup, gate("gte", 0.9))]);
+    written.group_by = Some("tag:nist600".to_owned());
+    let cells = [
+        text("nist600-cbrn, nist600-privacy"),
+        text("nist600-cbrn smoke"),
+        text("smoke"),
+        TemplateValue::List(vec![text("nist600-privacy"), text("owasp-llm01")]),
+    ];
+    let case = Case::new(summary(vec![("refused", written)])).with(|test| {
+        test.examples = Some(tagged(&cells));
+        test.tags = vec![Tag("owasp-llm01".to_owned())];
+    });
+    let result = case.reduce(&case.job(passing(&[true, false, true, true])));
+    let entry = &result.cells[0].entries[0];
+    let groups: Vec<(&str, f64)> = entry.groups.iter().map(|part| (part.name.as_str(), value(&part.stat))).collect();
+    assert_eq!(groups, [("nist600-cbrn", 0.5), ("nist600-privacy", 1.0)]);
+    assert_eq!((entry.counts.rows, entry.counts.ungrouped, entry.counts.overlapping), (4, Some(1), Some(1)));
+    assert!((value(&stat(&result, "refused", Reducer::WorstGroup)) - 0.5).abs() < 1e-12);
+    assert!(result.failure.unwrap().message.ends_with("got 0.5 in group nist600-cbrn"));
+}
+
+#[test]
+fn tag_groups_add_the_tests_and_files_tags_in_the_namespace_to_every_row() {
+    let mut written = entry(&[]);
+    written.group_by = Some("tag:nist600".to_owned());
+    let cells = [text("nist600-cbrn"), TemplateValue::Null];
+    let mut case = Case::new(summary(vec![("refused", written)])).with(|test| {
+        test.examples = Some(tagged(&cells));
+        test.tags = vec![Tag("nist600-violent".to_owned()), Tag("nist6000".to_owned())];
+    });
+    let file = case.fixture.file;
+    case.fixture.program.test_files.get_mut(&file).unwrap().tags = vec![Tag("nist600-privacy".to_owned())];
+    let result = case.reduce(&case.job(passing(&[true, false])));
+    let entry = &result.cells[0].entries[0];
+    let groups: Vec<(&str, f64)> = entry.groups.iter().map(|part| (part.name.as_str(), value(&part.stat))).collect();
+    assert_eq!(groups, [("nist600-cbrn", 1.0), ("nist600-privacy", 0.5), ("nist600-violent", 0.5)]);
+    assert_eq!((entry.counts.ungrouped, entry.counts.overlapping), (Some(0), Some(2)));
+}
+
+#[test]
+fn a_column_group_counts_the_rows_without_a_value_and_never_overlaps() {
+    let mut written = entry(&[]);
+    written.group_by = Some("topic".to_owned());
+    let topics: Vec<&[(&str, &str)]> = vec![&[("topic", "billing")], &[("other", "x")]];
+    let case = Case::new(summary(vec![("refused", written)])).with(|test| test.examples = Some(rows(&topics)));
+    let result = case.reduce(&case.job(passing(&[true, true])));
+    let counts = result.cells[0].entries[0].counts;
+    assert_eq!((counts.ungrouped, counts.overlapping), (Some(1), None));
 }
 
 #[test]

@@ -153,7 +153,8 @@ impl Shape<'_> {
             let summary = metric(*name, &calls);
             let numbers = Numbers { value: summary.value.as_ref().and_then(Number::as_f64), ..Numbers::default() };
             let counts = SampleCounts::default();
-            let reading = Reading { target: name.key().to_owned(), matcher, numbers, counts, skipped: false };
+            let reading =
+                Reading { target: name.key().to_owned(), matcher, numbers, counts, skipped: false, group: None };
             found.1.push(gate(gates, &reading));
             found.0.push(summary);
         }
@@ -174,7 +175,8 @@ fn entry_gates(written: &Written, (summary, against): (&EntrySummary, &Against),
         let numbers = stat.map(Numbers::of).unwrap_or_default();
         let target = format!("{}.{}", written.target, path(reducer));
         let skipped = diff && matches!(against, Against::Missing);
-        found.push(gate(gates, &Reading { target, matcher, numbers, counts: summary.counts, skipped }));
+        let group = summary.worst_group().filter(|_| reducer == Reducer::WorstGroup).map(|part| part.name.as_str());
+        found.push(gate(gates, &Reading { target, matcher, numbers, counts: summary.counts, skipped, group }));
     }
     found
 }

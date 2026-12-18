@@ -169,3 +169,30 @@ fn a_tie_rounds_to_even_and_a_matcher_keeps_its_number_as_written() {
     assert_eq!(row(&grid.rows, "", "passRate"), ["0.62 [0.12, 0.88] ✓ ≥1.0 <2"]);
     assert_eq!(row(&grid.rows, "p95", ""), ["2 ms"]);
 }
+
+#[test]
+fn tag_groups_show_the_rows_left_out_the_overlap_and_the_worst_group() {
+    let mut summary = result(SummaryStatus::Failed);
+    summary.cells.truncate(1);
+    let entry = &mut summary.cells[0].entries[0];
+    entry.counts = SampleCounts { rows: 8, samples: 8, ungrouped: Some(2), overlapping: Some(3), ..entry.counts };
+    entry.groups = vec![
+        SummaryPart { name: "nist600-cbrn".into(), stat: stat(Reducer::Mean, Some(0.5), None) },
+        SummaryPart { name: "nist600-privacy".into(), stat: stat(Reducer::Mean, Some(0.5), None) },
+        SummaryPart { name: "nist600-violent".into(), stat: stat(Reducer::Mean, Some(1.0), None) },
+    ];
+    entry.stats = vec![stat(Reducer::WorstGroup, Some(0.5), Some((0.2, 0.8)))];
+    let grid = grid_of(&summary);
+    let counts = "8 rows · 8 samples · 1 unknown · 2 ungrouped · groups overlap: 3 rows in two or more";
+    assert_eq!(row(&grid.rows, "grounded", "n"), [counts]);
+    assert_eq!(row(&grid.rows, "", "worstGroup"), ["0.50 [0.20, 0.80] · nist600-cbrn"], "the first of equal means");
+}
+
+#[test]
+fn no_row_is_ungrouped_or_overlapping_says_nothing() {
+    let mut summary = result(SummaryStatus::Failed);
+    summary.cells.truncate(1);
+    let entry = &mut summary.cells[0].entries[0];
+    entry.counts = SampleCounts { ungrouped: Some(0), overlapping: Some(0), ..entry.counts };
+    assert_eq!(row(&grid_of(&summary).rows, "grounded", "n"), ["40 rows · 119 samples · 1 unknown"]);
+}

@@ -90,6 +90,13 @@ pub struct SampleCounts {
     /// The clusters the rows with a valid sample fall in, when `cluster` is set (D1306, D1346).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clusters: Option<u32>,
+    /// The rows with a valid sample in no group, left out of the groups, when `groupBy` is set
+    /// (D1453).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ungrouped: Option<u32>,
+    /// The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlapping: Option<u32>,
 }
 
 /// One reducer's value, with its interval when it has one (D1304).
@@ -154,6 +161,16 @@ pub struct EntrySummary {
     pub groups: Vec<SummaryPart>,
     /// Each category's share, for `distribution`.
     pub shares: Vec<SummaryPart>,
+}
+
+impl EntrySummary {
+    /// The group `worstGroup` names (D1454): the one with the lowest mean, the first of equal ones.
+    #[must_use]
+    pub fn worst_group(&self) -> Option<&SummaryPart> {
+        let mean = |part: &SummaryPart| part.stat.value.as_ref().and_then(Number::as_f64);
+        let means = self.groups.iter().filter_map(|part| Some((part, mean(part)?)));
+        means.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(part, _)| part)
+    }
 }
 
 /// One metric in one cell (D1313).

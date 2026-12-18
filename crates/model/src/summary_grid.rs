@@ -69,7 +69,7 @@ impl Rows {
         self.put((label, "n".to_owned()), column, counts(entry.counts));
         for stat in &entry.stats {
             let gate = find(&cell.gates, &format!("{prefix}.{}", path(stat.reducer)));
-            self.put((label, measure(stat)), column, with_mark(stat_value(stat), gate));
+            self.put((label, measure(stat)), column, with_mark(named_value(entry, stat), gate));
         }
         let parts =
             entry.groups.iter().map(|part| ("mean", part)).chain(entry.shares.iter().map(|part| ("share", part)));
@@ -133,7 +133,7 @@ fn counted(count: u32, word: &str) -> String {
 }
 
 /// `40 rows · 12 clusters · 119 samples · 1 unknown`: the clusters when `cluster` is set, and
-/// each exclusion there was.
+/// each exclusion there was; `groups overlap: 3 rows in two or more` when tag groups overlap.
 fn counts(counts: SampleCounts) -> String {
     let excluded = [
         (counts.unknown, "unknown"),
@@ -141,12 +141,25 @@ fn counts(counts: SampleCounts) -> String {
         (counts.missing, "missing"),
         (counts.short, "short"),
         (counts.unlabelled, "unlabelled"),
+        (counts.ungrouped.unwrap_or_default(), "ungrouped"),
     ];
     let mut words = vec![counted(counts.rows, "row")];
     words.extend(counts.clusters.map(|clusters| counted(clusters, "cluster")));
     words.push(counted(counts.samples, "sample"));
     words.extend(excluded.iter().filter(|(count, _)| *count > 0).map(|(count, word)| format!("{count} {word}")));
+    let overlapping = counts.overlapping.filter(|rows| *rows > 0);
+    words.extend(overlapping.map(|rows| format!("groups overlap: {} in two or more", counted(rows, "row"))));
     words.join(" · ")
+}
+
+/// A stat's value, with the group `worstGroup` names: `0.50 [0.21, 0.79] · nist600-cbrn`.
+fn named_value(entry: &EntrySummary, stat: &Stat) -> String {
+    let value = stat_value(stat);
+    let group = entry.worst_group().filter(|_| stat.reducer == Reducer::WorstGroup && stat.value.is_some());
+    match group {
+        Some(part) => format!("{value} · {}", part.name),
+        None => value,
+    }
 }
 
 /// What a stat's row says it measures: its key, or `pass@3` and `pass^3` with their k.

@@ -410,7 +410,7 @@ class EntrySummary(_message.Message):
     def __init__(self, label: _Optional[str] = ..., counts: _Optional[_Union[SampleCounts, _Mapping]] = ..., stats: _Optional[_Iterable[_Union[Stat, _Mapping]]] = ..., groups: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ..., shares: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ...) -> None: ...
 
 class SampleCounts(_message.Message):
-    __slots__ = ("rows", "samples", "unknown", "error", "missing", "short", "unlabelled", "clusters")
+    __slots__ = ("rows", "samples", "unknown", "error", "missing", "short", "unlabelled", "clusters", "ungrouped", "overlapping")
     ROWS_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_FIELD_NUMBER: _ClassVar[int]
     UNKNOWN_FIELD_NUMBER: _ClassVar[int]
@@ -419,6 +419,8 @@ class SampleCounts(_message.Message):
     SHORT_FIELD_NUMBER: _ClassVar[int]
     UNLABELLED_FIELD_NUMBER: _ClassVar[int]
     CLUSTERS_FIELD_NUMBER: _ClassVar[int]
+    UNGROUPED_FIELD_NUMBER: _ClassVar[int]
+    OVERLAPPING_FIELD_NUMBER: _ClassVar[int]
     rows: int
     samples: int
     unknown: int
@@ -427,7 +429,9 @@ class SampleCounts(_message.Message):
     short: int
     unlabelled: int
     clusters: int
-    def __init__(self, rows: _Optional[int] = ..., samples: _Optional[int] = ..., unknown: _Optional[int] = ..., error: _Optional[int] = ..., missing: _Optional[int] = ..., short: _Optional[int] = ..., unlabelled: _Optional[int] = ..., clusters: _Optional[int] = ...) -> None: ...
+    ungrouped: int
+    overlapping: int
+    def __init__(self, rows: _Optional[int] = ..., samples: _Optional[int] = ..., unknown: _Optional[int] = ..., error: _Optional[int] = ..., missing: _Optional[int] = ..., short: _Optional[int] = ..., unlabelled: _Optional[int] = ..., clusters: _Optional[int] = ..., ungrouped: _Optional[int] = ..., overlapping: _Optional[int] = ...) -> None: ...
 
 class Stat(_message.Message):
     __slots__ = ("reducer", "value", "lo", "hi", "se", "n_eff", "k", "df", "pairs", "r")

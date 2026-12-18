@@ -353,6 +353,12 @@ pub struct SampleCounts {
     /// The clusters the rows fall in, when `cluster` is set (D1346).
     #[prost(uint32, optional, tag="8")]
     pub clusters: ::core::option::Option<u32>,
+    /// The rows in no group, left out of the groups, when `groupBy` is set (D1453).
+    #[prost(uint32, optional, tag="9")]
+    pub ungrouped: ::core::option::Option<u32>,
+    /// The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+    #[prost(uint32, optional, tag="10")]
+    pub overlapping: ::core::option::Option<u32>,
 }
 /// One reducer's value, with its interval when it has one (D1304).
 #[derive(Clone, PartialEq, ::prost::Message)]

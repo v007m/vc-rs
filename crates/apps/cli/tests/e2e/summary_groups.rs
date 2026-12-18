@@ -5,8 +5,8 @@
 
 use serde_json::Value;
 
-use crate::said;
 use crate::summary::{entry, gate, moods, near, run, stat, summary};
+use crate::{said, scores};
 
 /// The `summary` of a run of [`moods`] with `fits` reduced by `keys` (ten spaces in).
 async fn reduced(keys: &str, code: i32) -> Value {
@@ -90,4 +90,49 @@ async fn cluster_counts_rows_that_share_a_source_as_one_unit_with_a_larger_stand
     assert_eq!(mean(&plain, "value"), mean(&clustered, "value"), "the point is the same");
     near(&mean(&plain, "se"), (0.6875_f64 / 12.0).sqrt());
     near(&mean(&clustered, "se"), 0.375);
+}
+
+/// [`MOODS`](crate::summary::MOODS) with a `tags` cell per row: row 1 `nist600-cbrn
+/// nist600-privacy` (two groups), row 2 `[nist600-cbrn]`, row 3 `smoke` (no group), row 4
+/// `nist600-privacy`; `fits` grouped by `tag:nist600` and gated on its worst group.
+fn tagged() -> String {
+    let rows = [
+        ("topic: a, src: s1, human: pass}", "topic: a, src: s1, human: pass, tags: 'nist600-cbrn nist600-privacy'}"),
+        (
+            "{want: calm, topic: a, src: s1, human: pass}",
+            "{want: calm, topic: a, src: s1, human: pass, tags: [nist600-cbrn]}",
+        ),
+        (
+            "topic: b, src: s2, human: fail}\n      - {want: nothing",
+            "topic: b, src: s2, human: fail, tags: smoke}\n      - {want: nothing",
+        ),
+        (
+            "{want: nothing, topic: b, src: s2, human: fail}",
+            "{want: nothing, topic: b, src: s2, human: fail, tags: nist600-privacy}",
+        ),
+    ];
+    let keys = "      scores:\n        fits:\n          groupBy: tag:nist600\n          worstGroup: {$gte: 0.75}\n";
+    rows.iter().fold(moods(keys), |tests, (from, to)| tests.replacen(from, to, 1))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tag_groups_count_a_row_in_each_of_its_tags_and_worst_group_names_the_lowest() {
+    let output = run(&tagged(), &[]).await;
+    assert_eq!(output.status.code(), Some(1), "{}", said(&output));
+    let summary = summary(&output);
+    let both = [("nist600-cbrn".to_owned(), 1.0), ("nist600-privacy".to_owned(), 0.5)];
+    assert_eq!(parts(&summary, ("mood=calm", "groups")), both, "row 1 counts in both, row 3 in neither");
+    let counts = &entry(&summary, ("mood=calm", "fits"))["counts"];
+    assert_eq!((&counts["rows"], &counts["ungrouped"], &counts["overlapping"]), (&4.into(), &1.into(), &1.into()));
+    near(fits(&summary, "mood=calm", "worstGroup"), 0.5);
+    assert_eq!(gate(&summary, "mood=calm", "scores.fits.worstGroup")["verdict"], "fail");
+    let shown = said(&scores::run_over(scores::APIS, &tagged(), &[]).await);
+    assert!(shown.contains("4 rows · 8 samples · 1 ungrouped · grou"), "the grid's cell, cut to its width: {shown}");
+    assert!(shown.contains("0.50 [0.00, 1.00] · nist600-cbrn ✕ ≥0.75"), "angry's equal means name the first: {shown}");
+    assert!(
+        shown.contains(
+            r#"summary.scores.fits.worstGroup (mood=calm): expected {"$gte":0.75}, got 0.5 in group nist600-privacy"#
+        ),
+        "{shown}"
+    );
 }

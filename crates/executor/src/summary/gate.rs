@@ -34,6 +34,8 @@ pub struct Reading<'a> {
     pub counts: SampleCounts,
     /// This gate is not judged although the summary is: `diff` without its baseline.
     pub skipped: bool,
+    /// The group `worstGroup` names (D1454).
+    pub group: Option<&'a str>,
 }
 
 /// A measured point and its interval.
@@ -85,8 +87,8 @@ pub fn gate(cx: &GateCx<'_>, reading: &Reading<'_>) -> (Gate, Option<Failure>) {
         gate.actual = Number::from_f64(number);
         match cx.judge.matches(&Matcher::All(vec![call.clone()]), Some(&Value::from(number))) {
             Ok(true) => {}
-            Ok(false) => return failed(cx, coded(gate, GateVerdict::Fail, Code::V5150)),
-            Err(_) => return failed(cx, coded(gate, GateVerdict::Error, Code::V5151)),
+            Ok(false) => return failed(cx, coded(gate, GateVerdict::Fail, Code::V5150), reading),
+            Err(_) => return failed(cx, coded(gate, GateVerdict::Error, Code::V5151), reading),
         }
     }
     gate.judged = calls.first().map_or(Judged::Point, |call| bound(cx.ci, call));
@@ -111,7 +113,7 @@ fn missing(cx: &GateCx<'_>, gate: Gate, reading: &Reading<'_>) -> (Gate, Option<
     if unknown && reading.numbers.value.is_none() {
         return (coded(gate, GateVerdict::Unknown, Code::V5152), None);
     }
-    failed(cx, coded(gate, GateVerdict::Error, Code::V5151))
+    failed(cx, coded(gate, GateVerdict::Error, Code::V5151), reading)
 }
 
 fn coded(gate: Gate, verdict: GateVerdict, code: Code) -> Gate {
@@ -119,8 +121,9 @@ fn coded(gate: Gate, verdict: GateVerdict, code: Code) -> Gate {
 }
 
 /// `gate` with the failure it reports: `summary.scores.grounded.passRate (model=…): expected
-/// {"$gte":0.9} at the 95% lower bound, got 0.79`.
-fn failed(cx: &GateCx<'_>, gate: Gate) -> (Gate, Option<Failure>) {
+/// {"$gte":0.9} at the 95% lower bound, got 0.79`; `worstGroup`'s names its group, `got 0.5 in
+/// group nist600-cbrn`.
+fn failed(cx: &GateCx<'_>, gate: Gate, reading: &Reading<'_>) -> (Gate, Option<Failure>) {
     let cell = if cx.cell.is_empty() { String::new() } else { format!(" ({})", cx.cell) };
     let level = cx.ci.map_or(95, CiLevel::percent);
     let at = match gate.judged {
@@ -129,7 +132,13 @@ fn failed(cx: &GateCx<'_>, gate: Gate) -> (Gate, Option<Failure>) {
         Judged::Upper => format!(" at the {level}% upper bound"),
     };
     let got = gate.actual.as_ref().and_then(Number::as_f64).map_or_else(|| "nothing it could judge".to_owned(), shown);
-    let message = format!("summary.{}{cell}: expected {}{at}, got {got}", gate.target, gate.expected);
+    let group = reading.group.filter(|_| gate.actual.is_some()).map(|group| format!(" in group {group}"));
+    let message = format!(
+        "summary.{}{cell}: expected {}{at}, got {got}{}",
+        gate.target,
+        gate.expected,
+        group.unwrap_or_default()
+    );
     let failure = Failure::new(message).with_code(gate.code.clone().unwrap_or_default());
     (gate, Some(failure))
 }

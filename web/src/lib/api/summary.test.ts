@@ -134,6 +134,40 @@ describe('summaryGrid', () => {
     ]);
   });
 
+  it('counts the rows in no group and the overlap of tag groups, and names the worst group', () => {
+    const mean = (name: string, value: number) => ({ name, stat: { reducer: 'mean', value } });
+    const tagged = create(SummarySchema, {
+      test: 't',
+      status: SummaryStatus.FAILED,
+      cells: [
+        {
+          label: '',
+          entries: [
+            {
+              label: 'refused',
+              counts: { rows: 8, samples: 8, ungrouped: 2, overlapping: 3 },
+              stats: [{ reducer: 'worstGroup', value: 0.5, lo: 0.2, hi: 0.8 }],
+              groups: [
+                mean('nist600-cbrn', 0.5),
+                mean('nist600-privacy', 0.5),
+                mean('nist600-violent', 1),
+              ],
+            },
+          ],
+        },
+      ],
+      planned: 8,
+    });
+    const rows = summaryGrid(tagged).rows;
+    expect(rows[0]?.values).toEqual([
+      '8 rows · 8 samples · 2 ungrouped · groups overlap: 3 rows in two or more',
+    ]);
+    expect(rows[1]).toMatchObject({
+      measure: 'worstGroup',
+      values: ['0.50 [0.20, 0.80] · nist600-cbrn'],
+    });
+  });
+
   it('shows a value it has none of as a dash and an unreadable matcher as written', () => {
     const odd = create(SummarySchema, {
       test: 't',

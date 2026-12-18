@@ -7,12 +7,14 @@ use super::reducers::EntryCx;
 use super::stats::{Group, Labelled, RowValue, Unit, groups};
 use super::table::Row;
 
-/// Each `groupBy` group's mean; rows without a group value are left out.
+/// Each `groupBy` group's mean; rows in no group are left out, and a row in several groups
+/// counts in each (D1453).
 pub fn group_means(cx: &EntryCx<'_>) -> Vec<Group> {
     let grouped = |row: &Row| {
-        Some((row.group.clone()?, RowValue { value: row.mean()?, cluster: row.cluster, samples: row.valid() }))
+        let value = RowValue { value: row.mean()?, cluster: row.cluster, samples: row.valid() };
+        Some(row.groups.iter().map(|group| (group.clone(), value)).collect::<Vec<_>>())
     };
-    let rows: Vec<(String, RowValue)> = cx.table.rows.iter().filter_map(grouped).collect();
+    let rows: Vec<(String, RowValue)> = cx.table.rows.iter().filter_map(grouped).flatten().collect();
     groups(&rows, cx.level)
 }
 
@@ -22,7 +24,7 @@ pub fn units(cx: &EntryCx<'_>) -> Vec<Unit> {
     if cx.entry.group_by.is_some() {
         let mut by_group: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
         for row in &cx.table.rows {
-            if let Some(group) = &row.group {
+            for group in &row.groups {
                 by_group.entry(group).or_default().push(row);
             }
         }

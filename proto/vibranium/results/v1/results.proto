@@ -342,6 +342,10 @@ message SampleCounts {
   uint32 unlabelled = 7;
   // The clusters the rows fall in, when `cluster` is set (D1346).
   optional uint32 clusters = 8;
+  // The rows in no group, left out of the groups, when `groupBy` is set (D1453).
+  optional uint32 ungrouped = 9;
+  // The rows in two groups or more, when `groupBy: tag:<ns>` is set (D1453).
+  optional uint32 overlapping = 10;
 }
 
 // One reducer's value, with its interval when it has one (D1304).

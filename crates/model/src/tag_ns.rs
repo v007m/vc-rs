@@ -180,6 +180,12 @@ pub fn in_namespace(tag: &str, ns: &str) -> bool {
     tag.strip_prefix(ns).is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
 }
 
+/// The tags in a row's `tags` cell written as text, which is how CSV cells arrive: its words
+/// split on commas and white space (D1453).
+pub fn cell_tags(cell: &str) -> impl Iterator<Item = &str> {
+    cell.split(|c: char| c == ',' || c.is_whitespace()).filter(|word| !word.is_empty())
+}
+
 /// `aml-t0051`, `aml-t0051-000` or `aml-ta0001`.
 fn atlas_fits(id: &str) -> bool {
     let digits = |text: &str, count: usize| text.len() == count && text.bytes().all(|byte| byte.is_ascii_digit());

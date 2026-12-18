@@ -2254,6 +2254,8 @@ pub vc_model::EntrySummary::groups: alloc::vec::Vec<vc_model::SummaryPart>
 pub vc_model::EntrySummary::label: alloc::string::String
 pub vc_model::EntrySummary::shares: alloc::vec::Vec<vc_model::SummaryPart>
 pub vc_model::EntrySummary::stats: alloc::vec::Vec<vc_model::Stat>
+impl vc_model::EntrySummary
+pub fn vc_model::EntrySummary::worst_group(&self) -> core::option::Option<&vc_model::SummaryPart>
 impl core::clone::Clone for vc_model::EntrySummary
 pub fn vc_model::EntrySummary::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::EntrySummary
@@ -3453,9 +3455,11 @@ pub struct vc_model::SampleCounts
 pub vc_model::SampleCounts::clusters: core::option::Option<u32>
 pub vc_model::SampleCounts::error: u32
 pub vc_model::SampleCounts::missing: u32
+pub vc_model::SampleCounts::overlapping: core::option::Option<u32>
 pub vc_model::SampleCounts::rows: u32
 pub vc_model::SampleCounts::samples: u32
 pub vc_model::SampleCounts::short: u32
+pub vc_model::SampleCounts::ungrouped: core::option::Option<u32>
 pub vc_model::SampleCounts::unknown: u32
 pub vc_model::SampleCounts::unlabelled: u32
 impl core::clone::Clone for vc_model::SampleCounts
@@ -4599,6 +4603,7 @@ pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str
 pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
 pub fn vc_model::build_mirror(&str) -> core::option::Option<&str>
+pub fn vc_model::cell_tags(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn vc_model::check_detail(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label_of(vc_model::CheckKind, core::option::Option<&vc_model::Path>) -> alloc::string::String

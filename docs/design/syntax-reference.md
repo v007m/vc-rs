@@ -1553,7 +1553,7 @@ tests:
 | `ci` | 80, 90, 95 or 99 (V2222) | with a `passAny`/`passAll` gate, `examples` (V2222) |
 | `k` | integer, at most `repeat` (V2222, with a fix that raises `repeat`) | — |
 | `passAny`, `passAll` | an integer k (measured with that k) or an ordering | `repeat` above 1 (V4026); an integer beside another k is V2214 |
-| `groupBy`, `groupBaseline`, `gap`, `worstGroup` | a column or `tag:<ns>`, a value, orderings | `examples` and a column the rows have (V2211, V2103); `tag:<ns>` groups each row by its tags in that namespace (its `tags` cell and the test's and file's tags, D1453), and an `<ns>` that is not lower kebab-case words is V2222; `groupBaseline`, `gap` and `worstGroup` (the lowest group mean, D1454) need `groupBy` (V2211) |
+| `groupBy`, `groupBaseline`, `gap`, `worstGroup` | a column or `tag:<ns>`, a value, orderings | `examples` and a column the rows have (V2211, V2103); `tag:<ns>` groups each row by its tags in that namespace (its `tags` cell, a list or text split on commas and white space, and the test's and file's tags, D1453), a row with two of them counting in both groups and the counts saying `groups overlap: N rows in two or more`, rows in no group left out and counted `ungrouped` (D1493), and an `<ns>` that is not lower kebab-case words is V2222; `groupBaseline`, `gap` and `worstGroup` (the lowest group mean, named beside its value and in a failed gate's message, the first by name of equal means, D1454, D1493) need `groupBy` (V2211) |
 | `entropy` | ordering | without `groupBy`, `repeat` above 1 (V4026) |
 | `distribution` | `{}` or `reference` (shares that sum to 1, V2222) and `distance` | — |
 | `diff` | ordering | `summary.baseline` and `examples` (V2211) |
