@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::time::Duration;
 
-use vc_executor::AiStats;
+use vc_executor::{AiStats, LabelSample};
 use vc_model::TestId;
 
-use crate::{AiTally, Latencies, LoadError};
+use crate::{AiTally, Latencies, LoadError, ScoreTallies, merge_scores, record_scores};
 
-/// Iterations over some span: how many ran, how many failed, how long each took and what their
-/// calls to `ai` apis gave.
+/// Iterations over some span: how many ran, how many failed, how long each took, what their
+/// calls to `ai` apis gave and what their score labels gave (D1393).
 #[derive(Clone, Debug)]
 pub struct Tally {
     count: u64,
@@ -18,6 +18,7 @@ pub struct Tally {
     requests: u64,
     latencies: Latencies,
     ai: AiTally,
+    scores: ScoreTallies,
 }
 
 impl Tally {
@@ -27,7 +28,8 @@ impl Tally {
     ///
     /// [`LoadError::Histogram`] if the latency histogram cannot be made.
     pub fn new() -> Result<Self, LoadError> {
-        Ok(Self { count: 0, errors: 0, requests: 0, latencies: Latencies::new()?, ai: AiTally::new()? })
+        let (latencies, ai, scores) = (Latencies::new()?, AiTally::new()?, ScoreTallies::new());
+        Ok(Self { count: 0, errors: 0, requests: 0, latencies, ai, scores })
     }
 
     /// Records one iteration that took `latency` and failed or not.
@@ -42,6 +44,11 @@ impl Tally {
         for call in calls {
             self.ai.record(call);
         }
+    }
+
+    /// Records the score labels of an iteration, by the iteration just recorded or any other.
+    pub fn record_scores(&mut self, scores: &BTreeMap<String, LabelSample>) {
+        record_scores(&mut self.scores, scores);
     }
 
     /// Counts `requests` more sent, by the iteration just recorded or any other.
@@ -59,6 +66,7 @@ impl Tally {
         self.errors = self.errors.saturating_add(other.errors);
         self.requests = self.requests.saturating_add(other.requests);
         self.ai.merge(&other.ai)?;
+        merge_scores(&mut self.scores, &other.scores);
         self.latencies.merge(&other.latencies)
     }
 
@@ -91,6 +99,12 @@ impl Tally {
     pub const fn ai(&self) -> &AiTally {
         &self.ai
     }
+
+    /// Their score labels.
+    #[must_use]
+    pub const fn scores(&self) -> &ScoreTallies {
+        &self.scores
+    }
 }
 
 /// One finished iteration of a mix test.
@@ -113,6 +127,8 @@ pub struct Sample {
     pub late: bool,
     /// The numbers of each call it made to an `ai` api, in order.
     pub ai: Vec<AiStats>,
+    /// Its score labels, each its last attempt's sample (D1393).
+    pub scores: BTreeMap<String, LabelSample>,
 }
 
 /// One test's iterations in one second: a `load_intervals` row.
@@ -157,6 +173,7 @@ impl Recorder {
         tally.record(sample.latency, sample.failed);
         tally.count_requests(sample.requests);
         tally.record_ai(&sample.ai);
+        tally.record_scores(&sample.scores);
         Ok(())
     }
 

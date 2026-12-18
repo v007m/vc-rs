@@ -17,5 +17,5 @@ pub use groups::{Group, gap, groups};
 pub use interval::Estimate;
 pub use paired::{Pair, paired};
 pub use pass_k::{pass_all, pass_any};
-pub use percentile::{nearest_rank, total};
+pub use percentile::{nearest_rank, nearest_ranks, total};
 pub use rows::{RowValue, Spread};

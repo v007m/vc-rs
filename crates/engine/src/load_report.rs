@@ -240,6 +240,7 @@ impl LoadReport {
             let numbers = self.tests.iter().find(|test| test.test == name);
             lines.push(numbers.map_or_else(|| format!("test {name}"), LoadTestReport::line));
             lines.extend(numbers.and_then(|test| test.ai.as_ref()).map(|ai| format!("  {}", ai.line())));
+            lines.extend(numbers.iter().flat_map(|test| &test.scores).map(|score| format!("  {}", score.line())));
             let kinds = self.error_kinds.iter().filter(|kind| kind.test.as_deref().unwrap_or_default() == name);
             lines.extend(kinds.map(ErrorKind::line));
         }

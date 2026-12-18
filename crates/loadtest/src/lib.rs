@@ -17,6 +17,7 @@ mod latency;
 mod mix;
 mod record;
 mod run;
+mod score_tally;
 mod stage;
 #[cfg(test)]
 mod test_support;
@@ -31,6 +32,7 @@ pub use latency::Latencies;
 pub use mix::Mix;
 pub use record::{Interval, Recorder, Sample, Tally};
 pub use run::{Ending, Failed, LoadOutcome, LoadParts, Matching, Second, run_load};
+pub use score_tally::{ScoreTallies, ScoreTally, merge_scores, record_scores};
 pub use stage::{StageCommand, StageController, StageInput};
 pub use threshold::{Breach, aborts, breaches};
 pub use unit::Unit;

@@ -83,7 +83,9 @@ pub use score::{
 pub use seeded::{MAX_FRESH_SEED, SeededRandom};
 pub use shell::{Executor, IterationSetup, ProgramIterations, RunHandle, RunInterrupter, RunOptions};
 pub use slots::{SharedResult, SharedSlots};
-pub use summary::{CallSample, InstanceEnd, InstanceSamples, LabelSample, Sampled, Slot, SummaryJob, TestRuns};
+pub use summary::{
+    CallSample, InstanceEnd, InstanceSamples, LabelSample, Sampled, Slot, SummaryJob, TestRuns, nearest_ranks,
+};
 use values::{Around, Render};
 pub use values::{
     BodyFiles, Defined, ExampleRows, Frame, Iteration, RandomFor, RunInputs, RunValues, Unread, UnreadVar, config_text,

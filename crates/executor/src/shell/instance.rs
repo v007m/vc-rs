@@ -37,13 +37,16 @@ pub async fn instance(crew: Crew, ticket: Ticket) -> TestStatus {
 }
 
 /// Runs one instance as a load iteration: as [`instance`] does, but with no limit on the
-/// instances at once, and its verdict and requests come back as a report, not as an event.
+/// instances at once, and its verdict, requests and score samples come back as a report, not as
+/// an event.
 pub async fn iteration(crew: Crew, ticket: Ticket) -> IterationReport {
     let mut shell = InstanceShell::new(crew, ticket);
+    shell.collector.get_or_insert_with(Collector::default);
     let verdict = shell.drive().await;
     let passed = verdict.as_ref().is_some_and(|verdict| verdict.status == TestStatus::Passed);
     let failure = verdict.and_then(|verdict| verdict.failure).map(|failure| shell.blame(failure));
-    IterationReport { passed, calls: shell.calls, failure }
+    let scores = shell.collector.as_ref().map(|collector| collector.samples().labels).unwrap_or_default();
+    IterationReport { passed, calls: shell.calls, failure, scores }
 }
 
 /// The calls an attempt's first failure sent, as a span of the instance's calls, and the last

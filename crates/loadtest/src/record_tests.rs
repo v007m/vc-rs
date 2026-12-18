@@ -1,6 +1,9 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-use vc_model::{StringTable, TestId};
+use serde_json::Number;
+use vc_executor::LabelSample;
+use vc_model::{StringTable, TestId, Verdict};
 
 use super::{Recorder, Sample, Tally};
 
@@ -11,6 +14,20 @@ fn ids() -> (TestId, TestId) {
 
 fn ms(millis: u64) -> Duration {
     Duration::from_millis(millis)
+}
+
+/// A one-request iteration of `test` ending in `second`, `millis` long, failed or not.
+fn sample(test: TestId, second: u64, (millis, failed): (u64, bool)) -> Sample {
+    Sample {
+        test,
+        second,
+        latency: ms(millis),
+        failed,
+        requests: 1,
+        late: false,
+        ai: Vec::new(),
+        scores: BTreeMap::new(),
+    }
 }
 
 /// Each row as (second, test, count, errors).
@@ -41,11 +58,11 @@ fn samples_close_as_one_row_per_test_per_second() {
     let (a, b) = ids();
     let mut recorder = Recorder::new();
     for sample in [
-        Sample { test: b, second: 0, latency: ms(5), failed: false, requests: 1, late: false, ai: Vec::new() },
-        Sample { test: a, second: 0, latency: ms(7), failed: true, requests: 1, late: false, ai: Vec::new() },
-        Sample { test: a, second: 0, latency: ms(9), failed: false, requests: 1, late: false, ai: Vec::new() },
-        Sample { test: a, second: 1, latency: ms(4), failed: false, requests: 1, late: false, ai: Vec::new() },
-        Sample { test: a, second: 2, latency: ms(4), failed: false, requests: 1, late: false, ai: Vec::new() },
+        sample(b, 0, (5, false)),
+        sample(a, 0, (7, true)),
+        sample(a, 0, (9, false)),
+        sample(a, 1, (4, false)),
+        sample(a, 2, (4, false)),
     ] {
         recorder.record(&sample).unwrap();
     }
@@ -58,12 +75,22 @@ fn samples_close_as_one_row_per_test_per_second() {
 fn a_late_sample_counts_in_the_oldest_open_second() {
     let (a, _) = ids();
     let mut recorder = Recorder::new();
-    recorder
-        .record(&Sample { test: a, second: 0, latency: ms(1), failed: false, requests: 1, late: false, ai: Vec::new() })
-        .unwrap();
+    recorder.record(&sample(a, 0, (1, false))).unwrap();
     assert_eq!(rows(&mut recorder, 1).len(), 1);
-    recorder
-        .record(&Sample { test: a, second: 0, latency: ms(1), failed: true, requests: 1, late: false, ai: Vec::new() })
-        .unwrap();
+    recorder.record(&sample(a, 0, (1, true))).unwrap();
     assert_eq!(rows(&mut recorder, 2), [(1, a, 1, 1)]);
+}
+
+#[test]
+fn a_second_keeps_its_iterations_score_labels() {
+    let (a, _) = ids();
+    let mut recorder = Recorder::new();
+    for value in [0.5, 1.0] {
+        let mut scored = sample(a, 0, (1, false));
+        scored.scores.insert("brief".to_owned(), LabelSample::new(Verdict::Pass, Number::from_f64(value)));
+        recorder.record(&scored).unwrap();
+    }
+    let rows = recorder.close(1);
+    let brief = &rows[0].tally.scores()["brief"];
+    assert_eq!((brief.samples(), brief.values()), (2, &[0.5, 1.0][..]));
 }

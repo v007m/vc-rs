@@ -5,6 +5,7 @@ use vc_loadtest::{Tally, Unit};
 
 use crate::load_ai::LoadAi;
 use crate::load_report::{counted, quantiles, rate};
+use crate::load_scores::LoadScore;
 
 /// One mix test's iterations over the whole run.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -32,6 +33,8 @@ pub struct LoadTestReport {
     pub max_ms: f64,
     /// Its calls to `ai` apis, when it made any.
     pub ai: Option<LoadAi>,
+    /// Its score labels, by label, when its checks ran with `expect: all` (D1393).
+    pub scores: Vec<LoadScore>,
 }
 
 impl LoadTestReport {
@@ -39,7 +42,21 @@ impl LoadTestReport {
         let [p50_ms, p90_ms, p95_ms, p99_ms, max_ms] = quantiles(tally.latencies());
         let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.requests(), seconds));
         let (iterations_per_second, ai) = (rate(tally.count(), seconds), LoadAi::of(tally.ai(), seconds));
-        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms, ai }
+        let scores = LoadScore::all(tally.scores());
+        Self {
+            test,
+            iterations,
+            errors,
+            rps,
+            iterations_per_second,
+            p50_ms,
+            p90_ms,
+            p95_ms,
+            p99_ms,
+            max_ms,
+            ai,
+            scores,
+        }
     }
 
     /// `test users.crud#getsUser · 120 iterations · 40.0 rps · 2 errors · p50 … · max 9.1 ms`.
@@ -60,6 +77,7 @@ impl LoadTestReport {
         let latencies = [self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms, self.max_ms];
         test.extend(figures((self.iterations, self.errors), (self.rps, self.iterations_per_second), latencies));
         test.insert("ai".to_owned(), self.ai.as_ref().map_or(Value::Null, LoadAi::json));
+        test.insert("scores".to_owned(), self.scores.iter().map(LoadScore::json).collect());
         Value::Object(test)
     }
 }

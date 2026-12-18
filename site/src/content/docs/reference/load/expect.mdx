@@ -126,6 +126,7 @@ thresholds:
 
 - `api` keeps the load tool fast: it checks what every call of that api must satisfy, such as a schema or status on the api.
 - `all` is closer to a functional run under load, at the cost of evaluating every matcher on every iteration.
+- `all` also runs each test's [`expect.scores`](/vc-rs/reference/syntax/scores/), and the summary reports each label's spread: see [Scores](/vc-rs/reference/load/metrics/#scores). A judge or embedding score is `unknown` in a load run.
 
 ## Related
 

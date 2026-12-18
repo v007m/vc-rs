@@ -68,7 +68,7 @@ pub async fn user(crew: Arc<Crew>, seat: Seat) {
         }
         let late = Instant::now().saturating_duration_since(scheduled) > LATE;
         let test = crew.mix.pick(crew.random.next_u64());
-        let report = crew.iterations.iterate(test, seat.user).await;
+        let mut report = crew.iterations.iterate(test, seat.user).await;
         if seat.run.is_cancelled() {
             return;
         }
@@ -77,7 +77,8 @@ pub async fn user(crew: Arc<Crew>, seat: Seat) {
         let second = end.duration_since(crew.start).as_secs();
         let ai = report.calls.iter().filter_map(|call| call.ai).collect();
         let latency = end.duration_since(scheduled);
-        let sample = Sample { test, second, latency, failed: !report.passed, requests, late, ai };
+        let scores = std::mem::take(&mut report.scores);
+        let sample = Sample { test, second, latency, failed: !report.passed, requests, late, ai, scores };
         if crew.samples.send(sample).is_err() {
             return;
         }

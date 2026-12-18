@@ -1440,6 +1440,22 @@ pub fn vc_engine::LoadRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::LoadRequest
 pub fn vc_engine::LoadRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::LoadRequest
+#[non_exhaustive] pub struct vc_engine::LoadScore
+pub vc_engine::LoadScore::label: alloc::string::String
+pub vc_engine::LoadScore::mean: core::option::Option<f64>
+pub vc_engine::LoadScore::pass_rate: core::option::Option<f64>
+pub vc_engine::LoadScore::percentiles: core::option::Option<[f64; 3]>
+pub vc_engine::LoadScore::samples: u64
+pub vc_engine::LoadScore::unknown: u64
+impl core::clone::Clone for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::default() -> Self
+impl core::fmt::Debug for vc_engine::LoadScore
+pub fn vc_engine::LoadScore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::LoadScore
 #[non_exhaustive] pub struct vc_engine::LoadTestReport
 pub vc_engine::LoadTestReport::ai: core::option::Option<vc_engine::LoadAi>
 pub vc_engine::LoadTestReport::errors: u64
@@ -1451,6 +1467,7 @@ pub vc_engine::LoadTestReport::p90_ms: f64
 pub vc_engine::LoadTestReport::p95_ms: f64
 pub vc_engine::LoadTestReport::p99_ms: f64
 pub vc_engine::LoadTestReport::rps: f64
+pub vc_engine::LoadTestReport::scores: alloc::vec::Vec<vc_engine::LoadScore>
 pub vc_engine::LoadTestReport::test: alloc::string::String
 impl core::clone::Clone for vc_engine::LoadTestReport
 pub fn vc_engine::LoadTestReport::clone(&self) -> Self

@@ -22,3 +22,4 @@ pub use columns::ReduceCx;
 pub use job::{CallSample, InstanceEnd, InstanceSamples, LabelSample, Sampled, Slot, SummaryJob, TestRuns};
 pub use reduce::reduce;
 pub use samples::Collector;
+pub use stats::nearest_ranks;

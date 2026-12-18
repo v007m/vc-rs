@@ -133,6 +133,54 @@ ai 35 calls · first token p50 65.7 ms · p95 66.9 ms · p99 67.3 ms (35 of them
 
 A call with no value for a number is left out of it rather than counted as 0: a whole (not streamed) answer has no token times, an answer without usage has no output tokens, and one without usage or a known price has no cost. `(35 of them)` and the `…Calls` fields say how many calls had each number; a number no call had is left off the line and is `null` in the JSON. Each call counts once, by the last response its action got.
 
+### Scores
+
+Under [`expect: all`](/vc-rs/reference/load/expect/), a mix test's [`expect.scores`](/vc-rs/reference/syntax/scores/) run on every iteration, and the summary gives each label a `score` line under its test: how many iterations scored it, the mean and the p50, p95 and p99 of the scores, and the share that passed. A judge or embedding score is never asked in a load run, so its label counts only `unknown`. Measured-only entries (no `threshold`, or `weight: 0`) get a line too; they never fail an iteration.
+
+```yaml title="services/chat/answers.test.yaml"
+tests:
+  - id: countsToFour
+    call: chat#ask
+    expect:
+      scores:
+        saysThree: {scorer: match, mode: contains, value: three, weight: 0}
+        closeToCount: {scorer: similarity, value: one two three four, weight: 0}
+        graded: {scorer: judge, judge: judges#strict, rubric: answerRelevance, question: count to four, weight: 0}
+```
+
+```yaml title="load/chat/scored.load.yaml"
+name: Scored chat
+mix:
+  - test: chat.answers#countsToFour
+    weight: 1
+stages:
+  - duration: 5s
+    users: 4
+expect: all
+```
+
+```console
+$ vc load chat.scored
+...
+test chat.answers#countsToFour · 32 iterations (6.4/s) · 6.4 rps · 0 errors · p50 262.0 ms · p90 274.2 ms · p95 276.2 ms · p99 278.3 ms · max 278.3 ms
+  ai 32 calls · first token p50 65.9 ms · p95 67.5 ms · p99 72.4 ms (32 of them) · per token p95 22.2 ms (32 of them) · 192 output tokens (38.4/s, 32 of them) · cost 0.00112 USD (32 of them)
+  score closeToCount · 32 samples · mean 0.73 · p50 0.73 · p95 0.73 · p99 0.73 · pass 0.0%
+  score graded · 32 samples · 32 unknown
+  score saysThree · 32 samples · mean 1.00 · p50 1.00 · p95 1.00 · p99 1.00 · pass 100.0%
+```
+
+`closeToCount` scores 0.73, under the similarity scorer's default line, so its verdict is `fail` every time, but the entry is measured only and no iteration fails. The JSON gives each test a `scores` list, by label, with `null` for a number no sample had:
+
+```json
+"scores": [
+  {"label": "closeToCount", "mean": 0.727272727272727, "p50": 0.7272727272727273, "p95": 0.7272727272727273, "p99": 0.7272727272727273, "passRate": 0.0, "samples": 32, "unknown": 0},
+  {"label": "graded", "mean": null, "p50": null, "p95": null, "p99": null, "passRate": null, "samples": 32, "unknown": 32},
+  {"label": "saysThree", "mean": 1.0, "p50": 1.0, "p95": 1.0, "p99": 1.0, "passRate": 1.0, "samples": 32, "unknown": 0}
+]
+```
+
+`passRate` is the passes over the samples that were not `unknown`; a label every sample left `unknown` has none. Under the default `expect: api` no score runs, and `scores` is empty.
+
 ## Try it
 
 <Playground client:visible kind="load" code={`mix:
@@ -158,7 +206,8 @@ thresholds:
 - **Errors.** An iteration fails when a check fails (which checks count depends on [`expect`](/vc-rs/reference/load/expect/)) or a request fails. An iteration that passes only on a [`retry`](/vc-rs/reference/syntax/retry/) counts as an error too, blamed on the call that failed its last failed attempt. The summary's `errors` lines group failures under the test that failed, by the api of the call that failed, the status it got and the failure's code, as `  errors sample#listUsers 200 V5101 × 10`; a `before` call or cleanup around it is never blamed. The JSON has the same groups in `errorKinds`, as `{api, test, status, code, count}`.
 - **Per test.** The summary gives each test of the mix a `test` line with its own iterations, `rps`, errors and latency; the JSON has them in `tests`. A mix entry's thresholds are measured on the same numbers.
 - **Scope.** Scenario thresholds use every mix test together; a mix entry's thresholds use that test's samples only.
-- **Token and cost metrics are per call, not per iteration.** An iteration that calls a model twice adds two first-token times and both answers' tokens and cost. `cost` adds up every answer's `response.ai.cost` exactly, so many small costs do not drift.
+- **Scores are per iteration.** Each iteration that scores a label adds one sample, with the label's occurrences in that iteration combined as a test's [`summary`](/vc-rs/reference/syntax/summary/) combines them. Only the scores of the iteration's last attempt count.
+- **Token and cost metrics are per call, not per iteration.** An iteration that calls a model twice adds two first-token times and both answers' tokens and cost; each model turn of a [`loop`](/vc-rs/reference/syntax/loop/) is one call. `cost` adds up every answer's `response.ai.cost` exactly, so many small costs do not drift.
 
 ## Related
 

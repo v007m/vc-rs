@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration as StdDuration;
 
 use indexmap::IndexMap;
@@ -52,6 +53,7 @@ fn totals(fixture: &Fixture) -> Totals {
                 requests: 1,
                 late: false,
                 ai: Vec::new(),
+                scores: BTreeMap::new(),
             })
             .unwrap();
     }
@@ -137,6 +139,7 @@ fn ai_totals(fixture: &Fixture) -> Totals {
             requests: 1,
             late: false,
             ai,
+            scores: BTreeMap::new(),
         };
         recorder.record(&sample).unwrap();
     }
@@ -208,6 +211,7 @@ fn the_window_keeps_the_last_ten_seconds() {
                 requests: 1,
                 late: false,
                 ai: Vec::new(),
+                scores: BTreeMap::new(),
             })
             .unwrap();
         let rows: Vec<Interval> = recorder.close(second + 1);
@@ -232,6 +236,7 @@ fn one_ms(test: TestId, second: u64) -> Sample {
         requests: 1,
         late: false,
         ai: Vec::new(),
+        scores: BTreeMap::new(),
     }
 }
 
@@ -278,6 +283,7 @@ fn two_requests_each(fixture: &Fixture) -> Totals {
             requests: 2,
             late: false,
             ai: Vec::new(),
+            scores: BTreeMap::new(),
         };
         recorder.record(&sample).unwrap();
     }
@@ -311,6 +317,7 @@ fn the_live_rate_counts_requests() {
             requests: 4,
             late: false,
             ai: Vec::new(),
+            scores: BTreeMap::new(),
         };
         recorder.record(&sample).unwrap();
     }

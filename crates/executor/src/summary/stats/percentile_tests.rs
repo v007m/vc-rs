@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use super::{nearest_rank, total};
+use super::{nearest_rank, nearest_ranks, total};
 
 fn millis(values: &[u64]) -> Vec<Duration> {
     values.iter().map(|&value| Duration::from_millis(value)).collect()
@@ -34,4 +34,12 @@ fn costs_sum_exactly_and_saturate() {
     assert_eq!(total([15_000_000, 2_000_000_000_000, 1]), 2_000_015_000_001);
     assert_eq!(total([u64::MAX, 1]), u64::MAX);
     assert_eq!(total([]), 0);
+}
+
+#[test]
+fn values_take_the_same_ranks_in_one_sort() {
+    let values = [40.0, 15.0, 50.0, 35.0, 20.0];
+    assert_eq!(nearest_ranks(&values, [5, 30, 40, 50, 100]), Some([15.0, 20.0, 20.0, 35.0, 50.0]));
+    assert_eq!(nearest_ranks(&[], [50]), None);
+    assert_eq!(nearest_ranks(&[0.25, -1.0], [50, 95]), Some([-1.0, 0.25]));
 }

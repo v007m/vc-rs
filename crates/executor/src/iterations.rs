@@ -1,12 +1,13 @@
 //! The seam a load run drives (lld "Load engine"): one instance of a test, run again and again
 //! by each virtual user, through the same action runner as a functional run.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use vc_model::{ActionId, ApiId, Exchange, TestId};
 
-use crate::AiStats;
+use crate::{AiStats, LabelSample};
 
 /// Runs single instances of a program's tests for a load run.
 ///
@@ -28,7 +29,7 @@ use crate::AiStats;
 /// impl Iterations for AlwaysPasses {
 ///     async fn iterate(&self, _test: TestId, _user: u32) -> IterationReport {
 ///         let call = IterationCall { status: Some(200), elapsed: Duration::from_millis(3), ..IterationCall::default() };
-///         IterationReport { passed: true, calls: vec![call], failure: None }
+///         IterationReport { passed: true, calls: vec![call], ..IterationReport::default() }
 ///     }
 /// }
 /// ```
@@ -53,6 +54,9 @@ pub struct IterationReport {
     pub calls: Vec<IterationCall>,
     /// What failed it, when it did not pass.
     pub failure: Option<IterationFailure>,
+    /// Each score label of its last attempt, its occurrences combined as a summary's sample
+    /// combines them (D1302): what the load report's score view reads (D1393).
+    pub scores: BTreeMap<String, LabelSample>,
 }
 
 /// What failed an iteration: the first failure, as a functional run reports it, and where.

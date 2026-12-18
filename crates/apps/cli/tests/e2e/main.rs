@@ -51,6 +51,7 @@ mod layers;
 mod lifecycle;
 mod load;
 mod load_ai;
+mod load_scores;
 mod load_warnings;
 mod loop_cases;
 mod loop_formats;
