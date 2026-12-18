@@ -52,6 +52,7 @@ mod lifecycle;
 mod load;
 mod load_ai;
 mod load_warnings;
+mod loop_cases;
 mod loop_formats;
 mod loop_masking;
 mod loop_runs;
