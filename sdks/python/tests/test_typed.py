@@ -134,6 +134,25 @@ def test_mypy_rejects_a_summary_key_or_matrix_value_the_schema_lacks(tmp_path: P
         assert f"summarised.py:{fine}:" not in out, f"line {fine} is fine"
 
 
+def test_mypy_rejects_a_tool_entry_helper_given_the_wrong_kind(tmp_path: Path) -> None:
+    script = tmp_path / "looped.py"
+    script.write_text(
+        "from vibranium import call, tool, tool_call, tool_error, tool_result\n"
+        "\n"
+        "call('a').loop().tools(x=tool_call(3))\n"
+        "call('a').loop().tools(x=tool_error(['no']))\n"
+        "call('a').loop().tools(x=tool_call('o#c', {'id': tool('args.id')}), y=tool_result('ok'))\n",
+        encoding="utf-8",
+    )
+    out, _, status = mypy_api.run(
+        ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(script)]
+    )
+    assert status == 1, out
+    assert 'Argument 1 to "tool_call" has incompatible type "int"' in out
+    assert 'Argument 1 to "tool_error" has incompatible type "list[str]"' in out
+    assert "looped.py:5:" not in out, "line 5 is fine"
+
+
 def test_the_generated_modules_pass_mypy_strict() -> None:
     out, _, status = mypy_api.run(
         ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(TYPED / "vc_gen")]

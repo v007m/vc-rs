@@ -15,6 +15,7 @@ from vibranium import (
     api_file,
     body,
     call,
+    conversed_of,
     custom,
     embedding,
     emit_yaml,
@@ -32,10 +33,16 @@ from vibranium import (
     summary_stat,
     test,
     test_file,
+    tool,
+    tool_call,
+    tool_error,
+    tool_result,
+    tool_results,
     v,
 )
 from vibranium._callback import CallbackRegistry, check_json
 from vibranium._events import RunEvent
+from vibranium._node import BuildContext, SiteMap, build_value
 from vibranium._paths import project_path
 from vibranium._results import run_result
 from vibranium._sourcemap import SourceMap, line_index, map_json, map_lines
@@ -504,3 +511,37 @@ def test_generated_call_drops_unset_vars_and_hooks_resolve_names() -> None:
 def test_saves_response_paths_on_an_api() -> None:
     tree = api_file().apis(api("c").post("/u").save(userId=response("body.id"))).build().tree
     assert at_tree(tree, "apis", 0, "save") == {"userId": "${response.body.id}"}
+
+
+def test_tool_entries_build_each_form_and_read_the_tool_root() -> None:
+    built = (
+        call("a")
+        .loop(max=4)
+        .tools(
+            lookupOrder=tool_result({"orderId": tool("args.orderId"), "status": "shipped"}),
+            refund=tool_results({"ok": False}, {"ok": True}),
+            cancelOrder=tool_call("orders#cancel", {"orderId": tool("args.orderId")}),
+            escalate=tool_error("no agent free"),
+            searchPolicy="Refunds take 5 days.",
+        )
+    )
+    assert build_value(built, BuildContext((), SiteMap()))["tools"] == {  # type: ignore[index]
+        "lookupOrder": {"result": {"orderId": "${tool.args.orderId}", "status": "shipped"}},
+        "refund": {"results": [{"ok": False}, {"ok": True}]},
+        "cancelOrder": {"call": "orders#cancel", "vars": {"orderId": "${tool.args.orderId}"}},
+        "escalate": {"error": "no agent free"},
+        "searchPolicy": "Refunds take 5 days.",
+    }
+    read = tool_call("orders#get", result="${response.body.status}")
+    assert read == {"call": "orders#get", "result": "${response.body.status}"}
+    with pytest.raises(TypeError, match="at least one"):
+        tool_results()
+
+
+def test_reads_a_conversed_event() -> None:
+    conversed = events_pb.Conversed(transcript=results_pb.Transcript(stopped="max"))
+    conversed.action.label = "chat"
+    read = conversed_of(RunEvent("conversed", 4, conversed))
+    assert read is not None
+    assert read.transcript.stopped == "max"
+    assert conversed_of(RunEvent("runStarted", 1, events_pb.RunStarted())) is None

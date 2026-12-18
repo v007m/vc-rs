@@ -300,6 +300,61 @@ for (const summary of result.summaries) {
 
 The same summary comes as the `summaryFinished` event, so `summaryOf(event)` reads it from `events()` as the run goes.
 
+## Tool loops
+
+`loop()` talks with the api's model in turns and `tools()` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). An entry is typed as `{result}`, `{results}`, `{call, vars, result}` or `{error}`, or text, a list or `file()` for `{result}`; `tool()` reads the `tool` root.
+
+```ts title="services/support/cancel.vc.ts"
+import { test, testFile, tool } from '@v007m/vibranium-sdk';
+
+export const cancel = testFile('Support cancels').tests(
+  test('cancelsUnshippedOrder', 'Cancels an order that has not shipped')
+    .call('support#agent')
+    .vars({ ask: 'Cancel order 4411 if it has not shipped.' })
+    .loop({ max: 8 })
+    .tools({
+      lookupOrder: { result: { orderId: tool('args.orderId'), status: 'processing' } },
+      cancelOrder: { call: 'orders#cancel', vars: { orderId: tool('args.orderId') } },
+      searchPolicy: 'Refunds reach the card in 5 to 7 working days.',
+    }),
+);
+```
+
+```yaml
+name: Support cancels
+
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars:
+      ask: Cancel order 4411 if it has not shipped.
+    loop:
+      max: 8
+    tools:
+      lookupOrder:
+        result:
+          orderId: ${tool.args.orderId}
+          status: processing
+      cancelOrder:
+        call: orders#cancel
+        vars:
+          orderId: ${tool.args.orderId}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
+A run's result keeps each looped call's conversation in `conversations`, in the order their actions ended. `transcriptOf()` finds the last one of an action (and, to tell instances apart, of a test instance's label), and `toolNames()` lists the tools it called; the texts are there only under `history.bodies: all`:
+
+```ts
+import { toolNames, transcriptOf } from '@v007m/vibranium-sdk';
+
+const result = await p.run({ select: 'support.cancel' });
+const transcript = transcriptOf(result.conversations, { action: 'call support#agent' });
+console.log(transcript?.stopped, transcript && toolNames(transcript));
+```
+
+`conversedOf(event)` reads the same conversation from a `conversed` event as the run goes.
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.

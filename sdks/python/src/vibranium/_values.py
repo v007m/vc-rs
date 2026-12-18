@@ -114,6 +114,11 @@ def iteration(key: TypingLiteral["index", "count"]) -> Template:
     return _ref("iteration", key)
 
 
+def tool(path: str) -> Template:
+    """`${tool.<path>}` inside a `tools` entry: `name`, `id`, `args.<name>`, `turn`, `index`, `calls`."""
+    return _ref("tool", path)
+
+
 def step(step_id: str, path: str | None = None) -> Template:
     """`${step.<id>.<path>}`."""
     return _ref(f"step.{step_id}", path)

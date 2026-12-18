@@ -13,6 +13,7 @@ from typing import Self, TypeVar, Unpack
 
 from vibranium._abort import Abort
 from vibranium._callback import CallbackRegistry
+from vibranium._conversation import conversed_of
 from vibranium._diagnostics import CompileError, Diagnostic, map_diagnostic
 from vibranium._emit import emit_yaml
 from vibranium._events import EventStream, RunEvent, to_run_event
@@ -243,6 +244,7 @@ class Project:
             abort.raise_if_aborted()
             finished: list[events_pb.RunFinished] = []
             summaries: list[results_pb.Summary] = []
+            conversations: list[events_pb.Conversed] = []
 
             def on_event(message: events_pb.RunEvent) -> None:
                 event = to_run_event(message)
@@ -253,12 +255,15 @@ class Project:
                 summary = summary_of(event)
                 if summary is not None:
                     summaries.append(summary)
+                conversed = conversed_of(event)
+                if conversed is not None:
+                    conversations.append(conversed)
                 handle._events.push(event)
 
             request = run_request(options, program.handle, handle.handle)
             engine.run(request, on_event, abort)
             last = finished[-1] if finished else None
-            return run_result(last, program.diagnostics, tuple(summaries))
+            return run_result(last, program.diagnostics, tuple(summaries), tuple(conversations))
 
         if self._files:
             return self._with_program(True, execute, abort)

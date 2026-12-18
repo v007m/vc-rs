@@ -20,6 +20,8 @@ import {
   project,
   status,
   summaryStat,
+  toolNames,
+  transcriptOf,
   test,
   testFile,
   type InlineFunction,
@@ -534,6 +536,19 @@ describe('project', () => {
     expect(result.summaries.map((summary) => summary.test)).toEqual(['a.b#summarised']);
     const passRate = { label: 'fits', reducer: 'passRate' };
     expect(summaryStat(result.summaries[0] ?? {}, passRate)?.value).toBe(0.5);
+  });
+
+  it('keeps each conversation a run reported, read by its action', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const result = await p.run({ select: 'looped' });
+    expect(result.conversations.map((talk) => talk.owner?.label)).toEqual(['a.b#asks']);
+    const transcript = transcriptOf(result.conversations, { action: 'chat' });
+    expect(transcript?.stopped).toBe('answered');
+    expect(transcript && toolNames(transcript)).toEqual(['lookupOrder']);
+    expect(
+      transcriptOf(result.conversations, { action: 'chat', owner: 'a.b#other' }),
+    ).toBeUndefined();
   });
 
   it('gives each run a handle of its own', async () => {

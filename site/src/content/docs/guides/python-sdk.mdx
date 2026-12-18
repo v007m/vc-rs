@@ -327,6 +327,63 @@ with project(".") as p:
 
 The same summary comes as the `summaryFinished` event, so `summary_of(event)` reads it from `events()` as the run goes.
 
+## Tool loops
+
+`loop()` talks with the api's model in turns and `tools()` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). `tool_result()`, `tool_results()`, `tool_call()` and `tool_error()` build each entry, typed for mypy; text, a list or `file()` is shorthand for `tool_result()`, and `tool()` reads the `tool` root.
+
+```python title="services/support/cancel.vc.py"
+from vibranium import test, test_file, tool, tool_call, tool_result
+
+cancel = test_file("Support cancels").tests(
+    test("cancelsUnshippedOrder", "Cancels an order that has not shipped")
+    .call("support#agent")
+    .vars(ask="Cancel order 4411 if it has not shipped.")
+    .loop(max=8)
+    .tools(
+        lookupOrder=tool_result({"orderId": tool("args.orderId"), "status": "processing"}),
+        cancelOrder=tool_call("orders#cancel", {"orderId": tool("args.orderId")}),
+        searchPolicy="Refunds reach the card in 5 to 7 working days.",
+    )
+)
+```
+
+```yaml
+name: Support cancels
+
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars:
+      ask: Cancel order 4411 if it has not shipped.
+    loop:
+      max: 8
+    tools:
+      lookupOrder:
+        result:
+          orderId: ${tool.args.orderId}
+          status: processing
+      cancelOrder:
+        call: orders#cancel
+        vars:
+          orderId: ${tool.args.orderId}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
+A run's result keeps each looped call's conversation in `conversations`, in the order their actions ended. `transcript_of()` finds the last one of an action (and, to tell instances apart, of a test instance's label), and `tool_names()` lists the tools it called; the texts are there only under `history.bodies: all`:
+
+```python
+from vibranium import project, tool_names, transcript_of
+
+with project(".") as p:
+    result = p.run(select="support.cancel").result()
+    transcript = transcript_of(result.conversations, "call support#agent")
+    if transcript is not None:
+        print(transcript.stopped, tool_names(transcript))
+```
+
+`conversed_of(event)` reads the same conversation from a `conversed` event as the run goes.
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/py/` plus the path of the module that called `test_file()` (pass a second argument to choose the path). The file ID comes from that path as for any file, so `services/users/signup.vc.py` gives `users.signup`. A `test_` prefix or a `_test` suffix is dropped too, so `test_signup.py` and `signup_test.py` also give `users.signup`.

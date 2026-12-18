@@ -13,6 +13,7 @@ export {
   example,
   item,
   iteration,
+  tool,
   step,
   response,
   request,
@@ -145,6 +146,12 @@ export {
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
 export { type StatAt, summaryGate, summaryOf, summaryStat } from './engine/summaries.js';
+export {
+  type ConversationAt,
+  conversedOf,
+  toolNames,
+  transcriptOf,
+} from './engine/conversations.js';
 export { type SelectOptions, type PlannedInstance, type PlanResult } from './engine/plan.js';
 export { OptionError } from './engine/errors.js';
 export {

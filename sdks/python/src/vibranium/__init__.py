@@ -36,6 +36,20 @@ from vibranium._checks import (
     timing,
     trailer,
 )
+from vibranium._conversation import (
+    ToolCall,
+    ToolEntry,
+    ToolError,
+    ToolResult,
+    ToolResults,
+    conversed_of,
+    tool_call,
+    tool_error,
+    tool_names,
+    tool_result,
+    tool_results,
+    transcript_of,
+)
 from vibranium._diagnostics import CompileError, Diagnostic, Fix, Label, Location, format_diagnostic
 from vibranium._emit import emit_yaml
 from vibranium._errors import (
@@ -112,6 +126,7 @@ from vibranium._values import (
     run,
     secret,
     step,
+    tool,
     v,
 )
 
@@ -183,6 +198,11 @@ __all__ = [
     "Template",
     "TestBuilder",
     "TestFileBuilder",
+    "ToolCall",
+    "ToolEntry",
+    "ToolError",
+    "ToolResult",
+    "ToolResults",
     "Totals",
     "Unset",
     "Valueish",
@@ -198,6 +218,7 @@ __all__ = [
     "cel",
     "check",
     "command",
+    "conversed_of",
     "custom",
     "dataset",
     "embedding",
@@ -247,6 +268,13 @@ __all__ = [
     "test",
     "test_file",
     "timing",
+    "tool",
+    "tool_call",
+    "tool_error",
+    "tool_names",
+    "tool_result",
+    "tool_results",
     "trailer",
+    "transcript_of",
     "v",
 ]

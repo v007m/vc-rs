@@ -92,6 +92,9 @@ class RunResult:
     """The compile's warnings for the files `add()` added."""
     summaries: tuple[results_pb.Summary, ...] = ()
     """Each summarised test's summary, in the order the run reduced them (D1323)."""
+    conversations: tuple[events_pb.Conversed, ...] = ()
+    """Each looped call's conversation, in the order their actions ended (D1368): read one with
+    `transcript_of`."""
 
 
 @dataclass(frozen=True)
@@ -231,6 +234,7 @@ def run_result(
     finished: events_pb.RunFinished | None,
     diagnostics: tuple[Diagnostic, ...],
     summaries: tuple[results_pb.Summary, ...] = (),
+    conversations: tuple[events_pb.Conversed, ...] = (),
 ) -> RunResult:
     status = _STATUS.get(finished.status, "unknown") if finished is not None else "unknown"
     counts = finished.totals if finished is not None else results_pb.Totals()
@@ -243,7 +247,7 @@ def run_result(
         counts.allowed_failures,
         counts.summaries_failed,
     )
-    return RunResult(status, status == "passed", totals, diagnostics, summaries)
+    return RunResult(status, status == "passed", totals, diagnostics, summaries, conversations)
 
 
 def failed_with_files() -> OptionError:

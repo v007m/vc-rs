@@ -31,6 +31,8 @@ from vibranium import (
     summary_stat,
     test,
     test_file,
+    tool_names,
+    transcript_of,
 )
 from vibranium import _sidecar as sidecar
 
@@ -311,6 +313,16 @@ class TestRuns:
         stat = summary_stat(result.summaries[0], "fits", "passRate")
         assert stat is not None
         assert stat.value == 0.5
+
+    def test_keeps_each_conversation_a_run_reported_read_by_its_action(self, fake):
+        p = fake()
+        p.add(ok_file(), OK)
+        result = p.run(select="looped").result(10)
+        assert [talk.owner.label for talk in result.conversations] == ["a.b#asks"]
+        transcript = transcript_of(result.conversations, "chat")
+        assert transcript is not None
+        assert (transcript.stopped, tool_names(transcript)) == ("answered", ["lookupOrder"])
+        assert transcript_of(result.conversations, "chat", owner="a.b#other") is None
 
     def test_gives_each_run_a_handle_of_its_own(self, fake):
         p = fake()

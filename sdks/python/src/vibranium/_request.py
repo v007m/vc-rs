@@ -3,10 +3,11 @@ retry, poll, repeat and loop."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Self, TypeAlias
 
 from vibranium._checks import CheckLike, checks
+from vibranium._conversation import ToolEntry
 from vibranium._node import UNSET, Node, Unset, Valueish, ValueMap, merged
 
 Auth: TypeAlias = str | ValueMap
@@ -70,11 +71,12 @@ class RequestNode(Node):
         """The messages of a stream or socket, from `send(…)` and `receive(…)`."""
         return self._with("exchange", list(items))
 
-    def tools(self, values: ValueMap | None = None, /, **more: Valueish) -> Self:
-        """How a looped call answers the model's tools, by name (D1357): `{'result': …}`,
-        `{'results': [...]}`, `{'call': 'orders#cancel', 'vars': {...}}` or `{'error': …}`; text,
-        a list or `file(…)` is shorthand for `{'result': …}`. Merged into earlier ones."""
-        return self._with("tools", merged(values, more), "merge")
+    def tools(self, values: Mapping[str, ToolEntry] | None = None, /, **more: ToolEntry) -> Self:
+        """How a looped call answers the model's tools, by name (D1357): `tool_result(…)`,
+        `tool_results(…)`, `tool_call('orders#cancel', vars={...})` or `tool_error(…)`; text, a
+        list or `file(…)` is shorthand for `tool_result(…)`. Merged into earlier ones."""
+        entries: dict[str, Valueish] = {**(values or {}), **more}  # type: ignore[dict-item]
+        return self._with("tools", entries, "merge")
 
 
 class RunnableNode(RequestNode):

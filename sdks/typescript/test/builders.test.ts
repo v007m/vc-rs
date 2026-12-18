@@ -29,6 +29,7 @@ import {
   embedding,
   summaryGate,
   summaryOf,
+  conversedOf,
   summaryStat,
   type RunEvent,
 } from '../src/index.js';
@@ -343,6 +344,13 @@ describe('expect', () => {
       'GATE_VERDICT_FAIL',
     );
     expect(summaryOf({ type: 'runStarted', seq: 1, data: {} } as RunEvent)).toBeUndefined();
+    expect(conversedOf({ type: 'runStarted', seq: 1, data: {} } as RunEvent)).toBeUndefined();
+    const conversed: RunEvent = {
+      type: 'conversed',
+      seq: 4,
+      data: { action: { label: 'chat' }, transcript: { stopped: 'max' } },
+    };
+    expect(conversedOf(conversed)?.transcript?.stopped).toBe('max');
   });
 
   it('refuses a check subject with no matcher', () => {
