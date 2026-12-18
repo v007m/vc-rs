@@ -133,6 +133,7 @@ mod plugin_client;
 mod plugin_hosts;
 mod plugin_intact;
 mod plugin_lock;
+mod plugin_lock_view;
 mod plugin_manifest;
 mod plugin_manifest_types;
 mod plugin_state;

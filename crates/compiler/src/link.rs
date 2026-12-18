@@ -32,6 +32,7 @@ mod matrix;
 mod model_scores;
 mod path_rule;
 mod plugin_blocks;
+mod plugin_schema;
 mod plugin_types;
 mod project;
 mod prompt_root;

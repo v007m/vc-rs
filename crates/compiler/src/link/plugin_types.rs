@@ -8,7 +8,7 @@ use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::FileKind;
 use vc_parser::Node;
 
-use super::plugin_blocks::{self, Schemas};
+use super::plugin_blocks;
 use super::project;
 use super::project::Project;
 use crate::shape_check;
@@ -24,7 +24,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
     let mut words: Vec<&str> = PROTOCOLS.to_vec();
     words.extend(project.plugin_types.keys().map(String::as_str));
     let listed = listed(project);
-    let schemas = Schemas::of(&project.plugin_types);
+    let schemas = plugin_blocks::schemas(&project.plugin_types);
     let mut diagnostics = Diagnostics::new();
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Api) {
         for node in std::iter::once(source.root).chain(project::list(source.root, "apis")) {
