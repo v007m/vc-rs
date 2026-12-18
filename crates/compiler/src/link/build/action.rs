@@ -52,6 +52,7 @@ impl<'a> Build<'_, 'a> {
         let vars = if place.test.is_some() { VarDefs::default() } else { self.vars(source, node)? };
         let id = project::text(node, "id").filter(|_| place.test.is_none()).map(|id| self.sym(id)).transpose()?;
         let implied = self.implied(source, (node, &kind))?;
+        let asks = crate::link::asks::reaches(self.project, (source, node), &self.asking);
         Ok(Some(Action {
             id,
             kind,
@@ -73,7 +74,7 @@ impl<'a> Build<'_, 'a> {
             cache,
             repeat: self.looping(source, node).filter(|_| place.test.is_none()),
             agent_loop: self.agent_loop(source, node, (tools, origin))?,
-            asks: false,
+            asks,
             span: node.span,
         }))
     }

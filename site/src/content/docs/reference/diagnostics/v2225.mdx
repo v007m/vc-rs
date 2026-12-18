@@ -25,7 +25,7 @@ error. Move it into the call's `vars` and read the var where you need it.
 
 ## Wrong
 
-```yaml skip title="services/rewriters/rewriters.api.yaml"
+```yaml wrong V2225 title="services/rewriters/rewriters.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -36,7 +36,7 @@ apis:
     body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml wrong V2225 title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -47,7 +47,7 @@ apis:
     body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/reworded.test.yaml"
+```yaml wrong V2225 title="services/assistant/reworded.test.yaml"
 tests:
   - id: answersAReworded
     call: assistant#ask
@@ -59,7 +59,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/rewriters/rewriters.api.yaml"
+```yaml title="services/rewriters/rewriters.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -70,7 +70,7 @@ apis:
     body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -81,7 +81,7 @@ apis:
     body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/reworded.test.yaml"
+```yaml title="services/assistant/reworded.test.yaml"
 tests:
   - id: answersAReworded
     call: assistant#ask

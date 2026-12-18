@@ -9,6 +9,7 @@ mod ai_keys;
 mod ai_load;
 mod ai_prices;
 mod ai_reads;
+mod asks;
 mod assets;
 mod auth_keys;
 mod body_schema;
@@ -230,6 +231,7 @@ fn always(
     diagnostics.extend(summary::check(project, data));
     diagnostics.extend(matrix::check(project, data));
     diagnostics.extend(prompt_root::check(project));
+    diagnostics.extend(asks::check(project));
     diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));

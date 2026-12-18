@@ -55,6 +55,8 @@ pub enum Asker {
     Score(ScorerName),
     /// A `loop.user` (D1371).
     User,
+    /// A `paraphrase` pipe (D1461).
+    Paraphrase,
 }
 
 impl Asker {
@@ -63,6 +65,7 @@ impl Asker {
         match self {
             Self::Score(scorer) => format!("a `{}` score", scorer.key()),
             Self::User => "a simulated user".to_owned(),
+            Self::Paraphrase => "a `paraphrase` pipe".to_owned(),
         }
     }
 
@@ -84,8 +87,8 @@ pub fn named(node: &Node) -> Option<(ScorerName, &Node)> {
     Some((scorer, node.get(api_key(scorer)?)?))
 }
 
-/// Every api a model score or a loop's simulated user names, by full ID, with who names it
-/// first: the scores before the users.
+/// Every api a model score, a loop's simulated user or a `paraphrase` names, by full ID, with
+/// who names it first: the scores, then the users, then the paraphrases.
 pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
     let mut found = BTreeMap::new();
     for source in &project.sources {
@@ -97,6 +100,9 @@ pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
     }
     for full in super::sim_user::user_apis(project) {
         found.entry(full).or_insert(Asker::User);
+    }
+    for full in super::asks::asked_apis(project) {
+        found.entry(full).or_insert(Asker::Paraphrase);
     }
     found
 }

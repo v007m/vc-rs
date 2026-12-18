@@ -11,11 +11,12 @@ use std::collections::HashSet;
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::FileKind;
 use vc_parser::{Entry, Node};
+use vc_template::PipeRegistry;
 
 use super::ai_reads::Answers;
 use super::project::{self, FILE_BLOCKS, Project, Source, TEST_BLOCKS};
 use super::protocol_keys::nested;
-use super::saves;
+use super::{asks, saves};
 
 /// The thresholds read from streamed answers' token times.
 const TIMED: [&str; 4] = ["firstTokenP50", "firstTokenP95", "firstTokenP99", "perTokenP95"];
@@ -34,10 +35,12 @@ pub struct Reached {
     pub unknown: bool,
     /// The calls with a simulated user (`loop.user`).
     pub users: u32,
+    /// The calls whose request writes an asking pipe (`paraphrase`, D1467).
+    pub asks: u32,
 }
 
 impl Reached {
-    const UNKNOWN: Self = Self { ai: false, timed: false, unknown: true, users: 0 };
+    const UNKNOWN: Self = Self { ai: false, timed: false, unknown: true, users: 0, asks: 0 };
 
     const fn or(self, other: Self) -> Self {
         Self {
@@ -45,6 +48,7 @@ impl Reached {
             timed: self.timed || other.timed,
             unknown: self.unknown || other.unknown,
             users: self.users.saturating_add(other.users),
+            asks: self.asks.saturating_add(other.asks),
         }
     }
 }
@@ -59,6 +63,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         for (entry, reached) in entries.iter().zip(reached) {
             diagnostics.extend(unread(entry, reached, "its test calls no"));
             diagnostics.extend(entry.get("test").filter(|_| reached.users > 0).map(simulated));
+            diagnostics.extend(entry.get("test").filter(|_| reached.asks > 0).map(paraphrased));
         }
     }
     diagnostics
@@ -66,7 +71,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 
 /// What the test `full` reaches, for a summary's metrics (D1313).
 pub fn reached(project: &Project<'_>, full: &str) -> Reached {
-    Reach { project, open: HashSet::new() }.test(full)
+    Reach { project, open: HashSet::new(), pipes: PipeRegistry::builtin() }.test(full)
 }
 
 /// What `metric` needs a call to reach: `Some(true)` an `sse` api with an `ai` block, `Some(false)`
@@ -81,13 +86,14 @@ pub fn needs(metric: &str) -> Option<bool> {
 /// What the mix `entry`'s test reaches.
 fn mixed(project: &Project<'_>, source: &Source<'_>, entry: &Node) -> Reached {
     let Some(test) = project::text(entry, "test") else { return Reached::UNKNOWN };
-    Reach { project, open: HashSet::new() }.test(&source.resolve(test))
+    Reach { project, open: HashSet::new(), pipes: PipeRegistry::builtin() }.test(&source.resolve(test))
 }
 
 /// Follows tests to the apis they call.
 struct Reach<'p, 'a> {
     project: &'p Project<'a>,
     open: HashSet<String>,
+    pipes: PipeRegistry,
 }
 
 impl Reach<'_, '_> {
@@ -112,8 +118,11 @@ impl Reach<'_, '_> {
     fn action(&mut self, source: &Source<'_>, node: &Node) -> Reached {
         let users = u32::from(node.get("loop").and_then(|looped| looped.get("user")).is_some());
         if let Some(api) = saves::called(self.project, (source, node)) {
-            let answers = Answers::of(self.project, self.project.source(api), api.node);
-            return Reached { ai: answers.ai, timed: answers.timed(), unknown: false, users };
+            let api_source = self.project.source(api);
+            let answers = Answers::of(self.project, api_source, api.node);
+            let asked = [(source, node.span), (api_source, api.node.span)];
+            let asks = u32::from(asked.iter().any(|(at, span)| !asks::asking(&self.pipes, at, *span).is_empty()));
+            return Reached { ai: answers.ai, timed: answers.timed(), unknown: false, users, asks };
         }
         match (project::text(node, "call"), project::text(node, "test")) {
             (Some(_), _) => Reached::UNKNOWN,
@@ -135,6 +144,14 @@ fn unread(node: &Node, reached: Reached, who: &str) -> Vec<Diagnostic> {
         (timed || (ANSWERED.contains(&metric) && !reached.ai)).then(|| refusal(entry, timed, who))
     };
     thresholds.iter().filter_map(refused).collect()
+}
+
+/// V2213 at a mix entry's `test` whose request writes a `paraphrase` (D1467).
+fn paraphrased(test: &Node) -> Diagnostic {
+    let message = "a load run makes no paraphrases: this test's request has a `paraphrase`".to_owned();
+    Diagnostic::new(Code::V2213, test.span, message).label("asks for a paraphrase").help(
+        "load measures the api under test: make the paraphrases in a functional run, or keep reviewed ones in the rows",
+    )
 }
 
 /// V2213 at a mix entry's `test` that talks with a simulated user (D1365).

@@ -44,13 +44,13 @@ mod tls;
 #[cfg(test)]
 mod tls_tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 use vc_model::{
     ActionId, ApiId, AuthId, AuthRef, Expect, FileKind, HookModules, HttpRetry, ModelError, Origin, Owner, ProfileId,
-    Program, ProgramBuilder, SchemaNames, SourceFiles, Sym, TemplateValue, VarDefs, VarName,
+    Program, ProgramBuilder, SchemaNames, SourceFileId, SourceFiles, Sym, TemplateValue, VarDefs, VarName,
 };
 use vc_parser::Node;
 
@@ -80,7 +80,8 @@ pub fn program(
     builder.hooks(hooks);
     let (api_expects, http_retry) = (HashMap::new(), HttpRetry::default());
     let (saves, rules) = (Saves::new(project), ProtocolRulesRegistry::with_plugins(&project.plugin_types));
-    let mut build = Build { project, data, builder, api_expects, http_retry, secrets, saves, rules: &rules };
+    let asking = super::asks::asking_files(project);
+    let mut build = Build { project, data, builder, api_expects, http_retry, secrets, saves, rules: &rules, asking };
     build.all().ok()?;
     Some(build.builder.freeze())
 }
@@ -98,6 +99,8 @@ struct Build<'p, 'a> {
     /// What reused tests save, worked out once each (D282).
     saves: Saves<'p, 'a>,
     rules: &'p ProtocolRulesRegistry,
+    /// The files that write an asking pipe (D1448).
+    asking: HashSet<SourceFileId>,
 }
 
 impl<'a> Build<'_, 'a> {
