@@ -113,7 +113,10 @@ fn every_cause_is_v5114_with_its_own_help() {
     let device = AuthError::Device { auth: auth(), reason: DeviceRefusal::NoTerminal };
     assert_eq!(
         device.to_string(),
-        "the device sign-in for `svc` did not complete: no one is at a terminal to enter the code"
+        format!(
+            "the device sign-in for `svc` did not complete: no one is at a terminal to enter the code; {}",
+            device.help()
+        )
     );
     assert!(device.help().contains("set `refreshToken` from a secret in your CI profile"), "{}", device.help());
     assert!(!device.may_pass() && !device.refused(), "a refused device sign-in is kept for the run");

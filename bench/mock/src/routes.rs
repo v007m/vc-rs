@@ -21,6 +21,7 @@ mod llm_paraphrase;
 mod llm_tools;
 mod llm_user;
 mod oauth;
+mod oauth_device;
 mod openapi;
 mod owned;
 mod record;
@@ -67,6 +68,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(jwt_token::routes())
         .merge(recorded)
         .merge(oauth::routes(store))
+        .merge(oauth_device::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))
         .merge(ws::routes())

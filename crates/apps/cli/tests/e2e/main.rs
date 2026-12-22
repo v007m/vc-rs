@@ -24,6 +24,7 @@ mod command;
 mod command_windows;
 mod completion;
 mod demo;
+mod device;
 mod digest;
 mod examples;
 mod explain;

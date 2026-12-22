@@ -234,7 +234,7 @@ pub enum AuthError {
         reason: String,
     },
     /// A device sign-in did not complete (RFC 8628).
-    #[error("the device sign-in for `{auth}` did not complete: {reason}")]
+    #[error("the device sign-in for `{auth}` did not complete: {reason}; {}", reason.help())]
     Device {
         /// The definition's ID.
         auth: String,

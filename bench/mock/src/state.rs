@@ -1,5 +1,6 @@
 mod collections;
 mod counters;
+mod devices;
 mod nonces;
 mod recordings;
 mod sessions;
@@ -7,6 +8,7 @@ mod traffic;
 
 pub use collections::Collections;
 pub use counters::Counters;
+pub use devices::{Approval, Devices};
 pub use nonces::{Nonces, Use};
 pub use recordings::Recordings;
 pub use sessions::Sessions;
@@ -19,6 +21,7 @@ use crate::stats::Stats;
 pub struct State {
     pub collections: Collections,
     pub sessions: Sessions,
+    pub devices: Devices,
     pub traffic: Traffic,
     pub flaky: Counters,
     pub polls: Counters,

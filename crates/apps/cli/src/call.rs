@@ -33,7 +33,7 @@ pub struct CallArgs {
 /// `vc call <apiId> [--var] [--no-cleanup] [--profile] [--set]`: exit 0 the api's expect held, 1 it
 /// did not, 2 unknown api or bad flag.
 pub fn run(args: &CallArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
-    let located = match project::locate(project)? {
+    let located = match project::locate_signing_in(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),
     };

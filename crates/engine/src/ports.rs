@@ -17,8 +17,8 @@ use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironm
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
 use vc_interfaces::{
-    AuthProvider, ConfigEntry, Environment, HookRunner, NotifierFactory, PluginKind, Random, SecretError, SecretQuery,
-    Secrets, TlsSpec, Transport,
+    AuthProvider, Browser, ConfigEntry, Environment, HookRunner, NotifierFactory, PluginKind, Random, SecretError,
+    SecretQuery, Secrets, TlsSpec, Transport,
 };
 use vc_model::{ProfileId, Program, SecretsConfig};
 
@@ -140,19 +140,26 @@ impl Engine {
 
     /// The auth types a run obtains credentials through (D106): the builder's, else the
     /// standard registry, its token endpoints reached through `transport`, a sign-in opened in
-    /// the system browser, refresh tokens kept in the keychain, `jwt` minting at the engine's
+    /// the system browser (which shows a device code only when the host allows it), refresh tokens kept in the keychain, `jwt` minting at the engine's
     /// time with a `jti` from a fresh random source, never the run's seed (D795), and `plugin`
     /// calling the auth plugins of `plugins`, or failing with the reason one cannot be used.
     pub(crate) fn auth(&self, transport: Arc<dyn Transport>, plugins: &Hosts) -> Arc<dyn AuthProvider> {
         if let Some(auth) = &self.auth {
             return Arc::clone(auth);
         }
-        let browser = self.browser.clone().unwrap_or_else(|| Arc::new(SystemBrowser::new(Arc::clone(&self.commands))));
+        let browser = self.browser.clone().unwrap_or_else(|| self.system_browser());
         let plugin = plugins.of(PluginKind::Auth).fold(PluginAuth::new(), PluginAuth::with);
         let plugin = plugins.unusable().fold(plugin, PluginAuth::unusable);
         let (clock, random) = (Arc::clone(&self.clock), random(None).1);
         let ports = AuthPorts { transport, browser, keychain: self.keychain.clone(), clock, random };
         Arc::new(AuthTypes::standard(ports).with("plugin", Arc::new(plugin)))
+    }
+
+    /// The system browser over the command runner. It shows a device sign-in's code on stderr
+    /// only when the host said a person is at the terminal (D1541).
+    fn system_browser(&self) -> Arc<dyn Browser> {
+        let browser = SystemBrowser::new(Arc::clone(&self.commands));
+        Arc::new(if self.device_sign_in { browser.showing_codes() } else { browser })
     }
 
     /// The alert channels (D106): the builder's, else the standard ones, posting through

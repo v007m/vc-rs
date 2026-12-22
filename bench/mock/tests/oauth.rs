@@ -1,4 +1,4 @@
-//! `/oauth/token` and `/oauth/authorize`.
+//! `/oauth/token`, `/oauth/authorize` and the device grant's `/oauth/device`.
 
 mod support;
 
@@ -93,5 +93,59 @@ async fn authorize_redirects_with_a_code_that_is_exchanged_once() -> TestResult 
     assert_eq!(token(&mock, None, exchange).await?.0, StatusCode::BAD_REQUEST);
     let missing = client.get(format!("{}/oauth/authorize", mock.handle.base_url())).send().await?;
     assert_eq!(missing.status(), StatusCode::BAD_REQUEST);
+    Ok(())
+}
+
+const DEVICE_GRANT: &str = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code";
+
+/// Starts a device sign-in for the public client; its device code and verification URL.
+async fn started(mock: &Mock) -> Result<(String, String), Box<dyn std::error::Error>> {
+    let response = mock
+        .request(Method::POST, "/oauth/device?interval=2")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body("client_id=vc-public&scope=openid")
+        .send()
+        .await?;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: Value = response.json().await?;
+    assert_eq!((body["interval"].as_u64(), body["expires_in"].as_u64()), (Some(2), Some(600)));
+    let complete = body["verification_uri_complete"].as_str().ok_or("no verification_uri_complete")?.to_owned();
+    assert!(complete.starts_with(body["verification_uri"].as_str().ok_or("no verification_uri")?));
+    Ok((body["device_code"].as_str().ok_or("no device_code")?.to_owned(), complete))
+}
+
+#[tokio::test]
+async fn a_device_sign_in_is_pending_until_approved_and_then_used_up() -> TestResult {
+    let mock = Mock::start().await?;
+    let (device, complete) = started(&mock).await?;
+    let poll = format!("{DEVICE_GRANT}&device_code={device}&client_id=vc-public");
+    let (status, pending) = token(&mock, None, &poll).await?;
+    assert_eq!((status, pending["error"].as_str()), (StatusCode::BAD_REQUEST, Some("authorization_pending")));
+    let path = complete.split_once("/oauth/").map(|(_, path)| format!("/oauth/{path}")).ok_or("no path")?;
+    assert_eq!(mock.get(&path).send().await?.status(), StatusCode::OK);
+    let (status, granted) = token(&mock, None, &poll).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert!(granted["refresh_token"].is_string());
+    let (_, again) = token(&mock, None, &poll).await?;
+    assert_eq!(again["error"].as_str(), Some("expired_token"), "a device code is used once");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_denied_sign_in_is_access_denied_and_an_unknown_client_is_refused() -> TestResult {
+    let mock = Mock::start().await?;
+    let (device, complete) = started(&mock).await?;
+    let path = complete.split_once("/oauth/").map(|(_, path)| format!("/oauth/{path}&deny=1")).ok_or("no path")?;
+    assert_eq!(mock.get(&path).send().await?.status(), StatusCode::OK);
+    let (_, denied) = token(&mock, None, &format!("{DEVICE_GRANT}&device_code={device}&client_id=vc-public")).await?;
+    assert_eq!(denied["error"].as_str(), Some("access_denied"));
+    let stranger = mock
+        .request(Method::POST, "/oauth/device")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body("client_id=nobody")
+        .send()
+        .await?;
+    assert_eq!(stranger.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(mock.get("/oauth/device/verify?user_code=NONE").send().await?.status(), StatusCode::NOT_FOUND);
     Ok(())
 }

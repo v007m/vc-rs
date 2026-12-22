@@ -1,9 +1,14 @@
-//! Opens the user's browser with the platform's opener, run through a `CommandRunner`.
+//! Opens the user's browser with the platform's opener, run through a `CommandRunner`, and
+//! shows a device sign-in's code on the terminal when the host says a person is there (D1541).
 
+use std::io::Write as _;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use vc_interfaces::{Browser, BrowserError, CommandRunner, CommandSpec};
+use vc_interfaces::{Browser, BrowserError, CommandRunner, CommandSpec, DeviceCode};
+
+/// Where a device sign-in's line goes: stderr, or a test's sink.
+pub type CodeSink = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The program that opens a URL in the default browser on this platform.
 const OPENER: &str = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
@@ -14,13 +19,28 @@ const OPENER: &str = if cfg!(target_os = "macos") { "open" } else { "xdg-open" }
 #[derive(Clone)]
 pub struct SystemBrowser {
     runner: Arc<dyn CommandRunner>,
+    codes: Option<CodeSink>,
 }
 
 impl SystemBrowser {
-    /// A browser started through `runner`.
+    /// A browser started through `runner`. It shows no sign-in code.
     #[must_use]
     pub fn new(runner: Arc<dyn CommandRunner>) -> Self {
-        Self { runner }
+        Self { runner, codes: None }
+    }
+
+    /// This browser, showing device sign-in codes on stderr: only for a person at a terminal.
+    #[must_use]
+    pub fn showing_codes(self) -> Self {
+        self.showing_codes_to(Arc::new(|line: &str| {
+            let _ = writeln!(std::io::stderr(), "{line}");
+        }))
+    }
+
+    /// This browser, showing device sign-in codes through `sink`.
+    #[must_use]
+    pub fn showing_codes_to(self, sink: CodeSink) -> Self {
+        Self { codes: Some(sink), ..self }
     }
 }
 
@@ -49,6 +69,21 @@ impl Browser for SystemBrowser {
             return Ok(());
         }
         Err(BrowserError::new(format!("`{OPENER}` failed; open the sign-in URL by hand")))
+    }
+
+    async fn show_code(&self, code: &DeviceCode) -> Result<(), BrowserError> {
+        let Some(sink) = &self.codes else {
+            return Err(BrowserError::new("nobody is at a terminal to show a sign-in code to"));
+        };
+        if !openable(&code.verification_uri) {
+            return Err(BrowserError::new("only http and https sign-in pages are shown"));
+        }
+        let minutes = code.expires_in.as_secs().div_ceil(60);
+        let (auth, uri, user_code) = (&code.auth, &code.verification_uri, code.user_code.expose());
+        sink(&format!("Sign in for {auth}: open {uri} and enter {user_code} (expires in {minutes} min)"));
+        let page = code.verification_uri_complete.as_deref().filter(|page| openable(page)).unwrap_or(uri);
+        let _ = self.open(page).await;
+        Ok(())
     }
 }
 
