@@ -5,19 +5,17 @@
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::{Program, SourceFileId, SourceFiles};
-use vc_parser::{Node, Syntax};
+use vc_parser::Node;
 use vc_planner::{PlanError, PlanOptions, Selection};
 
-use crate::check_alerts::config;
+use crate::config_tree::ConfigTree;
 
 /// The findings on every word of the config's `schedules[].selectors` and `alerts[].tags`.
-pub fn diagnostics(files: &SourceFiles, program: &Program) -> Vec<Diagnostic> {
+pub fn diagnostics(config: &ConfigTree<'_>, program: &Program) -> Vec<Diagnostic> {
     if program.tests.is_empty() {
         return Vec::new();
     }
-    let Some((id, file)) = config(files) else { return Vec::new() };
-    let (root, _) = vc_parser::parse(id, Syntax::of(&file.path), &file.text);
-    let Some(root) = root else { return Vec::new() };
+    let Some(root) = config.root() else { return Vec::new() };
     let lists = |list: &str, key: &str| -> Vec<Node> {
         let items = root.get(list).map(Node::items).unwrap_or_default();
         items.iter().flat_map(|item| words(item, key)).cloned().collect()

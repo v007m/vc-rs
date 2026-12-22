@@ -142,8 +142,11 @@ impl Tool for Check {
         object(json!({"paths": strings("Files or folders to check; the whole project when left out.")}), &[])
     }
 
+    /// The check reads and decodes the `http.tls` material (a PKCS#12 bundle's key derivation is
+    /// slow), so it runs on the blocking pool, not on the task that serves the session (#138).
     async fn call(&self, cx: &Cx, args: &Args) -> Result<Value, McpError> {
-        let report = cx.engine.check(&CheckRequest { paths: texts(args, "paths")?, ..CheckRequest::default() })?;
+        let request = CheckRequest { paths: texts(args, "paths")?, ..CheckRequest::default() };
+        let report = Arc::clone(&cx.engine).check_blocking(request).await?;
         let rendered = JsonRenderer.render(&report.diagnostics, &report.files).map_err(internal)?;
         let diagnostics: Value = serde_json::from_str(&rendered).map_err(internal)?;
         let summary = report.summary();
