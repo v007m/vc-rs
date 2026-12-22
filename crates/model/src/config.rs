@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    ActionId, AgentPolicy, AiBudget, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method,
-    Price, ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId,
-    TlsConfig, VarDefs,
+    ActionId, AgentPolicy, AiBudget, Alert, AuthId, AuthRef, ClientCert, Duration, FileId, HistoryConfig, Matcher,
+    Method, Price, ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue,
+    TestId, TlsConfig, VarDefs,
 };
 
 /// How long before expiry credentials are fetched again when `refreshBefore` is not written.
@@ -235,6 +235,9 @@ pub struct AuthDef {
     pub refresh_on: Vec<StatusPattern>,
     /// `clientCert` (D350): the identity every request under this auth presents.
     pub client_cert: Option<ClientCert>,
+    /// The settings an `oauth2TokenExchange` fills from another auth's token, by the setting
+    /// (`subjectToken`, `actorToken`), with the auth `subjectAuth` or `actorAuth` names (D1544).
+    pub token_from: IndexMap<String, AuthRef>,
 }
 
 impl AuthDef {
@@ -252,6 +255,7 @@ impl AuthDef {
             refresh_before: Duration::new(REFRESH_BEFORE),
             refresh_on: vec![StatusPattern::Code(401)],
             client_cert: None,
+            token_from: IndexMap::new(),
         }
     }
 }

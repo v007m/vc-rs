@@ -2062,6 +2062,8 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2326 | error | The block of an api of a type a ready plugin adds breaks the JSON Schema its installed manifest gives the type, but at a `${…}`, `$cel` or `$extend` value or under one (D1165) | — |
 | V2327 | error | A plugin type's block names a `${secret.X}` that `vibranium.lock` does not grant the plugin (D1164), or a score entry whose scorer a scorer plugin adds names any `${secret.X}`, since its inputs reach the plugin masked (D1400) | — |
 | V2328 | error | A score entry whose scorer a ready scorer plugin adds breaks the JSON Schema its installed manifest gives the scorer, but at a `${…}` value or under one (D1399) | — |
+| V2329 | error | An `oauth2TokenExchange` auth's `subjectAuth` or `actorAuth` names `none` or an auth that gets no token: `basic`, `digest`, `apiKey`, `mtls` or `awsSigV4` (D1547) | — |
+| V2330 | error | Auths take tokens from each other in a loop through `subjectAuth` and `actorAuth`, one from itself included; the message shows the loop (D1547) | — |
 | V3101 | error | No profile defined, or no active profile for this run | — (help: add `profiles:` with one profile marked `default: true`) |
 | V3102 | error | More than one default profile | — |
 | V3103 | error | `skip` without a reason | — (suggested: write a reason in place of `true`) |
