@@ -81,6 +81,18 @@ async fn every_oauth_grant_meets_the_auth_provider_contract() {
     auth_provider_suite(&types, &served, &refused).await;
 }
 
+/// The keys a type needs one of, which the compiler checks as a one-of (V1005) and
+/// `AUTH_NEEDS` so leaves out; each test gives them.
+const ONE_OF: [(&str, &str); 1] = [("oauth2TokenExchange", "subjectToken")];
+
+/// `settings` with the one-of keys `kind` needs.
+fn with_one_of(kind: &str, mut settings: serde_json::Map<String, Value>) -> Value {
+    for (_, key) in ONE_OF.iter().filter(|(of, _)| *of == kind) {
+        settings.insert((*key).to_owned(), json!("cli"));
+    }
+    Value::Object(settings)
+}
+
 #[tokio::test]
 async fn every_key_a_type_requires_is_one_the_compiler_checks_for() {
     let keychain = Arc::new(MemoryKeychain::new());
@@ -91,7 +103,7 @@ async fn every_key_a_type_requires_is_one_the_compiler_checks_for() {
     for (kind, needs) in vc_model::AUTH_NEEDS.iter().filter(|(kind, _)| *kind != "plugin") {
         let settings: serde_json::Map<String, Value> =
             needs.iter().map(|key| ((*key).to_owned(), json!(value(key)))).collect();
-        let request = request(kind, &Value::Object(settings)).with_flow(Arc::clone(&flow) as _);
+        let request = request(kind, &with_one_of(kind, settings)).with_flow(Arc::clone(&flow) as _);
         let answer = types.credentials(&request).await;
         assert!(
             !matches!(answer, Err(AuthError::Missing { .. })),
@@ -106,22 +118,17 @@ async fn every_key_a_type_requires_is_one_the_compiler_checks_for() {
 const READ_LATE: [(&str, &str); 2] =
     [("oauth2AuthorizationCode", "authorizationUrl"), ("oauth2AuthorizationCode", "tokenUrl")];
 
-/// The types `vc check` knows whose providers are not registered yet (#108); each leaves this
-/// list when its provider lands.
-const NOT_YET: [&str; 1] = ["oauth2TokenExchange"];
-
 #[tokio::test]
 async fn leaving_out_any_key_a_type_needs_is_missing_that_key() {
     let types = types(None);
     let flow = Arc::new(FixedFlow::new(Ok(Credentials::header("authorization", "Bearer f"))));
     let value = |key: &str| if key.ends_with("Url") { "https://id.test/token" } else { "cli" };
-    let built = vc_model::AUTH_NEEDS.iter().filter(|(kind, _)| *kind != "plugin" && !NOT_YET.contains(kind));
-    for (kind, needs) in built {
+    for (kind, needs) in vc_model::AUTH_NEEDS.iter().filter(|(kind, _)| *kind != "plugin") {
         for left in needs.iter().filter(|key| !READ_LATE.contains(&(*kind, **key))) {
             let kept = needs.iter().filter(|key| *key != left);
             let settings: serde_json::Map<String, Value> =
                 kept.map(|key| ((*key).to_owned(), json!(value(key)))).collect();
-            let mut request = request(kind, &Value::Object(settings));
+            let mut request = request(kind, &with_one_of(kind, settings));
             if *left != "requests" {
                 request = request.with_flow(Arc::clone(&flow) as _);
             }
@@ -149,8 +156,8 @@ async fn the_fixed_types_build_their_headers_and_query() {
     assert_eq!(mtls, Ok(Credentials::default()), "the client certificate is the HTTP client's to present");
     assert_eq!(
         format!("{types:?}").matches(", ").count(),
-        13,
-        "fourteen types, the two JWT ones, `digest` and `oauth2DeviceCode` among them: {types:?}"
+        14,
+        "fifteen types, the two JWT ones and the three of #108 among them: {types:?}"
     );
     assert!(format!("{types:?}").contains("oauth2AuthorizationCode"));
 }

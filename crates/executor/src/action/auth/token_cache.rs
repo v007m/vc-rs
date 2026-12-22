@@ -136,6 +136,25 @@ impl TokenCache {
         AuthKey(*hasher.finalize().as_bytes())
     }
 
+    /// `key` joined with `source`'s, for an auth that takes a token from another: the two
+    /// are fetched again together.
+    #[must_use]
+    pub fn joined(&self, key: AuthKey, source: AuthKey) -> AuthKey {
+        let mut hasher = blake3::Hasher::new_keyed(&self.key);
+        hasher.update(&key.0);
+        hasher.update(&source.0);
+        AuthKey(*hasher.finalize().as_bytes())
+    }
+
+    /// How long until the credentials held for `key` go stale; `None` when none are held or
+    /// they never do.
+    #[must_use]
+    pub fn stale_in(&self, key: AuthKey) -> Option<Duration> {
+        let slot = self.lock().get(&key).cloned()?;
+        let at = slot.get()?.stale_at?;
+        Some(at.saturating_duration_since(Instant::now()))
+    }
+
     /// The credentials for the lease's key, fetched once with `fetch` and again once they are within
     /// `refresh_before`, capped at half their lifetime, of expiring (D193). The request that
     /// fetched them always uses them, however short their life. `lease` holds the slot they

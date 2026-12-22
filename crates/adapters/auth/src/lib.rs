@@ -3,7 +3,8 @@
 //! credentials sign each request as it leaves ([`AwsSigV4`], D434), `digest`, whose signer
 //! answers the server's challenge ([`DigestAuth`], RFC 7616), and `plugin`, the
 //! credentials an auth plugin returns ([`PluginAuth`]), `jwt`, a token it mints and signs
-//! ([`JwtAuth`], D771), and `oauth2JwtBearer`, which trades such a token for an access token.
+//! ([`JwtAuth`], D771), and `oauth2JwtBearer`, which trades such a token for an access token, and `oauth2TokenExchange`,
+//! which trades another token for one (RFC 8693).
 //!
 //! Each type implements `vc_interfaces::AuthProvider` and is one entry in the [`AuthTypes`]
 //! registry, which is itself a provider handing each request to the entry for its `type`.
@@ -21,6 +22,8 @@ mod code;
 mod device;
 #[cfg(not(target_family = "wasm"))]
 mod digest;
+#[cfg(not(target_family = "wasm"))]
+mod exchange;
 mod fixed;
 #[cfg(not(target_family = "wasm"))]
 mod jwt;

@@ -2,14 +2,16 @@
 //! current credentials on the request, and a `refreshOn` response drops them before the retry.
 
 use std::fmt;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use http::header::COOKIE;
+use http::header::{AUTHORIZATION, COOKIE};
 use http::{HeaderName, HeaderValue, Uri};
-use vc_interfaces::{AuthError, AuthProvider, Credentials, NonceUse, Secret, TransportError};
+use serde_json::Value;
+use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, NonceUse, Secret, TransportError};
 use vc_model::{RenderedRequest, StatusPattern};
 
 use super::{Lease, Prepared, TokenCache};
@@ -62,11 +64,61 @@ impl AuthStage {
     }
 
     async fn fetch(&self) -> Result<Credentials, AuthError> {
-        let credentials = self.provider.credentials(&self.prepared.request).await?;
-        self.redactor.hide_values(hidden(&credentials));
-        self.redactor.hide_headers(credentials.headers.iter().map(|(name, _)| name));
-        Ok(credentials)
+        Fetcher { tokens: &self.tokens, provider: &*self.provider, redactor: &self.redactor }
+            .fetch(&self.prepared)
+            .await
     }
+}
+
+/// A fetch of credentials, boxed so an auth's fetch can await its sources' fetches.
+type Fetched<'f> = Pin<Box<dyn Future<Output = Result<Credentials, AuthError>> + Send + 'f>>;
+
+/// Fetches one prepared auth's credentials, first each auth it takes a token from, through
+/// the token cache, and masks what it gets.
+#[derive(Clone, Copy)]
+struct Fetcher<'s> {
+    tokens: &'s TokenCache,
+    provider: &'s dyn AuthProvider,
+    redactor: &'s Redactor,
+}
+
+impl Fetcher<'_> {
+    fn fetch<'f>(self, prepared: &'f Prepared) -> Fetched<'f>
+    where
+        Self: 'f,
+    {
+        Box::pin(async move {
+            let (request, stale_in) = self.with_tokens(prepared).await?;
+            let credentials = self.provider.credentials(&request).await?;
+            self.redactor.hide_values(hidden(&credentials));
+            self.redactor.hide_headers(credentials.headers.iter().map(|(name, _)| name));
+            let expires_in = credentials.expires_in.into_iter().chain(stale_in).min();
+            Ok(credentials.expiring(expires_in))
+        })
+    }
+
+    /// `prepared`'s request with each source's token in its setting, and how long until the
+    /// first source goes stale.
+    async fn with_tokens(self, prepared: &Prepared) -> Result<(AuthRequest, Option<Duration>), AuthError> {
+        let mut request = prepared.request.clone();
+        let mut stale_in: Option<Duration> = None;
+        for (setting, source) in &prepared.sources {
+            let lease = Lease::new(source.key);
+            let credentials = self.tokens.get(&lease, source.refresh_before, || self.fetch(source)).await?;
+            request.settings.insert(setting.clone(), Value::String(token(&source.request.auth, &credentials)?));
+            stale_in = stale_in.into_iter().chain(self.tokens.stale_in(source.key)).min();
+        }
+        Ok((request, stale_in))
+    }
+}
+
+/// The token in `credentials`' `authorization` header, after its scheme word.
+fn token(auth: &str, credentials: &Credentials) -> Result<String, AuthError> {
+    let header = credentials.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(AUTHORIZATION.as_str()));
+    let token = header.and_then(|(_, value)| value.expose().split_once(' ')).map(|(_, token)| token.trim());
+    let missing =
+        || AuthError::Malformed { auth: auth.to_owned(), missing: "token in an `authorization` header".into() };
+    token.filter(|token| !token.is_empty()).map(str::to_owned).ok_or_else(missing)
 }
 
 #[async_trait]
@@ -165,3 +217,7 @@ impl RetryPolicy for RefreshOn {
         self.inner.delay(attempt)
     }
 }
+
+#[cfg(test)]
+#[path = "stage_tests.rs"]
+mod tests;

@@ -318,7 +318,10 @@ fn parse(request: &AuthRequest, body: &[u8]) -> Result<Token, AuthError> {
     let parsed: Value = serde_json::from_slice(body).map_err(|_| malformed("JSON body"))?;
     let access = parsed.get("access_token").and_then(Value::as_str).ok_or_else(|| malformed("access_token"))?;
     let kind = parsed.get("token_type").and_then(Value::as_str).unwrap_or("Bearer");
-    let kind = if kind.eq_ignore_ascii_case("bearer") { "Bearer" } else { kind };
+    // A token exchange answers `N_A` for a token that is not an OAuth access token; it is sent
+    // as a bearer token all the same (RFC 8693 section 2.2.1).
+    let bearer = kind.eq_ignore_ascii_case("bearer") || kind.eq_ignore_ascii_case("N_A");
+    let kind = if bearer { "Bearer" } else { kind };
     let expires_in = parsed.get("expires_in").and_then(seconds).map(Duration::from_secs);
     let credentials = Credentials::header(AUTHORIZATION.as_str(), format!("{kind} {access}")).expiring(expires_in);
     let refresh = parsed.get("refresh_token").and_then(Value::as_str).map(str::to_owned);

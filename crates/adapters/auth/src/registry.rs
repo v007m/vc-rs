@@ -9,6 +9,8 @@ use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, Transport
 #[cfg(not(target_family = "wasm"))]
 use vc_interfaces::{Browser, Clock, Keychain, Random};
 
+#[cfg(not(target_family = "wasm"))]
+use crate::exchange::TokenExchange;
 use crate::token::TokenEndpoint;
 use crate::{ApiKey, AwsSigV4, Basic, Bearer, ClientCredentials, Flow, Mtls, PasswordGrant, RefreshGrant};
 #[cfg(not(target_family = "wasm"))]
@@ -58,14 +60,15 @@ impl AuthTypes {
         Self::grants(endpoint.clone())
             .with("oauth2AuthorizationCode", Arc::new(code))
             .with("oauth2DeviceCode", Arc::new(device))
+            .with("oauth2TokenExchange", Arc::new(TokenExchange(endpoint.clone().anonymous())))
             .with("oauth2JwtBearer", Arc::new(JwtBearer::new(endpoint, jwt.clone())))
             .with("jwt", jwt)
             .with("digest", digest)
     }
 
     /// The standard types but those that sign, draw nonces or open a browser (`jwt`,
-    /// `oauth2JwtBearer`, `oauth2AuthorizationCode`, `oauth2DeviceCode`, `digest` and
-    /// `clientAssertion`): what a build with no signer, no browser
+    /// `oauth2JwtBearer`, `oauth2AuthorizationCode`, `oauth2DeviceCode`, `oauth2TokenExchange`,
+    /// `digest` and `clientAssertion`): what a build with no signer, no browser
     /// to open and no port to listen on (the playground) can run.
     #[must_use]
     pub fn headless(transport: Arc<dyn Transport>) -> Self {
