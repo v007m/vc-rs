@@ -64,7 +64,7 @@ mod units;
 
 pub use answers::{Answers, Ask, NoAnswers};
 pub use asked_pipes::NOT_ANSWERED;
-pub use cel_compile::CelCompiler;
+pub use cel_compile::{CelCompiler, CelMemo};
 pub use error::{RenderError, TemplateError};
 pub use expr::{Activation, DEFAULT_STEP_LIMIT, Expr, ExprError};
 pub use fakes::{ArgCheck, FakeCall, FakeCx, FakeDef, FakeError, FakeFn, FakeRegistry};

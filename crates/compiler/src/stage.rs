@@ -7,6 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Pos, SourceFile, SourceFileId, SourceSpan, StringTable};
 use vc_parser::{GraphqlDocument, Node, ScalarKind, Syntax, Value};
+use vc_template::CelMemo;
 
 use crate::graphql;
 use crate::graphql_schema::{self, Loaded};
@@ -56,7 +57,18 @@ fn pairs_in<'de, D: Deserializer<'de>>(deserializer: D) -> Result<IndexMap<Sourc
 }
 
 /// Runs the per-file stages over `source`, numbered `id`; names are interned into `strings`.
+#[cfg(test)]
 pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &mut StringTable)) -> FileUnit {
+    unit_seen(id, source, (tools, strings, &mut CelMemo::default()))
+}
+
+/// Runs the per-file stages over `source`, numbered `id`; names are interned into `strings`, and
+/// each CEL expression text is parsed once per `cel_seen`, which a compile keeps for all its files.
+pub fn unit_seen(
+    id: SourceFileId,
+    source: &SourceFile,
+    (tools, strings, cel_seen): (&Tools, &mut StringTable, &mut CelMemo),
+) -> FileUnit {
     if script::is_script(source.path.as_str()) {
         let (script, diagnostics) = script::strip(id, source);
         return FileUnit { script, ..FileUnit::bare(None, diagnostics) };
@@ -79,7 +91,7 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
     let migrated = migrate::run(&mut root, shapes::root(file_kind), (&source.text, Syntax::of(&source.path)));
     let walk = shape(&root, (file_kind, source.path.as_str()));
     let steps = walk.steps.iter().filter_map(|step| strings.intern(step).ok()).collect();
-    let mut cx = Cx { text: &source.text, strings, tools, steps, diagnostics: Diagnostics::new() };
+    let mut cx = Cx { text: &source.text, strings, cel_seen, tools, steps, diagnostics: Diagnostics::new() };
     let parts = parts::compile(&root, &walk, &mut cx);
     let later = walk.diagnostics.into_iter().chain(cx.diagnostics);
     let fresh: Vec<Diagnostic> = later.filter(|later| !reported(&diagnostics, later)).collect();

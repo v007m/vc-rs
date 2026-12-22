@@ -85,6 +85,7 @@ fn tried(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Trie
     let mut scratch = Cx {
         text: cx.text,
         strings: &mut *cx.strings,
+        cel_seen: &mut *cx.cel_seen,
         tools: cx.tools,
         steps: cx.steps.clone(),
         diagnostics: Diagnostics::new(),

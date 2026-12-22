@@ -2236,6 +2236,12 @@ Round 159 (19 December 2026; the #182 review's findings on E10's scorers and sum
 | --- | --- | --- | --- |
 | D1503 | Review fixes: `overall`, pairwise logprobs, digit verdicts, `choice`, matrix fix | `overall`'s per-instance verdict merges its gating samples as one label's occurrences merge: fail if any failed, else error if any erred, else unknown if any is unknown, else pass; an error or unknown instance has no value and is left out and counted in `excluded`, so an unscored gate never passes and an unknown never fails (D1247). Pairwise orders agree or not by their verdict words (each word's own score, `Outcome::Decided.stated`), never the weighted floats; under `logprobs: true` an agreeing pair scores the mean of the two orders' weighted scores, and a disagreeing pair stays the 0.5 position-bias tie. G-Eval weighting applies only when the verdict token, stripped, is the whole text verdict word; a `10` split into `1` and `0` is read from its text (`text`). `choice`'s `answer` rule takes an option only when `)`, `.`, `:` or the line's end follows it, so "the answer is a judgement call" names no option. V2223's duplicate fix deletes a block list item's whole `- item` line, newline included | Refines D1311, D1240, D1242, D1206, D1314 |
 
+Round 160 (22 December 2026; the s/maint maintenance pass over #160, #166, #125, #138, #140, #161, #134 and #135; Sarath approved the edits to `scripts/mutants.sh` and `scripts/commit-check.sh` on 22 December 2026):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1511 | Cold compile time (#160) | A compile parses each CEL expression text once: `CelCompiler::check_seen` keeps the roots of each text that parses in a `CelMemo` the compile holds for all its files, and maps them to each copy's own spans; a text that fails is checked again at each place. The cache blob is written into a buffer sized up front | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

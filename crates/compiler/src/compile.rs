@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan, StringTable};
+use vc_template::CelMemo;
 
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
 use crate::link::DataWanted;
@@ -141,7 +142,7 @@ fn replayed_compile(replay: Replay, files: SourceFiles, previous: CompileCache) 
 /// Runs the per-file stages over every file the previous cache does not hold, and tells
 /// whether one it held did not read back.
 fn units(files: &SourceFiles, previous: &CompileCache) -> (Vec<CacheEntry>, StringTable, bool) {
-    let tools = Tools::new();
+    let (tools, mut cel_seen) = (Tools::new(), CelMemo::default());
     let mut strings = previous.strings().clone();
     let (mut entries, mut damaged) = (Vec::with_capacity(files.len()), false);
     for (file, source) in numbered(files) {
@@ -149,7 +150,7 @@ fn units(files: &SourceFiles, previous: &CompileCache) -> (Vec<CacheEntry>, Stri
             Kept::Unit(unit, bytes) => (unit, bytes),
             kept => {
                 damaged |= matches!(kept, Kept::Damaged);
-                (Arc::new(stage::unit(file, source, (&tools, &mut strings))), None)
+                (Arc::new(stage::unit_seen(file, source, (&tools, &mut strings, &mut cel_seen))), None)
             }
         };
         entries.push(CacheEntry { path: source.path.clone(), hash: source.hash, file, unit: Some(unit), bytes });

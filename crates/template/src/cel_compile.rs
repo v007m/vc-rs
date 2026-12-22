@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -66,9 +67,31 @@ impl CelCompiler {
         roots: &Roots,
         strings: &mut StringTable,
     ) -> Result<CelProgram, TemplateError> {
+        self.check_seen(source, roots, (strings, &mut CelMemo::default()))
+    }
+
+    /// [`CelCompiler::check`], parsing each expression text once per `memo`: a compile keeps one
+    /// memo for all its files, as the same expression is often written in many of them. Only an
+    /// expression that parses is kept, so its problems are found again, at each place it is written.
+    ///
+    /// # Errors
+    ///
+    /// As [`CelCompiler::check`].
+    pub fn check_seen(
+        &self,
+        source: &CelSource,
+        roots: &Roots,
+        (strings, memo): (&mut StringTable, &mut CelMemo),
+    ) -> Result<CelProgram, TemplateError> {
         let map = SpanMap::new(&source.text, ScalarSource { span: source.span, style: source.style });
-        let (expr, info, text) = self.parse(source, &map)?;
-        let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
+        let found = if let Some(found) = memo.parsed.get(&source.text) {
+            found.clone()
+        } else {
+            let (expr, info, text) = self.parse(source, &map)?;
+            let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
+            drop(memo.parsed.insert(source.text.clone(), found.clone()));
+            found
+        };
         let mut refs = Vec::with_capacity(found.len());
         let mut first: Option<Box<Diagnostic>> = None;
         for root in found {
@@ -129,6 +152,12 @@ impl fmt::Debug for CelCompiler {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CelCompiler").finish_non_exhaustive()
     }
+}
+
+/// The roots of each CEL expression a compile has parsed, by its text (#160).
+#[derive(Debug, Default)]
+pub struct CelMemo {
+    parsed: HashMap<String, Vec<Root>>,
 }
 
 /// Adds the edits of `other`'s certain fix to `first`'s, so one `--fix` mends every root of an
