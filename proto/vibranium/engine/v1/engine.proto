@@ -79,6 +79,9 @@ service EngineService {
   rpc FileReferences(FileReferencesRequest) returns (FileReferencesResponse);
   // Sends a definition file to the system's trash; never deletes it (D683).
   rpc TrashFile(TrashFileRequest) returns (TrashFileResponse);
+  // Each batch of definition files saved on disk, as `vc watch` sees them, 200 ms after the last
+  // save of a burst, until the stream is closed or the server stops (D1601).
+  rpc WatchFiles(WatchFilesRequest) returns (stream WatchFilesResponse);
   // Writes a call as a test, as `vc call --save-as` does.
   rpc SaveCallAsTest(SaveCallAsTestRequest) returns (SaveCallAsTestResponse);
   // Imports a spec or recording, as `vc import` does: a preview, or the files written.
@@ -1105,6 +1108,14 @@ message TrashFileRequest {
 message TrashFileResponse {
   // Where it went, as the system names it; empty when the system does not say.
   string trashed_to = 1;
+}
+
+message WatchFilesRequest {}
+
+message WatchFilesResponse {
+  // The files that changed, relative to the project root: definition files the config's `paths`
+  // let through, and the root `.env` and `.env.schema`.
+  repeated string paths = 1;
 }
 
 // A header an api is sent with that it does not write itself.

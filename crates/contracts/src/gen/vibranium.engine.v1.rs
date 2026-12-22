@@ -1531,6 +1531,16 @@ pub struct TrashFileResponse {
     #[prost(string, tag="1")]
     pub trashed_to: ::prost::alloc::string::String,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WatchFilesRequest {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WatchFilesResponse {
+    /// The files that changed, relative to the project root: definition files the config's `paths`
+    /// let through, and the root `.env` and `.env.schema`.
+    #[prost(string, repeated, tag="1")]
+    pub paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// A header an api is sent with that it does not write itself.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct InheritedHeader {

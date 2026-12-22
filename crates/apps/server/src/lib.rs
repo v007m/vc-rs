@@ -63,6 +63,7 @@ mod stdio_messages;
 mod token;
 mod user_settings_rpcs;
 mod vcs_rpcs;
+mod watch_rpcs;
 mod wire_diagnostics;
 mod wire_events;
 mod wire_history;
