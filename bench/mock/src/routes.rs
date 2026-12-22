@@ -2,6 +2,7 @@ mod admin;
 mod auth;
 mod aws;
 mod crud;
+mod digest;
 mod echo;
 mod events;
 mod graphql;
@@ -55,6 +56,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(owned::routes(store))
         .merge(auth::routes(store))
         .merge(aws::routes())
+        .merge(digest::routes(store))
         .merge(echo::routes())
         .merge(events::routes())
         .merge(graphql::routes())
