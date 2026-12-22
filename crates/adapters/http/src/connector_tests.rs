@@ -1,11 +1,12 @@
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 
 use http::{HeaderValue, Uri};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use super::{Target, bare_host};
-use crate::HttpAdapterError;
+use super::{Target, TimedConnector, bare_host};
+use crate::{Connections, HttpAdapterError, ProxyConfig, tls};
 
 fn target(uri: &'static str) -> Target {
     Target::from_uri(&Uri::from_static(uri)).unwrap()
@@ -111,4 +112,29 @@ async fn tunnel_gives_up_on_a_proxy_that_closes_early() {
     let mut stream = TcpStream::connect(address).await.unwrap();
     let error = super::tunnel(&mut stream, &target("https://api.test/"), None).await.err();
     assert!(matches!(error, Some(HttpAdapterError::Tunnel { .. })), "{error:?}");
+}
+
+/// A connector whose `http://` targets go through the proxy at `address`.
+fn proxied(address: SocketAddr) -> TimedConnector {
+    let config = ProxyConfig { http: Some(format!("http://{address}")), ..ProxyConfig::default() };
+    let tls = tls::client_config(&tls::roots(&[]).unwrap(), None).unwrap();
+    TimedConnector::new(tls, Arc::new(config.matcher()), Connections::new())
+}
+
+#[tokio::test]
+async fn a_tunnelling_connector_reaches_a_cleartext_target_through_connect() {
+    let (address, seen) = proxy(b"HTTP/1.1 403 Forbidden\r\n\r\n").await;
+    let refused = proxied(address).tunnelling().connect(Uri::from_static("http://api.test:9/chat")).await;
+    assert!(refused.is_err(), "the proxy refused the tunnel");
+    let head = seen.await.unwrap();
+    assert!(head.starts_with("CONNECT api.test:9 HTTP/1.1\r\nHost: api.test:9\r\n"), "{head}");
+}
+
+#[tokio::test]
+async fn a_plain_connector_leaves_a_cleartext_target_to_the_proxy_to_forward() {
+    let (address, seen) = proxy(b"").await;
+    let forwarded = proxied(address).connect(Uri::from_static("http://api.test:9/chat")).await;
+    assert!(forwarded.is_ok(), "no tunnel is asked for");
+    drop(forwarded);
+    assert_eq!(seen.await.unwrap(), "", "the connector itself sends nothing to the proxy");
 }
