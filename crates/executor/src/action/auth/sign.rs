@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use vc_interfaces::{AuthError, Clock, TransportError};
+use vc_interfaces::{AuthError, Clock, Signing, TransportError};
 use vc_model::RenderedRequest;
 
 use super::stage::AuthStage;
@@ -34,7 +34,7 @@ impl RequestStage for SignStage {
             let (auth, missing) = (self.auth.name().to_owned(), "signer".to_owned());
             return Err(TransportError::Credentials(AuthError::Malformed { auth, missing }));
         };
-        signer.sign(request, clock.now_ms()).map_err(TransportError::Credentials)
+        signer.sign(request, &Signing::at(clock.now_ms())).map_err(TransportError::Credentials)
     }
 }
 

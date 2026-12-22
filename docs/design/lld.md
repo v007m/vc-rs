@@ -1360,7 +1360,7 @@ pub trait AuthProvider: Send + Sync {
     async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError>;
 }
 pub struct AuthRequest { pub auth: String, pub kind: String, pub settings: Map<String, Value>, pub flow: Option<Arc<dyn ActionRunner>>, pub client_cert: CertChoice }
-pub struct Credentials { pub headers, pub query, pub cookies: Vec<(String, Secret)>, pub expires_in: Option<Duration> }
+pub struct Credentials { pub headers, pub query, pub cookies: Vec<(String, Secret)>, pub expires_in: Option<Duration>, pub signer: Option<Signer>, pub hidden: Vec<Secret> }  // `hidden`: masked, never sent (D1545)
 #[async_trait]
 pub trait ActionRunner: Send + Sync { async fn run(&self) -> Result<Credentials, AuthError>; }  // a `flow`'s steps
 ```
