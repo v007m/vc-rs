@@ -3,6 +3,7 @@
 //! request and fetch them again when a response says they went stale.
 
 mod cert;
+mod challenge;
 mod flow;
 mod probe;
 mod sign;
@@ -18,9 +19,10 @@ use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials};
 use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, StatusPattern, VarDefs};
 
 use super::request;
-use crate::{ActionCx, Around, PipelineParts, Render, RequestStage, Saved};
+use crate::{ActionCx, Around, PipelineParts, Render, RequestStage, RetryPolicy, Saved};
 
 pub use cert::{ClientCerts, cert_choice};
+use challenge::ChallengeRetry;
 use flow::FlowRunner;
 pub use probe::{ProbedAuth, probe_auth, probe_origin};
 use sign::SignStage;
@@ -83,18 +85,22 @@ pub fn prepare(
 
 /// `parts` with `prepared` put in: the auth stage, the sign stage when the type signs
 /// requests (D434), and a retry that fetches the credentials again once when a response has a
-/// `refreshOn` status, sharing one [`Lease`].
+/// `refreshOn` status, sharing one [`Lease`]; for a signing type, wrapped in the challenge
+/// handshake (D1533).
 #[must_use]
 pub fn added(parts: PipelineParts, cx: &ActionCx, prepared: Option<Prepared>) -> PipelineParts {
     let Some(prepared) = prepared else { return parts };
     let signs = cx.auth.signs(&prepared.request);
     let (tokens, lease) = (Arc::clone(&cx.tokens), Arc::new(Lease::new(prepared.key)));
-    let retry = RefreshOn::new(parts.retry, (Arc::clone(&tokens), Arc::clone(&lease)), prepared.refresh_on.clone());
+    let retry: Arc<dyn RetryPolicy> =
+        Arc::new(RefreshOn::new(parts.retry, (Arc::clone(&tokens), Arc::clone(&lease)), prepared.refresh_on.clone()));
+    let retry: Arc<dyn RetryPolicy> =
+        if signs { Arc::new(ChallengeRetry::new(retry, (Arc::clone(&tokens), Arc::clone(&lease)))) } else { retry };
     let stage = AuthStage::new(prepared, (tokens, lease), (Arc::clone(&cx.auth), Arc::clone(&cx.redactor)));
     let stage = Arc::new(stage);
     let sign: Arc<dyn RequestStage> =
         if signs { Arc::new(SignStage::new(Arc::clone(&stage), parts.clock.clone())) } else { parts.sign };
-    PipelineParts { retry: Arc::new(retry), auth: stage, sign, ..parts }
+    PipelineParts { retry, auth: stage, sign, ..parts }
 }
 
 /// The steps of the `flow` the call uses, so the start-up check and the agent policy's gate

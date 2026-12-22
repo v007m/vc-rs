@@ -1,6 +1,7 @@
 //! Auth types: `basic`, `bearer`, `apiKey`, the OAuth 2.0 grants, `flow` (D106), `mtls`, which
 //! adds nothing because the HTTP client presents its certificate (D350), `awsSigV4`, whose
-//! credentials sign each request as it leaves ([`AwsSigV4`], D434), and `plugin`, the
+//! credentials sign each request as it leaves ([`AwsSigV4`], D434), `digest`, whose signer
+//! answers the server's challenge ([`DigestAuth`], RFC 7616), and `plugin`, the
 //! credentials an auth plugin returns ([`PluginAuth`]), `jwt`, a token it mints and signs
 //! ([`JwtAuth`], D771), and `oauth2JwtBearer`, which trades such a token for an access token.
 //!
@@ -15,7 +16,6 @@
 #[cfg(not(target_family = "wasm"))]
 mod code;
 #[cfg(not(target_family = "wasm"))]
-#[cfg_attr(not(test), expect(dead_code, reason = "the `digest` provider uses it from the next commit"))]
 mod digest;
 mod fixed;
 #[cfg(not(target_family = "wasm"))]
@@ -32,6 +32,8 @@ mod token;
 
 #[cfg(not(target_family = "wasm"))]
 pub use code::AuthorizationCode;
+#[cfg(not(target_family = "wasm"))]
+pub use digest::DigestAuth;
 pub use fixed::{ApiKey, Basic, Bearer, Flow, Mtls};
 #[cfg(not(target_family = "wasm"))]
 pub use jwt::JwtAuth;

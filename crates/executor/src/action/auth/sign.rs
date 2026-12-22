@@ -7,11 +7,13 @@ use async_trait::async_trait;
 use vc_interfaces::{AuthError, Clock, Signing, TransportError};
 use vc_model::RenderedRequest;
 
+use super::challenge::uri_origin;
 use super::stage::AuthStage;
 use crate::RequestStage;
 
 /// Signs each attempt with the [`Signer`](vc_interfaces::Signer) of the call's credentials,
-/// which the auth stage has already fetched, at the time the clock tells.
+/// which the auth stage has already fetched, at the time the clock tells, answering the
+/// challenge held for the request's origin as sent (D1534).
 pub struct SignStage {
     auth: Arc<AuthStage>,
     clock: Option<Arc<dyn Clock>>,
@@ -34,7 +36,11 @@ impl RequestStage for SignStage {
             let (auth, missing) = (self.auth.name().to_owned(), "signer".to_owned());
             return Err(TransportError::Credentials(AuthError::Malformed { auth, missing }));
         };
-        signer.sign(request, &Signing::at(clock.now_ms())).map_err(TransportError::Credentials)
+        let mut at = Signing::at(clock.now_ms());
+        if let Some(held) = uri_origin(&request.uri).and_then(|origin| self.auth.nonce_use(&origin)) {
+            at = at.answering(held.map_err(TransportError::Credentials)?);
+        }
+        signer.sign(request, &at).map_err(TransportError::Credentials)
     }
 }
 

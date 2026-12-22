@@ -3,3 +3,6 @@
 
 mod answer;
 mod challenge;
+mod provider;
+
+pub use provider::DigestAuth;

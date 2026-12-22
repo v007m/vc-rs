@@ -9,7 +9,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use http::header::COOKIE;
 use http::{HeaderName, HeaderValue, Uri};
-use vc_interfaces::{AuthError, AuthProvider, Credentials, Secret, TransportError};
+use vc_interfaces::{AuthError, AuthProvider, Credentials, NonceUse, Secret, TransportError};
 use vc_model::{RenderedRequest, StatusPattern};
 
 use super::{Lease, Prepared, TokenCache};
@@ -49,6 +49,11 @@ impl AuthStage {
     /// The auth type, as written.
     pub fn kind(&self) -> &str {
         &self.prepared.request.kind
+    }
+
+    /// The next use of the challenge held for this auth at `origin`, or why it cannot be answered.
+    pub fn nonce_use(&self, origin: &str) -> Option<Result<NonceUse, AuthError>> {
+        self.tokens.nonce_use(self.lease.key(), origin)
     }
 
     /// The credentials of the call's lease: the cached ones, or ones fetched now.
