@@ -24,6 +24,7 @@ use vc_model::RenderedRequest;
 
 use self::canonical::Canonical;
 use self::crypto::Moment;
+pub use self::crypto::hex;
 use crate::token::required;
 
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";

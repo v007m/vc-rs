@@ -15,6 +15,8 @@ bytes.workspace = true
 # The request signer: HMAC-SHA256, its hash states wiped when they are dropped (D439, D442).
 hmac = { workspace = true, features = ["zeroize"] }
 http.workspace = true
+# HTTP Digest's MD5 and MD5-sess (RFC 7616, D1537).
+md5.workspace = true
 percent-encoding.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, features = ["zeroize"] }

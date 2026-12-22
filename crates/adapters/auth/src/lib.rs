@@ -14,6 +14,9 @@
 
 #[cfg(not(target_family = "wasm"))]
 mod code;
+#[cfg(not(target_family = "wasm"))]
+#[cfg_attr(not(test), expect(dead_code, reason = "the `digest` provider uses it from the next commit"))]
+mod digest;
 mod fixed;
 #[cfg(not(target_family = "wasm"))]
 mod jwt;
