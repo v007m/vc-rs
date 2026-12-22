@@ -122,6 +122,8 @@ pub struct RequestLine {
     pub millis: u128,
     /// The action that sent it: `call users#list`.
     pub by: String,
+    /// What its asking pipes got, a line each (D1521); masked by the run.
+    pub asked: Vec<String>,
 }
 
 /// The run as the Run tab shows it.
@@ -244,8 +246,9 @@ impl RunModel {
             Event::RunStarted { instances, .. } => self.planned = *instances,
             Event::ActionStarted { action, owner } => self.checks.started(*owner, action.index()),
             Event::CheckEvaluated { owner, check, .. } => self.checks.push(*owner, check_line(names, check)),
-            Event::Exchanged { action, exchange, .. } => {
-                let line = request_line(exchange, &names.action(*action));
+            Event::Exchanged { action, exchange, asked, .. } => {
+                let asked = asked.iter().map(|note| clean(&note.line())).collect();
+                let line = RequestLine { asked, ..request_line(exchange, &names.action(*action)) };
                 self.sent = self.sent.saturating_add(1);
                 self.requests.push_back(line);
                 if self.requests.len() > REQUESTS {
@@ -374,6 +377,7 @@ fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
         status: exchange.response.status.as_u16(),
         millis: exchange.timing.total.as_millis(),
         by: clean(by),
+        asked: Vec::new(),
     }
 }
 

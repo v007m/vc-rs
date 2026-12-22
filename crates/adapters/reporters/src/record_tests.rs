@@ -173,3 +173,32 @@ fn snapshots_each_conversation_with_its_texts_kept_as_its_bodies_are() {
     let again = crate::RunSnapshot::from_json(&snapshot.to_json().unwrap()).unwrap();
     assert_eq!(again.conversations, snapshot.conversations, "it reads back");
 }
+
+/// D1521: a call's paraphrase notes are kept on its exchange in the snapshot, through a save and
+/// a read, so the HTML report written from it shows them.
+#[test]
+fn snapshots_a_calls_paraphrase_notes_on_its_exchange() {
+    let note = vc_model::AskedNote {
+        pipe: "paraphrase".to_owned(),
+        api: "rewriters#mini".to_owned(),
+        model: None,
+        variant: 1,
+        cached: true,
+        cost: None,
+        rewrites_hash: "0123456789ab".to_owned(),
+    };
+    let (capture, _captured) = Capture::new();
+    let context = testing::context(capture);
+    let mut events = with_exchanges(testing::script(&context.program(), context.plan()));
+    for event in &mut events {
+        if let Event::Exchanged { asked, .. } = event {
+            asked.push(note.clone());
+        }
+    }
+    let snapshot = testing::record(&context, &events).1;
+    let exchanges: Vec<_> = snapshot.tests.iter().flat_map(|test| &test.exchanges).collect();
+    assert_ne!(exchanges.len(), 0, "the run has test exchanges");
+    assert!(exchanges.iter().all(|view| view.asked == std::slice::from_ref(&note)), "{exchanges:?}");
+    let read: crate::RunSnapshot = serde_json::from_value(serde_json::to_value(&snapshot).unwrap()).unwrap();
+    assert_eq!(read.tests, snapshot.tests, "the notes survive a save and a read");
+}

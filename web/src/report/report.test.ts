@@ -58,6 +58,17 @@ const tests = {
         responseBody: null,
         messages: 'm1',
         truncated: true,
+        asked: [
+          {
+            pipe: 'paraphrase',
+            api: 'rewriters#mini',
+            model: null,
+            variant: 3,
+            cached: false,
+            cost: 0.0015,
+            rewritesHash: '0123456789ab',
+          },
+        ],
       },
     ],
     conversations: [
@@ -154,6 +165,10 @@ describe('Report', () => {
     expect(await within(detail).findByText(/"text": "1"/)).toBeTruthy();
     expect(within(detail).getByText('Messages')).toBeTruthy();
     expect(within(detail).getByText(/Bodies and messages were cut/)).toBeTruthy();
+    const asked = within(detail).getByRole('list', { name: 'Rewrites asked' });
+    expect(asked.textContent).toBe(
+      'paraphrase rewriters#mini · variant 3 · $0.0015 · rewrites 0123456789ab',
+    );
   });
 
   it('shows each summary as a table of its cells, its gate marks and why it failed', async () => {

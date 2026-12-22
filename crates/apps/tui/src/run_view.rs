@@ -241,11 +241,20 @@ fn check_lines(check: &CheckLine) -> Vec<Line<'static>> {
     std::iter::once(head).chain(why).chain(critique).collect()
 }
 
-/// The latest requests that fit in `height`, newest last.
+/// The latest requests that fit in `height`, newest last, each with its asking pipes' notes.
 fn requests_pane(model: &RunModel, height: u16) -> Paragraph<'static> {
     let room = usize::from(height.saturating_sub(2));
-    let skip = model.requests.len().saturating_sub(room);
-    let lines: Vec<Line<'static>> = model.requests.iter().skip(skip).map(request_line).collect();
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    for request in model.requests.iter().rev() {
+        let asked = request.asked.iter().rev().map(|note| Line::styled(format!("  ↳ {note}"), theme::DIM));
+        lines.extend(asked);
+        lines.push(request_line(request));
+        if lines.len() >= room {
+            break;
+        }
+    }
+    lines.truncate(room);
+    lines.reverse();
     Paragraph::new(lines).block(theme::pane("Requests"))
 }
 

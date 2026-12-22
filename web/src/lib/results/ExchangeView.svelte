@@ -22,6 +22,11 @@
     <span class="st-secondary">→ {status}{time}</span>
   </summary>
   {#if open}
+    {#if exchange.asked?.length}
+      <ul class="asked vc-mono" aria-label="Rewrites asked">
+        {#each exchange.asked as line, i (i)}<li>{line}</li>{/each}
+      </ul>
+    {/if}
     {#if exchange.timing}<Waterfall timing={exchange.timing} />{/if}
     {#each parts as part (part.title)}
       {#if part.headers.length}
@@ -80,5 +85,12 @@
   }
   p {
     margin: 8px 0 0;
+  }
+  .asked {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--st-text-secondary);
+    overflow-wrap: anywhere;
   }
 </style>

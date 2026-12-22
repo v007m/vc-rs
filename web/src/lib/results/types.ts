@@ -160,6 +160,9 @@ export type ExchangeLine = Readonly<{
   messages?: LazyBody;
   /** Whether the bodies or messages were cut at `history.maxBodySize`. */
   truncated: boolean;
+  /** What the call's asking pipes got, a line each (D1521); absent when it asked nothing, and
+   * on a stored run, whose history does not keep them. */
+  asked?: readonly string[];
 }>;
 
 /** JSON pretty-printed, or the text as it is. */

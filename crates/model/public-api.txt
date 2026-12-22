@@ -1802,6 +1802,8 @@ pub vc_model::AskedNote::model: core::option::Option<alloc::string::String>
 pub vc_model::AskedNote::pipe: alloc::string::String
 pub vc_model::AskedNote::rewrites_hash: alloc::string::String
 pub vc_model::AskedNote::variant: u32
+impl vc_model::AskedNote
+pub fn vc_model::AskedNote::line(&self) -> alloc::string::String
 impl core::clone::Clone for vc_model::AskedNote
 pub fn vc_model::AskedNote::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::AskedNote

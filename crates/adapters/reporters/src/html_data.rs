@@ -13,7 +13,7 @@ use crate::judges::JudgeTally;
 use crate::score_view::ScoreView;
 use crate::summary_view::SummaryView;
 use crate::view::{CheckView, ExchangeView, RunSnapshot, TestView};
-use crate::{encode, text};
+use crate::{encode, paraphrases, text};
 
 /// Tests per `tests/<shard>` key: the detail pane loads one shard at a time.
 pub const SHARD: usize = 500;
@@ -208,6 +208,9 @@ fn exchange(exchange: &ExchangeView, bodies: &mut BTreeMap<String, String>) -> V
     });
     if let Some(messages) = keep(&messages) {
         data["messages"] = Value::String(messages);
+    }
+    if !exchange.asked.is_empty() {
+        data["asked"] = paraphrases::asked_json(&exchange.asked);
     }
     data
 }
