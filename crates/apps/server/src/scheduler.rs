@@ -15,6 +15,7 @@ use vc_engine::{DueSchedule, Interrupter, PlanRequest, RunRequest};
 
 use crate::ConnectError;
 use crate::engine_api::EngineApi;
+use crate::run_notice::{RunKind, RunOutcome};
 
 const MINUTE_MS: u64 = 60_000;
 
@@ -82,10 +83,13 @@ async fn start(api: &Arc<EngineApi>, due: DueSchedule) -> Result<Interrupter, Co
     // handle then stops the client's own run, and this one stops with the server. Nothing
     // watches a scheduled run to be told.
     let _cancelable = api.runs().open(&format!("schedule-{}", due.id), &interrupter).await;
+    let notice = api.notices().started(RunKind::Scheduled, due.id.clone());
     let request = RunRequest { plan, schedule: Some(due.id), ..RunRequest::default() };
     let api = Arc::clone(api);
     drop(tokio::spawn(async move {
-        api.blocking(move |engine| Handle::current().block_on(engine.run(&request, interrupts))).await
+        let ran = api.blocking(move |engine| Handle::current().block_on(engine.run(&request, interrupts))).await;
+        let (outcome, run) = ran.map_or((RunOutcome::Error, None), |ran| (RunOutcome::from_exit(ran.exit), ran.run));
+        notice.ended(outcome, run);
     }));
     Ok(interrupter)
 }

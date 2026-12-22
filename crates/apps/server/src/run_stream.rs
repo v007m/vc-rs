@@ -18,6 +18,7 @@ use vc_engine::{CompiledProgram, Interrupter, PlanRequest, ReportFlags, RunReque
 
 use crate::engine_api::{EngineApi, Rpcs};
 use crate::project_rpcs::select;
+use crate::run_notice::{self, RunKind, RunOutcome};
 use crate::wire_events::WireFeed;
 use crate::{Code, ConnectError, Sink};
 
@@ -50,16 +51,20 @@ pub async fn run_program(
 ) -> Result<(), ConnectError> {
     let (interrupter, interrupts) = vc_engine::interrupts();
     let (sender, feed) = mpsc::channel(FEED);
-    let handle = request.handle.clone();
+    let (handle, label) = (request.handle.clone(), run_notice::selection_label(request.selection.as_ref()));
     let out = client_out(&api, std::mem::take(&mut request.out)).await?;
     let mut request = run_request(&api, (request, out), RunWatch::new(sender))?;
     request.program = program;
     api.runs().open(&handle, &interrupter).await?;
+    let notice = api.notices().started(RunKind::Run, label);
     let running = api.blocking(move |engine| Handle::current().block_on(engine.run(&request, interrupts)));
     let mut wire = WireFeed::default();
     let responses =
         |item| wire.events(item).into_iter().map(|event| wire::RunResponse { event: Some(event) }).collect();
     let (ran, relayed) = tokio::join!(running, relay(feed, (&sink, &interrupter), responses));
+    let (outcome, run) =
+        ran.as_ref().map_or((RunOutcome::Error, None), |ran| (RunOutcome::from_exit(ran.exit), ran.run));
+    notice.ended(outcome, run);
     ran?;
     relayed
 }

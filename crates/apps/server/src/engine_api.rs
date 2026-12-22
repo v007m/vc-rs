@@ -8,15 +8,17 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
+use tokio::sync::mpsc::Sender;
 use vc_contracts::engine::v1 as wire;
 use vc_engine::{Callbacks, Engine, EngineError};
 
 use crate::cancel_rpcs::Runs;
 use crate::live_rpcs::LiveStreams;
+use crate::run_notice::Notices;
 use crate::{
-    Code, ConnectError, ConnectService, McpAccess, Sink, authoring_rpcs, cancel_rpcs, client_rpcs, compare_rpcs,
-    edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs, plugin_rpcs,
-    project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, user_settings_rpcs, vcs_rpcs,
+    Code, ConnectError, ConnectService, McpAccess, RunNotice, Sink, authoring_rpcs, cancel_rpcs, client_rpcs,
+    compare_rpcs, edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs,
+    plugin_rpcs, project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, user_settings_rpcs, vcs_rpcs,
 };
 
 /// The service's full protobuf name.
@@ -30,6 +32,7 @@ pub struct EngineApi {
     live: LiveStreams,
     runs: Runs,
     runtime: Handle,
+    notices: Notices,
 }
 
 impl EngineApi {
@@ -39,7 +42,8 @@ impl EngineApi {
     #[must_use]
     pub fn new(engine: Arc<Engine>, runtime: &Handle) -> Self {
         let (live, runs) = (LiveStreams::spawn(runtime), Runs::spawn(runtime));
-        Self { engine, profiles: Vec::new(), sets: Vec::new(), live, runs, runtime: runtime.clone() }
+        let notices = Notices::default();
+        Self { engine, profiles: Vec::new(), sets: Vec::new(), live, runs, runtime: runtime.clone(), notices }
     }
 
     /// The API with the server's layers: a call that names no profile uses `profiles` (the
@@ -47,6 +51,13 @@ impl EngineApi {
     #[must_use]
     pub fn layered(self, profiles: Vec<String>, sets: Vec<String>) -> Self {
         Self { profiles, sets, ..self }
+    }
+
+    /// The API telling `notices` as each `Run`, `RunLoad` and scheduled run starts and ends
+    /// (D1600). A notice that does not fit is dropped, so a slow reader never holds a run back.
+    #[must_use]
+    pub fn run_notices(self, notices: Sender<RunNotice>) -> Self {
+        Self { notices: Notices::to(notices), ..self }
     }
 
     /// The Connect service that serves every RPC.
@@ -97,6 +108,11 @@ impl EngineApi {
     /// The open live streams.
     pub(crate) const fn live(&self) -> &LiveStreams {
         &self.live
+    }
+
+    /// Where the runs' notices go.
+    pub(crate) const fn notices(&self) -> &Notices {
+        &self.notices
     }
 
     /// The running runs a `Cancel` can stop.
