@@ -114,6 +114,7 @@ mod load_report;
 mod load_scores;
 mod load_test_report;
 mod load_warnings;
+mod login_env;
 mod migrate;
 mod mock;
 mod mock_answer;

@@ -44,6 +44,14 @@ impl SystemEnvironment {
         }
         self
     }
+
+    /// This environment with `overrides` set over the names it has: the login shell's
+    /// variables over the process's.
+    #[must_use]
+    pub fn with_overrides(mut self, overrides: impl IntoIterator<Item = (String, String)>) -> Self {
+        self.vars.extend(overrides);
+        self
+    }
 }
 
 impl Environment for SystemEnvironment {
@@ -89,6 +97,17 @@ mod tests {
         let merged = own.with_fallback(fallback);
         assert_eq!(merged.var("TOKEN").as_deref(), Some("process"));
         assert_eq!(merged.var("BASE").as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn an_override_replaces_the_value_it_names_and_keeps_the_rest() {
+        let own = SystemEnvironment::from_vars([
+            ("PATH".to_owned(), "/usr/bin".to_owned()),
+            ("A".to_owned(), "1".to_owned()),
+        ]);
+        let login = own.with_overrides([("PATH".to_owned(), "/opt/homebrew/bin:/usr/bin".to_owned())]);
+        assert_eq!(login.var("PATH").as_deref(), Some("/opt/homebrew/bin:/usr/bin"));
+        assert_eq!(login.var("A").as_deref(), Some("1"));
     }
 
     #[test]
