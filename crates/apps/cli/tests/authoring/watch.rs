@@ -33,14 +33,28 @@ impl Watch {
 
     /// Waits up to 30 s for a summary line (`N passed …`) and returns it.
     fn next_summary(&self) -> Option<String> {
-        self.summary_where(|_| true)
+        self.summary_within(Duration::from_secs(30), |_| true)
     }
 
-    /// Waits up to 30 s for a summary line (`N passed …`) that `wanted` accepts, passing over the
-    /// others: the OS may report the files the test wrote just before the watch began (macOS's
-    /// file events do), and the run that starts is not the one the test waits for.
-    fn summary_where(&self, wanted: impl Fn(&str) -> bool) -> Option<String> {
-        let deadline = Instant::now() + Duration::from_secs(30);
+    /// Calls `save` until a summary line `wanted` accepts arrives, waiting up to 5 s after each
+    /// save and 60 s in all: a loaded machine may report a save late, or a save made as the
+    /// OS starts watching not at all, and saving the same text again is only another save (#125).
+    fn summary_after(&self, save: impl Fn(), wanted: impl Fn(&str) -> bool) -> Option<String> {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < deadline {
+            save();
+            if let Some(line) = self.summary_within(Duration::from_secs(5), &wanted) {
+                return Some(line);
+            }
+        }
+        None
+    }
+
+    /// Waits up to `most` for a summary line (`N passed …`) that `wanted` accepts, passing over
+    /// the others: the OS may report the files the test wrote just before the watch began
+    /// (macOS's file events do), and the run that starts is not the one the test waits for.
+    fn summary_within(&self, most: Duration, wanted: impl Fn(&str) -> bool) -> Option<String> {
+        let deadline = Instant::now() + most;
         while let Some(left) = deadline.checked_duration_since(Instant::now()) {
             let line = self.lines.recv_timeout(left).ok()?;
             if line.contains(" passed") && wanted(&line) {
@@ -123,8 +137,7 @@ async fn runs_once_then_again_when_a_test_file_is_saved() {
     assert!(first.starts_with("2 passed"), "{first}");
     assert_eq!(shape(&first), shape(&run_summary(&project)), "watch prints the summary `vc run` prints");
     let more = format!("{}  - id: listsAgain\n    call: users#list\n", CRUD.1);
-    project.write(CRUD.0, &more);
-    let second = watch.summary_where(|line| line.starts_with("3 passed"));
+    let second = watch.summary_after(|| project.write(CRUD.0, &more), |line| line.starts_with("3 passed"));
     assert!(second.is_some(), "no run of the saved test file");
 }
 
@@ -137,8 +150,8 @@ async fn saving_an_api_file_re_runs_the_tests_that_call_it() {
     assert!(watch.next_summary().is_some(), "no first run");
     let listed = "  - id: list\n    path: /users\n";
     assert!(USERS.1.contains(listed));
-    project.write(USERS.0, &USERS.1.replacen(listed, &format!("{listed}    expect: {{status: 418}}\n"), 1));
-    let second = watch.summary_where(|line| line.contains("1 failed"));
+    let expecting = USERS.1.replacen(listed, &format!("{listed}    expect: {{status: 418}}\n"), 1);
+    let second = watch.summary_after(|| project.write(USERS.0, &expecting), |line| line.contains("1 failed"));
     assert!(second.is_some(), "no run after the api file was saved to expect a status `list` never answers");
 }
 

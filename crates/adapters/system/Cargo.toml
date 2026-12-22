@@ -29,6 +29,9 @@ rustix = { workspace = true, features = ["time"], optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true
+# `start_paused` and `time::advance` in the command tests: without it the crate's tests build
+# only inside the workspace, which turns the feature on through another crate (#125).
+tokio = { workspace = true, features = ["test-util"] }
 vc-testkit.workspace = true
 
 [lints]
