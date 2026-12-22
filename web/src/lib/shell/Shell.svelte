@@ -15,6 +15,7 @@
   import TopBar from './TopBar.svelte';
   import { applyAppearance, presetFor } from './appearance.ts';
   import { commandItems } from './commands.ts';
+  import { listenNativeCommands, runNativeCommand } from './nativeCommands.ts';
   import { runEnded } from './runToast.ts';
   import ToastStack from '#lib/ui/ToastStack.svelte';
   import { getToasts } from '#lib/ui/toasts.svelte.ts';
@@ -101,6 +102,15 @@
     wasRunning = running;
   });
 
+  // The desktop shell's menus and tray send palette command IDs (D1597); unknown ones do nothing.
+  $effect(() =>
+    listenNativeCommands(window, (id) =>
+      runNativeCommand(id, items, {
+        navigate,
+        openPalette: () => openPalette(app?.querySelector('.search-btn') ?? null),
+      }),
+    ),
+  );
   $effect(() => shell.remember(pathname, search));
   $effect(() => watchModifier(window, (held) => (hints = held)));
   $effect(() => {

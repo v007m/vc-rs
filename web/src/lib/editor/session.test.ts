@@ -131,6 +131,34 @@ describe('EditorSession', () => {
     expect(editor.state).toBe('idle');
   });
 
+  it('reads a file saved by anything else again, or asks when it has edits (D1601)', async () => {
+    const { state, editor } = disk();
+    await editor.open(path);
+    state.text = 'theirs\n';
+    state.digest = 'd8';
+    await editor.changedOnDisk(['other.test.yaml']);
+    expect(editor.buffer?.text).toBe('name: one\n');
+    await editor.changedOnDisk([path]);
+    expect(editor.buffer?.text).toBe('theirs\n');
+    expect(editor.state).toBe('idle');
+    editor.edit('mine\n');
+    state.digest = 'd9';
+    await editor.changedOnDisk([path]);
+    expect(editor.state).toBe('conflict');
+    expect(editor.buffer?.text).toBe('mine\n');
+  });
+
+  it('takes no notice of its own save', async () => {
+    const { editor } = disk();
+    await editor.open(path);
+    editor.edit('name: two\n');
+    await editor.save();
+    editor.edit('name: three\n');
+    await editor.changedOnDisk([path]);
+    expect(editor.state).toBe('idle');
+    expect(editor.buffer?.text).toBe('name: three\n');
+  });
+
   it('keeps each listed file’s ID', async () => {
     const { editor } = disk();
     await editor.loadFiles();

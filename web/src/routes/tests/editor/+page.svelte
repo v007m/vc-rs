@@ -7,6 +7,7 @@
   import { EditorSession } from '#lib/editor/session.svelte.ts';
   import { getRunSession } from '#lib/run/context.ts';
   import Screen from '#lib/Screen.svelte';
+  import { getFileWatch } from '#lib/shell/watch.svelte.ts';
   import { getVcsSession } from '#lib/vcs/context.ts';
 
   const session = getRunSession();
@@ -22,6 +23,16 @@
     untrack(() => {
       void editor.loadFiles();
       if (editor.buffer && !editor.dirty) void editor.reload();
+    });
+  });
+  const watch = getFileWatch();
+  // A save by anything else: list the files again, and read the open one again or ask (D1601).
+  $effect(() => {
+    if (watch.revision === 0) return;
+    const changed = watch.changed;
+    untrack(() => {
+      void editor.loadFiles();
+      void editor.changedOnDisk(changed);
     });
   });
 </script>
