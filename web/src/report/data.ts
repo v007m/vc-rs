@@ -1,6 +1,6 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
 import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
-import type { TagRollup } from '#lib/results/tags.ts';
+import type { KnownTag, TagRollup } from '#lib/results/tags.ts';
 import { usdText } from '#lib/results/transcript.ts';
 import {
   modelOf,
@@ -36,6 +36,8 @@ export type Summary = Readonly<{
   summaries?: readonly SummaryGrid[];
   /** The run's rollup by tag (D1452); absent before the rollup was kept. */
   byTag?: readonly TagRollup[];
+  /** Each known tag of the run's tests with its registry title and link (D1520); absent before. */
+  knownTags?: readonly KnownTag[];
 }>;
 
 /** The run's summaries, each status read as a known one. */

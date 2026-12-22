@@ -36,6 +36,21 @@ function ids(text: string): string[] {
 }
 
 describe('catalog', () => {
+  it('makes chips of the tags, a known one with its title and link', () => {
+    const known = {
+      tag: 'owasp-llm01',
+      title: 'Prompt Injection',
+      link: 'https://genai.owasp.org/',
+    };
+    const row = toRow(
+      create(DefinitionSchema, { id: 'a.b#c', tags: ['smoke', 'owasp-llm01'], knownTags: [known] }),
+    );
+    expect(row.chips).toEqual([
+      { tag: 'smoke' },
+      { tag: 'owasp-llm01', title: 'Prompt Injection', link: 'https://genai.owasp.org/' },
+    ]);
+  });
+
   it('splits the full id and derives the service', () => {
     expect(rows[1]).toMatchObject({
       fileId: 'users.crud',

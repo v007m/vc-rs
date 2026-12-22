@@ -131,6 +131,17 @@ impl From<vc_model::Timing> for wire::Timing {
     }
 }
 
+/// The tags of `tags` a known namespace knows, in order, each with its registry title and link
+/// (D1520); the others are left out.
+#[must_use]
+pub fn known_tags(tags: &[String]) -> Vec<wire::KnownTag> {
+    let known = |tag: &String| {
+        let link = vc_model::tag_link(tag)?;
+        Some(wire::KnownTag { tag: tag.clone(), title: vc_model::tag_title(tag).map(str::to_owned), link })
+    };
+    tags.iter().filter_map(known).collect()
+}
+
 /// `n` as a wire count, saturating at `u32::MAX`.
 #[must_use]
 pub fn count(n: usize) -> u32 {

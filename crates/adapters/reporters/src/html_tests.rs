@@ -136,3 +136,20 @@ fn keeps_each_looped_call_with_its_test() {
     assert_eq!(failed["transcript"]["turns"][0]["tools"][1]["error"], "unknown tool sendEmail");
     assert_eq!(data["tests/0"]["2"]["conversations"], serde_json::json!([]));
 }
+
+/// D1520: every known tag of the run's tests, once, with its registry title and link, so the
+/// report shows tags as chips without a copy of the registry.
+#[test]
+fn keeps_each_known_tag_with_its_title_and_link_once() {
+    let mut tagged = testing::snapshot();
+    tagged.tests[0].tags = vec!["smoke".to_owned(), "owasp-llm01".to_owned()];
+    tagged.tests[1].tags = vec!["owasp-llm01".to_owned(), "atlas-aml-t0051".to_owned(), "owasp-llm99".to_owned()];
+    let (_, saved) = rendered(HtmlLayout::Single, &tagged);
+    let known = serde_json::json!([
+        {"tag": "atlas-aml-t0051", "title": null, "link": "https://atlas.mitre.org/techniques/AML.T0051"},
+        {"tag": "owasp-llm01", "title": "Prompt Injection", "link": "https://genai.owasp.org/"},
+    ]);
+    assert_eq!(packed_data(&saved[0].1)["summary"]["knownTags"], known);
+    let (_, plain) = rendered(HtmlLayout::Single, &testing::snapshot());
+    assert_eq!(packed_data(&plain[0].1)["summary"]["knownTags"], serde_json::json!([]));
+}

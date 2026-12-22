@@ -6972,6 +6972,9 @@ impl serde::Serialize for Definition {
         if self.skip_expired {
             len += 1;
         }
+        if !self.known_tags.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.Definition", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -7009,6 +7012,9 @@ impl serde::Serialize for Definition {
         if self.skip_expired {
             struct_ser.serialize_field("skipExpired", &self.skip_expired)?;
         }
+        if !self.known_tags.is_empty() {
+            struct_ser.serialize_field("knownTags", &self.known_tags)?;
+        }
         struct_ser.end()
     }
 }
@@ -7034,6 +7040,8 @@ impl<'de> serde::Deserialize<'de> for Definition {
             "skipUntil",
             "skip_expired",
             "skipExpired",
+            "known_tags",
+            "knownTags",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -7050,6 +7058,7 @@ impl<'de> serde::Deserialize<'de> for Definition {
             SkipReason,
             SkipUntil,
             SkipExpired,
+            KnownTags,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -7083,6 +7092,7 @@ impl<'de> serde::Deserialize<'de> for Definition {
                             "skipReason" | "skip_reason" => Ok(GeneratedField::SkipReason),
                             "skipUntil" | "skip_until" => Ok(GeneratedField::SkipUntil),
                             "skipExpired" | "skip_expired" => Ok(GeneratedField::SkipExpired),
+                            "knownTags" | "known_tags" => Ok(GeneratedField::KnownTags),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -7114,6 +7124,7 @@ impl<'de> serde::Deserialize<'de> for Definition {
                 let mut skip_reason__ = None;
                 let mut skip_until__ = None;
                 let mut skip_expired__ = None;
+                let mut known_tags__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -7190,6 +7201,12 @@ impl<'de> serde::Deserialize<'de> for Definition {
                             }
                             skip_expired__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::KnownTags => {
+                            if known_tags__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("knownTags"));
+                            }
+                            known_tags__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(Definition {
@@ -7205,6 +7222,7 @@ impl<'de> serde::Deserialize<'de> for Definition {
                     skip_reason: skip_reason__,
                     skip_until: skip_until__,
                     skip_expired: skip_expired__.unwrap_or_default(),
+                    known_tags: known_tags__.unwrap_or_default(),
                 })
             }
         }

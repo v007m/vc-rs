@@ -3,7 +3,7 @@
 //! `summary` key carries each test's summary as the console's grid (D1326). A test's looped calls
 //! carry their transcripts, with the console's loop line (D1368).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 use vc_model::Location;
@@ -54,8 +54,8 @@ fn files(snapshot: &RunSnapshot) -> Vec<String> {
 }
 
 /// The run, its totals, lifecycle and failed teardown blocks (D304), its files, and its model
-/// score totals (`judges`, null when it had no model score; D1294) and its rollup by tag
-/// (`byTag`, D1452); a profile
+/// score totals (`judges`, null when it had no model score; D1294), its rollup by tag
+/// (`byTag`, D1452) and its known tags (`knownTags`, D1520); a profile
 /// or file with a `name` is shown with it: `dev "Local dev"`, `users.crud — Users CRUD`.
 fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
     let run = &snapshot.run;
@@ -81,7 +81,19 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "judges": JudgeTally::of_snapshot(snapshot).to_json(),
         "summaries": snapshot.summaries.iter().map(summary_grid).collect::<Vec<_>>(),
         "byTag": snapshot.by_tag(),
+        "knownTags": known_tags(snapshot),
     })
+}
+
+/// Each known tag of the run's tests, once and sorted, with its registry title and link (D1520):
+/// `{tag, title, link}`, the title null for a pattern namespace's tag.
+fn known_tags(snapshot: &RunSnapshot) -> Vec<Value> {
+    let tags: BTreeSet<&String> = snapshot.tests.iter().flat_map(|view| &view.tags).collect();
+    let known = |tag: &String| {
+        let link = vc_model::tag_link(tag)?;
+        Some(json!({"tag": tag, "title": vc_model::tag_title(tag), "link": link}))
+    };
+    tags.into_iter().filter_map(known).collect()
 }
 
 /// A summarised test's summary (D1326) as the console's grid: `{label, test, status, head,

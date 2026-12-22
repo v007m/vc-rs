@@ -173,6 +173,13 @@ pub fn tag_title(tag: &str) -> Option<&'static str> {
     namespace_of(tag).and_then(|(namespace, id)| namespace.title(id))
 }
 
+/// The taxonomy's page for a known namespaced tag (D1520): the namespace's page for a listed id,
+/// the id's own for a pattern one; `None` when no known namespace knows it.
+#[must_use]
+pub fn tag_link(tag: &str) -> Option<String> {
+    namespace_of(tag).and_then(|(namespace, id)| namespace.link(id))
+}
+
 /// Whether `tag` is in the namespace `ns` (D1449): equal to it, or starting with `<ns>-`, so
 /// whole leading words match (`owasp` matches `owasp-llm01`, `owasp-llm0` matches nothing).
 #[must_use]

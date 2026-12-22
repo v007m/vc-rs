@@ -11,7 +11,7 @@ mod convert_summary;
 mod convert_transcript;
 mod framing;
 
-pub use convert::{count, millis};
+pub use convert::{count, known_tags, millis};
 pub use framing::{MAX_FRAME, read_frame, read_json_frame, write_frame};
 
 /// `vibranium.results.v1`: run, test, check and exchange records.
