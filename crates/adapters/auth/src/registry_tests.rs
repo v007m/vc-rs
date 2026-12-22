@@ -108,7 +108,7 @@ const READ_LATE: [(&str, &str); 2] =
 
 /// The types `vc check` knows whose providers are not registered yet (#108); each leaves this
 /// list when its provider lands.
-const NOT_YET: [&str; 2] = ["oauth2DeviceCode", "oauth2TokenExchange"];
+const NOT_YET: [&str; 1] = ["oauth2TokenExchange"];
 
 #[tokio::test]
 async fn leaving_out_any_key_a_type_needs_is_missing_that_key() {
@@ -149,8 +149,8 @@ async fn the_fixed_types_build_their_headers_and_query() {
     assert_eq!(mtls, Ok(Credentials::default()), "the client certificate is the HTTP client's to present");
     assert_eq!(
         format!("{types:?}").matches(", ").count(),
-        12,
-        "thirteen types, the two JWT ones and `digest` among them: {types:?}"
+        13,
+        "fourteen types, the two JWT ones, `digest` and `oauth2DeviceCode` among them: {types:?}"
     );
     assert!(format!("{types:?}").contains("oauth2AuthorizationCode"));
 }

@@ -8,13 +8,17 @@
 //! Each type implements `vc_interfaces::AuthProvider` and is one entry in the [`AuthTypes`]
 //! registry, which is itself a provider handing each request to the entry for its `type`.
 //! Token endpoints are reached through the injected `Transport`; the authorization code type
-//! signs in through the `Browser` port and keeps refresh tokens through the `Keychain` port.
+//! signs in through the `Browser` port and keeps refresh tokens through the `Keychain` port, and
+//! the device code type ([`DeviceCodeAuth`]) shows its code through the same port and keeps them
+//! the same way.
 //! Nothing here caches: the executor's token cache does. The WebAssembly build has no browser
 //! sign-in and signs no JWT ([`AuthTypes::headless`]): it cannot listen for the redirect, and
 //! `ring` is not built for it.
 
 #[cfg(not(target_family = "wasm"))]
 mod code;
+#[cfg(not(target_family = "wasm"))]
+mod device;
 #[cfg(not(target_family = "wasm"))]
 mod digest;
 mod fixed;
@@ -34,6 +38,8 @@ mod token;
 
 #[cfg(not(target_family = "wasm"))]
 pub use code::AuthorizationCode;
+#[cfg(not(target_family = "wasm"))]
+pub use device::DeviceCodeAuth;
 #[cfg(not(target_family = "wasm"))]
 pub use digest::DigestAuth;
 pub use fixed::{ApiKey, Basic, Bearer, Flow, Mtls};

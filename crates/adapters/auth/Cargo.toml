@@ -34,6 +34,8 @@ ring.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]
+# The device sign-in's polls run on paused time.
+tokio = { workspace = true, features = ["test-util"] }
 vc-testkit.workspace = true
 
 [lints]

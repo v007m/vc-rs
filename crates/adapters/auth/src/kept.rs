@@ -45,7 +45,7 @@ impl Kept {
         match endpoint.token(request, &grant).await {
             Ok(token) => {
                 self.keep(account, token.refresh.as_deref());
-                Ok(Some(token.credentials))
+                Ok(Some(token.hiding_refresh()))
             }
             Err(error) if error.refused() => {
                 let _ = keychain.delete(SERVICE, account);

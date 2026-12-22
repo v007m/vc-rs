@@ -67,9 +67,18 @@ pub fn scopes(request: &AuthRequest) -> Option<String> {
 pub struct Token {
     /// The credentials the access token gives.
     pub credentials: Credentials,
-    /// The refresh token, for `oauth2AuthorizationCode` to keep.
+    /// The refresh token, for the sign-ins to keep.
     #[cfg_attr(target_family = "wasm", expect(dead_code, reason = "the WebAssembly build has no browser sign-in"))]
     pub refresh: Option<String>,
+}
+
+impl Token {
+    /// The credentials, the refresh token hidden too: it is never sent (D1545).
+    #[cfg(not(target_family = "wasm"))]
+    pub fn hiding_refresh(self) -> Credentials {
+        let refresh = self.refresh.map(vc_interfaces::Secret::new);
+        self.credentials.hiding(refresh)
+    }
 }
 
 /// Posts a grant to the definition's `tokenUrl`, the client authenticating as [`ClientAuth`]
@@ -219,7 +228,53 @@ impl Answered {
         }
         parse(request, &self.body)
     }
+
+    /// The JSON body of a success.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError::Rejected`] for any other status, [`AuthError::Malformed`] for a body that is
+    /// not JSON.
+    pub fn json(&self, request: &AuthRequest) -> Result<Value, AuthError> {
+        if !self.status.is_success() {
+            return Err(AuthError::Rejected { auth: request.auth.clone(), status: self.status.as_u16() });
+        }
+        let malformed = || AuthError::Malformed { auth: request.auth.clone(), missing: "JSON body".to_owned() };
+        serde_json::from_slice(&self.body).map_err(|_| malformed())
+    }
+
+    /// Whether the endpoint is busy (429) or failing (5xx), so a poll waits longer.
+    pub fn busy(&self) -> bool {
+        self.status == StatusCode::TOO_MANY_REQUESTS || self.status.is_server_error()
+    }
+
+    /// A refusal's `error` code, when RFC 6749, RFC 8628 or RFC 8693 names it; nothing else of
+    /// the body leaves.
+    pub fn error(&self) -> Option<&'static str> {
+        if self.status.is_success() {
+            return None;
+        }
+        let parsed: Value = serde_json::from_slice(&self.body).ok()?;
+        let code = parsed.get("error")?.as_str()?;
+        ERRORS.iter().copied().find(|known| *known == code)
+    }
 }
+
+/// The `error` codes a token or device authorization endpoint answers with (RFC 6749 section
+/// 5.2, RFC 8628 section 3.5, RFC 8693 section 2.2.2).
+const ERRORS: [&str; 11] = [
+    "invalid_request",
+    "invalid_client",
+    "invalid_grant",
+    "unauthorized_client",
+    "unsupported_grant_type",
+    "invalid_scope",
+    "authorization_pending",
+    "slow_down",
+    "access_denied",
+    "expired_token",
+    "invalid_target",
+];
 
 /// How the client authenticates at the token endpoint (RFC 6749 section 2.3).
 enum ClientAuth<'r> {
