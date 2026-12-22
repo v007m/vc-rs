@@ -106,12 +106,17 @@ async fn every_key_a_type_requires_is_one_the_compiler_checks_for() {
 const READ_LATE: [(&str, &str); 2] =
     [("oauth2AuthorizationCode", "authorizationUrl"), ("oauth2AuthorizationCode", "tokenUrl")];
 
+/// The types `vc check` knows whose providers are not registered yet (#108); each leaves this
+/// list when its provider lands.
+const NOT_YET: [&str; 3] = ["digest", "oauth2DeviceCode", "oauth2TokenExchange"];
+
 #[tokio::test]
 async fn leaving_out_any_key_a_type_needs_is_missing_that_key() {
     let types = types(None);
     let flow = Arc::new(FixedFlow::new(Ok(Credentials::header("authorization", "Bearer f"))));
     let value = |key: &str| if key.ends_with("Url") { "https://id.test/token" } else { "cli" };
-    for (kind, needs) in vc_model::AUTH_NEEDS.iter().filter(|(kind, _)| *kind != "plugin") {
+    let built = vc_model::AUTH_NEEDS.iter().filter(|(kind, _)| *kind != "plugin" && !NOT_YET.contains(kind));
+    for (kind, needs) in built {
         for left in needs.iter().filter(|key| !READ_LATE.contains(&(*kind, **key))) {
             let kept = needs.iter().filter(|key| *key != left);
             let settings: serde_json::Map<String, Value> =
