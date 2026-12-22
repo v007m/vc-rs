@@ -53,6 +53,8 @@ describe('paths', () => {
       'services/users/crud.test.ts',
       'services/users/crud.spec.mts',
       'services/users/crud.test.vc.js',
+      'services/users/crud.vc.test.ts',
+      'services/users/crud.vc.spec.mjs',
     ]) {
       const path = overlayPath(source, 'test');
       expect(path).toBe('.vibranium/build/ts/services/users/crud.test.yaml');
@@ -60,6 +62,9 @@ describe('paths', () => {
     }
     expect(overlayPath('services/users/users.spec.ts', 'api')).toBe(
       '.vibranium/build/ts/services/users/users.api.yaml',
+    );
+    expect(overlayPath('services/users/vc.test.ts', 'test')).toBe(
+      '.vibranium/build/ts/services/users/vc.test.yaml',
     );
     expect(overlayPath('services/users/contest.ts', 'test')).toBe(
       '.vibranium/build/ts/services/users/contest.test.yaml',

@@ -2242,6 +2242,13 @@ Round 160 (22 December 2026; the s/maint maintenance pass over #160, #166, #125,
 | --- | --- | --- | --- |
 | D1511 | Cold compile time (#160) | A compile parses each CEL expression text once: `CelCompiler::check_seen` keeps the roots of each text that parses in a `CelMemo` the compile holds for all its files, and maps them to each copy's own spans; a text that fails is checked again at each place. The cache blob is written into a buffer sized up front | — |
 
+Round 160 (22 December 2026; the s/maint maintenance pass over #160, #166, #125, #138, #140, #161, #134 and #135; Sarath approved the edits to `scripts/mutants.sh` and `scripts/commit-check.sh` on 22 December 2026):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1504 | SDK phase 1 follow-ups (#166) | A pinned `Compile` past the 64 pinned programs still answers with its report: no handle, and a notice that the pinned programs are full, instead of ResourceExhausted, so its diagnostics reach the SDK. `vc sdk serve` exits at once after a refused or broken session when no run is left (`shutdown_background` when the runtime has no task alive), though stdin stays open; a closed session still waits for its cleanups. A code file's ID drops `.vc` and `.test`/`.spec` in either order (`crud.vc.test.ts`, `crud.test.vc.ts`, `crud_test.vc.py`, `test_crud.vc.py` are all `users.crud`). A JSON-RPC error with `id: null` is a warning (`process.emitWarning` code `VIBRANIUM_REFUSED`; Python `RuntimeWarning`) and the connection goes on; only framing errors end it. A run with no files added and no tests on disk is refused with "the project has no tests" (nothing ran), not an empty pass; the cross-language contract suite holds it against a real `vc` | Refines D1046, D1049, D1067 |
+| D1511 | Cold compile time (#160) | A compile parses each CEL expression text once: `CelCompiler::check_seen` keeps the roots of each text that parses in a `CelMemo` the compile holds for all its files, and maps them to each copy's own spans; a text that fails is checked again at each place. The cache blob is written into a buffer sized up front | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

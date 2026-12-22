@@ -5,9 +5,12 @@ import { type CallSite } from './site.js';
 /** Where `vc build` writes TypeScript code tests as YAML, mirroring their source paths (D335). */
 export const BUILD_ROOT = '.vibranium/build/ts/';
 
-const CODE_SUFFIX = /(?:\.vc)?\.[cm]?[jt]sx?$/;
-/** The `.test` or `.spec` test runners name modules with, which a file ID does not keep. */
-const TEST_WORD = /\.(?:test|spec)$/;
+const CODE_SUFFIX = /\.[cm]?[jt]sx?$/;
+/**
+ * The `.vc` marker and the `.test` or `.spec` test runners name modules with, in either order,
+ * which a file ID does not keep: `crud.vc.test.ts` and `crud.test.vc.ts` are both `crud`.
+ */
+const MARKERS = /(?:\.vc(?:\.(?:test|spec))?|\.(?:test|spec)(?:\.vc)?)$/;
 
 /** A Windows drive or UNC path, which a POSIX host can't place in the project. */
 const WINDOWS_ROOT = /^(?:[A-Za-z]:|\/\/)/;
@@ -50,7 +53,8 @@ export function siteSource(site: CallSite): string {
 /**
  * The overlay path of a code module's file: the source path under `.vibranium/build/ts/`, with
  * the kind's suffix (`services/users/crud.vc.ts` is `.vibranium/build/ts/services/users/crud.test.yaml`).
- * A `.test` or `.spec` before the code suffix goes too, so `crud.test.ts` is `crud.test.yaml` (D1049).
+ * A `.test` or `.spec` before the code suffix goes too, before or after `.vc`, so `crud.test.ts`
+ * and `crud.vc.test.ts` are `crud.test.yaml` (D1049).
  */
 export function overlayPath(source: string, kind: FileKind): string {
   if (!CODE_SUFFIX.test(source)) {
@@ -58,7 +62,8 @@ export function overlayPath(source: string, kind: FileKind): string {
       `${source} is not a code module (.ts, .js, .mts, …): give add() the path of the module that builds the file`,
     );
   }
-  const stem = source.replace(CODE_SUFFIX, '').replace(TEST_WORD, '');
+  const bare = source.replace(CODE_SUFFIX, '');
+  const stem = bare.replace(MARKERS, '') || bare;
   return `${BUILD_ROOT}${stem}.${kind}.yaml`;
 }
 

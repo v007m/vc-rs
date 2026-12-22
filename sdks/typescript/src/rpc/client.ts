@@ -238,7 +238,9 @@ export class JsonRpcClient {
     }
     if (message.id === null && message.error) {
       const { code, message: text } = message.error;
-      this.fail(new ConnectionError(`the sidecar refused a message: ${text} (${code})`));
+      process.emitWarning(`the sidecar refused a message: ${text} (${code})`, {
+        code: 'VIBRANIUM_REFUSED',
+      });
       return;
     }
     if (typeof message.id !== 'number') return;

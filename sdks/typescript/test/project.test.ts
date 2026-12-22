@@ -132,14 +132,19 @@ describe('sidecar', () => {
     expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
   });
 
-  it('fails every request when the sidecar sends an error with a null id', async () => {
-    await using p = fake('nullid');
-    const error = await p.listRuns().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ConnectionError);
-    expect((error as Error).message).toMatch(
-      /the sidecar refused a message: the message is not JSON \(-32700\)/,
-    );
-    await expect(p.getRun()).rejects.toThrow(ConnectionError);
+  it('warns when the sidecar sends an error with a null id, and goes on', async () => {
+    const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      await using p = fake('nullid');
+      await expect(p.listRuns()).resolves.toBeDefined();
+      expect(warned).toHaveBeenCalledWith(
+        'the sidecar refused a message: the message is not JSON (-32700)',
+        { code: 'VIBRANIUM_REFUSED' },
+      );
+      await expect(p.listRuns()).resolves.toBeDefined();
+    } finally {
+      warned.mockRestore();
+    }
   });
 
   it('drops a broken sidecar, stops it, and starts a new one on the next call', async () => {
@@ -148,7 +153,7 @@ describe('sidecar', () => {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       VIBRANIUM_BIN: FAKE,
-      FAKE_VC_MODE: 'nullid',
+      FAKE_VC_MODE: 'badframe',
       FAKE_VC_PID_FILE: pidFile,
     };
     await using p = project({ root, env });

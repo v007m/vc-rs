@@ -11,7 +11,8 @@ from vibranium._site import CallSite
 BUILD_ROOT = ".vibranium/build/py/"
 """Where `python -m vibranium build` writes Python code tests as YAML, mirroring their source paths."""
 
-_CODE_SUFFIX = re.compile(r"(?:\.vc)?\.py$")
+_CODE_SUFFIX = re.compile(r"\.py$")
+_VC_MARK = re.compile(r"\.vc$")
 _PYTEST_NAME = re.compile(r"^test_|_test$")
 _BUILD_PREFIX = re.compile(r"^\.vibranium/build/(?:ts|py)/")
 _KIND_FOLDER = re.compile(r"^(?:services|load)/")
@@ -54,15 +55,17 @@ def site_source(site: CallSite) -> str:
 def overlay_path(source: str, kind: str) -> str:
     """The overlay path of a code module's file: `services/users/test_crud.py` is `.vibranium/build/py/services/users/crud.test.yaml`.
 
-    A pytest `test_` prefix or `_test` suffix is dropped with the `.py` (or `.vc.py`), as the
-    TypeScript SDK drops `.test` and `.spec`, so the file ID is the one a YAML file there has.
+    A pytest `test_` prefix or `_test` suffix is dropped with the `.py` and a `.vc` on either side
+    of it (`crud_test.vc.py`, `crud.vc_test.py`), as the TypeScript SDK drops `.test` and `.spec`,
+    so the file ID is the one a YAML file there has.
     """
     if not _CODE_SUFFIX.search(source):
         raise ValueError(
             f"{source} is not a Python module (.py): give add() the path of the module that builds the file"
         )
     folder, _, name = _CODE_SUFFIX.sub("", source).rpartition("/")
-    name = _PYTEST_NAME.sub("", name) or name
+    name = _VC_MARK.sub("", name)
+    name = _VC_MARK.sub("", _PYTEST_NAME.sub("", name)) or name
     return f"{BUILD_ROOT}{folder + '/' if folder else ''}{name}.{kind}.yaml"
 
 

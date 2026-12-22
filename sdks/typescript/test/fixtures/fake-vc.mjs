@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // A stand-in for `vc sdk serve`: JSON-RPC 2.0 with Content-Length framing. FAKE_VC_MODE picks a
 // misbehaviour: `major` (contract 2.0.0), `exit` (dies at once), `trickle` (one byte per write),
-// `garbage` (bad framing), `callback` (a run invokes each `callback:<id>` its program's overlay
+// `garbage` (bad framing at once), `badframe` (bad framing in answer to the first engine request), `callback` (a run invokes each `callback:<id>` its program's overlay
 // holds, or `missing` when there is none, then warns the answers as JSON; selecting `timeout`
 // sends `$/cancelRequest` for each after 50 ms instead of waiting, as D1073 does),
 // `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
-// for another reason), `nullid` (answers the
-// first engine request with a parse error whose id is null), `norelease` (`engine/release`
+// for another reason), `nullid` (sends a parse error whose id is null before it answers each
+// engine request), `norelease` (`engine/release`
 // fails). FAKE_VC_PID_FILE gets its pid. As vc does, past 64 calls running it answers busy
 // (-32001), but for cancel and release; FAKE_VC_BUSY answers that many engine requests busy first.
 // Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
@@ -314,7 +314,8 @@ const handle = (message) => {
     return send({ id, result: { contractVersion, vcVersion: JSON.stringify({ argv, cwd: process.cwd() }) } });
   }
   if (!initialized) return send({ id, error: { code: -32002, message: 'initialize first' } });
-  if (mode === 'nullid') return send({ id: null, error: { code: -32700, message: 'the message is not JSON' } });
+  if (mode === 'badframe') return void process.stdout.write('Content-Length: nope\r\n\r\n{}');
+  if (mode === 'nullid') send({ id: null, error: { code: -32700, message: 'the message is not JSON' } });
   if (busyLeft > 0) {
     busyLeft -= 1;
     return busy(id, 'told to be');
