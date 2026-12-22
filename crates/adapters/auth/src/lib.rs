@@ -20,6 +20,8 @@ mod digest;
 mod fixed;
 #[cfg(not(target_family = "wasm"))]
 mod jwt;
+#[cfg(not(target_family = "wasm"))]
+mod kept;
 mod oauth;
 mod plugin;
 #[cfg(not(target_family = "wasm"))]

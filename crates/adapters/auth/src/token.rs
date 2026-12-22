@@ -9,9 +9,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
-use http::{HeaderValue, Method, Uri};
+use http::{HeaderValue, Method, StatusCode, Uri};
 use serde_json::{Map, Value};
-use vc_interfaces::{AuthError, AuthRequest, Credentials, SendContext, Transport};
+use vc_interfaces::{AuthError, AuthRequest, Credentials, SendContext, Transport, TransportError};
 use vc_model::RenderedRequest;
 
 const FORM: &str = "application/x-www-form-urlencoded";
@@ -107,25 +107,42 @@ impl TokenEndpoint {
     ///
     /// [`AuthError`] when the endpoint cannot be reached, refuses or gives no access token.
     pub async fn token(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<Token, AuthError> {
-        let sent = self.post(request, grant)?;
-        let auth = || request.auth.clone();
-        let ctx = SendContext { client_cert: request.client_cert, ..SendContext::default() };
-        let exchange = self.transport.send(sent, &ctx).await;
-        let exchange = exchange.map_err(|error| AuthError::Unreachable { auth: auth(), reason: error.to_string() })?;
-        let status = exchange.response.status;
-        if !status.is_success() {
-            return Err(AuthError::Rejected { auth: auth(), status: status.as_u16() });
-        }
-        parse(request, &exchange.response.body)
+        self.form(request, "tokenUrl", grant).await?.token(request)
     }
 
-    /// The grant's form, posted to `tokenUrl` with the client's authentication.
-    fn post(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<RenderedRequest, AuthError> {
-        let url = required(request, "tokenUrl")?;
-        let invalid = || AuthError::Missing { auth: request.auth.clone(), key: "tokenUrl".to_owned() };
+    /// The answer to `fields` posted to the URL in the setting `url_key`, the client
+    /// authenticating as at the token endpoint.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError`] when the URL is missing or the endpoint cannot be reached.
+    pub async fn form(
+        &self,
+        request: &AuthRequest,
+        url_key: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<Answered, AuthError> {
+        let sent = self.post(request, url_key, fields)?;
+        let ctx = SendContext { client_cert: request.client_cert, ..SendContext::default() };
+        let exchange = self.transport.send(sent, &ctx).await;
+        let unreachable =
+            |error: TransportError| AuthError::Unreachable { auth: request.auth.clone(), reason: error.to_string() };
+        let exchange = exchange.map_err(unreachable)?;
+        Ok(Answered { status: exchange.response.status, body: exchange.response.body })
+    }
+
+    /// `fields` as a form posted to the setting `url_key`'s URL, with the client's authentication.
+    fn post(
+        &self,
+        request: &AuthRequest,
+        url_key: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<RenderedRequest, AuthError> {
+        let url = required(request, url_key)?;
+        let invalid = || AuthError::Missing { auth: request.auth.clone(), key: url_key.to_owned() };
         let uri = Uri::try_from(url).map_err(|_| invalid())?;
         let client = self.client(request, url)?;
-        let mut fields = grant.to_vec();
+        let mut fields = fields.to_vec();
         fields.extend(request.text("audience").map(|audience| ("audience", audience)));
         fields.extend(client.fields());
         let mut sent = RenderedRequest::new(Method::POST, uri);
@@ -179,6 +196,28 @@ fn nested(error: AuthError) -> AuthError {
     match error {
         AuthError::Missing { auth, key } => AuthError::Missing { auth, key: format!("{ASSERTION}.{key}") },
         other => other,
+    }
+}
+
+/// An endpoint's answer to a form. The body stays here: only a token or an `error` code from
+/// the RFCs' list leaves it, so a token body is never kept.
+pub struct Answered {
+    status: StatusCode,
+    body: Bytes,
+}
+
+impl Answered {
+    /// The token a success gives.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError::Rejected`] for any other status, [`AuthError::Malformed`] for a body with no
+    /// access token.
+    pub fn token(&self, request: &AuthRequest) -> Result<Token, AuthError> {
+        if !self.status.is_success() {
+            return Err(AuthError::Rejected { auth: request.auth.clone(), status: self.status.as_u16() });
+        }
+        parse(request, &self.body)
     }
 }
 
