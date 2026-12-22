@@ -201,7 +201,7 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::Tui(args) => tui::run(&args, project),
         Command::Ui(args) => ui::run(&args, project),
         Command::Mock(args) => mock::run(&args, project),
-        Command::Demo(args) => demo::run(&args),
+        Command::Demo(args) => demo::run(&args, project),
         Command::Guide(args) => guide::run(&args, project),
         Command::Completion(args) => completion::run(&args),
         Command::Version(args) => version::run(&args),
