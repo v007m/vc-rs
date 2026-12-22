@@ -1,6 +1,6 @@
 ---
 title: "Agents and RAG"
-description: "Testing a model that calls tools, an agent that loops until it is done, and an answer built on retrieved documents: tool calls, trajectories, final state, reliability, multi-turn, MCP, indirect injection and grounding, with what vc does today and what is planned."
+description: "Testing a model that calls tools, an agent that loops until it is done, and an answer built on retrieved documents: tool calls, trajectories, final state, reliability, multi-turn, MCP, indirect injection and grounding, with what vc does today and what it does not."
 sidebar: { order: 6 }
 ---
 
@@ -281,6 +281,15 @@ plan  1 test in 1 file · profile dev
 
 `vc load` runs no simulated users: a load mix whose test reaches a `loop.user` is [V2213](/vc-rs/reference/diagnostics/v2213/).
 
+### Grading the whole conversation
+
+A check on the last answer misses what went wrong earlier: a fact the agent forgot, or a request it left unmet. A [`judge`](/vc-rs/ai/llm-as-judge/) score can grade the whole conversation in one verdict, as DeepEval's conversational metrics do. Two [presets](/vc-rs/ai/llm-as-judge/#rubrics) are made for it:
+
+- `knowledgeRetention` passes when every answer uses what the user said earlier, and fails one that asks for it again or contradicts it.
+- `conversationCompleteness` reads `complete`, `partial` or `incomplete` (1, 0.5 or 0): whether every request the user made was met by the end, or the agent said plainly why it could not be.
+
+Their judge reads the entry's [`conversation`](/vc-rs/reference/syntax/scores/#syntax), which defaults to `${response.ai.messages}`. After a loop that is the whole conversation, the simulated user's messages and the tool calls included, so an entry on a looped call needs only `scorer`, `judge` and `rubric`. [Conversations](/vc-rs/ai/llm-as-judge/#conversations) shows how the turns are read, and how to write `conversation` for an api whose format carries none.
+
 ## MCP servers
 
 A Model Context Protocol (MCP) server speaks JSON-RPC, so it is a [`jsonrpc`](/vc-rs/reference/syntax/jsonrpc/) api file: test `tools/list` and `tools/call` as you test any api. To let an agent use the server's tools, answer a tool with a `call:` entry into `tools/call`, passing the tool's name and arguments through:
@@ -321,7 +330,7 @@ tests:
         text: {$contains: working days}
 ```
 
-A JSON-RPC call counts as a change for the profile, so `callTool` says `effect: read`. Write that only when every tool the server offers only reads; otherwise allow `change` in your test profile. A tool description is itself an input to the model, and a poisoned one can carry hidden instructions ("tool poisoning"). vc does not scan tool descriptions or pin them yet: check `tools/list` against the names and descriptions you expect, as above.
+A JSON-RPC call counts as a change for the profile, so `callTool` says `effect: read`. Write that only when every tool the server offers only reads; otherwise allow `change` in your test profile. A tool description is itself an input to the model, and a poisoned one can carry hidden instructions ("tool poisoning"). vc does not scan tool descriptions or pin them: check `tools/list` against the names and descriptions you expect, as above.
 
 ## Indirect prompt injection
 
@@ -427,10 +436,9 @@ Every looped call is reported as a conversation. The console prints a loop line 
 | [V5155](/vc-rs/reference/diagnostics/v5155/) | A tool's result could not be made: its call failed, was refused by the profile, or did not render (a warning) | Fix the entry, or allow the effect |
 | [V5156](/vc-rs/reference/diagnostics/v5156/) | The conversation could not go on: too many calls, a request over 8 MiB, a simulated user that gave no message, or its budget refused | Lower `max`, look at why the model calls so much, or raise `ai.budget.users` |
 
-## What is planned
+## What is not built
 
-- A whole conversation graded by a judge in one score, as DeepEval's conversational metrics are.
-- Scanning and pinning MCP tool descriptions.
+- **Scanning and pinning MCP tool descriptions.** vc does not lint a server's tool descriptions for hidden instructions ("tool poisoning"); check `tools/list` against the names and descriptions you expect, as [MCP servers](#mcp-servers) shows.
 
 ## Sources
 
