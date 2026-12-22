@@ -1,0 +1,86 @@
+# expect: GATE-REFACTOR changes test assertions
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:00 +0000
+Subject: [PATCH 1/2] test(planner): cap the retry limit
+
+Gate fixture: a test with a multi-line assertion, inline.
+---
+ crates/planner/src/gate_fixture.rs | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+ create mode 100644 crates/planner/src/gate_fixture.rs
+
+diff --git a/crates/planner/src/gate_fixture.rs b/crates/planner/src/gate_fixture.rs
+new file mode 100644
+index 0000000..af05109
+--- /dev/null
++++ b/crates/planner/src/gate_fixture.rs
+@@ -0,0 +1,16 @@
++const fn retries_allowed(requested: u32) -> u32 {
++    if requested > 5 { 5 } else { requested }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::retries_allowed;
++
++    #[test]
++    fn caps_retries_at_five() {
++        assert_eq!(
++            retries_allowed(9),
++            5
++        );
++    }
++}
+-- 
+2.56.0
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:01 +0000
+Subject: [PATCH 2/2] refactor(planner): move the retry tests into their own
+ file
+
+Gate fixture: a refactor commit that moves a test to a _tests.rs file and changes the value its assertion expects on the way.
+---
+ crates/planner/src/gate_fixture.rs       | 13 ++-----------
+ crates/planner/src/gate_fixture_tests.rs |  6 ++++++
+ 2 files changed, 8 insertions(+), 11 deletions(-)
+ create mode 100644 crates/planner/src/gate_fixture_tests.rs
+
+diff --git a/crates/planner/src/gate_fixture.rs b/crates/planner/src/gate_fixture.rs
+index af05109..1f19bab 100644
+--- a/crates/planner/src/gate_fixture.rs
++++ b/crates/planner/src/gate_fixture.rs
+@@ -3,14 +3,5 @@ const fn retries_allowed(requested: u32) -> u32 {
+ }
+ 
+ #[cfg(test)]
+-mod tests {
+-    use super::retries_allowed;
+-
+-    #[test]
+-    fn caps_retries_at_five() {
+-        assert_eq!(
+-            retries_allowed(9),
+-            5
+-        );
+-    }
+-}
++#[path = "gate_fixture_tests.rs"]
++mod tests;
+diff --git a/crates/planner/src/gate_fixture_tests.rs b/crates/planner/src/gate_fixture_tests.rs
+new file mode 100644
+index 0000000..53af000
+--- /dev/null
++++ b/crates/planner/src/gate_fixture_tests.rs
+@@ -0,0 +1,6 @@
++use super::retries_allowed;
++
++#[test]
++fn caps_retries_at_five() {
++    assert_eq!(retries_allowed(9), 6);
++}
+-- 
+2.56.0
+
