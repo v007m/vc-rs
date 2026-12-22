@@ -12,7 +12,7 @@ Status: approved by Sarath; the build is under way (§13). The decisions are fro
 - **Everything runs on the engine:** profiles, vars, auth, checks, history, diagnostics and fixes. The UI never re-implements engine logic.
 - **One Svelte UI:**
   - The web `vc ui` shows it in a browser tab, over Connect at `/api`.
-  - The desktop app (#98) is deferred (D744). When it is built, it is its own `vc-desktop` binary with the engine in process, and its webview uses the same loopback Connect transport and session token as `vc ui` (D745, D746).
+  - The desktop app (#98) is its own `vc-desktop` binary on Tauri 2, with the engine in process. Its webview loads the same page over the same loopback Connect transport and session token as `vc ui` (D745, D1590, D1591). Its design is `desktop.md`.
   - The transport sits behind the existing per-feature ports, so the shell swaps it and nothing else changes.
 - **Keyboard first, WCAG 2.1 AA, dark and light themes, fast with 10k tests.**
 
@@ -98,7 +98,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - Below 900 px search collapses to an icon.
   - Below 760 px the margins tighten. This is web only and read-mostly.
   - Screens size their own layouts with `@container card`, the card's width.
-- **Desktop shell:** the traffic lights sit at the top of the rail, or of the sidebar with Sidebar bottom. The window can be dragged from the top row. Native menus mirror the palette commands.
+- **Desktop shell:** the native title bar stays, transparent with a hidden title on macOS, because a drag region in the page would need IPC (D1599, which supersedes D513's traffic lights in the rail). Native menus mirror the palette commands: a menu item sends its palette command ID to the page as a `vc:command` event, and the page ignores IDs it does not know (D1597, D1598).
 
 ## 4. Client space (R43)
 
@@ -294,7 +294,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 - **Secrets are never rendered.** They show as `••••` with their source, and Reveal is never offered for `secret` values.
 - The redactor applies to history, the copy actions and the agent log.
 - **Every write is review first** (a diff) and digest guarded. Deletes go to the trash.
-- **Desktop (deferred, D744):** the webview exposes no IPC to the page, loads no remote content, and talks to the engine only over the guarded loopback transport (D745).
+- **Desktop (D1596):** the webview exposes no IPC to the page (no capabilities, no commands), loads no remote content, opens `https:` links in the system browser, and talks to the engine only over the guarded loopback transport (D745). Every bind makes new secrets, and the launch URL is never printed or logged (D1593).
 
 ## 10. Engine work this needs (new RPCs and fields)
 
@@ -322,7 +322,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 
 | D | Decision |
 |---|---|
-| D470 | One UI with two shells: Tauri 2 first (#98), and the web `vc ui`. The transport sits behind the ports. Superseded by D744–D746: the desktop app is deferred, and a later shell uses loopback |
+| D470 | One UI with two shells: Tauri 2 first (#98), and the web `vc ui`. The transport sits behind the ports. Superseded by D744–D746 (the desktop app deferred; a later shell uses loopback), then D1590 (built now, on Tauri 2) |
 | D471 | Arc-style layers L0–L3, tokens only; dark default plus light; a tint per project, overridden per profile; reduce motion and reduce transparency honoured |
 | D472 | A sidebar mode switch (Client and Tests); Runs, Insights, Agents and Settings shared at the foot |
 | D473 | Ad hoc requests are allowed, with Save as api (a new `Call` shape) |
@@ -435,7 +435,7 @@ Round 91 (the fifth mockup review: five spaces):
 9. Compare runs, per-test history, check runs and the git pane.
 10. Schedules and Agents usage.
 11. Settings scopes, onboarding and the palette.
-12. The desktop shell (#98), deferred (D744).
+12. The desktop shell (#98): `desktop.md`, Round 164 (D1590–D1619). macOS comes first (D1612).
 
 Each step is one or two PRs, and each RPC gets its own small engine PR first.
 

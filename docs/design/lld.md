@@ -103,7 +103,8 @@ Dependency rules: the crates form a layered graph with no cycles, enforced by `a
 | L4 | `vc-loadtest` | model, interfaces, executor (D104) |
 | L5 | `vc-engine` | L0–L4; the only crate that names adapters (`EngineBuilder` is the composition root) |
 | L6 | `vc-tui`, `vc-mcp`, `vc-server` | engine, which re-exports the model types they need (plus contracts for mcp and server) (D108) |
-| L7 | `vc-cli` (bin `vc`) | engine, tui, mcp, server: the only app→app edges (D110) |
+| L7 | `vc-cli` (bin `vc`) | engine, tui, mcp, server: an app→app edge (D110) |
+| L7 | `vc-desktop` (bin `vc-desktop`) | engine, server, mcp: the second launcher (D746, D1592); never vc-cli or vc-tui, and nothing depends on it |
 | — | `vc-testkit` | model, interfaces; used only as a dev-dependency (D112) |
 | L5 | `vc-browser` (bin `vc-playground`) | model, diagnostics, parser, template, interfaces, compiler (without `hooks`), planner, executor, `vc-adapter-auth`, `vc-adapter-reporters`, `vc-adapter-system` (without `host`), `vc-demo`: the second composition root, for the playground (D293; see Browser build) |
 | — | `vc-arch-tests`, `vc-mock-server`, `vc-demo` | no workspace crates; `vc demo` runs the `vc-demo` binary, so `vc-cli` does not depend on it (D188); `vc-cli`'s e2e tests take `vc-browser` and `vc-demo` as dev-dependencies |
@@ -1894,6 +1895,10 @@ The web app lives in `web/` (a pnpm package in the root workspace) and follows S
 The self-hosted team server (`vc serve`) was planned as the same binary with SQLite history (D253), accounts (OIDC) and run ingestion added. It is dropped (D332): milestone M10 is not built.
 
 Its defaults for sign-in, sessions, CI ingestion and binding were decided in D261, which lapsed with it: OIDC with PKCE, accounts keyed by issuer and subject with the role `viewer` or `admin`, sign-in closed until `serve.auth.allow` names domains or groups, hashed per-project ingestion tokens or GitHub Actions OIDC, and a loopback bind unless TLS or `--behind-proxy` is set.
+
+### Desktop app (`apps/desktop`, D1590–D1612)
+
+`vc-desktop` is the web UI in a Tauri 2 window, with the engine in process (D1591); `desktop.md` is its design. Its `main` calls `vc_engine::launch_plugin` first (D1606), builds one tokio runtime that Tauri shares, reads its state file, builds the engine for the project (or the folder, D716) with its own path as the plugin launcher and the login shell's environment (D1605), serves `EngineApi`, MCP and the embedded UI through `vc-server` on `127.0.0.1` (the last port, else a free one, D1593), and opens one window on the launch URL. The page has no IPC: no capabilities, no commands, navigation only to the bound origin, `https:` links in the system browser (D1596). The shell acts on the page only by dispatching a `vc:command` event with a palette command ID (D1597). Its lifecycle (`Starting`, `Serving`, `Switching`, `Quitting`) is a pure state machine; workers bind, open the window, show dialogs, post notifications from `RunNotice`s (D1600) and stop the server gracefully. The pure modules (`navigation`, `deep_link`, `recent`, `state_file`, `menu_model`, `notices`, `login_env`, `lifecycle`) are unit-tested; macOS packaging, signing and notarisation are `tauri.conf.json` and `scripts/desktop-sign-mac.sh` (D1607, D1612).
 
 ### Mock server (`vc mock`, D992–D1003)
 
