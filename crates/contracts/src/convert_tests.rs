@@ -131,3 +131,17 @@ fn an_asked_note_takes_its_cost_in_usd() {
     let cached = wire::Asked::from(&vc_model::AskedNote { cached: true, cost: None, model: None, ..note });
     assert_eq!((cached.cached, cached.cost, cached.model), (true, None, None));
 }
+
+#[test]
+fn known_tags_carry_their_registry_title_and_link_in_order_and_others_are_left_out() {
+    let tags = ["smoke", "owasp-llm01", "atlas-aml-t0051", "owasp-llm99", "acme-pii"].map(str::to_owned);
+    let known = crate::known_tags(&tags);
+    let shown: Vec<String> = known.iter().map(|tag| format!("{} {:?} {}", tag.tag, tag.title, tag.link)).collect();
+    assert_eq!(
+        shown,
+        [
+            r#"owasp-llm01 Some("Prompt Injection") https://genai.owasp.org/"#,
+            "atlas-aml-t0051 None https://atlas.mitre.org/techniques/AML.T0051",
+        ]
+    );
+}

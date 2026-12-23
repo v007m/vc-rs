@@ -1,4 +1,4 @@
-use super::{TAG_NAMESPACES, TagIds, in_namespace, namespace_of, tag_title};
+use super::{TAG_NAMESPACES, TagIds, in_namespace, namespace_of, tag_link, tag_title};
 
 #[test]
 fn a_known_first_word_names_the_namespace_and_the_rest_is_the_id() {
@@ -70,4 +70,14 @@ fn every_namespace_word_is_one_lower_case_word_and_listed_ids_are_kebab_case() {
             assert!(ids.iter().all(|(id, title)| kebab(id) && !title.is_empty()), "{}", namespace.word);
         }
     }
+}
+
+#[test]
+fn a_known_tag_links_to_its_taxonomy_and_an_unknown_one_to_nothing() {
+    assert_eq!(tag_link("owasp-llm01").as_deref(), Some("https://genai.owasp.org/"));
+    assert_eq!(tag_link("atlas-aml-t0051-000").as_deref(), Some("https://atlas.mitre.org/techniques/AML.T0051.000"));
+    assert_eq!(tag_link("owasp-llm11"), None, "an id the namespace does not list");
+    assert_eq!(tag_link("atlas-aml-x1"), None, "an id that does not fit");
+    assert_eq!(tag_link("acme-pii-email"), None, "a user namespace");
+    assert_eq!(tag_link("smoke"), None);
 }

@@ -143,7 +143,7 @@ pub use summary_result::{
     CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, SampleCounts, Stat, SummaryPart,
     SummaryResult, SummaryScope, SummaryStatus,
 };
-pub use tag_ns::{TAG_NAMESPACES, TagIds, TagNamespace, cell_tags, in_namespace, namespace_of, tag_title};
+pub use tag_ns::{TAG_NAMESPACES, TagIds, TagNamespace, cell_tags, in_namespace, namespace_of, tag_link, tag_title};
 pub use tag_rollup::{RunOutcome, TagRollup, TagRow, TaggedRun, tag_rollup, titled};
 pub use template::{
     CelProgram, CelSource, Namespace, Part, Path, PipeCall, Reference, ScalarSource, ScalarStyle, Segment,

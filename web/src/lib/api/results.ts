@@ -6,6 +6,7 @@ import {
   type Header,
   type Score,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
+import { askedText } from '#lib/results/asked.ts';
 import {
   modelOf,
   type CheckLine,
@@ -82,6 +83,7 @@ export function exchangeLine(exchange: Exchange): ExchangeLine {
     requestBody: body(exchange.requestBody),
     responseBody: body(exchange.responseBody),
     truncated: exchange.bodyTruncated,
+    asked: exchange.asked.length ? exchange.asked.map(askedText) : undefined,
   };
 }
 

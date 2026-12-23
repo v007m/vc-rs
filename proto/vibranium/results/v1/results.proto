@@ -245,6 +245,18 @@ message TagRollup {
   repeated TagRow rows = 2;
 }
 
+// A tag a known namespace knows (D1449), with its registry title and link, as the UIs show it as a
+// chip.
+message KnownTag {
+  // `owasp-llm01`.
+  string tag = 1;
+  // Its title when the namespace lists its ids: `Prompt Injection`; absent for a pattern
+  // namespace's tag, such as `atlas-aml-t0051`.
+  optional string title = 2;
+  // The taxonomy's page for it: the namespace's page, or the id's own for a pattern namespace.
+  string link = 3;
+}
+
 // One tag's counts.
 message TagRow {
   // `owasp-llm01`.

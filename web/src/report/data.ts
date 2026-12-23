@@ -1,6 +1,7 @@
+import { askedText, type AskedNote } from '#lib/results/asked.ts';
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
 import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
-import type { TagRollup } from '#lib/results/tags.ts';
+import type { KnownTag, TagRollup } from '#lib/results/tags.ts';
 import { usdText } from '#lib/results/transcript.ts';
 import {
   modelOf,
@@ -36,6 +37,8 @@ export type Summary = Readonly<{
   summaries?: readonly SummaryGrid[];
   /** The run's rollup by tag (D1452); absent before the rollup was kept. */
   byTag?: readonly TagRollup[];
+  /** Each known tag of the run's tests with its registry title and link (D1520); absent before. */
+  knownTags?: readonly KnownTag[];
 }>;
 
 /** The run's summaries, each status read as a known one. */
@@ -109,6 +112,8 @@ type ExchangeData = Readonly<{
   /** The stored key of a stream call's messages; absent when it received none. */
   messages?: string;
   truncated: boolean;
+  /** What the call's asking pipes got (D1521); absent when it asked nothing. */
+  asked?: readonly AskedNote[];
 }>;
 
 /** One test's entry in its `tests/<shard>` file. */
@@ -187,6 +192,7 @@ export function exchangeLine(
     responseBody: lazy(exchange.responseBody),
     messages: lazy(exchange.messages ?? null),
     truncated: exchange.truncated,
+    asked: exchange.asked?.map(askedText),
   };
 }
 

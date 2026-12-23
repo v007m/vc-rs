@@ -83,7 +83,9 @@
                 <span class="vc-mono">{test.local}</span>
                 <span class="name">{test.name}</span>
                 {#if test.skipped}<span class="st-badge vc-blocked">skipped</span>{/if}
-                {#each test.tags as tag (tag)}<span class="st-badge">{tag}</span>{/each}
+                {#each test.chips as chip (chip.tag)}<span class="st-badge" title={chip.title}
+                    >{chip.tag}</span
+                  >{/each}
               </span>
             </li>
           {/each}

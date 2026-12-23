@@ -51,6 +51,7 @@ pub fn view(exchange: &Exchange, max_body: usize) -> ExchangeView {
         response_body,
         messages,
         truncated: request_cut || response_cut || messages_cut,
+        asked: Vec::new(),
     }
 }
 

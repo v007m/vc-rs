@@ -106,6 +106,7 @@ fn exchange(index: usize) -> ExchangeView {
         response_body: Some(format!("{{\"error\":\"{}\",\"user\":{index}}}", error(index))),
         messages: Vec::new(),
         truncated: false,
+        asked: Vec::new(),
     }
 }
 
