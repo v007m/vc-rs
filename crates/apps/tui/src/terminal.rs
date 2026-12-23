@@ -18,8 +18,9 @@ use ratatui::backend::CrosstermBackend;
 use tokio::sync::mpsc::{self, Receiver};
 use vc_engine::Engine;
 
+use crate::clipboard::osc52;
 use crate::driver::Driver;
-use crate::screen::Update;
+use crate::screen::{Ask, Update};
 use crate::{Tui, TuiError, TuiOptions, view};
 
 /// How long the key reader waits for a key before it checks whether the UI has quit.
@@ -51,9 +52,12 @@ pub async fn run(engine: Engine, options: TuiOptions) -> Result<Quit, TuiError> 
     let reader = tokio::task::spawn_blocking(move || read_keys(&sender));
     let (updates_sender, updates) = mpsc::channel(QUEUE);
     let driver = Driver::new(engine, options.base.clone(), updates_sender);
-    let mut session = Session { tui: Tui::new(options), keys, updates, driver };
+    let mut session = Session { tui: Tui::new(options), keys, updates, driver, copy: None };
     let drawn = loop {
         if let Err(error) = raw.terminal.draw(|frame| session.tui.draw(frame)) {
+            break Err(TuiError::Terminal(error));
+        }
+        if let Err(error) = session.copy.take().map_or(Ok(()), |text| copy(&mut raw, &text)) {
             break Err(TuiError::Terminal(error));
         }
         if !session.next().await {
@@ -65,6 +69,13 @@ pub async fn run(engine: Engine, options: TuiOptions) -> Result<Quit, TuiError> 
     session.close().await;
     let read = reader.await.map_err(|error| TuiError::Input { reason: error.to_string() })?;
     drawn.and_then(|()| read.map_err(|error| TuiError::Input { reason: error.to_string() })).map(|()| quit)
+}
+
+/// Puts `text` on the terminal's clipboard, after the frame (D1583).
+fn copy(raw: &mut Raw, text: &str) -> io::Result<()> {
+    let out = raw.terminal.backend_mut();
+    out.write_all(osc52(text).as_bytes())?;
+    out.flush()
 }
 
 /// When a run or load run is still in progress, shows that quitting is ending it, as that can
@@ -82,6 +93,8 @@ struct Session {
     keys: Receiver<Event>,
     updates: Receiver<Update>,
     driver: Driver,
+    /// Text a tab asked to copy, written after the next frame.
+    copy: Option<String>,
 }
 
 impl Session {
@@ -91,8 +104,10 @@ impl Session {
         tokio::select! {
             key = self.keys.recv() => match key {
                 Some(Event::Key(key)) => {
-                    if let Some(ask) = self.tui.press(key) {
-                        self.driver.carry(ask);
+                    match self.tui.press(key) {
+                        Some(Ask::Copy(text)) => self.copy = Some(text),
+                        Some(ask) => self.driver.carry(ask),
+                        None => {}
                     }
                 }
                 Some(_) => {}

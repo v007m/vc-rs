@@ -27,6 +27,7 @@ fn exchange() -> KeptExchange {
         reused: false,
         messages: vec!["+12ms  data: Hi".to_owned()],
         asked: vec!["paraphrase rewriters#mini · variant 2 · cached · rewrites 0123456789ab".to_owned()],
+        curl: String::new(),
     }
 }
 

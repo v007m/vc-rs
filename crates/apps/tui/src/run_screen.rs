@@ -9,6 +9,7 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
+use crate::exchange_model::KeptExchange;
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
@@ -40,6 +41,7 @@ pub struct RunScreen {
     tools_open: bool,
     views: Stack<RunView>,
     step: usize,
+    copied: Option<(usize, usize)>,
     scroll: u16,
     detail_width: Cell<u16>,
     diffs_folded: bool,
@@ -58,6 +60,7 @@ impl RunScreen {
             tools_open: false,
             views,
             step: 0,
+            copied: None,
             scroll: 0,
             detail_width: Cell::new(0),
             diffs_folded: false,
@@ -131,8 +134,30 @@ impl RunScreen {
     }
 
     /// The chosen test's chosen step, when it has steps.
-    fn chosen_step(&self) -> Option<&StepLine> {
+    pub fn chosen_step(&self) -> Option<&StepLine> {
         self.selected()?.steps.get(self.step)
+    }
+
+    /// The chosen step's last exchange, while it is kept.
+    pub fn chosen_exchange(&self) -> Option<&KeptExchange> {
+        self.model.exchange(self.selected()?.key, self.chosen_step()?.exchange?)
+    }
+
+    /// The chosen test's key and step, which name the exchange shown.
+    fn chosen_place(&self) -> Option<(usize, usize)> {
+        Some((self.selected()?.key, self.step))
+    }
+
+    /// Whether `c` copied the exchange shown.
+    pub fn copied(&self) -> bool {
+        self.copied.is_some() && self.copied == self.chosen_place()
+    }
+
+    /// Copies the exchange shown as curl.
+    pub(crate) fn copy(&mut self) -> Option<Ask> {
+        let curl = self.chosen_exchange()?.curl.clone();
+        self.copied = self.chosen_place();
+        Some(Ask::Copy(curl))
     }
 
     /// Shows `view` over the one shown, from its top.

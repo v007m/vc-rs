@@ -88,6 +88,7 @@ impl Driver {
                 };
                 self.read(failed, move |engine| vec![sources(engine, paths)]);
             }
+            Ask::Copy(_) => {}
             Ask::Save(changes) => {
                 let window = self.explored;
                 self.read(Update::EditFailed, move |engine| saved(engine, &changes, window));

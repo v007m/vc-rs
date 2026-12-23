@@ -2336,6 +2336,7 @@ pub const vc_engine::USAGE_DAYS: u32
 pub fn vc_engine::action_call(&vc_model::names::Names, vc_model::ids::ActionId) -> core::option::Option<vc_engine::ApiCall>
 pub fn vc_engine::auth_fields(&str) -> alloc::vec::Vec<&'static str>
 pub fn vc_engine::compare_tests((u64, u64), (&[vc_interfaces::history_rows::TestRow], &[vc_interfaces::history_rows::TestRow]), f64) -> vc_engine::RunComparison
+pub fn vc_engine::curl_of(&vc_model::exchange::RenderedRequest) -> alloc::string::String
 pub fn vc_engine::hover_at(&vc_engine::EditorRequest) -> core::option::Option<vc_engine::Hover>
 pub fn vc_engine::instance_label(&vc_interfaces::history_rows::TestRow) -> alloc::string::String
 pub fn vc_engine::interrupts() -> (vc_engine::Interrupter, vc_engine::Interrupts)

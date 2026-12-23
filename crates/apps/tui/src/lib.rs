@@ -22,6 +22,7 @@
 mod app;
 mod attempts;
 mod check_line;
+mod clipboard;
 mod detail_view;
 mod diff_view;
 mod driver;

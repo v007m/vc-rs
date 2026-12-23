@@ -67,6 +67,9 @@ pub enum Ask {
     Save(Changes),
     /// Read these project files for the Run tab's excerpts: [`Update::Sources`].
     Source(Vec<String>),
+    /// Put this text on the terminal's clipboard (OSC 52), after the next frame; the terminal
+    /// does it, not the engine.
+    Copy(String),
 }
 
 /// The work in flight that [`Ask::Stop`] stops and quitting ends: a run or a load run, one at

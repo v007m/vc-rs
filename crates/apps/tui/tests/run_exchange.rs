@@ -7,7 +7,7 @@ use crossterm::event::KeyCode;
 use insta::assert_snapshot;
 use support::{carry, engine, feed_of, press, screen, tui};
 use vc_engine::{Event, RunFeed, Sequenced};
-use vc_tui::Update;
+use vc_tui::{Ask, Update};
 
 const SIZE: (u16, u16) = (90, 30);
 
@@ -65,4 +65,20 @@ async fn enter_on_a_step_that_sent_nothing_stays_on_the_test() {
     assert!(test.contains("– users.crud#deletesUser"), "{test}");
     press(&mut tui, &[KeyCode::Enter]);
     assert_eq!(screen(&tui, SIZE), test, "the skipped test has no steps to open");
+}
+
+#[tokio::test]
+async fn c_copies_the_exchange_as_curl_without_its_auth_and_the_title_says_so() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    for mut item in feed_of(&engine().unwrap(), ask).await.unwrap() {
+        if let RunFeed::Event(Sequenced { event: Event::Exchanged { exchange, .. }, .. }) = &mut item {
+            exchange.request.headers.insert("authorization", "Bearer ••••".parse().unwrap());
+        }
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter, KeyCode::Enter]);
+    let Some(Ask::Copy(curl)) = press(&mut tui, &[KeyCode::Char('c')]) else { panic!("c asks to copy") };
+    assert_eq!(curl, "# the authorization header is left out: vc applies the auth\ncurl -X POST 'http://x/users'");
+    assert!(screen(&tui, SIZE).contains("┌ call users#create · copied as curl "), "{}", screen(&tui, SIZE));
 }

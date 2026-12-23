@@ -33,7 +33,8 @@ pub const TEST: [Binding<RunScreen>; 6] = [
 ];
 
 /// The keys of the chosen step's exchange.
-pub const EXCHANGE: [Binding<RunScreen>; 2] = [
+pub const EXCHANGE: [Binding<RunScreen>; 3] = [
     Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
+    Binding { key: "c", label: "copy as curl", codes: &[KeyCode::Char('c')], act: |screen, _| screen.copy() },
     Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
 ];

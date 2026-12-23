@@ -49,7 +49,7 @@ fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
 fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     let selected = screen.selected();
     if screen.view() == RunView::Exchange {
-        return exchange_of(screen, selected);
+        return exchange_of(screen);
     }
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
     let step = (screen.view() == RunView::Test).then_some(screen.step_cursor());
@@ -58,11 +58,12 @@ fn chosen(screen: &RunScreen) -> Paragraph<'static> {
 }
 
 /// The chosen step's last exchange, titled with the step, or where to find it once not kept.
-fn exchange_of(screen: &RunScreen, test: Option<&Finished>) -> Paragraph<'static> {
-    let step = test.and_then(|test| Some((test, test.steps.get(screen.step_cursor())?)));
-    let kept = step.and_then(|(test, step)| screen.model().exchange(test.key, step.exchange?));
-    let title = step.map_or_else(String::new, |(_, step)| step.name.clone());
-    exchange_pane(&title, kept, screen.model().run_number())
+fn exchange_of(screen: &RunScreen) -> Paragraph<'static> {
+    let mut title = screen.chosen_step().map_or_else(String::new, |step| step.name.clone());
+    if screen.copied() {
+        title.push_str(" · copied as curl");
+    }
+    exchange_pane(&title, screen.chosen_exchange(), screen.model().run_number())
 }
 
 /// The rows the chosen test's pane holds, wrapped at the width it was last drawn.

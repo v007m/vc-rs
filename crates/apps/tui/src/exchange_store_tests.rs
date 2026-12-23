@@ -18,6 +18,7 @@ fn exchange(bytes: usize) -> KeptExchange {
         reused: true,
         messages: Vec::new(),
         asked: Vec::new(),
+        curl: String::new(),
     }
 }
 

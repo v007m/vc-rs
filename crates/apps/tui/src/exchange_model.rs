@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use vc_engine::{Exchange, cut_body};
+use vc_engine::{Exchange, curl_of, cut_body};
 
 use crate::theme::clean;
 
@@ -47,6 +47,8 @@ pub struct KeptExchange {
     pub messages: Vec<String>,
     /// What its asking pipes got, a line each (D1521).
     pub asked: Vec<String>,
+    /// The request as a curl command, its auth left out (D1583); not cleaned, as it is copied.
+    pub curl: String,
 }
 
 impl KeptExchange {
@@ -83,6 +85,7 @@ impl KeptExchange {
             reused: exchange.connection.reused,
             messages: exchange.messages.iter().map(|message| message_line(message.at, &message.fields)).collect(),
             asked,
+            curl: curl_of(&exchange.request),
         }
     }
 
@@ -91,7 +94,7 @@ impl KeptExchange {
         let texts =
             [&self.request_headers, &self.request_body.lines, &self.response_headers, &self.response_body.lines];
         let lists = texts.into_iter().chain([&self.messages, &self.asked]);
-        lists.flat_map(|lines| lines.iter()).map(String::len).sum::<usize>() + self.request.len()
+        lists.flat_map(|lines| lines.iter()).map(String::len).sum::<usize>() + self.request.len() + self.curl.len()
     }
 }
 
