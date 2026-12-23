@@ -313,6 +313,10 @@ pub enum DeviceRefusal {
     /// The code expired before anyone approved it (`expired_token`, or the deadline passed).
     #[error("the code expired before the sign-in was approved")]
     Expired,
+    /// The server's user code is not safe to print: it holds a control character or is longer
+    /// than 64 characters.
+    #[error("the server's user code holds a control character or is longer than 64 characters")]
+    UnsafeCode,
 }
 
 impl DeviceRefusal {
@@ -325,6 +329,9 @@ impl DeviceRefusal {
             }
             Self::Denied => "approve the sign-in when the page asks, or check the account may use this client",
             Self::Expired => "approve the sign-in before the code expires; the next run shows a new code",
+            Self::UnsafeCode => {
+                "check `deviceAuthorizationUrl` is the identity server's device endpoint: its `user_code` must be printable text of at most 64 characters"
+            }
         }
     }
 }

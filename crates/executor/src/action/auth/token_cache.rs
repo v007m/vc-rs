@@ -34,10 +34,10 @@ impl Cached {
 
 type Slot = Arc<OnceCell<Cached>>;
 
-/// A challenge held for one auth key and origin, or why it cannot be answered, and how many
-/// requests have answered it.
+/// A challenge held for one auth key and origin, and how many requests have answered it. A
+/// challenge that cannot be answered is never held: it fails only the call that got it (D1555).
 struct Nonce {
-    challenge: Result<Arc<Challenge>, AuthError>,
+    challenge: Arc<Challenge>,
     used: AtomicU32,
 }
 
@@ -57,9 +57,13 @@ impl fmt::Debug for AuthKey {
 
 /// The slot one call last took its credentials from, so that a `refreshOn` response drops
 /// that slot and never one another request has filled again since (compare-and-invalidate).
+///
+/// It also holds why the challenge the call got cannot be answered, if it got one that cannot,
+/// so that only this call fails with it (D1555).
 pub struct Lease {
     key: AuthKey,
     held: Mutex<Option<Slot>>,
+    refused: Mutex<Option<AuthError>>,
 }
 
 impl fmt::Debug for Lease {
@@ -72,7 +76,7 @@ impl Lease {
     /// A lease on the credentials for `key` that holds no slot yet.
     #[must_use]
     pub fn new(key: AuthKey) -> Self {
-        Self { key, held: Mutex::default() }
+        Self { key, held: Mutex::default(), refused: Mutex::default() }
     }
 
     fn hold(&self, slot: Slot) {
@@ -94,6 +98,17 @@ impl Lease {
     #[must_use]
     pub fn credentials(&self) -> Option<Credentials> {
         self.held()?.get()?.result.clone().ok()
+    }
+
+    /// Records why the challenge this call got cannot be answered, so the call fails with it.
+    pub fn refuse(&self, error: AuthError) {
+        *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
+    }
+
+    /// Why the challenge this call got cannot be answered, if it got one that cannot.
+    #[must_use]
+    pub fn refused(&self) -> Option<AuthError> {
+        self.refused.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
@@ -198,25 +213,25 @@ impl TokenCache {
     }
 
     /// Holds `challenge` for `key` at `origin`, replacing the one held, its count from 0.
-    pub fn remember(&self, key: AuthKey, origin: &str, challenge: Result<Challenge, AuthError>) {
-        let nonce = Nonce { challenge: challenge.map(Arc::new), used: AtomicU32::new(0) };
+    pub fn remember(&self, key: AuthKey, origin: &str, challenge: Challenge) {
+        let nonce = Nonce { challenge: Arc::new(challenge), used: AtomicU32::new(0) };
         self.nonces().insert((key, origin.to_owned()), Arc::new(nonce));
     }
 
-    /// The challenge held for `key` at `origin`, if one can be answered.
+    /// The challenge held for `key` at `origin`, if any.
     #[must_use]
     pub fn challenge(&self, key: AuthKey, origin: &str) -> Option<Arc<Challenge>> {
         let held = self.nonces().get(&(key, origin.to_owned())).cloned()?;
-        held.challenge.as_ref().ok().cloned()
+        Some(Arc::clone(&held.challenge))
     }
 
     /// The next use of the challenge held for `key` at `origin`, counted so that requests at the
-    /// same moment get distinct counts; or why it cannot be answered.
+    /// same moment get distinct counts.
     #[must_use]
-    pub fn nonce_use(&self, key: AuthKey, origin: &str) -> Option<Result<NonceUse, AuthError>> {
+    pub fn nonce_use(&self, key: AuthKey, origin: &str) -> Option<NonceUse> {
         let held = self.nonces().get(&(key, origin.to_owned())).cloned()?;
         let count = held.used.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-        Some(held.challenge.as_ref().map(|challenge| NonceUse::new(Arc::clone(challenge), count)).map_err(Clone::clone))
+        Some(NonceUse::new(Arc::clone(&held.challenge), count))
     }
 
     fn nonces(&self) -> std::sync::MutexGuard<'_, HashMap<NonceKey, Arc<Nonce>>> {

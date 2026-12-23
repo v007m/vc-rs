@@ -72,16 +72,16 @@ The names reuse the keys that exist (`username`, `password`, `tokenUrl`, `client
 6. With `userhash=true`, the username is sent as H(user:realm).
 7. The challenge chosen is the first, in the server's order, whose algorithm is supported and matches a pinned `algorithm`. Its qop is `auth` when offered (or the pinned one), else `auth-int`.
 8. A challenge with no `qop` at all is the RFC 2069 legacy form, answered without `cnonce` and `nc` (response = H(HA1:nonce:HA2)). It is never chosen when another challenge offers a qop (D1535).
-9. A 401 whose challenges nothing can answer fails the call with V5114 (`AuthError::Challenge`): the test never silently gets the 401.
+9. A 401 whose challenges nothing can answer fails the call with V5114 (`AuthError::Challenge`): the test never silently gets the 401. Only that call fails: the refusal is kept on the call's lease, never in the nonce cache, so the next call to the origin goes out unanswered and can get a challenge it answers (D1555).
 
 **Where it sits.** Digest is a signer (`signs` is true): the answer depends on the method, the URL and, for `auth-int`, the body as sent, so it is written in the sign stage, after the hooks and the per-host limit (D443), as SigV4 is. The 401 round trip happens inside retry: `ChallengeRetry` wraps `RefreshOn` whenever the call's auth signs. It reads only 401 responses with `WWW-Authenticate`, gets the call's signer from the lease's held slot (a synchronous `OnceCell::get`) and asks it `challenge(&headers)`.
-- If the signer reads a challenge, the policy stores it and retries at once, once per call, and once more when the challenge says `stale=true`.
+- If the signer reads a challenge, the policy stores it and retries at once, once per call, and once more when the challenge says `stale=true`. A challenge the signer refuses is put on the call's `Lease` instead (`Lease::refuse`), and the sign stage fails that retry with it before sending.
 - Any other 401 is the final response and is **not** passed on to `RefreshOn`, so `expect.status: 401` negative tests work and a wrong password costs exactly two requests.
 - SigV4's signer reads no challenge, so it passes straight through.
 - The handshake's retries are taken off what the inner `http.retry` policy is told, so they do not use up its `max`; `Delivery.attempts` still counts them.
 - Retry runs for any method, as `RefreshOn` does: a Digest server refuses before it processes the request, and the rendered body is `Bytes`, so it can be sent again. Stream opens work unchanged through `OpenStream`.
 
-**Nonce cache.** `TokenCache` (`token_cache.rs`, so it stays within D113's file list) holds a second map `(AuthKey, origin) → Nonce { challenge, used: AtomicU32 }`, with `remember` and `nonce_use`, which counts up. The origin is the scheme and `wire_host` of the URL as sent, so a hook that rewrites the URL keys the same way as the sign stage. Later requests to that origin answer up front with the next `nc` (8 hex digits); concurrent requests and `vc load` virtual users get distinct counts. A `stale=true` challenge, or `Authentication-Info: nextnonce` on any response, replaces the nonce and restarts `nc` at 1. It lives in memory for the run only. A strict server may refuse `nc` values that arrive out of order under HTTP/2; it answers `stale`, which costs one more round trip.
+**Nonce cache.** `TokenCache` (`token_cache.rs`, so it stays within D113's file list) holds a second map `(AuthKey, origin) → Nonce { challenge, used: AtomicU32 }`, with `remember` and `nonce_use`, which counts up. It holds only challenges that can be answered. The origin is the scheme and `wire_host` of the URL as sent, so a hook that rewrites the URL keys the same way as the sign stage. Later requests to that origin answer up front with the next `nc` (8 hex digits); concurrent requests and `vc load` virtual users get distinct counts. A `stale=true` challenge, or `Authentication-Info: nextnonce` on any response, replaces the nonce and restarts `nc` at 1. It lives in memory for the run only. A strict server may refuse `nc` values that arrive out of order under HTTP/2; it answers `stale`, which costs one more round trip.
 
 **Credentials.** Digest's credentials are a `Signer` over the rendered username and password, hiding the password, and never go stale: `digest` joins `NEVER_STALE`, so `refreshBefore` or `refreshOn` on it is V2213 (D938).
 
@@ -97,7 +97,7 @@ pub trait RequestSigner: Send + Sync {
 }
 ```
 
-SigV4 reads only `at.now_ms`. `SignStage` asks `tokens.nonce_use(lease.key, origin)` before it signs; with no stored challenge Digest sends the request unchanged. `Challenge` holds the parsed fields (realm, nonce, opaque, the chosen algorithm and qop, stale, userhash) opaquely for the executor. `sign` stays synchronous; Digest's draws its cnonce from `Random`, so it is no longer strictly pure.
+SigV4 reads only `at.now_ms`. `SignStage` asks `tokens.nonce_use(lease.key, origin)` before it signs, unless the call's lease holds a refusal, which fails the request before it is sent; with no stored challenge Digest sends the request unchanged. `Challenge` holds the parsed fields (realm, nonce, opaque, the chosen algorithm and qop, stale, userhash) opaquely for the executor. `sign` stays synchronous; Digest's draws its cnonce from `Random`, so it is no longer strictly pure.
 
 **Crypto.** MD5 from `md-5` 0.11 (RustCrypto, MIT OR Apache-2.0, on the `digest` 0.11 already in the lock); SHA-256 and SHA-512/256 from `sha2` 0.11. HA1, the session key and the hash states are `Zeroizing`. The module is `crates/adapters/auth/src/digest/` (`challenge.rs`, RFC 7235 auth-param parsing; `answer.rs`; `provider.rs`), registered in `standard` only, as it needs `Random`.
 
@@ -120,7 +120,7 @@ Ctrl-C drops the future. The token cache's single fetch means one prompt per def
 
 **`TokenEndpoint::form`.** `form(request, url_key, fields)` posts a form and returns the status and the OAuth `error` code, limited to the RFC vocabulary so a token body is never kept; `token()` is `form("tokenUrl")` plus `parse`.
 
-**Display port.** `Browser` gains `show_code(&DeviceCode)`, which refuses by default. `SystemBrowser` shows it only when `EngineBuilder::device_sign_in(true)` is set; the CLI sets that only for `vc run`, `vc call` and `vc load` when stderr is a terminal and `CI` is unset or empty (which catches CI systems that allocate a pty). It prints `Sign in for tvLogin: open <uri> and enter WDJB-MJHT (expires in 10 min)` to stderr and opens `verification_uri_complete`, else `verification_uri`, on a best-effort basis. The TUI, `vc ui`, MCP and the SDK sidecar refuse. The user code never reaches events, reports or history, and `device_code` never leaves the adapter.
+**Display port.** `Browser` gains `show_code(&DeviceCode)`, which refuses by default. `SystemBrowser` shows it only when `EngineBuilder::device_sign_in(true)` is set; the CLI sets that only for `vc run`, `vc call` and `vc load` when stderr is a terminal and `CI` is unset or empty (which catches CI systems that allocate a pty). It prints `Sign in for tvLogin: open <uri> and enter WDJB-MJHT (expires in 10 min)` to stderr and opens `verification_uri_complete`, else `verification_uri`, on a best-effort basis. The TUI, `vc ui`, MCP and the SDK sidecar refuse. A user code with a C0 or C1 control character (ESC included) or longer than 64 characters is never printed: the device type fails with V5114 `AuthError::Device{UnsafeCode}` before it asks the browser, and `SystemBrowser` refuses such a code too, as it refuses a page that is not http or https (`DeviceCode::showable`, D1556). The user code never reaches events, reports or history, and `device_code` never leaves the adapter.
 
 ## OAuth2 token exchange (RFC 8693)
 
@@ -148,7 +148,7 @@ Ctrl-C drops the future. The token cache's single fetch means one prompt per def
 | V2002 | an unknown auth in `subjectAuth`/`actorAuth` |
 | **V2329** | `subjectAuth` or `actorAuth` names an auth that gives no token: `basic`, `digest`, `apiKey`, `mtls`, `awsSigV4` |
 | **V2330** | auth definitions take tokens from each other in a loop, a self-reference included |
-| V5114 | new `AuthError` variants `Challenge` and `Device` (`NoTerminal`, `Denied`, `Expired`), each with its own help |
+| V5114 | new `AuthError` variants `Challenge` and `Device` (`NoTerminal`, `Denied`, `Expired`, `UnsafeCode`), each with its own help |
 
 ## Redaction
 
@@ -188,7 +188,7 @@ Ctrl-C drops the future. The token cache's single fetch means one prompt per def
 | D1542–D1544 | `oauth2TokenExchange`: keys and URNs, no client, token sources. |
 | D1545–D1547 | Redaction, checks, codes V2329 and V2330. |
 | D1548–D1551 | Mock, docs, SDKs, later. |
-| D1552–D1554 | Refinements while building: the device refusal's message and early `tokenUrl` check, where a device code may show, and what `vc new auth` asks. |
+| D1552–D1556 | Refinements while building: the device refusal's message and early `tokenUrl` check, where a device code may show, what `vc new auth` asks, a refused challenge failing only its own call, and a user code unsafe to print. |
 
 The full text of each row is in `decision-log.md`, Round 162.
 

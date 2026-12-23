@@ -52,10 +52,19 @@ fn server(
     polls: Vec<Result<HttpResponse, TransportError>>,
     refresh: HttpResponse,
 ) -> (Arc<RecordingTransport>, Recordings) {
+    starting(STARTED.to_owned(), polls, refresh)
+}
+
+/// [`server`], with `/device` answering `started`.
+fn starting(
+    started: String,
+    polls: Vec<Result<HttpResponse, TransportError>>,
+    refresh: HttpResponse,
+) -> (Arc<RecordingTransport>, Recordings) {
     let next = AtomicUsize::new(0);
     let fake = FakeTransport::new(move |sent: &RenderedRequest, _| {
         if sent.uri.path() == "/device" {
-            return Ok(answering(200, STARTED));
+            return Ok(answering(200, &started));
         }
         if field(&form(sent), "grant_type") == Some("refresh_token") {
             return Ok(refresh.clone());
@@ -186,4 +195,18 @@ async fn a_kept_refresh_token_skips_the_sign_in_and_a_refused_one_is_forgotten()
     let got = device(transport, &terminal, &keychain).credentials(&request("x", &settings(&json!({})))).await;
     assert!(matches!(got, Err(AuthError::Device { reason: DeviceRefusal::NoTerminal, .. })));
     assert!(keychain.get("vibranium", "api@tv").unwrap().is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_user_code_unsafe_to_print_is_v5114_and_never_shown() {
+    let started = STARTED.replacen("WDJB-MJHT", "WDJB\\u001b[2J", 1);
+    let (transport, recordings) = starting(started, vec![Ok(answering(200, GRANTED))], status(400));
+    let ((terminal, mut codes), keychain) = (Terminal::showing(), Arc::new(MemoryKeychain::new()));
+    let got = device(transport, &terminal, &keychain).credentials(&request("x", &settings(&json!({})))).await;
+    let error = got.unwrap_err();
+    assert!(matches!(error, AuthError::Device { reason: DeviceRefusal::UnsafeCode, .. }), "{error:?}");
+    assert!(error.help().contains("`user_code`"), "{}", error.help());
+    assert!(!error.to_string().contains('\u{1b}'), "{error}");
+    assert!(codes.try_recv().is_err(), "the code is never shown");
+    assert!(recordings.take().iter().all(|sent| sent.request.uri.path() == "/device"), "no poll");
 }

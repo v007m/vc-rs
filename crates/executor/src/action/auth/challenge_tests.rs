@@ -81,17 +81,22 @@ fn challenged(nonce: &str) -> HttpResponse {
 /// Two calls to the same origin over a server answering `answers` in turn, with `http.retry`
 /// allowing `retries` more attempts on a 503.
 fn calls(answers: Vec<HttpResponse>, retries: u32) -> (Arc<ActionCx>, [vc_model::ActionId; 2], Recordings) {
+    over(["/a", "/b"], FakeTransport::scripted(answers.into_iter().map(Ok).collect()), retries)
+}
+
+/// Calls to `paths` on the same origin over `server`, with `http.retry` allowing `retries` more
+/// attempts on a 503.
+fn over(paths: [&str; 2], server: FakeTransport, retries: u32) -> (Arc<ActionCx>, [vc_model::ActionId; 2], Recordings) {
     let mut fixture = Fixture::new();
     let id = AuthId::new(fixture.sym("svc"));
     fixture.program.auth.insert(id, AuthDef::new(id, "digest"));
-    let calls = [fixture.call("/a"), fixture.call("/b")];
+    let calls = paths.map(|path| fixture.call(path));
     for call in calls {
         let api = fixture.api_mut(call);
         api.auth = AuthRef::Use { id, vars: VarDefs { values: IndexMap::new(), ..VarDefs::default() } };
         api.http_retry = Some(HttpRetry { attempts: retries, jitter: false, ..HttpRetry::default() });
     }
-    let (transport, recordings) =
-        RecordingTransport::new(Arc::new(FakeTransport::scripted(answers.into_iter().map(Ok).collect())));
+    let (transport, recordings) = RecordingTransport::new(Arc::new(server));
     let parts = PipelineParts::new(Arc::new(transport), HostLimits::spawn(8)).with_clock(Arc::new(Fixed));
     let executors = Arc::new(ActionExecutors::standard(parts));
     let cx = ActionCx::new(Arc::new(fixture.program), executors, fixture::inputs(&[])).with_auth(Arc::new(Provider));
@@ -159,16 +164,49 @@ async fn the_handshake_leaves_the_http_retry_budget_whole() {
     assert_eq!(sent(&recordings), [(None, 401), (answer("n1", 1), 503), (answer("n1", 2), 200)]);
 }
 
+/// A server whose `/admin` offers only SHA-1, which nothing answers, and whose other paths
+/// challenge an unanswered request with `n1` and pass an answered one.
+fn sha1_admin() -> FakeTransport {
+    FakeTransport::new(|request, _| {
+        if request.uri.path() == "/admin" {
+            return Ok(challenged("sha-1"));
+        }
+        Ok(if request.headers.contains_key(AUTHORIZATION) { status(200) } else { challenged("n1") })
+    })
+}
+
+fn v5114(report: &ActionReport) -> bool {
+    report.outcome.failure().and_then(|failure| failure.code.clone()) == Some(Code::V5114.to_string())
+}
+
 #[tokio::test]
-async fn a_challenge_nothing_can_answer_fails_the_call_with_v5114_and_sends_nothing_more() {
-    let (cx, [first, second], recordings) = calls(vec![challenged("sha-1"), status(200)], 0);
-    let report = run(&cx, first).await;
-    let failure = report.outcome.failure().cloned();
-    assert_eq!(failure.as_ref().and_then(|failure| failure.code.clone()), Some(Code::V5114.to_string()));
-    assert!(failure.is_some_and(|failure| failure.message.contains("the server offers SHA-1")));
-    let again = run(&cx, second).await;
-    assert!(again.outcome.failure().is_some());
-    assert_eq!(sent(&recordings), [(None, 401)]);
+async fn a_challenge_nothing_can_answer_fails_only_the_call_that_got_it() {
+    let (cx, [admin, api], recordings) = over(["/admin", "/api"], sha1_admin(), 0);
+    let report = run(&cx, admin).await;
+    assert!(v5114(&report), "{report:?}");
+    let failure = report.outcome.failure().map(|failure| failure.message.clone()).unwrap_or_default();
+    assert!(failure.contains("the server offers SHA-1"), "{failure}");
+    let again = run(&cx, api).await;
+    assert!(again.outcome.failure().is_none(), "the refusal is not kept for the origin: {again:?}");
+    assert_eq!(sent(&recordings), [(None, 401), (None, 401), (answer("n1", 1), 200)]);
+}
+
+#[tokio::test]
+async fn concurrent_refusals_never_fail_the_calls_their_origin_can_answer() {
+    let (cx, [admin, api], _recordings) = over(["/admin", "/api"], sha1_admin(), 0);
+    assert!(v5114(&run(&cx, admin).await));
+    let mut runs = tokio::task::JoinSet::new();
+    for turn in 0..16 {
+        let (cx, call) = (Arc::clone(&cx), if turn % 2 == 0 { admin } else { api });
+        runs.spawn(async move { (call == admin, run(&cx, call).await) });
+    }
+    for (refused, report) in runs.join_all().await {
+        if refused {
+            assert!(v5114(&report), "{report:?}");
+        } else {
+            assert!(report.outcome.failure().is_none(), "{report:?}");
+        }
+    }
 }
 
 #[tokio::test]

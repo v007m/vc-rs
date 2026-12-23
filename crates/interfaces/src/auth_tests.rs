@@ -99,6 +99,7 @@ fn every_cause_is_v5114_with_its_own_help() {
         AuthError::Device { auth: auth(), reason: DeviceRefusal::NoTerminal },
         AuthError::Device { auth: auth(), reason: DeviceRefusal::Denied },
         AuthError::Device { auth: auth(), reason: DeviceRefusal::Expired },
+        AuthError::Device { auth: auth(), reason: DeviceRefusal::UnsafeCode },
         AuthError::Key { auth: auth(), reason: "an EC JWK cannot sign RS256".into() },
     ];
     let (key, others) = causes.split_last().unwrap();

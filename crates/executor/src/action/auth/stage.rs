@@ -53,9 +53,13 @@ impl AuthStage {
         &self.prepared.request.kind
     }
 
-    /// The next use of the challenge held for this auth at `origin`, or why it cannot be answered.
+    /// The next use of the challenge held for this auth at `origin`, or why the challenge this
+    /// call got cannot be answered.
     pub fn nonce_use(&self, origin: &str) -> Option<Result<NonceUse, AuthError>> {
-        self.tokens.nonce_use(self.lease.key(), origin)
+        if let Some(refused) = self.lease.refused() {
+            return Some(Err(refused));
+        }
+        self.tokens.nonce_use(self.lease.key(), origin).map(Ok)
     }
 
     /// The credentials of the call's lease: the cached ones, or ones fetched now.

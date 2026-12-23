@@ -30,6 +30,9 @@ pub trait Browser: Send + Sync {
     }
 }
 
+/// The longest user code shown, in characters; RFC 8628 codes are about 8.
+const MOST_USER_CODE_CHARS: usize = 64;
+
 /// A device sign-in's code and where to enter it (RFC 8628 section 3.2). `Debug` hides the code.
 #[derive(Clone)]
 #[non_exhaustive]
@@ -58,6 +61,14 @@ impl DeviceCode {
     #[must_use]
     pub fn completed_at(self, uri: impl Into<String>) -> Self {
         Self { verification_uri_complete: Some(uri.into()), ..self }
+    }
+
+    /// Whether the user code is safe to print on a terminal: at most 64 characters and no C0
+    /// or C1 control character (ESC included), so a hostile server cannot send escape sequences.
+    #[must_use]
+    pub fn showable(&self) -> bool {
+        let code = self.user_code.expose();
+        code.chars().count() <= MOST_USER_CODE_CHARS && !code.chars().any(char::is_control)
     }
 }
 

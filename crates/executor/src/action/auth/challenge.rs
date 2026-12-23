@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use http::StatusCode;
-use vc_interfaces::{Challenge, Signer};
+use vc_interfaces::{AuthError, Challenge, Signer};
 use vc_model::{Exchange, wire_host};
 
 use super::{Lease, TokenCache};
@@ -52,7 +52,7 @@ impl ChallengeRetry {
         let Some(origin) = origin(exchange) else { return Handshake::Pass };
         let (key, headers) = (self.lease.key(), &exchange.response.headers);
         if let Some(renewed) = self.tokens.challenge(key, &origin).and_then(|held| signer.renewed(headers, &held)) {
-            self.tokens.remember(key, &origin, Ok(renewed));
+            self.tokens.remember(key, &origin, renewed);
         }
         if exchange.response.status != StatusCode::UNAUTHORIZED {
             return Handshake::Pass;
@@ -64,8 +64,17 @@ impl ChallengeRetry {
             return Handshake::Stop;
         }
         self.answered.fetch_add(1, Ordering::SeqCst);
-        self.tokens.remember(key, &origin, found);
+        self.hold(&origin, found);
         Handshake::Answer
+    }
+
+    /// Holds a challenge for the origin; one nothing can answer fails only this call, so the
+    /// next call goes out unanswered and can get a fresh challenge (D1555).
+    fn hold(&self, origin: &str, found: Result<Challenge, AuthError>) {
+        match found {
+            Ok(challenge) => self.tokens.remember(self.lease.key(), origin, challenge),
+            Err(refused) => self.lease.refuse(refused),
+        }
     }
 }
 

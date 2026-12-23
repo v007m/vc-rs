@@ -190,6 +190,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::ConfigSourceError
 pub vc_interfaces::DeviceRefusal::Denied
 pub vc_interfaces::DeviceRefusal::Expired
 pub vc_interfaces::DeviceRefusal::NoTerminal
+pub vc_interfaces::DeviceRefusal::UnsafeCode
 impl vc_interfaces::DeviceRefusal
 pub const fn vc_interfaces::DeviceRefusal::help(self) -> &'static str
 impl core::clone::Clone for vc_interfaces::DeviceRefusal
@@ -1218,6 +1219,7 @@ pub vc_interfaces::DeviceCode::verification_uri_complete: core::option::Option<a
 impl vc_interfaces::DeviceCode
 pub fn vc_interfaces::DeviceCode::completed_at(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn vc_interfaces::DeviceCode::new(impl core::convert::Into<alloc::string::String>, vc_interfaces::Secret, (impl core::convert::Into<alloc::string::String>, core::time::Duration)) -> Self
+pub fn vc_interfaces::DeviceCode::showable(&self) -> bool
 impl core::clone::Clone for vc_interfaces::DeviceCode
 pub fn vc_interfaces::DeviceCode::clone(&self) -> Self
 impl core::fmt::Debug for vc_interfaces::DeviceCode

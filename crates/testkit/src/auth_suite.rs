@@ -57,7 +57,8 @@ pub async fn action_runner_suite(runner: &dyn ActionRunner) {
 /// The contract every [`Browser`] meets (D112): it opens only `http` URLs.
 ///
 /// Anything else is refused, so a hostile `authorizationUrl` cannot start another program, and
-/// no device code to enter at such a URL is shown either.
+/// no device code to enter at such a URL is shown either; nor is a device code that holds a
+/// control character or is longer than 64 characters.
 ///
 /// # Panics
 ///
@@ -69,6 +70,16 @@ pub async fn browser_suite(browser: &dyn Browser) {
         assert!(browser.open(refused).await.is_err(), "refuses `{refused}`");
         let code = DeviceCode::new("tv", Secret::new("WDJB-MJHT"), (refused, Duration::from_mins(10)));
         assert!(browser.show_code(&code).await.is_err(), "shows no code to enter at `{refused}`");
+    }
+    refuses_unsafe_codes(browser).await;
+}
+
+/// No device code that holds a control character or is longer than 64 characters is shown.
+async fn refuses_unsafe_codes(browser: &dyn Browser) {
+    let long = "W".repeat(65);
+    for hostile in ["WDJB\u{1b}[2J", "WDJB\u{9b}2J", &long] {
+        let code = DeviceCode::new("tv", Secret::new(hostile), ("http://127.0.0.1:9/device", Duration::from_mins(10)));
+        assert!(browser.show_code(&code).await.is_err(), "shows no code with control characters or over 64 characters");
     }
 }
 

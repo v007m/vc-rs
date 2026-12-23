@@ -78,6 +78,9 @@ impl Browser for SystemBrowser {
         if !openable(&code.verification_uri) {
             return Err(BrowserError::new("only http and https sign-in pages are shown"));
         }
+        if !code.showable() {
+            return Err(BrowserError::new("only sign-in codes of at most 64 characters with no control characters are shown"));
+        }
         let minutes = code.expires_in.as_secs().div_ceil(60);
         let (auth, uri, user_code) = (&code.auth, &code.verification_uri, code.user_code.expose());
         sink(&format!("Sign in for {auth}: open {uri} and enter {user_code} (expires in {minutes} min)"));
@@ -90,8 +93,10 @@ impl Browser for SystemBrowser {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
 
-    use vc_interfaces::{Browser, CommandOutput};
+    use vc_interfaces::{Browser, CommandOutput, DeviceCode, Secret};
     use vc_testkit::{FakeCommands, browser_suite};
 
     use super::{OPENER, SystemBrowser};
@@ -116,5 +121,26 @@ mod tests {
         let missing = SystemBrowser::new(Arc::new(FakeCommands::new(|_| None)));
         assert!(missing.open("http://id.test/").await.unwrap_err().reason.contains(OPENER));
         assert!(format!("{missing:?}").contains(OPENER));
+    }
+
+    #[tokio::test]
+    async fn it_never_prints_a_user_code_with_control_characters_or_over_64_characters() {
+        let runner = FakeCommands::new(|_| Some(Ok(CommandOutput::new(Some(0), ""))));
+        let (lines, printed) = channel();
+        let browser = SystemBrowser::new(Arc::new(runner.clone())).showing_codes_to(Arc::new(move |line: &str| {
+            let _ = lines.send(line.to_owned());
+        }));
+        let at = |user_code: &str| {
+            DeviceCode::new("tvLogin", Secret::new(user_code), ("https://id.test/device", Duration::from_mins(10)))
+        };
+        let long = "W".repeat(65);
+        for hostile in ["WDJB\u{1b}]52;c;cHduZWQ=\u{7}", "WDJB\u{1b}[2J", "WDJB\u{9b}2J", "WDJB\n-MJHT", &long] {
+            let refused = browser.show_code(&at(hostile)).await.unwrap_err();
+            assert!(refused.reason.contains("64 characters"), "{refused}");
+        }
+        assert!(printed.try_recv().is_err(), "no hostile code reached the terminal");
+        assert_eq!(runner.calls(), 0, "and no page opened for one");
+        browser.show_code(&at(&long[1..])).await.unwrap();
+        assert!(printed.try_recv().unwrap().contains(&long[1..]), "a code of 64 characters shows");
     }
 }

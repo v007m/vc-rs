@@ -65,8 +65,11 @@ impl DeviceCodeAuth {
         let fields: Vec<(&str, &str)> = scope.as_deref().map(|scope| ("scope", scope)).into_iter().collect();
         let answered = self.endpoint.form(request, "deviceAuthorizationUrl", &fields).await?;
         let started = Started::read(request, &answered)?;
-        let refused = || AuthError::Device { auth: request.auth.clone(), reason: DeviceRefusal::NoTerminal };
-        self.browser.show_code(&started.code).await.map_err(|_| refused())?;
+        let refused = |reason| AuthError::Device { auth: request.auth.clone(), reason };
+        if !started.code.showable() {
+            return Err(refused(DeviceRefusal::UnsafeCode));
+        }
+        self.browser.show_code(&started.code).await.map_err(|_| refused(DeviceRefusal::NoTerminal))?;
         self.poll(request, &started).await
     }
 
