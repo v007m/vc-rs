@@ -39,7 +39,7 @@ pub struct LoadArgs {
 /// the summary; exit 0 within thresholds, 1 blocked by a shared action, 2 unknown scenario or
 /// bad flag, 3 a threshold breached, 130 cancelled (D127).
 pub fn run(args: &LoadArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
-    let located = match project::locate(project)? {
+    let located = match project::locate_signing_in(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),
     };

@@ -27,7 +27,8 @@ pub fn literals(root: &Node) -> Vec<&Entry> {
 }
 
 /// Where the config writes a client key or passphrase (D353), an AWS secret access key or
-/// session token (D440), or a JWT signing key (D779), as text. A config that does not parse has no tree to find them in, so
+/// session token (D440), a JWT signing key (D779), or a client secret, password, refresh, subject
+/// or actor token (D1545), as text. A config that does not parse has no tree to find them in, so
 /// the text fallback masks the value of every key of those names in its `files` text instead.
 pub fn secrets(project: &Project<'_>, (entries, files): (&[CacheEntry], &SourceFiles)) -> Vec<SourceSpan> {
     let Some(config) = project.config() else { return unparsed(entries, files) };

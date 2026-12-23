@@ -1,5 +1,6 @@
 //! The run's token cache: one write-once slot per auth key, so requests that need the same
-//! credentials at the same moment wait for one fetch (D113, D168).
+//! credentials at the same moment wait for one fetch (D113, D168), and the server challenges
+//! a signer answers, per auth key and origin, with the count of their uses (D1534).
 #![expect(
     clippy::disallowed_types,
     reason = "the token cache is one of the three places shared mutable state is allowed; the lock is never held across an await"
@@ -9,14 +10,14 @@ use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::OnceCell;
 use tokio::time::Instant;
-use vc_interfaces::{AuthError, Credentials};
+use vc_interfaces::{AuthError, Challenge, Credentials, NonceUse};
 
 /// What a slot holds: the credentials (or why there are none) and when they go stale.
 #[derive(Clone)]
@@ -32,6 +33,16 @@ impl Cached {
 }
 
 type Slot = Arc<OnceCell<Cached>>;
+
+/// A challenge held for one auth key and origin, or why it cannot be answered, and how many
+/// requests have answered it.
+struct Nonce {
+    challenge: Result<Arc<Challenge>, AuthError>,
+    used: AtomicU32,
+}
+
+/// Where a challenge applies: the auth's key and the origin (`scheme://host[:port]`).
+type NonceKey = (AuthKey, String);
 
 /// The cache key of one auth with its resolved vars and settings: a BLAKE3 hash keyed with a
 /// random per-run key, so no plain hash of a secret value ever exists (D168).
@@ -71,6 +82,19 @@ impl Lease {
     fn held(&self) -> Option<Slot> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
+
+    /// The key the lease is on.
+    #[must_use]
+    pub const fn key(&self) -> AuthKey {
+        self.key
+    }
+
+    /// The credentials the lease last took, if they were fetched: a synchronous look, for a
+    /// retry policy deciding on a response.
+    #[must_use]
+    pub fn credentials(&self) -> Option<Credentials> {
+        self.held()?.get()?.result.clone().ok()
+    }
 }
 
 /// The run's credentials by [`AuthKey`]. The map's lock is only ever held to find or replace a
@@ -78,6 +102,7 @@ impl Lease {
 pub struct TokenCache {
     key: [u8; 32],
     slots: Mutex<HashMap<AuthKey, Slot>>,
+    nonces: Mutex<HashMap<NonceKey, Arc<Nonce>>>,
 }
 
 impl fmt::Debug for TokenCache {
@@ -96,7 +121,7 @@ impl TokenCache {
     /// A cache hashing with `key`.
     #[must_use]
     pub fn new(key: [u8; 32]) -> Self {
-        Self { key, slots: Mutex::default() }
+        Self { key, slots: Mutex::default(), nonces: Mutex::default() }
     }
 
     /// The key of auth `id` with its resolved `vars` and `settings`.
@@ -109,6 +134,25 @@ impl TokenCache {
             hasher.update(bytes.as_bytes());
         }
         AuthKey(*hasher.finalize().as_bytes())
+    }
+
+    /// `key` joined with `source`'s, for an auth that takes a token from another: the two
+    /// are fetched again together.
+    #[must_use]
+    pub fn joined(&self, key: AuthKey, source: AuthKey) -> AuthKey {
+        let mut hasher = blake3::Hasher::new_keyed(&self.key);
+        hasher.update(&key.0);
+        hasher.update(&source.0);
+        AuthKey(*hasher.finalize().as_bytes())
+    }
+
+    /// How long until the credentials held for `key` go stale; `None` when none are held or
+    /// they never do.
+    #[must_use]
+    pub fn stale_in(&self, key: AuthKey) -> Option<Duration> {
+        let slot = self.lock().get(&key).cloned()?;
+        let at = slot.get()?.stale_at?;
+        Some(at.saturating_duration_since(Instant::now()))
     }
 
     /// The credentials for the lease's key, fetched once with `fetch` and again once they are within
@@ -151,6 +195,32 @@ impl TokenCache {
         if let Some(held) = lease.held() {
             self.replace(lease.key, &held);
         }
+    }
+
+    /// Holds `challenge` for `key` at `origin`, replacing the one held, its count from 0.
+    pub fn remember(&self, key: AuthKey, origin: &str, challenge: Result<Challenge, AuthError>) {
+        let nonce = Nonce { challenge: challenge.map(Arc::new), used: AtomicU32::new(0) };
+        self.nonces().insert((key, origin.to_owned()), Arc::new(nonce));
+    }
+
+    /// The challenge held for `key` at `origin`, if one can be answered.
+    #[must_use]
+    pub fn challenge(&self, key: AuthKey, origin: &str) -> Option<Arc<Challenge>> {
+        let held = self.nonces().get(&(key, origin.to_owned())).cloned()?;
+        held.challenge.as_ref().ok().cloned()
+    }
+
+    /// The next use of the challenge held for `key` at `origin`, counted so that requests at the
+    /// same moment get distinct counts; or why it cannot be answered.
+    #[must_use]
+    pub fn nonce_use(&self, key: AuthKey, origin: &str) -> Option<Result<NonceUse, AuthError>> {
+        let held = self.nonces().get(&(key, origin.to_owned())).cloned()?;
+        let count = held.used.fetch_add(1, Ordering::SeqCst).saturating_add(1);
+        Some(held.challenge.as_ref().map(|challenge| NonceUse::new(Arc::clone(challenge), count)).map_err(Clone::clone))
+    }
+
+    fn nonces(&self) -> std::sync::MutexGuard<'_, HashMap<NonceKey, Arc<Nonce>>> {
+        self.nonces.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn slot(&self, key: AuthKey) -> Slot {

@@ -3,8 +3,8 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, RedactRule, SchemaNames, SecretsConfig, Template,
-    TemplateValue,
+    ActionId, AuthDef, AuthId, AuthRef, Config, InlineRequest, Matcher, Owner, RedactRule, SchemaNames, SecretsConfig,
+    Template, TemplateValue,
 };
 use vc_parser::Node;
 
@@ -15,7 +15,21 @@ use crate::link::project::Source;
 use crate::parts::Piece;
 
 /// The keys an [`AuthDef`] holds in its own fields; every other key is a setting of its type.
-const OWN_KEYS: [&str; 8] = ["id", "type", "vars", "requests", "expiresIn", "refreshBefore", "refreshOn", "clientCert"];
+const OWN_KEYS: [&str; 10] = [
+    "id",
+    "type",
+    "vars",
+    "requests",
+    "expiresIn",
+    "refreshBefore",
+    "refreshOn",
+    "clientCert",
+    "subjectAuth",
+    "actorAuth",
+];
+
+/// The keys naming the auth a setting's token comes from, with that setting (D1544).
+const TOKEN_SOURCES: [(&str, &str); 2] = [("subjectAuth", "subjectToken"), ("actorAuth", "actorToken")];
 
 impl<'a> Build<'_, 'a> {
     /// Adds every entry of the config's `auth`.
@@ -42,7 +56,20 @@ impl<'a> Build<'_, 'a> {
             def.refresh_on.clone_from(statuses);
         }
         def.client_cert = self.client_cert(node)?;
+        def.token_from = self.token_from(source, node)?;
         Ok(Some(def))
+    }
+
+    /// Each setting an auth fills from another auth's token, with that auth.
+    fn token_from(&mut self, source: &Source<'a>, node: &Node) -> Built<IndexMap<String, AuthRef>> {
+        let mut from = IndexMap::new();
+        for (key, setting) in TOKEN_SOURCES {
+            let Some(named) = node.get(key) else { continue };
+            if let Some(auth) = self.auth_ref(source, named)? {
+                from.insert(setting.to_owned(), auth);
+            }
+        }
+        Ok(from)
     }
 
     fn flow_requests(&mut self, source: &Source<'a>, node: &Node) -> Built<Vec<ActionId>> {

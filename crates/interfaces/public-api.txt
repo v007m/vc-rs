@@ -36,6 +36,12 @@ impl core::marker::StructuralPartialEq for vc_interfaces::ApprovalStatus
 pub vc_interfaces::AuthError::Browser
 pub vc_interfaces::AuthError::Browser::auth: alloc::string::String
 pub vc_interfaces::AuthError::Browser::reason: alloc::string::String
+pub vc_interfaces::AuthError::Challenge
+pub vc_interfaces::AuthError::Challenge::auth: alloc::string::String
+pub vc_interfaces::AuthError::Challenge::reason: alloc::string::String
+pub vc_interfaces::AuthError::Device
+pub vc_interfaces::AuthError::Device::auth: alloc::string::String
+pub vc_interfaces::AuthError::Device::reason: vc_interfaces::DeviceRefusal
 pub vc_interfaces::AuthError::Flow
 pub vc_interfaces::AuthError::Flow::auth: alloc::string::String
 pub vc_interfaces::AuthError::Flow::reason: alloc::string::String
@@ -180,6 +186,24 @@ pub fn vc_interfaces::ConfigSourceError::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::fmt::Display for vc_interfaces::ConfigSourceError
 pub fn vc_interfaces::ConfigSourceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::ConfigSourceError
+#[non_exhaustive] pub enum vc_interfaces::DeviceRefusal
+pub vc_interfaces::DeviceRefusal::Denied
+pub vc_interfaces::DeviceRefusal::Expired
+pub vc_interfaces::DeviceRefusal::NoTerminal
+impl vc_interfaces::DeviceRefusal
+pub const fn vc_interfaces::DeviceRefusal::help(self) -> &'static str
+impl core::clone::Clone for vc_interfaces::DeviceRefusal
+pub fn vc_interfaces::DeviceRefusal::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DeviceRefusal
+impl core::cmp::PartialEq for vc_interfaces::DeviceRefusal
+pub fn vc_interfaces::DeviceRefusal::eq(&self, &Self) -> bool
+impl core::error::Error for vc_interfaces::DeviceRefusal
+impl core::fmt::Debug for vc_interfaces::DeviceRefusal
+pub fn vc_interfaces::DeviceRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for vc_interfaces::DeviceRefusal
+pub fn vc_interfaces::DeviceRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_interfaces::DeviceRefusal
+impl core::marker::StructuralPartialEq for vc_interfaces::DeviceRefusal
 #[non_exhaustive] pub enum vc_interfaces::FetchError
 pub vc_interfaces::FetchError::Failed
 pub vc_interfaces::FetchError::Failed::location: alloc::string::String
@@ -1014,6 +1038,24 @@ impl core::hash::Hash for vc_interfaces::CertId
 pub fn vc_interfaces::CertId::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for vc_interfaces::CertId
 impl core::marker::StructuralPartialEq for vc_interfaces::CertId
+#[non_exhaustive] pub struct vc_interfaces::Challenge
+pub vc_interfaces::Challenge::algorithm: alloc::string::String
+pub vc_interfaces::Challenge::nonce: alloc::string::String
+pub vc_interfaces::Challenge::opaque: core::option::Option<alloc::string::String>
+pub vc_interfaces::Challenge::qop: core::option::Option<alloc::string::String>
+pub vc_interfaces::Challenge::realm: alloc::string::String
+pub vc_interfaces::Challenge::stale: bool
+pub vc_interfaces::Challenge::userhash: bool
+impl vc_interfaces::Challenge
+pub fn vc_interfaces::Challenge::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for vc_interfaces::Challenge
+pub fn vc_interfaces::Challenge::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::Challenge
+impl core::cmp::PartialEq for vc_interfaces::Challenge
+pub fn vc_interfaces::Challenge::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::Challenge
+pub fn vc_interfaces::Challenge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::Challenge
 pub struct vc_interfaces::CheckRow
 pub vc_interfaces::CheckRow::actual: core::option::Option<alloc::string::String>
 pub vc_interfaces::CheckRow::expected: alloc::string::String
@@ -1098,11 +1140,13 @@ impl core::marker::StructuralPartialEq for vc_interfaces::ConfigEntry
 pub vc_interfaces::Credentials::cookies: alloc::vec::Vec<(alloc::string::String, vc_interfaces::Secret)>
 pub vc_interfaces::Credentials::expires_in: core::option::Option<core::time::Duration>
 pub vc_interfaces::Credentials::headers: alloc::vec::Vec<(alloc::string::String, vc_interfaces::Secret)>
+pub vc_interfaces::Credentials::hidden: alloc::vec::Vec<vc_interfaces::Secret>
 pub vc_interfaces::Credentials::query: alloc::vec::Vec<(alloc::string::String, vc_interfaces::Secret)>
 pub vc_interfaces::Credentials::signer: core::option::Option<vc_interfaces::Signer>
 impl vc_interfaces::Credentials
 pub fn vc_interfaces::Credentials::expiring(self, core::option::Option<core::time::Duration>) -> Self
 pub fn vc_interfaces::Credentials::header(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn vc_interfaces::Credentials::hiding(self, impl core::iter::traits::collect::IntoIterator<Item = vc_interfaces::Secret>) -> Self
 pub fn vc_interfaces::Credentials::query(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn vc_interfaces::Credentials::signed(vc_interfaces::Signer) -> Self
 pub fn vc_interfaces::Credentials::values(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
@@ -1165,6 +1209,19 @@ pub fn vc_interfaces::Decision::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_interfaces::Decision
 pub fn vc_interfaces::Decision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::Decision
+#[non_exhaustive] pub struct vc_interfaces::DeviceCode
+pub vc_interfaces::DeviceCode::auth: alloc::string::String
+pub vc_interfaces::DeviceCode::expires_in: core::time::Duration
+pub vc_interfaces::DeviceCode::user_code: vc_interfaces::Secret
+pub vc_interfaces::DeviceCode::verification_uri: alloc::string::String
+pub vc_interfaces::DeviceCode::verification_uri_complete: core::option::Option<alloc::string::String>
+impl vc_interfaces::DeviceCode
+pub fn vc_interfaces::DeviceCode::completed_at(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn vc_interfaces::DeviceCode::new(impl core::convert::Into<alloc::string::String>, vc_interfaces::Secret, (impl core::convert::Into<alloc::string::String>, core::time::Duration)) -> Self
+impl core::clone::Clone for vc_interfaces::DeviceCode
+pub fn vc_interfaces::DeviceCode::clone(&self) -> Self
+impl core::fmt::Debug for vc_interfaces::DeviceCode
+pub fn vc_interfaces::DeviceCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_interfaces::Discovery
 pub vc_interfaces::Discovery::assets: alloc::vec::Vec<vc_model::source::SourcePath>
 pub vc_interfaces::Discovery::files: alloc::vec::Vec<vc_model::source::SourceFile>
@@ -1601,6 +1658,19 @@ pub fn vc_interfaces::MemorySources::read(&self, &[vc_model::source::SourcePath]
 pub fn vc_interfaces::MemorySources::read_bytes(&self, &vc_model::source::SourcePath) -> core::result::Result<alloc::vec::Vec<u8>, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::read_outside(&self, &[(vc_model::source::SourcePath, vc_model::source::SourcePath)]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::real(&self, &vc_model::source::SourcePath) -> core::option::Option<vc_model::source::SourcePath>
+#[non_exhaustive] pub struct vc_interfaces::NonceUse
+pub vc_interfaces::NonceUse::challenge: alloc::rcs::arc::Arc<vc_interfaces::Challenge>
+pub vc_interfaces::NonceUse::count: u32
+impl vc_interfaces::NonceUse
+pub const fn vc_interfaces::NonceUse::new(alloc::rcs::arc::Arc<vc_interfaces::Challenge>, u32) -> Self
+impl core::clone::Clone for vc_interfaces::NonceUse
+pub fn vc_interfaces::NonceUse::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::NonceUse
+impl core::cmp::PartialEq for vc_interfaces::NonceUse
+pub fn vc_interfaces::NonceUse::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::NonceUse
+pub fn vc_interfaces::NonceUse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::NonceUse
 pub struct vc_interfaces::Notice
 pub vc_interfaces::Notice::breaches: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::Notice::failures: alloc::vec::Vec<vc_interfaces::NoticeFailure>
@@ -1928,8 +1998,10 @@ impl core::marker::Copy for vc_interfaces::SendContext
 impl core::marker::StructuralPartialEq for vc_interfaces::SendContext
 pub struct vc_interfaces::Signer
 impl vc_interfaces::Signer
+pub fn vc_interfaces::Signer::challenge(&self, &http::header::map::HeaderMap) -> core::option::Option<core::result::Result<vc_interfaces::Challenge, vc_interfaces::AuthError>>
 pub fn vc_interfaces::Signer::new(alloc::rcs::arc::Arc<dyn vc_interfaces::RequestSigner>, alloc::vec::Vec<vc_interfaces::Secret>) -> Self
-pub fn vc_interfaces::Signer::sign(&self, vc_model::exchange::RenderedRequest, u64) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
+pub fn vc_interfaces::Signer::renewed(&self, &http::header::map::HeaderMap, &vc_interfaces::Challenge) -> core::option::Option<vc_interfaces::Challenge>
+pub fn vc_interfaces::Signer::sign(&self, vc_model::exchange::RenderedRequest, &vc_interfaces::Signing) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
 impl core::clone::Clone for vc_interfaces::Signer
 pub fn vc_interfaces::Signer::clone(&self) -> Self
 impl core::cmp::Eq for vc_interfaces::Signer
@@ -1937,6 +2009,22 @@ impl core::cmp::PartialEq for vc_interfaces::Signer
 pub fn vc_interfaces::Signer::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_interfaces::Signer
 pub fn vc_interfaces::Signer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct vc_interfaces::Signing
+pub vc_interfaces::Signing::nonce: core::option::Option<vc_interfaces::NonceUse>
+pub vc_interfaces::Signing::now_ms: u64
+impl vc_interfaces::Signing
+pub fn vc_interfaces::Signing::answering(self, vc_interfaces::NonceUse) -> Self
+pub const fn vc_interfaces::Signing::at(u64) -> Self
+impl core::clone::Clone for vc_interfaces::Signing
+pub fn vc_interfaces::Signing::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::Signing
+impl core::cmp::PartialEq for vc_interfaces::Signing
+pub fn vc_interfaces::Signing::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::Signing
+pub fn vc_interfaces::Signing::default() -> Self
+impl core::fmt::Debug for vc_interfaces::Signing
+pub fn vc_interfaces::Signing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::Signing
 pub struct vc_interfaces::SourceFilter
 impl vc_interfaces::SourceFilter
 pub fn vc_interfaces::SourceFilter::allows(&self, &vc_model::source::SourcePath) -> bool
@@ -2161,6 +2249,7 @@ pub fn vc_interfaces::AuthProvider::credentials<'life0, 'life1, 'async_trait>(&'
 pub fn vc_interfaces::AuthProvider::signs(&self, &vc_interfaces::AuthRequest) -> bool
 pub trait vc_interfaces::Browser: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::Browser::open<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::BrowserError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn vc_interfaces::Browser::show_code<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::DeviceCode) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::BrowserError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait vc_interfaces::CacheStore: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::CacheStore::clear(&self, core::option::Option<&str>) -> core::result::Result<vc_interfaces::TakenEntries, vc_interfaces::CacheStoreError>
 pub fn vc_interfaces::CacheStore::get(&self, &vc_interfaces::CacheKey, u64) -> core::result::Result<core::option::Option<vc_interfaces::CacheEntry>, vc_interfaces::CacheStoreError>
@@ -2250,7 +2339,9 @@ pub fn vc_interfaces::Reporter::on_event<'life0, 'life1, 'async_trait>(&'life0 m
 pub trait vc_interfaces::RequestHandler: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::RequestHandler::handle<'life0, 'async_trait>(&'life0 self, http::request::Request<bytes::bytes::Bytes>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = http::response::Response<bytes::bytes::Bytes>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::RequestSigner: core::marker::Send + core::marker::Sync
-pub fn vc_interfaces::RequestSigner::sign(&self, vc_model::exchange::RenderedRequest, u64) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
+pub fn vc_interfaces::RequestSigner::challenge(&self, &http::header::map::HeaderMap) -> core::option::Option<core::result::Result<vc_interfaces::Challenge, vc_interfaces::AuthError>>
+pub fn vc_interfaces::RequestSigner::renewed(&self, &http::header::map::HeaderMap, &vc_interfaces::Challenge) -> core::option::Option<vc_interfaces::Challenge>
+pub fn vc_interfaces::RequestSigner::sign(&self, vc_model::exchange::RenderedRequest, &vc_interfaces::Signing) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
 pub trait vc_interfaces::RunningProcess: core::marker::Send + core::marker::Sync + core::fmt::Debug
 pub fn vc_interfaces::RunningProcess::listening<'life0, 'async_trait>(&'life0 self, u16) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = bool> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn vc_interfaces::RunningProcess::running(&self) -> bool

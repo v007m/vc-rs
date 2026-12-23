@@ -3,6 +3,7 @@
 //! request and fetch them again when a response says they went stale.
 
 mod cert;
+mod challenge;
 mod flow;
 mod probe;
 mod sign;
@@ -14,13 +15,15 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{Map, Value};
-use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials};
+use vc_interfaces::{AuthError, AuthProvider, AuthRequest, CertChoice, Credentials};
 use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, StatusPattern, VarDefs};
 
 use super::request;
-use crate::{ActionCx, Around, PipelineParts, Render, RequestStage, Saved};
+use crate::{ActionCx, Around, PipelineParts, Render, RequestStage, RetryPolicy, Saved};
 
+use cert::def_cert;
 pub use cert::{ClientCerts, cert_choice};
+use challenge::ChallengeRetry;
 use flow::FlowRunner;
 pub use probe::{ProbedAuth, probe_auth, probe_origin};
 use sign::SignStage;
@@ -54,6 +57,8 @@ pub struct Prepared {
     request: AuthRequest,
     refresh_before: Duration,
     refresh_on: Vec<StatusPattern>,
+    /// The auths whose tokens go in settings, by setting (`subjectToken`, `actorToken`).
+    sources: Vec<(String, Self)>,
 }
 
 /// The auth `call` uses in a run sharing `cx`, if any, with its vars and settings rendered.
@@ -67,34 +72,56 @@ pub fn prepare(
     call: (&Api, &Action),
 ) -> Result<Option<Prepared>, Failure> {
     let program = render.program();
-    let Some((def, vars)) = chosen(program, call) else { return Ok(None) };
+    let Some(used) = chosen(program, call) else { return Ok(None) };
+    let client_cert = cert_choice(program, cx.client_certs(), call)?;
+    prepared(cx, render, (used, client_cert)).map(Some)
+}
+
+/// The definition `def` used with `vars`, its settings rendered, and each auth it takes a token
+/// from prepared the same way, under its own key. Its own key hashes theirs too (D1544).
+fn prepared(
+    cx: &Arc<ActionCx>,
+    render: &mut Render<'_>,
+    ((def, vars), client_cert): ((&AuthDef, &VarDefs), CertChoice),
+) -> Result<Prepared, Failure> {
+    let program = render.program();
     let given = Arc::new(given(render, def, vars)?);
     let settings = settings(render, def, &given)?;
+    let mut sources = Vec::new();
+    for (setting, source) in &def.token_from {
+        let Some(used) = used(program, source) else { continue };
+        let cert = def_cert(program, cx.client_certs(), used.0)?;
+        sources.push((setting.clone(), prepared(cx, render, (used, cert))?));
+    }
     let name = program.str(def.id.sym()).unwrap_or_default();
     let key = cx.tokens.key(name, &Value::Object(Saved::clone(&given)), &Value::Object(settings.clone()));
-    let client_cert = cert_choice(program, cx.client_certs(), call)?;
+    let key = sources.iter().fold(key, |key, (_, source)| cx.tokens.joined(key, source.key));
     let mut auth = AuthRequest::new(name, def.kind.clone(), settings).with_client_cert(client_cert);
     if !def.requests.is_empty() {
         auth = auth.with_flow(Arc::new(FlowRunner::new(Arc::clone(cx), def, given)));
     }
     let (refresh_before, refresh_on) = (def.refresh_before.get(), def.refresh_on.clone());
-    Ok(Some(Prepared { key, request: auth, refresh_before, refresh_on }))
+    Ok(Prepared { key, request: auth, refresh_before, refresh_on, sources })
 }
 
 /// `parts` with `prepared` put in: the auth stage, the sign stage when the type signs
 /// requests (D434), and a retry that fetches the credentials again once when a response has a
-/// `refreshOn` status, sharing one [`Lease`].
+/// `refreshOn` status, sharing one [`Lease`]; for a signing type, wrapped in the challenge
+/// handshake (D1533).
 #[must_use]
 pub fn added(parts: PipelineParts, cx: &ActionCx, prepared: Option<Prepared>) -> PipelineParts {
     let Some(prepared) = prepared else { return parts };
     let signs = cx.auth.signs(&prepared.request);
     let (tokens, lease) = (Arc::clone(&cx.tokens), Arc::new(Lease::new(prepared.key)));
-    let retry = RefreshOn::new(parts.retry, (Arc::clone(&tokens), Arc::clone(&lease)), prepared.refresh_on.clone());
+    let retry: Arc<dyn RetryPolicy> =
+        Arc::new(RefreshOn::new(parts.retry, (Arc::clone(&tokens), Arc::clone(&lease)), prepared.refresh_on.clone()));
+    let retry: Arc<dyn RetryPolicy> =
+        if signs { Arc::new(ChallengeRetry::new(retry, (Arc::clone(&tokens), Arc::clone(&lease)))) } else { retry };
     let stage = AuthStage::new(prepared, (tokens, lease), (Arc::clone(&cx.auth), Arc::clone(&cx.redactor)));
     let stage = Arc::new(stage);
     let sign: Arc<dyn RequestStage> =
         if signs { Arc::new(SignStage::new(Arc::clone(&stage), parts.clock.clone())) } else { parts.sign };
-    PipelineParts { retry: Arc::new(retry), auth: stage, sign, ..parts }
+    PipelineParts { retry, auth: stage, sign, ..parts }
 }
 
 /// The steps of the `flow` the call uses, so the start-up check and the agent policy's gate
@@ -115,7 +142,12 @@ pub fn chosen_auth(program: &Program, call: (&Api, &Action)) -> Option<AuthId> {
 fn chosen<'p>(program: &'p Program, (api, action): (&'p Api, &'p Action)) -> Option<(&'p AuthDef, &'p VarDefs)> {
     let group = program.api_groups.get(&api.group).map(|group| &group.auth);
     let mut refs = [action.auth.as_ref(), Some(&api.auth), group].into_iter().flatten();
-    let AuthRef::Use { id, vars } = refs.find(|auth| !matches!(auth, AuthRef::Inherit))? else { return None };
+    used(program, refs.find(|auth| !matches!(auth, AuthRef::Inherit))?)
+}
+
+/// The definition `auth` uses and the vars it passes; `None` for `none` or `inherit`.
+fn used<'p>(program: &'p Program, auth: &'p AuthRef) -> Option<(&'p AuthDef, &'p VarDefs)> {
+    let AuthRef::Use { id, vars } = auth else { return None };
     Some((program.auth.get(id)?, vars))
 }
 

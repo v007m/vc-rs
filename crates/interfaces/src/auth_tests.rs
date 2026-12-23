@@ -7,15 +7,16 @@ use serde_json::{Map, Value, json};
 use vc_diagnostics::Code;
 use vc_model::RenderedRequest;
 
-use super::{AuthError, AuthProvider, AuthRequest, Credentials, RequestSigner, Signer};
-use crate::{CertChoice, CertId, Secret};
+use super::{AuthError, AuthProvider, AuthRequest, Credentials, DeviceRefusal};
+use crate::{CertChoice, CertId, Challenge, NonceUse, RequestSigner, Secret, Signer, Signing};
 
 /// Puts the time it signs at in the body.
 struct Stamp;
 
 impl RequestSigner for Stamp {
-    fn sign(&self, mut request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError> {
-        request.body = Bytes::from(now_ms.to_string());
+    fn sign(&self, mut request: RenderedRequest, at: &Signing) -> Result<RenderedRequest, AuthError> {
+        let count = at.nonce.as_ref().map_or(0, |nonce| nonce.count);
+        request.body = Bytes::from(format!("{} {count}", at.now_ms));
         Ok(request)
     }
 }
@@ -52,6 +53,9 @@ fn credentials_list_every_value_and_their_expiry() {
     credentials.headers = Credentials::header("x-a", "h1").headers;
     credentials.cookies = Credentials::header("sid", "c1").headers;
     assert_eq!(credentials.values().collect::<Vec<_>>(), ["h1", "k1", "c1"]);
+    let credentials = credentials.hiding([Secret::new("r3fresh")]);
+    assert_eq!(credentials.values().collect::<Vec<_>>(), ["h1", "k1", "c1", "r3fresh"], "hidden values are masked");
+    assert!(!format!("{credentials:?}").contains("r3fresh"));
     assert_eq!(credentials.expires_in, Some(Duration::from_secs(5)));
 }
 
@@ -65,7 +69,11 @@ fn a_signer_signs_hides_its_values_and_equals_only_itself() {
     let shown = format!("{credentials:?}");
     assert!(!shown.contains("AKIDEXAMPLE") && !shown.contains("wJalr-secret") && shown.contains("Signer"), "{shown}");
     let request = RenderedRequest::new("GET".parse().unwrap(), "http://api.test/x".parse().unwrap());
-    assert_eq!(signer.sign(request, 42).map(|request| request.body), Ok(Bytes::from("42")));
+    assert_eq!(signer.sign(request.clone(), &Signing::at(42)).map(|request| request.body), Ok(Bytes::from("42 0")));
+    let challenge = std::sync::Arc::new(Challenge::new("api", "n0nce", "SHA-256"));
+    let answering = Signing::at(42).answering(NonceUse::new(challenge, 3));
+    assert_eq!(signer.sign(request, &answering).map(|request| request.body), Ok(Bytes::from("42 3")));
+    assert_eq!(signer.challenge(&http::HeaderMap::new()), None, "a signer reads no challenge by default");
     assert_eq!(credentials.signer.as_ref(), Some(&signer), "a clone shares the signer");
     assert_ne!(Signer::new(stamp, Vec::new()), Signer::new(Arc::new(Stamp), Vec::new()));
 }
@@ -87,6 +95,10 @@ fn every_cause_is_v5114_with_its_own_help() {
         AuthError::Browser { auth: auth(), reason: "state mismatch".into() },
         AuthError::Flow { auth: auth(), reason: "step login failed".into() },
         AuthError::Plugin { auth: auth(), reason: "no auth plugin `acmeSso` is ready".into() },
+        AuthError::Challenge { auth: auth(), reason: "the server offers SHA-1".into() },
+        AuthError::Device { auth: auth(), reason: DeviceRefusal::NoTerminal },
+        AuthError::Device { auth: auth(), reason: DeviceRefusal::Denied },
+        AuthError::Device { auth: auth(), reason: DeviceRefusal::Expired },
         AuthError::Key { auth: auth(), reason: "an EC JWK cannot sign RS256".into() },
     ];
     let (key, others) = causes.split_last().unwrap();
@@ -98,6 +110,16 @@ fn every_cause_is_v5114_with_its_own_help() {
     helps.dedup();
     assert_eq!(helps.len(), causes.len());
     assert_eq!(causes[0].to_string(), "the token endpoint for `svc` answered 401");
+    let device = AuthError::Device { auth: auth(), reason: DeviceRefusal::NoTerminal };
+    assert_eq!(
+        device.to_string(),
+        format!(
+            "the device sign-in for `svc` did not complete: no one is at a terminal to enter the code; {}",
+            device.help()
+        )
+    );
+    assert!(device.help().contains("set `refreshToken` from a secret in your CI profile"), "{}", device.help());
+    assert!(!device.may_pass() && !device.refused(), "a refused device sign-in is kept for the run");
 }
 
 #[test]

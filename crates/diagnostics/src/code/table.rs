@@ -104,6 +104,8 @@ code_table! {
     V2326 = 2326, Error, "A plugin type's block does not fit its plugin's schema";
     V2327 = 2327, Error, "A plugin block or score entry names a secret its plugin cannot be sent";
     V2328 = 2328, Error, "A score entry does not fit its plugin scorer's schema";
+    V2329 = 2329, Error, "A token source gives no token";
+    V2330 = 2330, Error, "Auths take tokens from each other in a loop";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";

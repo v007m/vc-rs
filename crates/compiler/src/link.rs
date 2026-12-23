@@ -60,6 +60,8 @@ mod summary_labels;
 mod summary_needs;
 mod template_reads;
 mod tls;
+mod token_exchange;
+mod token_sources;
 mod tool_reach;
 mod tools;
 mod uses;
@@ -218,6 +220,8 @@ fn always(
     diagnostics.extend(fakes::check(project));
     diagnostics.extend(auth_keys::check(project));
     diagnostics.extend(jwt::check(project));
+    diagnostics.extend(token_exchange::check(project));
+    diagnostics.extend(token_sources::check(project));
     diagnostics.extend(tls::check(project));
     diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));

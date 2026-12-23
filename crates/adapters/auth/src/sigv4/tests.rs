@@ -1,7 +1,7 @@
 use http::header::{AUTHORIZATION, CONTENT_LENGTH, RANGE, USER_AGENT};
 use http::{HeaderValue, Method, Uri};
 use serde_json::{Value, json};
-use vc_interfaces::{AuthError, RequestSigner as _};
+use vc_interfaces::AuthError;
 use vc_model::RenderedRequest;
 
 use super::crypto::{Moment, hex, hmac};

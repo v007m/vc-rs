@@ -19,6 +19,7 @@ project: shop
 vars:
   shopUrl: https://shop.local.example
   idpUrl: https://login.local.example
+  tvRefreshToken: ""
 
 profiles:
   - id: dev
@@ -84,6 +85,28 @@ auth:
     tokenUrl: ${var.idpUrl}/oauth/token
     clientId: shop-cli
     refreshToken: ${secret.SHOP_REFRESH_TOKEN}
+
+  - id: routerAdmin            # HTTP Digest: answers the server's 401 challenge
+    type: digest
+    username: admin
+    password: ${secret.ADMIN_PASSWORD}
+    algorithm: SHA-256         # optional pin
+
+  - id: tvLogin                # device code: shows a code at a terminal, keeps the refresh token
+    type: oauth2DeviceCode
+    deviceAuthorizationUrl: ${var.idpUrl}/oauth/device/code
+    tokenUrl: ${var.idpUrl}/oauth/token
+    clientId: tv-app
+    scopes: [orders:read, offline_access]
+    refreshToken: ${var.tvRefreshToken}   # "" by default; a secret in the CI profile, so CI never prompts
+
+  - id: ordersOnBehalf         # token exchange: trades userLogin's token for one orders accepts
+    type: oauth2TokenExchange
+    tokenUrl: ${var.idpUrl}/oauth/token
+    clientId: ci-runner
+    clientSecret: ${secret.CI_CLIENT_SECRET}
+    subjectAuth: userLogin     # or subjectToken: ${var.userToken}
+    audience: orders-api
 
   - id: sessionLogin           # any login: requests, saves, then what to send
     type: flow

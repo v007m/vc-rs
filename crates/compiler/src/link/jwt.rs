@@ -53,10 +53,15 @@ pub fn literal_keys(root: &Node) -> Vec<&Entry> {
     keys.filter(|entry| written_text(entry).is_some_and(|text| !text.is_empty())).collect()
 }
 
-/// Each auth's `clientSecret` written as text that is not empty: masked like a key, though
-/// not reported, since an `oauth2*` client authenticates with it (D779).
+/// The credentials an auth may write as text that are masked though not reported: a client's
+/// secret (D779), a password, and the refresh, subject and actor tokens (D1545).
+const WRITTEN_SECRETS: [&str; 5] = ["clientSecret", "password", "refreshToken", "subjectToken", "actorToken"];
+
+/// Each auth's [`WRITTEN_SECRETS`] written as text that is not empty: masked like a key, though
+/// not reported, since a test user's password or a client's secret is often written as it is.
 pub fn client_secrets(root: &Node) -> Vec<&Entry> {
-    let secrets = project::list(root, "auth").iter().filter_map(|auth| auth.entry("clientSecret"));
+    let auths = project::list(root, "auth").iter();
+    let secrets = auths.flat_map(|auth| WRITTEN_SECRETS.map(|key| auth.entry(key))).flatten();
     secrets.filter(|entry| written_text(entry).is_some_and(|text| !text.is_empty())).collect()
 }
 

@@ -12,11 +12,12 @@ use super::project::Project;
 use crate::shapes::article;
 
 /// The help for each needed key that has its own: the [`vc_model::AUTH_OWN_NEEDS`], an
-/// `awsSigV4` auth's scope, a JWT's algorithm and signing key, and an `oauth2JwtBearer`'s token
-/// endpoint.
-const PLAIN_HELP: [(&str, &str); 6] = [
+/// `awsSigV4` auth's scope, a JWT's algorithm and signing key, the token endpoint, and an
+/// `oauth2DeviceCode`'s device authorization endpoint.
+const PLAIN_HELP: [(&str, &str); 7] = [
     ("alg", "add `alg:` with the signing algorithm, such as `RS256`"),
     ("clientCert", "add `clientCert:` with the ID of an `http.tls.clients` entry"),
+    ("deviceAuthorizationUrl", "add `deviceAuthorizationUrl:` with the device authorization endpoint's URL"),
     ("key", "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`"),
     ("region", "add `region:` with the signing region, such as `us-east-1`"),
     ("service", "add `service:` with the signing name, such as `execute-api` or `s3`"),
@@ -57,7 +58,7 @@ fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagno
 
 /// The types whose credentials are fixed or computed per request, so there is nothing to fetch
 /// again: the executor reads `refreshBefore` and `refreshOn` for every other type, `plugin` too.
-const NEVER_STALE: [&str; 5] = ["basic", "apiKey", "bearer", "mtls", "awsSigV4"];
+const NEVER_STALE: [&str; 6] = ["basic", "apiKey", "bearer", "mtls", "awsSigV4", "digest"];
 
 /// V2213 at `refreshBefore` or `refreshOn` of an auth of a type that never refetches.
 fn refresh_keys(entry: &Node, name: &str) -> Vec<Diagnostic> {
