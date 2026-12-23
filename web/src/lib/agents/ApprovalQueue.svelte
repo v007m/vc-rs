@@ -17,8 +17,9 @@
 <section class="queue" aria-labelledby="queue-h">
   <h2 id="queue-h" class="st-title3">Waiting for you</h2>
   <p class="lead">
-    The agent is paused until you decide. With no browser open, decide with <code>vc approve &lt;id&gt;</code> in
-    another terminal.
+    The agent is paused until you decide. With no browser open, decide with <code
+      >vc approve &lt;id&gt;</code
+    > in another terminal.
   </p>
   {#each desk.pending as approval (approval.id)}
     {@const busy = desk.deciding === approval.id}
@@ -43,8 +44,9 @@
             <p>
               Always allow keeps a rule in <code>.vibranium/history.db</code> on this machine, never
               in the YAML, so later <span class="vc-mono">{approval.tool}</span> calls on
-              {approval.profile} that only {approval.effects.join(' or ')} run without asking, whatever protocol they use. A write,
-              or a run that reaches a <code>command:</code> or <code>script:</code> action, still asks.
+              {approval.profile} that only {approval.effects.join(' or ')} run without asking, whatever
+              protocol they use. A write, or a run that reaches a <code>command:</code> or
+              <code>script:</code> action, still asks.
             </p>
           {:else}
             <p>
