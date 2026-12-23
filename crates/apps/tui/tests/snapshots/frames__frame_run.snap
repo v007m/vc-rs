@@ -5,14 +5,14 @@ expression: "frames::text(&first)"
 ◆ vibranium shop  profile dev                                        1 Run   2 Explore   3 History   4 Load   5 Import
 failed 5/5  ✓ 4  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   5 requests  run #1
 ┌ Tests · 2 files ─────────────────────────────┐┌ createsUser ─────────────────────────────────────────────────────────┐
-│▾ users.crud  ✓ 2  ✕ 1  – 1                   ││✕ users.crud#createsUser                                              │
-│  – deletesUser                               ││services/users/crud.test.yaml:6 · 93ms                                │
-│  ✓ listsUsers                                ││expect.body.match.role: expected "member", got "guest"                │
-│  ✕ createsUser                               ││                                                                      │
-│  ✓ getsCreatedUser                           ││✕ call users#create  POST /users  201  16ms                           │
-│▾ orders.flow  ✓ 2                            ││                                                                      │
-│  ✓ listsOrders                               ││✓ status :9                                                           │
-│  ✓ placesOrder                               ││✕ body.match.role :9                                                  │
+│▾ orders.flow  ✓ 2                            ││✕ users.crud#createsUser                                              │
+│  ✓ listsOrders  114ms                        ││services/users/crud.test.yaml:6 · 93ms                                │
+│  ✓ placesOrder  114ms                        ││expect.body.match.role: expected "member", got "guest"                │
+│▾ users.crud  ✓ 2  ✕ 1  – 1                   ││                                                                      │
+│  ✓ listsUsers  183ms                         ││✕ call users#create  POST /users  201  16ms                           │
+│  ✕ createsUser  93ms                         ││                                                                      │
+│  ✓ getsCreatedUser  75ms                     ││✓ status :9                                                           │
+│  – deletesUser                               ││✕ body.match.role :9                                                  │
 │                                              ││    expected "member", got "guest"                                    │
 │                                              ││                                                                      │
 │                                              ││                                                                      │
@@ -35,4 +35,4 @@ failed 5/5  ✓ 4  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   5 requests  run #1
 │                                              ││GET /users/1  200  25ms  call users#get                               │
 │                                              ││                                                                      │
 └──────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────┘
-  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  f  failures  ?  help  q  quit
+  ↑↓  move  ⏎  open  s  sort  x  stop  a  run all  r  rerun test  R  rerun failed  f  failures  ?  help  q  quit

@@ -13,7 +13,8 @@ use crate::exchange_model::KeptExchange;
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
-use crate::run_model::{Finished, RunModel, StepLine};
+use crate::run_model::{FileGroup, Finished, RunModel, StepLine};
+use crate::run_tree::Sort;
 use crate::run_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, scrolled};
 
@@ -38,6 +39,7 @@ pub struct RunScreen {
     model: RunModel,
     cursor: usize,
     failures_only: bool,
+    sort: Sort,
     tools_open: bool,
     views: Stack<RunView>,
     step: usize,
@@ -57,6 +59,7 @@ impl RunScreen {
             model: RunModel::default(),
             cursor: 0,
             failures_only: false,
+            sort: Sort::Plan,
             tools_open: false,
             views,
             step: 0,
@@ -228,15 +231,26 @@ impl RunScreen {
         !self.failures_only || failing(test.status)
     }
 
-    /// The tests listed, in file order.
-    pub fn listed(&self) -> impl Iterator<Item = &Finished> {
-        let tests = self.model.files.iter().flat_map(|group| group.tests.iter());
-        tests.filter(|test| self.shows(test))
+    /// How each file's finished tests are ordered.
+    pub const fn sort(&self) -> Sort {
+        self.sort
+    }
+
+    /// The finished tests of `group` listed, in the order `s` chose.
+    pub fn ordered<'a>(&self, group: &'a FileGroup) -> Vec<&'a Finished> {
+        let mut tests: Vec<&Finished> = group.tests.iter().filter(|test| self.shows(test)).collect();
+        self.sort.apply(&mut tests);
+        tests
+    }
+
+    /// The tests listed, file by file.
+    pub fn listed(&self) -> Vec<&Finished> {
+        self.model.files.iter().flat_map(|group| self.ordered(group)).collect()
     }
 
     /// The chosen test, when any is listed.
     pub fn selected(&self) -> Option<&Finished> {
-        self.listed().nth(self.cursor)
+        self.listed().get(self.cursor).copied()
     }
 
     /// Starts a run of `select`, or of the last run's failures, unless one is in progress.
@@ -263,13 +277,19 @@ impl RunScreen {
     }
 
     pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
-        self.cursor = clamp_step(self.cursor, self.listed().count(), down?);
+        self.cursor = clamp_step(self.cursor, self.listed().len(), down?);
         self.scroll = 0;
         self.wanted()
     }
 
     pub(crate) const fn toggle_diffs(&mut self) -> Option<Ask> {
         self.diffs_folded = !self.diffs_folded;
+        None
+    }
+
+    pub(crate) const fn cycle_sort(&mut self) -> Option<Ask> {
+        self.sort = self.sort.next();
+        self.cursor = 0;
         None
     }
 

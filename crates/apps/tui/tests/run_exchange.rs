@@ -60,7 +60,7 @@ async fn enter_on_a_step_that_sent_nothing_stays_on_the_test() {
     let mut tui = tui();
     let ask = press(&mut tui, &[KeyCode::Char('a')]);
     carry(&mut tui, ask).await.unwrap();
-    press(&mut tui, &[KeyCode::Enter]);
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
     let test = screen(&tui, SIZE);
     assert!(test.contains("– users.crud#deletesUser"), "{test}");
     press(&mut tui, &[KeyCode::Enter]);

@@ -17,9 +17,10 @@ pub const KEYMAP: [Binding<RunScreen>; 5] = [
 ];
 
 /// The keys of the tree of tests.
-pub const TREE: [Binding<RunScreen>; 2] = [
+pub const TREE: [Binding<RunScreen>; 3] = [
     Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
     Binding { key: "⏎", label: "open", codes: &[KeyCode::Enter], act: |screen, _| screen.open() },
+    Binding { key: "s", label: "sort", codes: &[KeyCode::Char('s')], act: |screen, _| screen.cycle_sort() },
 ];
 
 /// The keys of the chosen test's view.

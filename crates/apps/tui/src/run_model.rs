@@ -15,6 +15,7 @@ use crate::exchange_model::KeptExchange;
 use crate::exchange_store::ExchangeStore;
 use crate::request_order::{Place, RequestOrder};
 use crate::run_screen::failing;
+use crate::run_tree::{self, Order};
 use crate::theme::{clean, first_line};
 
 /// The requests kept for the Requests pane, newest last.
@@ -49,6 +50,8 @@ pub struct Finished {
     pub status: TestStatus,
     /// Its place among the run's finished instances, which keys its kept exchanges.
     pub key: usize,
+    /// Its place in its file's tree (D1584).
+    pub order: Order,
     /// How many times it ran.
     pub attempts: u32,
     /// How long it ran, across its attempts.
@@ -73,14 +76,7 @@ pub struct ConversationLine {
     pub transcript: Transcript,
 }
 
-/// The finished tests of one file, in the order they finished.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileGroup {
-    /// The file ID: `users.crud`.
-    pub file: String,
-    /// Its finished instances.
-    pub tests: Vec<Finished>,
-}
+pub use crate::run_tree::FileGroup;
 
 /// A summarised test's summary, as its grid (D1325).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -173,8 +169,9 @@ impl RunModel {
         match item {
             RunFeed::Started(names) => {
                 let stopping = self.stopping;
-                let order = RequestOrder::new(names);
-                *self = Self { names: Some(names.clone()), order, phase: Phase::Running, stopping, ..Self::default() };
+                let (order, files) = (RequestOrder::new(names), run_tree::planned(names));
+                let names = Some(names.clone());
+                *self = Self { names, order, files, phase: Phase::Running, stopping, ..Self::default() };
             }
             RunFeed::Event(sequenced) => self.event(&sequenced.event),
             RunFeed::Missed { count } => self.missed = self.missed.saturating_add(*count),
@@ -200,6 +197,9 @@ impl RunModel {
         match event {
             Event::RunStarted { instances, .. } => self.planned = *instances,
             Event::ActionStarted { action, owner } => {
+                if let OwnerKey::Instance(instance) = owner {
+                    run_tree::started(&mut self.files, *instance);
+                }
                 self.checks.started(*owner, *action, clean(&names.action(*action)));
             }
             Event::ActionFinished { action, owner, outcome } => {
@@ -267,29 +267,39 @@ impl RunModel {
         let key = self.ended;
         self.ended += 1;
         self.exchanges.keep(key, std::mem::take(&mut left.exchanges), failing(result.status));
-        let finished = Finished { key, ..finished(names, result, left) };
+        let position = result.instance.and_then(|id| self.order.position(id)).unwrap_or(usize::MAX);
+        let order = (run_tree::line(names.test_location(result.test)), position);
+        let finished = Finished { key, order, ..finished(names, result, left) };
         self.totals.add(result.status);
         if result.status == TestStatus::Skipped && result.instance.is_some() {
             self.skipped_planned += 1;
         }
-        if let Some(group) = self.files.iter_mut().find(|group| group.file == file) {
-            group.tests.push(finished);
-        } else {
-            self.files.push(FileGroup { file, tests: vec![finished] });
-        }
+        run_tree::finished(&mut self.files, (file, finished), result.instance);
     }
 }
 
 fn finished(names: &Names, result: &TestResult, left: Left) -> Finished {
     let test = names.test(result.test).to_owned();
-    let instance = names.instance(result);
-    let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
+    let label = run_tree::inner(&names.instance(result));
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
     let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
     let Left { steps, checks, conversations, .. } = left;
     let (status, attempts, duration) = (result.status, result.attempts, result.duration);
-    Finished { test, label, status, key: 0, attempts, duration, location, reason, steps, checks, conversations }
+    Finished {
+        test,
+        label,
+        status,
+        key: 0,
+        order: (0, 0),
+        attempts,
+        duration,
+        location,
+        reason,
+        steps,
+        checks,
+        conversations,
+    }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

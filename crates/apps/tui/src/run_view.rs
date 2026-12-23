@@ -11,6 +11,8 @@ use crate::detail_view::{Shown, detail_pane};
 use crate::exchange_view::exchange_pane;
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
+use crate::run_tree::{Order, Sort, Waiting};
+use crate::step_line::millis_text;
 use crate::theme::{self, clean};
 
 /// The height of the Requests pane, borders included.
@@ -151,28 +153,55 @@ fn run_number(run: u64) -> Span<'static> {
     Span::styled(format!("  run #{run}"), theme::DIM)
 }
 
-/// A row of the Tests pane: a file, or a test of it listed.
+/// A row of the Tests pane: a file, a test of it listed, or one still waiting (D1584).
 enum Row<'a> {
     File(&'a FileGroup),
     Test(&'a Finished),
+    Waiting(&'a Waiting),
 }
 
-/// The Tests pane's rows, each file then its tests listed, and the chosen test's position.
+impl Row<'_> {
+    /// Its place in its file.
+    const fn order(&self) -> Order {
+        match self {
+            Row::File(_) => (0, 0),
+            Row::Test(test) => test.order,
+            Row::Waiting(waiting) => waiting.order,
+        }
+    }
+}
+
+/// The Tests pane's rows, each file then its rows, and the chosen test's position.
 fn rows(screen: &RunScreen) -> (Vec<Row<'_>>, Option<usize>) {
     let (mut rows, mut chosen, mut position) = (Vec::new(), None, 0);
     for group in &screen.model().files {
-        let mut listed = group.tests.iter().filter(|test| screen.shows(test)).peekable();
-        if listed.peek().is_none() {
+        let listed = group_rows(screen, group);
+        if listed.is_empty() {
             continue;
         }
         rows.push(Row::File(group));
-        for test in listed {
-            chosen = chosen.or_else(|| (position == screen.cursor()).then_some(rows.len()));
-            rows.push(Row::Test(test));
-            position += 1;
+        for row in listed {
+            if matches!(row, Row::Test(_)) {
+                chosen = chosen.or_else(|| (position == screen.cursor()).then_some(rows.len()));
+                position += 1;
+            }
+            rows.push(row);
         }
     }
     (rows, chosen)
+}
+
+/// A file's rows: its tests listed and, unless only failures are, those waiting; in plan order
+/// the waiting go among the finished, in another order after them.
+fn group_rows<'a>(screen: &RunScreen, group: &'a FileGroup) -> Vec<Row<'a>> {
+    let mut rows: Vec<Row<'a>> = screen.ordered(group).into_iter().map(Row::Test).collect();
+    if !screen.failures_only() {
+        rows.extend(group.waiting.iter().map(Row::Waiting));
+    }
+    if screen.sort() == Sort::Plan {
+        rows.sort_by_key(Row::order);
+    }
+    rows
 }
 
 /// The first of the rows shown when `room` rows fit: the chosen one last when it would be
@@ -190,11 +219,12 @@ fn draw_tests(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     let items = rows.iter().skip(first).take(room).map(|row| match row {
         Row::File(group) => ListItem::new(file_row(group)),
         Row::Test(test) => ListItem::new(test_row(test)),
+        Row::Waiting(waiting) => ListItem::new(waiting_row(waiting)),
     });
     let files = screen.model().files.len();
     let only = if screen.failures_only() { " · failures only" } else { "" };
-    let list =
-        List::new(items).block(theme::pane(&format!("Tests · {files} files{only}"))).highlight_style(theme::SELECTED);
+    let title = format!("Tests · {files} files{only}{}", screen.sort().title());
+    let list = List::new(items).block(theme::pane(&title)).highlight_style(theme::SELECTED);
     let selected = chosen.map(|chosen| chosen.saturating_sub(first));
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(selected));
 }
@@ -206,7 +236,14 @@ fn file_row(group: &FileGroup) -> Line<'static> {
         totals.add(test.status);
     }
     let head = Span::styled(format!("▾ {} ", clean(&group.file)), theme::TITLE);
-    Line::from(std::iter::once(head).chain(counts(&totals, false)).collect::<Vec<_>>())
+    let waiting = (!group.waiting.is_empty()).then(|| Span::styled(format!("  · {}", group.waiting.len()), theme::DIM));
+    Line::from(std::iter::once(head).chain(counts(&totals, false)).chain(waiting).collect::<Vec<_>>())
+}
+
+/// `  · placesOrder` while it waits, `  ▸ placesOrder` once it runs.
+fn waiting_row(waiting: &Waiting) -> Line<'static> {
+    let (mark, style) = if waiting.running { ("▸", theme::INFO) } else { ("·", theme::DIM) };
+    Line::from(vec![Span::raw("  "), Span::styled(mark, style), Span::styled(format!(" {}", waiting.label), style)])
 }
 
 /// `  ✕ createsUser ×2`.
@@ -215,6 +252,9 @@ fn test_row(test: &Finished) -> Line<'static> {
     let mut spans = vec![Span::raw("  "), Span::styled(mark, style), Span::raw(format!(" {}", clean(&test.label)))];
     if test.attempts > 1 {
         spans.push(Span::styled(format!(" ×{}", test.attempts), theme::DIM));
+    }
+    if test.attempts > 0 {
+        spans.push(Span::styled(format!("  {}", millis_text(test.duration)), theme::DIM));
     }
     Line::from(spans)
 }

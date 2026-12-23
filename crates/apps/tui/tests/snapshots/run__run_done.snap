@@ -4,13 +4,13 @@ expression: "screen(&tui, SIZE)"
 ---
 ◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
 failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
-┌ Tests · 2 files ─────────────────────┐┌ deletesUser ─────────────────────────────────────────────┐
-│▾ users.crud  ✓ 1  ✕ 1  – 1           ││– users.crud#deletesUser                                  │
-│  – deletesUser                       ││services/users/crud.test.yaml:6                           │
-│  ✓ listsUsers                        ││waits for DELETE                                          │
-│  ✕ createsUser                       ││                                                          │
-│▾ orders.flow  ✓ 1                    ││                                                          │
-│  ✓ listsOrders                       ││                                                          │
+┌ Tests · 2 files ─────────────────────┐┌ listsOrders ─────────────────────────────────────────────┐
+│▾ orders.flow  ✓ 1                    ││✓ orders.flow#listsOrders                                 │
+│  ✓ listsOrders  0ms                  ││services/orders/flow.test.yaml:2 · 0ms                    │
+│▾ users.crud  ✓ 1  ✕ 1  – 1           ││                                                          │
+│  ✓ listsUsers  0ms                   ││✓ call users#list  GET /users  200  0ms                   │
+│  ✕ createsUser  0ms                  ││                                                          │
+│  – deletesUser                       ││✓ status :3                                               │
 │                                      ││                                                          │
 │                                      ││                                                          │
 │                                      ││                                                          │
@@ -25,4 +25,4 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 │                                      ││                                                          │
 │                                      ││                                                          │
 └──────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
-  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit
+  ↑↓  move  ⏎  open  s  sort  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit

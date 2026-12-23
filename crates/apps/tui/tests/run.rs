@@ -402,7 +402,9 @@ async fn a_finished_runs_requests_are_in_plan_order_however_they_arrived() {
     let done = feed.last().cloned().unwrap();
     planned.update(&Update::Run(done.clone()));
     arrived.update(&Update::Run(done));
-    assert_eq!(screen(&planned, SIZE), screen(&arrived, SIZE), "plan order once done");
+    let done = (requests(&screen(&planned, SIZE)), requests(&screen(&arrived, SIZE)));
+    assert_eq!(done.0, done.1, "plan order once done");
+    assert_eq!(done.0, running.0, "the plan's order is the order this feed sent them in");
 }
 
 #[tokio::test]

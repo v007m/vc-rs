@@ -33,6 +33,11 @@ impl RequestOrder {
         order
     }
 
+    /// `instance`'s position in the plan, when it is planned.
+    pub fn position(&self, instance: InstanceId) -> Option<usize> {
+        self.instances.get(&instance).map(|(_, position)| *position)
+    }
+
     /// The place of the next request sent in `owner`'s frame. A run's or file's request sent
     /// once a test instance of it has sent one is its `afterRun` or `afterAll`.
     pub fn place(&mut self, names: &Names, owner: OwnerKey) -> Place {
