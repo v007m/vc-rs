@@ -1,6 +1,6 @@
-use vc_engine::{RunId, RunRow, RunStart, TestRow, TestStatus, TestTrend, Totals};
+use vc_engine::{RunId, RunRow, RunStart, SLOWER, TestRow, TestStatus, TestTrend, Totals, compare_tests};
 
-use super::{Comparison, Slower, checkout, mean, pass_rate, percent, seconds, took, troubled};
+use super::{Comparison, Slower, checkout, mean, pass_rate, percent, seconds, shape_line, took, troubled};
 
 fn test(id: &str, status: TestStatus, duration_ms: f64) -> TestRow {
     TestRow { test_id: id.to_owned(), status: Some(status), duration_ms, attempts: 1, ..TestRow::default() }
@@ -29,7 +29,7 @@ fn a_comparison_sorts_each_test_by_how_it_changed() {
         test("a#slowsDown", TestStatus::Passed, 121.0),
         test("a#isNew", TestStatus::Failed, 5.0),
     ];
-    let comparison = Comparison::new((1, 2), &before, &after);
+    let comparison = Comparison::of(compare_tests((1, 2), (&before, &after), SLOWER));
     assert_eq!((comparison.before, comparison.after), (1, 2));
     assert_eq!(comparison.newly_failing, ["a#breaks", "a#isNew"]);
     assert_eq!(comparison.newly_blocked, ["a#getsBlocked"]);
@@ -45,16 +45,16 @@ fn instances_are_matched_by_row_and_repeat_and_skipped_ones_are_never_slower() {
     let row = |status, index, duration| TestRow { example_row: Some(index), ..test("a#rows", status, duration) };
     let before = [row(TestStatus::Failed, 0, 10.0), row(TestStatus::Skipped, 1, 10.0)];
     let after = [row(TestStatus::Passed, 0, 10.0), row(TestStatus::Passed, 1, 50.0)];
-    let comparison = Comparison::new((7, 8), &before, &after);
+    let comparison = Comparison::of(compare_tests((7, 8), (&before, &after), SLOWER));
     assert_eq!(comparison.fixed, ["a#rows [row 1]"]);
     assert_eq!(comparison.slower, Vec::<Slower>::new());
-    assert!(Comparison::new((1, 2), &after, &after).unchanged());
+    assert!(Comparison::of(compare_tests((1, 2), (&after, &after), SLOWER)).unchanged());
 }
 
 #[test]
 fn a_label_numbers_rows_and_repeats_from_one_and_drops_control_characters() {
     let repeated = TestRow { example_row: Some(2), repeat_index: 1, ..test("a#b\u{1b}c", TestStatus::Failed, 0.0) };
-    let comparison = Comparison::new((1, 2), &[], &[repeated]);
+    let comparison = Comparison::of(compare_tests((1, 2), (&[], &[repeated]), SLOWER));
     assert_eq!(comparison.newly_failing, ["a#b\u{fffd}c [row 3, repeat 2]"], "replaced as `vc history show` does");
 }
 
@@ -96,4 +96,16 @@ fn an_allowed_failure_ran_but_did_not_pass() {
     assert_eq!((pass_rate(&only), percent(&only)), (Some(0), "0.0%".to_owned()));
     let mixed = Totals { passed: 3, allowed_failures: 1, ..Totals::default() };
     assert_eq!((pass_rate(&mixed), percent(&mixed)), (Some(750), "75.0%".to_owned()));
+}
+
+#[test]
+fn a_test_a_fifth_faster_is_listed_and_a_shape_line_names_the_api_status_and_paths() {
+    let before = [test("a#speedsUp", TestStatus::Passed, 130.0)];
+    let after = [test("a#speedsUp", TestStatus::Passed, 100.0)];
+    let comparison = Comparison::of(compare_tests((1, 2), (&before, &after), SLOWER));
+    assert_eq!(comparison.faster, [Slower { test: "a#speedsUp".to_owned(), before_ms: 130.0, after_ms: 100.0 }]);
+    assert!(!comparison.unchanged(), "faster is a change");
+    let paths = ["+/email".to_owned(), "~/id number→string".to_owned()];
+    assert_eq!(shape_line(("users.get", 200), &paths), "users.get 200  +/email  ~/id number→string");
+    assert_eq!(shape_line(("a\u{1b}b", 404), &[]), "a·b 404");
 }

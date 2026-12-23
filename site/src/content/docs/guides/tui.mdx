@@ -171,13 +171,19 @@ Lists the last 30 stored runs, newest first, and compares them.
 | Key | Action |
 | --- | --- |
 | `↑` `↓` | Move between runs |
-| `enter` | Compare the selected run with the one before it |
+| `enter` | Compare the selected run with the marked one, or with the one before it |
+| `m` | Mark the selected run to compare others with, or unmark it |
+| `t` | Show only runs of the next kind seen (`run`, `load`, …), then every kind again |
+| `p` | Show only runs under the next profile seen, then every profile again |
+| `b` | Show only runs on the next branch seen, then every branch again |
 | `r` | Reload |
 
 - **Runs**: the run number, start time, `branch@commit`, pass rate, counts (`✓ ✕ ⊘ ↻`) and duration. The pass rate counts flaky tests as passed. A load run shows `load · 40 iterations · 3 errors` in place of the checkout, pass rate and counts, as `vc history` lists it.
 - **Trends**: sparklines for pass rate and duration across the test runs shown.
 - **Flaky and failing**: the tests that flaked or failed most often, worst first, with their mean time.
-- **Compare**: `enter` compares the selected run with the previous run of the same kind. It lists tests that are newly failing, newly blocked, fixed, slower by more than 20%, and still failing. Load runs aren't compared.
+- **Compare**: `enter` compares the selected run with the run you marked with `m` (shown `●#3`), or with the previous run of the same kind, as `vc history compare` does. It lists tests that are newly failing, newly blocked, fixed, slower or faster by more than 20%, and still failing, then the responses whose JSON shape changed (`users.get 200  +/email  ~/id number→string`). Load runs aren't compared.
+
+The status line names the filters in force (`3 stored runs, newest first · kind run · branch main`).
 
 When a run finishes while you're on another tab, History reloads the next time you open it.
 

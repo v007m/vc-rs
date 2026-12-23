@@ -8,8 +8,8 @@ use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{
-    Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunFeed, RunRequest, RunRow, SaveFile, SkipRequest,
-    TestRow, TestTrend,
+    Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunComparison, RunFeed, RunFilter, RunRequest,
+    RunRow, SaveFile, SkipRequest, TestTrend,
 };
 
 use crate::keymap::{Gesture, KeyHelp};
@@ -24,9 +24,10 @@ pub enum Ask {
     /// Interrupt the run or load run in progress, when it is of this kind, as one Ctrl-C does
     /// to `vc run`; asked again, end it outright, its cleanups abandoned.
     Stop(Flight),
-    /// Read the newest stored runs and the tests' trends over them: [`Update::History`].
-    History,
-    /// Read the tests of two stored runs: [`Update::Compared`].
+    /// Read the newest stored runs the filter counts and the tests' trends over them:
+    /// [`Update::History`].
+    History(RunFilter),
+    /// Compare two stored runs test by test (`Engine::compare_runs`): [`Update::Compared`].
     Compare {
         /// The earlier run's number.
         before: u64,
@@ -101,13 +102,8 @@ pub enum Update {
         /// Each test's results over the runs of kind `run`, in test ID order.
         trends: Vec<TestTrend>,
     },
-    /// The tests of the two runs an [`Ask::Compare`] named.
-    Compared {
-        /// The earlier run's number and its tests.
-        before: (u64, Vec<TestRow>),
-        /// The later run's number and its tests.
-        after: (u64, Vec<TestRow>),
-    },
+    /// The comparison an [`Ask::Compare`] asked for.
+    Compared(Box<RunComparison>),
     /// The history could not be read; the error's text.
     HistoryFailed(String),
     /// The runs an [`Ask::Compare`] named could not be read.

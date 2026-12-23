@@ -1,28 +1,25 @@
-//! The History tab's reads: the newest stored runs with the tests' trends, and two runs' tests.
+//! The History tab's reads: the newest stored runs with the tests' trends, and two runs compared.
 
-use vc_engine::{Engine, RunFilter};
+use vc_engine::{Engine, RunFilter, SLOWER};
 
 use crate::screen::Update;
 
 /// The stored runs the History tab lists, and the runs its trends cover (G15).
 const RUNS: usize = 30;
 
-/// The newest stored runs and the tests' trends over them.
-pub fn history(engine: &Engine) -> Update {
-    let read = engine
-        .history(RUNS, &RunFilter::default())
-        .and_then(|report| Ok((report, engine.trends(RUNS, &RunFilter::default())?)));
+/// The newest stored runs `filter` counts and the tests' trends over them.
+pub fn history(engine: &Engine, filter: &RunFilter) -> Update {
+    let read = engine.history(RUNS, filter).and_then(|report| Ok((report, engine.trends(RUNS, filter)?)));
     match read {
         Ok((report, trends)) => Update::History { runs: report.runs().to_vec(), trends },
         Err(error) => Update::HistoryFailed(error.to_string()),
     }
 }
 
-/// The tests of the runs numbered `before` and `after`.
+/// The run numbered `after` against the one numbered `before`, as `vc history compare` has it.
 pub fn compare(engine: &Engine, before: u64, after: u64) -> Update {
-    let tests = |run: u64| engine.stored(&run.to_string()).map(|stored| (run, stored.tests().to_vec()));
-    match tests(before).and_then(|before| Ok((before, tests(after)?))) {
-        Ok((before, after)) => Update::Compared { before, after },
+    match engine.compare_runs((&before.to_string(), &after.to_string()), SLOWER) {
+        Ok(compared) => Update::Compared(Box::new(compared)),
         Err(error) => Update::CompareFailed { before, after, reason: error.to_string() },
     }
 }

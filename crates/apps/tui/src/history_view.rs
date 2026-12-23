@@ -8,7 +8,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Cell, Paragraph, Row, Sparkline, Table, TableState};
 use vc_engine::{RunRow, RunStatus, TestTrend, started};
 
-use crate::history_model::{self, Comparison, checkout, mean, percent, seconds, took};
+use crate::history_filter;
+use crate::history_model::{self, Comparison, Slower, checkout, mean, percent, seconds, took};
 use crate::history_screen::{HistoryScreen, ReadState};
 use crate::theme;
 
@@ -38,7 +39,10 @@ fn status_line(screen: &HistoryScreen) -> Line<'static> {
         ReadState::Read if screen.runs().is_empty() => {
             vec![Span::styled("no run is stored yet · a on the Run tab runs the tests", theme::DIM)]
         }
-        ReadState::Read => vec![Span::styled(format!("{} stored runs, newest first", screen.runs().len()), theme::DIM)],
+        ReadState::Read => {
+            let filtered = history_filter::described(screen.filter());
+            vec![Span::styled(format!("{} stored runs, newest first{filtered}", screen.runs().len()), theme::DIM)]
+        }
     };
     if screen.stale() && *screen.reading() == ReadState::Read {
         spans.push(Span::styled("  a run has finished since: r reloads", theme::WARN));
@@ -59,7 +63,8 @@ fn draw_runs(screen: &HistoryScreen, frame: &mut Frame<'_>, area: Rect) {
         Constraint::Length(8),
     ];
     let header = Row::new(COLUMNS).style(theme::DIM);
-    let table = Table::new(screen.runs().iter().map(run_row), widths)
+    let rows = screen.runs().iter().map(|run| run_row(run, screen.marked() == Some(run.id.get())));
+    let table = Table::new(rows, widths)
         .header(header)
         .block(theme::pane("Runs"))
         .row_highlight_style(theme::SELECTED)
@@ -70,8 +75,9 @@ fn draw_runs(screen: &HistoryScreen, frame: &mut Frame<'_>, area: Rect) {
 
 /// `#482  2026-11-05 09:30Z  main@a1c9e4f  96.1%  396  6  4  3  48.2s`; a load run's
 /// iterations and errors take the place of its checkout, pass rate and counts.
-fn run_row(run: &RunRow) -> Row<'static> {
-    let mut cells = vec![Cell::from(format!("#{}", run.id.get())), Cell::from(started(run.start.started_ms))];
+fn run_row(run: &RunRow, marked: bool) -> Row<'static> {
+    let number = if marked { format!("●#{}", run.id.get()) } else { format!("#{}", run.id.get()) };
+    let mut cells = vec![Cell::from(number), Cell::from(started(run.start.started_ms))];
     if history_model::ran_tests(run) {
         cells.extend(test_cells(run));
     } else {
@@ -173,8 +179,8 @@ fn compare_pane(screen: &HistoryScreen) -> Paragraph<'static> {
 /// What `enter` would compare.
 fn hint(screen: &HistoryScreen) -> String {
     let runs = screen.runs();
-    match (runs.get(screen.cursor()), history_model::earlier(runs, screen.cursor())) {
-        (Some(after), Some(before)) => format!("enter compares #{} with #{}", after.id.get(), before.id.get()),
+    match (runs.get(screen.cursor()), screen.pair()) {
+        (Some(_), Some((before, after))) => format!("enter compares #{after} with #{before}"),
         (Some(load), None) if !history_model::ran_tests(load) => {
             format!("#{} is a load run: only test runs compare", load.id.get())
         }
@@ -186,19 +192,26 @@ fn hint(screen: &HistoryScreen) -> String {
 /// The comparison's sections that have tests in them.
 fn compared(comparison: &Comparison) -> Vec<Line<'static>> {
     if comparison.unchanged() {
-        let same = format!("#{} matches #{}: nothing failing, fixed or slower", comparison.after, comparison.before);
+        let same = format!(
+            "#{} matches #{}: nothing failing, fixed, slower, faster or reshaped",
+            comparison.after, comparison.before
+        );
         return vec![Line::styled(same, theme::PASS)];
     }
-    let slower = comparison
-        .slower
-        .iter()
-        .map(|slow| format!("{}  {} → {}", theme::clean(&slow.test), mean(slow.before_ms), mean(slow.after_ms)));
+    let timed = |tests: &[Slower]| -> Vec<String> {
+        tests
+            .iter()
+            .map(|test| format!("{}  {} → {}", theme::clean(&test.test), mean(test.before_ms), mean(test.after_ms)))
+            .collect()
+    };
     let mut lines = Vec::new();
     section(&mut lines, ("Newly failing", theme::FAIL), &comparison.newly_failing);
     section(&mut lines, ("Newly blocked", theme::WARN), &comparison.newly_blocked);
     section(&mut lines, ("Fixed", theme::PASS), &comparison.fixed);
-    section(&mut lines, ("Slower by >20%", theme::WARN), &slower.collect::<Vec<_>>());
+    section(&mut lines, ("Slower by >20%", theme::WARN), &timed(&comparison.slower));
+    section(&mut lines, ("Faster by >20%", theme::PASS), &timed(&comparison.faster));
     section(&mut lines, ("Still failing", theme::DIM), &comparison.still_failing);
+    section(&mut lines, ("Response shapes changed", theme::WARN), &comparison.shapes);
     lines
 }
 

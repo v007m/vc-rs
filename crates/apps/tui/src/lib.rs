@@ -53,6 +53,7 @@ mod guide_screen;
 mod guide_terminal;
 mod guide_view;
 mod guide_yaml;
+mod history_filter;
 mod history_model;
 mod history_screen;
 mod history_view;

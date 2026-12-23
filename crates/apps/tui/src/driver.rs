@@ -58,7 +58,7 @@ impl Driver {
         match ask {
             Ask::Run(request) => self.start(*request),
             Ask::Stop(kind) => self.stop(kind),
-            Ask::History => self.read(Update::HistoryFailed, |engine| vec![history(engine)]),
+            Ask::History(filter) => self.read(Update::HistoryFailed, move |engine| vec![history(engine, &filter)]),
             Ask::Compare { before, after } => self.read(
                 move |reason| Update::CompareFailed { before, after, reason },
                 move |engine| vec![compare(engine, before, after)],

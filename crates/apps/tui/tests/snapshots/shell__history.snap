@@ -17,4 +17,4 @@ reading the history…
 ┌ Flaky and failing ─────────────────────────────┐│                                                │
 │                                                ││                                                │
 └────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
-  ↑↓  move  enter  compare  r  reload  ?  help  q  quit
+  ↑↓  move  enter  compare  m  mark  t  kind  p  profile  b  branch  r  reload  ?  help  q  quit

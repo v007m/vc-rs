@@ -1,12 +1,14 @@
 //! The History tab: the stored runs, newest first, with the pass rate and duration trends,
-//! the tests that keep failing or flaking, and the chosen run compared with the one before.
-//! It reads the history when first shown, and again on `r` or when shown after a run.
+//! the tests that keep failing or flaking, and the chosen run compared with the marked one or
+//! the one before. It reads the history when first shown, and again on `r`, on a filter key or
+//! when shown after a run.
 
 use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use vc_engine::{RunFeed, RunRow, TestRow, TestTrend};
+use vc_engine::{RunComparison, RunFeed, RunFilter, RunRow, TestTrend};
 
+use crate::history_filter::{self, Seen};
 use crate::history_model::{self, Comparison};
 use crate::history_view;
 use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
@@ -14,9 +16,13 @@ use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::first_line;
 
 /// The History tab's keys.
-pub const KEYMAP: [Binding<HistoryScreen>; 3] = [
+pub const KEYMAP: [Binding<HistoryScreen>; 7] = [
     Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
     Binding { key: "enter", label: "compare", codes: &[KeyCode::Enter], act: |screen, _| screen.compare() },
+    Binding { key: "m", label: "mark", codes: &[KeyCode::Char('m')], act: |screen, _| screen.mark() },
+    Binding { key: "t", label: "kind", codes: &[KeyCode::Char('t')], act: |screen, _| screen.cycle_kind() },
+    Binding { key: "p", label: "profile", codes: &[KeyCode::Char('p')], act: |screen, _| screen.cycle_profile() },
+    Binding { key: "b", label: "branch", codes: &[KeyCode::Char('b')], act: |screen, _| screen.cycle_branch() },
     Binding { key: "r", label: "reload", codes: &[KeyCode::Char('r')], act: |screen, _| screen.reload() },
 ];
 
@@ -44,6 +50,9 @@ pub struct HistoryScreen {
     runs: Vec<RunRow>,
     trends: Vec<TestTrend>,
     cursor: usize,
+    marked: Option<u64>,
+    filter: RunFilter,
+    values: Seen,
     comparing: Option<(u64, u64)>,
     compared: Option<Comparison>,
     compare_error: Option<String>,
@@ -77,6 +86,16 @@ impl HistoryScreen {
         self.cursor
     }
 
+    /// The run `m` marked, to compare the chosen one with.
+    pub const fn marked(&self) -> Option<u64> {
+        self.marked
+    }
+
+    /// The runs a read counts.
+    pub const fn filter(&self) -> &RunFilter {
+        &self.filter
+    }
+
     /// The two runs being read for a comparison.
     pub const fn comparing(&self) -> Option<(u64, u64)> {
         self.comparing
@@ -99,13 +118,50 @@ impl HistoryScreen {
         }
         self.reading = ReadState::Reading;
         self.asked = self.finished;
-        Some(Ask::History)
+        Some(Ask::History(self.filter.clone()))
     }
 
-    /// Asks for the chosen run's tests and those of the run of its kind before it.
+    /// Reads the runs `filter` counts, from the newest.
+    fn refilter(&mut self, filter: RunFilter) -> Option<Ask> {
+        (self.filter, self.cursor, self.reading) = (filter, 0, ReadState::Read);
+        self.reload()
+    }
+
+    fn cycle_kind(&mut self) -> Option<Ask> {
+        let kind = history_filter::next(&self.values.kinds, self.filter.kind.as_ref());
+        self.refilter(RunFilter { kind, ..self.filter.clone() })
+    }
+
+    fn cycle_profile(&mut self) -> Option<Ask> {
+        let profile = history_filter::next(&self.values.profiles, self.filter.profile.as_ref());
+        self.refilter(RunFilter { profile, ..self.filter.clone() })
+    }
+
+    fn cycle_branch(&mut self) -> Option<Ask> {
+        let branch = history_filter::next(&self.values.branches, self.filter.branch.as_ref());
+        self.refilter(RunFilter { branch, ..self.filter.clone() })
+    }
+
+    /// Marks the chosen run to compare others with, or unmarks it.
+    fn mark(&mut self) -> Option<Ask> {
+        let chosen = self.runs.get(self.cursor)?.id.get();
+        self.marked = (self.marked != Some(chosen)).then_some(chosen);
+        None
+    }
+
+    /// The runs `enter` compares, earlier first: the chosen one and the marked one, or the run
+    /// of its kind before it.
+    pub fn pair(&self) -> Option<(u64, u64)> {
+        let chosen = self.runs.get(self.cursor)?.id.get();
+        if let Some(marked) = self.marked.filter(|marked| *marked != chosen) {
+            return Some((marked.min(chosen), marked.max(chosen)));
+        }
+        Some((history_model::earlier(&self.runs, self.cursor)?.id.get(), chosen))
+    }
+
+    /// Asks for the engine's comparison of the runs [`Self::pair`] names.
     fn compare(&mut self) -> Option<Ask> {
-        let after = self.runs.get(self.cursor)?.id.get();
-        let before = history_model::earlier(&self.runs, self.cursor)?.id.get();
+        let (before, after) = self.pair()?;
         self.comparing = Some((before, after));
         self.compare_error = None;
         Some(Ask::Compare { before, after })
@@ -120,16 +176,17 @@ impl HistoryScreen {
     fn read(&mut self, runs: &[RunRow], trends: &[TestTrend]) {
         let chosen = self.runs.get(self.cursor).map(|run| run.id.get());
         self.runs = runs.to_vec();
+        self.values.add(runs);
         self.trends = trends.to_vec();
         self.reading = ReadState::Read;
         self.seen = self.asked;
         self.cursor = refound(&self.runs, |run| Some(run.id.get()) == chosen, self.cursor);
     }
 
-    /// Takes the two runs' tests, if they are the ones asked for.
-    fn compared_runs(&mut self, before: &(u64, Vec<TestRow>), after: &(u64, Vec<TestRow>)) {
-        if self.comparing == Some((before.0, after.0)) {
-            self.compared = Some(Comparison::new((before.0, after.0), &before.1, &after.1));
+    /// Takes the comparison, if it is the one asked for.
+    fn compared_runs(&mut self, compared: &RunComparison) {
+        if self.comparing == Some((compared.before, compared.after)) {
+            self.compared = Some(Comparison::of(compared.clone()));
             self.comparing = None;
         }
     }
@@ -168,7 +225,7 @@ impl Screen for HistoryScreen {
                 self.finished = self.finished.saturating_add(1);
             }
             Update::History { runs, trends } => self.read(runs, trends),
-            Update::Compared { before, after } => self.compared_runs(before, after),
+            Update::Compared(compared) => self.compared_runs(compared),
             Update::HistoryFailed(reason) => self.reading = ReadState::Failed(first_line(reason)),
             Update::CompareFailed { before, after, reason } => self.compare_failed((*before, *after), reason),
             _ => {}

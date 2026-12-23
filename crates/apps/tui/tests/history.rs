@@ -9,7 +9,8 @@ use crossterm::event::KeyCode;
 use insta::assert_snapshot;
 use support::{Outcome, carry_on, engine_over, press, screen, tui};
 use vc_engine::{
-    Engine, RunFeed, RunFilter, RunId, RunRow, RunStart, RunStatus, TestRow, TestStatus, TestTrend, Totals,
+    Engine, RunFeed, RunFilter, RunId, RunRow, RunStart, RunStatus, SLOWER, TestRow, TestStatus, TestTrend, Totals,
+    compare_tests,
 };
 use vc_testkit::MemoryHistory;
 use vc_tui::{Ask, Tui, Update};
@@ -68,7 +69,7 @@ fn history() -> Update {
 /// The UI on the History tab, the history read.
 fn on_history() -> Tui {
     let mut tui = tui();
-    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History(RunFilter::default())));
     tui.update(&history());
     tui
 }
@@ -76,14 +77,14 @@ fn on_history() -> Tui {
 #[test]
 fn the_history_is_read_when_the_tab_is_first_shown_and_again_after_a_run() {
     let mut tui = tui();
-    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History(RunFilter::default())));
     assert!(screen(&tui, SIZE).lines().nth(1).unwrap_or_default().starts_with("reading the history…"));
     assert_eq!(press(&mut tui, &[KeyCode::Char('r')]), None, "it is being read");
     tui.update(&history());
     assert_eq!(press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]), None, "read already");
     tui.update(&Update::Run(RunFeed::Missed { count: 1 }));
     assert_eq!(press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]), None, "no run has finished");
-    assert_eq!(press(&mut tui, &[KeyCode::Char('r')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('r')]), Some(Ask::History(RunFilter::default())));
 }
 
 #[test]
@@ -105,16 +106,16 @@ fn enter_compares_the_chosen_run_with_the_one_before() {
         test("orders.checkout#placesOrder", TestStatus::Failed, 1_800.0),
         test("catalog.admin#publishesProduct", TestStatus::Blocked, 0.0),
     ];
-    tui.update(&Update::Compared { before: (480, Vec::new()), after: (481, Vec::new()) });
+    tui.update(&Update::Compared(Box::new(compare_tests((480, 481), (&[], &[]), SLOWER))));
     assert!(screen(&tui, SIZE).contains("reading #481 and #482…"), "an answer to another ask is ignored");
-    tui.update(&Update::Compared { before: (481, before), after: (482, after) });
+    tui.update(&Update::Compared(Box::new(compare_tests((481, 482), (&before, &after), SLOWER))));
     assert_snapshot!("history_compared", screen(&tui, SIZE));
 }
 
 #[test]
 fn the_chosen_run_stays_chosen_when_a_reread_puts_a_newer_run_above_it() {
     let mut tui = on_history();
-    assert_eq!(press(&mut tui, &[KeyCode::Down, KeyCode::Char('r')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Down, KeyCode::Char('r')]), Some(Ask::History(RunFilter::default())));
     let Update::History { mut runs, trends } = history() else { panic!("the history") };
     runs.insert(0, RunRow { id: RunId::new(483), ..run(482, totals(409, 0, 0, 0), 48_000) });
     tui.update(&Update::History { runs, trends });
@@ -192,17 +193,17 @@ fn a_comparison_that_cannot_be_read_says_why_on_its_pane_and_leaves_the_runs_lis
 fn a_run_that_ends_in_an_error_is_reread_as_it_may_be_stored() {
     let mut tui = on_history();
     tui.update(&Update::RunFailed("the run stopped".to_owned()));
-    assert_eq!(press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]), Some(Ask::History(RunFilter::default())));
 }
 
 #[test]
 fn a_run_that_finishes_while_the_history_is_read_leaves_it_stale() {
     let mut tui = tui();
-    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History(RunFilter::default())));
     tui.update(&Update::Loaded(Box::default()));
     tui.update(&history());
     let ask = press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]);
-    assert_eq!(ask, Some(Ask::History), "the read was asked for before the run finished");
+    assert_eq!(ask, Some(Ask::History(RunFilter::default())), "the read was asked for before the run finished");
     tui.update(&history());
     assert_eq!(press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('3')]), None, "read after it finished");
 }
@@ -226,7 +227,7 @@ async fn two_stored_runs_compare_as_the_engine_stored_them() {
     let history = Arc::new(MemoryHistory::new());
     let mut tui = tui();
     let engine = engine_over(&history, 201).unwrap();
-    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History));
+    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History(RunFilter::default())));
     tui.update(&read(&engine).unwrap());
     assert!(screen(&tui, SIZE).contains("no run is stored yet"));
     let ask = press(&mut tui, &[KeyCode::Char('1'), KeyCode::Char('a')]);
@@ -234,13 +235,47 @@ async fn two_stored_runs_compare_as_the_engine_stored_them() {
     let ask = press(&mut tui, &[KeyCode::Char('a')]);
     let engine = engine_over(&history, 200).unwrap();
     carry_on(&engine, &mut tui, ask).await.unwrap();
-    assert_eq!(press(&mut tui, &[KeyCode::Char('3')]), Some(Ask::History), "runs have finished since");
+    assert_eq!(
+        press(&mut tui, &[KeyCode::Char('3')]),
+        Some(Ask::History(RunFilter::default())),
+        "runs have finished since"
+    );
     tui.update(&read(&engine).unwrap());
     let Some(Ask::Compare { before, after }) = press(&mut tui, &[KeyCode::Enter]) else { panic!("enter compares") };
-    let tests = |run: u64| (run, engine.stored(&run.to_string()).unwrap().tests().to_vec());
-    tui.update(&Update::Compared { before: tests(before), after: tests(after) });
+    let compared = engine.compare_runs((&before.to_string(), &after.to_string()), SLOWER).unwrap();
+    tui.update(&Update::Compared(Box::new(compared)));
     let shown = screen(&tui, SIZE);
     assert!(shown.contains("2 stored runs, newest first"), "{shown}");
     assert!(shown.contains("Newly failing · 1") && shown.contains("  users.crud#createsUser"), "{shown}");
     assert!(shown.contains("users.crud#createsUser") && shown.contains("↻ 0  ✕ 1  "), "{shown}");
+}
+
+#[test]
+fn m_marks_a_run_and_enter_compares_the_chosen_run_with_it() {
+    let mut tui = on_history();
+    press(&mut tui, &[KeyCode::Char('m'), KeyCode::Down]);
+    let shown = screen(&tui, SIZE);
+    assert!(shown.contains("●#482") && shown.contains("enter compares #482 with #481"), "{shown}");
+    assert_eq!(press(&mut tui, &[KeyCode::Down, KeyCode::Enter]), Some(Ask::Compare { before: 480, after: 482 }));
+    press(&mut tui, &[KeyCode::Up, KeyCode::Up, KeyCode::Char('m'), KeyCode::Down]);
+    assert!(!screen(&tui, SIZE).contains("●#482"), "m again unmarks it");
+    assert_eq!(
+        press(&mut tui, &[KeyCode::Enter]),
+        Some(Ask::Compare { before: 480, after: 481 }),
+        "back to the run before"
+    );
+}
+
+#[test]
+fn t_and_b_read_the_runs_of_the_next_kind_and_branch_seen_then_any_again() {
+    let mut tui = on_history();
+    let kind = RunFilter { kind: Some("run".to_owned()), ..RunFilter::default() };
+    assert_eq!(press(&mut tui, &[KeyCode::Char('t')]), Some(Ask::History(kind.clone())));
+    tui.update(&history());
+    assert!(screen(&tui, SIZE).contains("3 stored runs, newest first · kind run"), "{}", screen(&tui, SIZE));
+    let branch = RunFilter { branch: Some("main".to_owned()), ..kind };
+    assert_eq!(press(&mut tui, &[KeyCode::Char('b')]), Some(Ask::History(branch.clone())));
+    tui.update(&history());
+    let no_kind = RunFilter { kind: None, ..branch };
+    assert_eq!(press(&mut tui, &[KeyCode::Char('t')]), Some(Ask::History(no_kind)), "after the last kind, any");
 }
