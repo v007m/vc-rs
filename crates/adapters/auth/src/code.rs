@@ -10,13 +10,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::digest::{SHA256, digest};
 use ring::rand::{SecureRandom, SystemRandom};
 use tokio::net::TcpListener;
-use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Browser, Credentials, Keychain, Secret, Transport};
+use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Browser, Credentials, Keychain, Transport};
 
+use crate::kept::Kept;
 use crate::redirect;
 use crate::token::{JwtSigner, TokenEndpoint, encode, required, scopes};
-
-/// The keychain service the refresh tokens are kept under.
-const SERVICE: &str = "vibranium";
 
 /// How long the user has to finish signing in.
 const SIGN_IN: Duration = Duration::from_secs(300);
@@ -25,7 +23,7 @@ const SIGN_IN: Duration = Duration::from_secs(300);
 pub struct AuthorizationCode {
     endpoint: TokenEndpoint,
     browser: Arc<dyn Browser>,
-    keychain: Option<Arc<dyn Keychain>>,
+    kept: Kept,
 }
 
 /// One sign-in's PKCE verifier and challenge, and the `state` that ties the redirect to it.
@@ -39,38 +37,13 @@ impl AuthorizationCode {
     /// The type, posting through `transport`, signing in through `browser` and keeping refresh
     /// tokens in `keychain` when there is one.
     pub fn new(transport: Arc<dyn Transport>, browser: Arc<dyn Browser>, keychain: Option<Arc<dyn Keychain>>) -> Self {
-        Self { endpoint: TokenEndpoint::new(transport), browser, keychain }
+        Self { endpoint: TokenEndpoint::new(transport), browser, kept: Kept::new(keychain) }
     }
 
     /// This sign-in, signing each `clientAssertion` with `signer`.
     #[must_use]
     pub(crate) fn signing(self, signer: Arc<dyn JwtSigner>) -> Self {
         Self { endpoint: self.endpoint.signing(signer), ..self }
-    }
-
-    /// Credentials from the kept refresh token, or `None` when none is kept or the server
-    /// refused it, which is then forgotten. A failure that may pass keeps the token.
-    async fn refreshed(&self, request: &AuthRequest, account: &str) -> Result<Option<Credentials>, AuthError> {
-        let Some(keychain) = self.keychain.as_ref() else { return Ok(None) };
-        let Some(kept) = keychain.get(SERVICE, account).ok().flatten() else { return Ok(None) };
-        let grant = [("grant_type", "refresh_token"), ("refresh_token", kept.expose())];
-        match self.endpoint.token(request, &grant).await {
-            Ok(token) => {
-                self.keep(account, token.refresh.as_deref());
-                Ok(Some(token.credentials))
-            }
-            Err(error) if error.refused() => {
-                let _ = keychain.delete(SERVICE, account);
-                Ok(None)
-            }
-            Err(error) => Err(error),
-        }
-    }
-
-    fn keep(&self, account: &str, refresh: Option<&str>) {
-        if let (Some(keychain), Some(refresh)) = (&self.keychain, refresh) {
-            let _ = keychain.set(SERVICE, account, &Secret::new(refresh));
-        }
     }
 
     async fn signed_in(&self, request: &AuthRequest) -> Result<(String, String, Pkce), AuthError> {
@@ -129,8 +102,8 @@ fn authorize_url(request: &AuthRequest, redirect_uri: &str, pkce: &Pkce) -> Resu
 #[async_trait]
 impl AuthProvider for AuthorizationCode {
     async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
-        let account = format!("{}@{}", request.auth, required(request, "clientId")?);
-        if let Some(credentials) = self.refreshed(request, &account).await? {
+        let account = Kept::account(request)?;
+        if let Some(credentials) = self.kept.refreshed(&self.endpoint, (request, &account)).await? {
             return Ok(credentials);
         }
         let (code, redirect_uri, pkce) = self.signed_in(request).await?;
@@ -140,7 +113,7 @@ impl AuthProvider for AuthorizationCode {
             grant.push(("code_verifier", pkce.verifier.as_str()));
         }
         let token = self.endpoint.token(request, &grant).await?;
-        self.keep(&account, token.refresh.as_deref());
+        self.kept.keep(&account, token.refresh.as_deref());
         Ok(token.credentials)
     }
 }

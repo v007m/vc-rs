@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { callTool, e2eAgent } from './mcp';
-import { fromSetup, requiresVcUi, runStatus } from './support';
+import { fromSetup, requiresVcUi, runAllTests } from './support';
 
 requiresVcUi();
 
@@ -45,9 +45,7 @@ test('keeps a call and a run made in the browser out of the agent log', async ({
   await page.getByRole('button', { name: 'Send' }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^200\b/)).toBeVisible({ timeout: 15_000 });
-  await page.goto('/runs');
-  await page.getByRole('button', { name: 'Run all tests' }).click();
-  await expect(runStatus(page)).toHaveText(/Passed|Failed/, { timeout: 30_000 });
+  await runAllTests(page);
 
   await callTool('list_definitions');
 

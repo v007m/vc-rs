@@ -28,11 +28,20 @@ pub struct TimedConnector {
     proxy: Arc<Matcher>,
     connections: Connections,
     require_h2: bool,
+    tunnel_cleartext: bool,
 }
 
 impl TimedConnector {
     pub const fn new(tls: Arc<ClientConfig>, proxy: Arc<Matcher>, connections: Connections) -> Self {
-        Self { tls, proxy, connections, require_h2: false }
+        Self { tls, proxy, connections, require_h2: false, tunnel_cleartext: false }
+    }
+
+    /// This connector, tunnelling a cleartext connection through a proxy by `CONNECT` as it does
+    /// a TLS one, rather than sending its requests to the proxy in absolute form: a WebSocket's,
+    /// whose upgrade many forward proxies strip, as browsers do (#140).
+    pub const fn tunnelling(mut self) -> Self {
+        self.tunnel_cleartext = true;
+        self
     }
 
     /// This connector, failing a TLS connection whose server does not pick `h2` by ALPN before
@@ -40,7 +49,7 @@ impl TimedConnector {
     /// an h2c stream cannot be forwarded: gRPC's (D787, V5134).
     pub const fn requiring_h2(mut self) -> Self {
         self.require_h2 = true;
-        self
+        self.tunnelling()
     }
 
     async fn connect(self, dst: Uri) -> Result<Conn, ConnectError> {
@@ -52,7 +61,7 @@ impl TimedConnector {
         };
         let (mut tcp, mut record) = open(&hop).await?;
         let counted = self.connections.open();
-        let tunnelled = proxy.as_ref().filter(|_| target.tls || self.require_h2);
+        let tunnelled = proxy.as_ref().filter(|_| target.tls || self.tunnel_cleartext);
         if let Some(found) = tunnelled {
             let started = Instant::now();
             tunnel(&mut tcp, &target, found.basic_auth()).await?;

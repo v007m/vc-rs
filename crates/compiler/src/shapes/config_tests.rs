@@ -4,6 +4,7 @@
 
 use vc_diagnostics::{Code, Diagnostics};
 use vc_model::FileKind;
+use vc_parser::Syntax;
 
 use crate::shapes::migrated_tests;
 
@@ -151,6 +152,17 @@ fn defaults_move_help_equals_its_fix() {
     for found in found.iter() {
         assert!(found.help[0].contains("hookThreads: 2"), "{:?}", found.help);
         assert_eq!(found.help[0].to_lowercase(), found.fixes[0].title.to_lowercase());
+    }
+}
+
+#[test]
+fn caps_and_hook_threads_in_a_json_config_merge_into_one_help_written_by_hand() {
+    let text = r#"{"syntaxVersion": 2, "profiles": [{"id": "dev", "default": true}], "defaults": {"concurrency": 4}, "hooks": {"threads": 2}}"#;
+    let (_, found) = migrated_tests::migrated_as(Syntax::Json, FileKind::Config, text);
+    assert_eq!(found.iter().count(), 2);
+    for found in found.iter() {
+        assert!(found.fixes.is_empty(), "{:?}", found.fixes);
+        assert_eq!(found.help, [r#"write `"limits": {"concurrency": 4, "hookThreads": 2}` by hand"#]);
     }
 }
 

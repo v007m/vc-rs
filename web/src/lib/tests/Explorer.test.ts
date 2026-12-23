@@ -25,7 +25,10 @@ const definitions = [
     id: 'orders.place#placesOrder',
     name: 'Places an order',
     path: 'services/orders/place.test.yaml',
-    tags: ['smoke'],
+    tags: ['smoke', 'owasp-llm01'],
+    knownTags: [
+      { tag: 'owasp-llm01', title: 'Prompt Injection', link: 'https://genai.owasp.org/' },
+    ],
     span: { file: 'services/orders/place.test.yaml', startLine: 12 },
     steps: 2,
     calls: [
@@ -262,5 +265,16 @@ describe('Explorer', () => {
       'POST /orders orders#create',
       'GET /orders/{orderId} orders#get',
     ]);
+  });
+
+  it("shows a test's tags as chips, a known one with its title linking to its taxonomy", async () => {
+    const { tree, user } = await setup();
+    expect(within(tree).getByText('owasp-llm01').getAttribute('title')).toBe('Prompt Injection');
+    await user.click(screen.getByText('Places an order'));
+    const tags = screen.getByRole('list', { name: 'Tags' });
+    const link = within(tags).getByRole('link', { name: /owasp-llm01\s+Prompt Injection/ });
+    expect(link.getAttribute('href')).toBe('https://genai.owasp.org/');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(within(tags).getByText('smoke').closest('a')).toBeNull();
   });
 });

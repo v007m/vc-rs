@@ -1,0 +1,77 @@
+---
+title: "V2330 — Auths take tokens from each other in a loop"
+description: "An oauth2TokenExchange auth fetches the token of the auth its subjectAuth or actorAuth names before it exchanges it."
+sidebar:
+  label: "V2330 Auths take tokens from each other in a loop"
+  order: 2330
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2330` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An `oauth2TokenExchange` auth fetches the token of the auth its `subjectAuth` or `actorAuth`
+names before it exchanges it. When auths name each other in a loop, one naming itself
+included, each would wait for the other's token and none would ever be fetched. The message
+shows the whole loop. Break it: take one of the tokens from a var with `subjectToken` or
+`actorToken`, or from an auth outside the loop.
+
+## Wrong
+
+```yaml wrong V2330 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: ordersOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: https://id.example.com/oauth/token
+    subjectAuth: gatewayOnBehalf
+  - id: gatewayOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: https://id.example.com/oauth/token
+    subjectAuth: ordersOnBehalf
+```
+
+## Right
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerLogin
+    type: oauth2ClientCredentials
+    tokenUrl: https://id.example.com/oauth/token
+    clientId: partner-tests
+    clientSecret: ${secret.PARTNER_SECRET}
+  - id: ordersOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: https://id.example.com/oauth/token
+    subjectAuth: partnerLogin
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2330
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

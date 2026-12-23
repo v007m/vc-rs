@@ -34,6 +34,29 @@ async fn list_definitions_gives_each_test_with_its_span_and_the_apis_it_calls() 
 }
 
 #[tokio::test]
+async fn list_definitions_gives_each_known_tag_with_its_registry_title_and_link() {
+    let (dir, api) = project();
+    let tagged = "tags: [smoke]\ntests:\n  - id: listsUsers\n    tags: [owasp-llm01, atlas-aml-t0051, acme-pii]\n    call: users#list\n";
+    std::fs::write(dir.path().join(TESTS), tagged).unwrap();
+    let request = wire::ListDefinitionsRequest {
+        kind: wire::DefinitionKind::Tests.into(),
+        ..wire::ListDefinitionsRequest::default()
+    };
+    let found = list_definitions(api, request).await.unwrap();
+    let [test] = found.definitions.as_slice() else { panic!("{found:?}") };
+    let known: Vec<String> =
+        test.known_tags.iter().map(|tag| format!("{} {:?} {}", tag.tag, tag.title, tag.link)).collect();
+    assert_eq!(
+        known,
+        [
+            r#"owasp-llm01 Some("Prompt Injection") https://genai.owasp.org/"#,
+            "atlas-aml-t0051 None https://atlas.mitre.org/techniques/AML.T0051",
+        ]
+    );
+    assert_eq!(test.tags, ["smoke", "owasp-llm01", "atlas-aml-t0051", "acme-pii"], "the tags stay as written");
+}
+
+#[tokio::test]
 async fn list_definitions_gives_a_skip_with_its_reason_and_until_and_one_past_its_until_as_ended() {
     let (dir, api) = project();
     let skips = "tests:\n  - id: listsUsers\n    call: users#list\n    skip: {reason: flaky upstream, until: 2099-12-01}\n  - id: listsAgain\n    call: users#list\n    skip: {reason: old outage, until: 2020-01-01}\n";

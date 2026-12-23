@@ -55,6 +55,7 @@ impl JwtAuth {
         let header = header(key.alg(), key_id, &object(request, "headers")?);
         let mut merged = defaults.clone();
         merged.extend(written.clone());
+        issued(request, &merged)?;
         let token =
             mint(&key, &header, &claims(&merged, &self.stamp(lifetime))).map_err(|error| key_error(request, &error))?;
         let reminted = !written.contains_key("exp") && !written.contains_key("iat");
@@ -104,6 +105,16 @@ fn object(request: &AuthRequest, name: &str) -> Result<Object, AuthError> {
         Some(Value::Object(object)) => Ok(object.clone()),
         Some(_) => Err(AuthError::Missing { auth: request.auth.clone(), key: format!("{name}: a map") }),
     }
+}
+
+/// Refuses a written `iat` that is not a whole number of seconds when `exp` is not written too,
+/// as vc counts `exp` from it.
+fn issued(request: &AuthRequest, claims: &Object) -> Result<(), AuthError> {
+    let Some(iat) = claims.get("iat") else { return Ok(()) };
+    if iat.is_u64() || claims.contains_key("exp") {
+        return Ok(());
+    }
+    Err(AuthError::Missing { auth: request.auth.clone(), key: "claims.iat: a whole number of seconds".to_owned() })
 }
 
 /// `expiresIn` in seconds, as the executor renders it; `unset` when it is not set.

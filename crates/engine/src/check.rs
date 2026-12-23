@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use vc_diagnostics::{Diagnostics, DiagnosticsError, JsonRenderer, Render as _, Stage, Summary};
+use vc_diagnostics::{Diagnostic, Diagnostics, DiagnosticsError, JsonRenderer, Render as _, Stage, Summary};
 use vc_model::{Program, SourceFiles};
 
 use crate::check_alerts;
 use crate::check_schedules;
+use crate::config_tree::ConfigTree;
 use crate::edit::FileChange;
 use crate::env_findings;
 use crate::fix_json;
@@ -129,6 +130,17 @@ impl Engine {
         self.check_compiled((&overlay, Overlay::Edits), request).map(|(_, report)| report)
     }
 
+    /// [`Engine::check`] on the blocking pool, for a caller on the runtime: the check reads and
+    /// decodes the `http.tls` material, and a PKCS#12 bundle's key derivation is slow (#138).
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::check`]; [`EngineError::Internal`] when the check panics.
+    pub async fn check_blocking(self: Arc<Self>, request: CheckRequest) -> Result<CheckReport, EngineError> {
+        let checking = tokio::task::spawn_blocking(move || self.check(&request));
+        checking.await.map_err(|error| EngineError::Internal { reason: error.to_string() })?
+    }
+
     /// [`Engine::check`]'s report on `request.paths`, with `overlay` in place of the files on
     /// disk, and the program the compile gave when the compile, as a run's does, found no error:
     /// an error only the check's findings add leaves it in place.
@@ -153,21 +165,30 @@ impl Engine {
     /// plugins and `http.tls` files, as [`Engine::check`] lists them. The `http.tls` files are
     /// read only when `paths` select the config, the one file their findings are on.
     pub(crate) fn with_check_findings(&self, mut compiled: Compiled, paths: &[String]) -> Compiled {
-        compiled.diagnostics.extend(check_alerts::unknown_channels(&compiled.files, &self.channels()));
+        let mut found = self.config_findings(compiled.program.as_deref(), (&compiled.files, paths));
         if let Some(program) = compiled.program.clone() {
             compiled.stages.insert(Stage::Engine);
-            compiled.diagnostics.extend(self.channel_settings(&program, &compiled.files));
-            compiled.diagnostics.extend(check_schedules::diagnostics(&compiled.files, &program));
-            compiled.diagnostics.extend(self.no_active_profile(&program, &compiled.files));
-            compiled.diagnostics.extend(self.plugin_problems(&program, &compiled.files));
-            let recordings = self.mock_findings(&program, &mut compiled);
-            compiled.diagnostics.extend(recordings);
-            if config_selected(paths, &compiled.files) {
-                compiled.diagnostics.extend(self.tls_problems(&program, &compiled.files));
-            }
+            found.extend(self.mock_findings(&program, &mut compiled));
         }
+        compiled.diagnostics.extend(found);
         compiled.diagnostics.stamp(Stage::Engine);
         compiled
+    }
+
+    /// What the config's alerts, schedules, profiles, plugins and, when `paths` select the
+    /// config, `http.tls` files give, the config parsed once for them all.
+    fn config_findings(&self, program: Option<&Program>, (files, paths): (&SourceFiles, &[String])) -> Vec<Diagnostic> {
+        let config = ConfigTree::new(files);
+        let mut found = check_alerts::unknown_channels(&config, &self.channels());
+        let Some(program) = program else { return found };
+        found.extend(self.channel_settings(program, &config));
+        found.extend(check_schedules::diagnostics(&config, program));
+        found.extend(self.no_active_profile(program, &config));
+        found.extend(self.plugin_problems(program, &config));
+        if config_selected(paths, files) {
+            found.extend(self.tls_problems(program, &config));
+        }
+        found
     }
 
     /// The diagnostics of `compiled` on the files `request` selects.

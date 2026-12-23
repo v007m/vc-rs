@@ -89,6 +89,7 @@ fn definition(item: Listed) -> wire::Definition {
         id: item.id,
         name: item.name,
         path: item.path,
+        known_tags: vc_contracts::known_tags(&item.tags),
         tags: item.tags,
         skipped: item.skipped,
         skip_reason: item.skip_reason,

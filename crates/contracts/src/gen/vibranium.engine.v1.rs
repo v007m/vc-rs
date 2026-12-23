@@ -433,6 +433,10 @@ pub struct Definition {
     /// `vc check` warns (V3104) until the line is removed.
     #[prost(bool, tag="12")]
     pub skip_expired: bool,
+    /// The tags in `tags` that a known namespace knows, in `tags`' order, with their titles and
+    /// links (D1520).
+    #[prost(message, repeated, tag="13")]
+    pub known_tags: ::prost::alloc::vec::Vec<super::super::results::v1::KnownTag>,
 }
 /// An api a test calls.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

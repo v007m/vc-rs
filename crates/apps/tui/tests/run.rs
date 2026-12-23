@@ -320,3 +320,26 @@ async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_it
     assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
     assert_eq!(press(&mut tui, &[KeyCode::Enter]), None);
 }
+
+#[tokio::test]
+async fn a_requests_paraphrase_notes_show_under_it_in_the_requests_pane() {
+    let note = serde_json::json!({"pipe": "paraphrase", "api": "rewriters#mini", "model": "mini-1", "variant": 2,
+                                  "cached": true, "rewritesHash": "0123456789ab"});
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    let mut noted = false;
+    for mut item in feed_of(&engine().unwrap(), ask).await.unwrap() {
+        if let RunFeed::Event(Sequenced { event: Event::Exchanged { asked, .. }, .. }) = &mut item
+            && !noted
+        {
+            asked.push(serde_json::from_value(note.clone()).unwrap());
+            noted = true;
+        }
+        tui.update(&Update::Run(item));
+    }
+    let shown = screen(&tui, (200, 24));
+    assert!(
+        shown.contains("↳ paraphrase rewriters#mini · variant 2 · mini-1 · cached · rewrites 0123456789ab"),
+        "{shown}"
+    );
+}

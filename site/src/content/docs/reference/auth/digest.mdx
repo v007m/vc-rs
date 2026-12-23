@@ -1,0 +1,69 @@
+---
+title: "`digest`"
+description: "The digest auth type answers HTTP Digest challenges (RFC 7616): MD5, SHA-256 and SHA-512-256, with or without a session key, qop auth and auth-int."
+sidebar: { order: 1.5 }
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`type: digest` answers HTTP Digest challenges (RFC 7616). The password never goes over the wire: each request carries a hash of it, the server's nonce and the request. Use it for routers, cameras, SIP gateways, older Java and .NET services and anything else that sends `WWW-Authenticate: Digest`.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: camera
+    type: digest
+    username: admin
+    password: ${secret.CAMERA_PASSWORD}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `digest` | — | yes | |
+| `username` | text or template | — | yes | |
+| `password` | text or template | — | yes | Use `${secret.X}` |
+| `algorithm` | `MD5`, `MD5-sess`, `SHA-256`, `SHA-256-sess`, `SHA-512-256` or `SHA-512-256-sess` | the server's choice | no | Answer only challenges with this algorithm |
+| `qop` | `auth` or `auth-int` | `auth` when offered | no | `auth-int` hashes the body too |
+| `vars` | map | — | no | Defaults for the templates here |
+
+## How it behaves
+
+- The first request to a host goes without credentials. The server answers `401` with a challenge, and vc sends the request again at once with the answer. Later requests to that host answer the same challenge up front, each with the next count, so they cost one request each.
+- vc answers the first challenge, in the server's order, whose algorithm it supports and that fits `algorithm` and `qop` when you set them. With several, it takes `qop: auth` over `auth-int`.
+- A challenge with no `qop` at all is the older RFC 2069 form, which vc answers only when no challenge offers a `qop`.
+- When the server says the nonce went stale, vc answers the new challenge once more. A `nextnonce` in `Authentication-Info` replaces the nonce for the next request.
+- A wrong password costs exactly two requests. The test sees the server's second `401`, so an `expect: {status: 401}` test of a bad login works as written.
+- The challenge handshake does not count against `http.retry`: a call that retries on `503` still has all its attempts.
+- Challenges are kept per definition and per host for the run. Nothing is written to disk.
+- `refreshBefore` and `refreshOn` do not apply: there is no token to refresh. Each is a [V2213](/vc-rs/reference/diagnostics/v2213/) error here.
+- The `authorization` header and the password are masked in output, reports and history. A `password` written as text is masked in every excerpt too.
+
+## Examples
+
+Pin the algorithm when a server offers MD5 and SHA-256 and you want only the stronger one, and hash bodies with `auth-int`:
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: gateway
+    type: digest
+    username: ${var.gatewayUser}
+    password: ${secret.GATEWAY_PASSWORD}
+    algorithm: SHA-256
+    qop: auth-int
+```
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): a definition leaves out `username` or `password`.
+- [V2302](/vc-rs/reference/diagnostics/v2302/): an `algorithm` or `qop` vc does not know.
+- [V2213](/vc-rs/reference/diagnostics/v2213/): `refreshBefore` or `refreshOn` on a `digest` auth.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): the server offers only challenges vc does not answer, such as `SHA-1`, or none that fits `algorithm` and `qop`. The message names what the server offered.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Authentication" href="/vc-rs/reference/auth/" />
+  <LinkCard title="`basic`" href="/vc-rs/reference/auth/basic/" />
+  <LinkCard title="Secrets" href="/vc-rs/reference/auth/secrets/" />
+</CardGrid>

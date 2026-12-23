@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import TagChips from '#lib/results/TagChips.svelte';
   import type { SkipPort } from '#lib/skip/port.ts';
   import SkipForm from '#lib/skip/SkipForm.svelte';
   import { SkipChange } from '#lib/skip/skip.svelte.ts';
@@ -38,11 +39,7 @@
   {#if row.skipped}
     <p class="note">This test is skipped. It stays in reports with its reason.</p>
   {/if}
-  {#if row.tags.length}
-    <ul class="tags" aria-label="Tags">
-      {#each row.tags as tag (tag)}<li class="st-badge">{tag}</li>{/each}
-    </ul>
-  {/if}
+  <TagChips chips={row.chips} />
   {#if row.calls.length}
     <h3 class="calls-h" id="calls-h">Calls</h3>
     <ol class="calls" aria-labelledby="calls-h">
@@ -130,14 +127,6 @@
   .note {
     margin: 0;
     color: var(--vc-blocked);
-  }
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
   .actions {
     display: flex;

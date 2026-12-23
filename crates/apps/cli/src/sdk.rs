@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use clap::{Args, Subcommand};
 use tokio::io::BufReader;
+use tokio::runtime::Runtime;
 use vc_server::{CONTRACT_VERSION, EngineApi, SessionEnd, serve_stdio};
 
 use crate::explain::LayerArgs;
@@ -62,8 +63,20 @@ fn serve(args: &ServeArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let service = api.into_sdk_service();
     let stdio = (BufReader::new(tokio::io::stdin()), tokio::io::stdout(), tokio::io::stderr());
     let ended = runtime.block_on(serve_stdio(service, stdio));
-    runtime.shutdown_timeout(CLEANUPS);
+    close(runtime, ended);
     Ok(outcome(ended))
+}
+
+/// Stops the session's runtime. A session refused or broken while stdin stays open leaves a
+/// blocking read of stdin that only the SDK can end, so with no task left (no run in flight) the
+/// runtime is left behind at once (#166); otherwise the close waits for the runs' cleanups.
+fn close(runtime: Runtime, ended: SessionEnd) {
+    let reading = !matches!(ended, SessionEnd::Closed);
+    if reading && runtime.metrics().num_alive_tasks() == 0 {
+        runtime.shutdown_background();
+    } else {
+        runtime.shutdown_timeout(CLEANUPS);
+    }
 }
 
 /// The exit a session's end gives.

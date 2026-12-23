@@ -24,6 +24,8 @@ hmac.workspace = true
 # `/ws` upgrades the connection and echoes WebSocket frames.
 hyper.workspace = true
 hyper-util.workspace = true
+# `/digest/…` checks HTTP Digest's MD5 answers server side (RFC 7616).
+md5.workspace = true
 # `orders.v1.OrderService` frames its gRPC answers with trailers (D787).
 http-body-util.workspace = true
 percent-encoding.workspace = true

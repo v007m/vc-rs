@@ -252,6 +252,9 @@ message Definition {
   // The written `skip`'s `until` has passed: the test runs again (`skipped` is false) and
   // `vc check` warns (V3104) until the line is removed.
   bool skip_expired = 12;
+  // The tags in `tags` that a known namespace knows, in `tags`' order, with their titles and
+  // links (D1520).
+  repeated vibranium.results.v1.KnownTag known_tags = 13;
 }
 
 // An api a test calls.

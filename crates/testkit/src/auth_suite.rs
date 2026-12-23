@@ -1,4 +1,8 @@
-use vc_interfaces::{ActionRunner, AuthProvider, AuthRequest, Browser, Keychain, RequestSigner, Secret};
+use std::time::Duration;
+
+use vc_interfaces::{
+    ActionRunner, AuthProvider, AuthRequest, Browser, DeviceCode, Keychain, RequestSigner, Secret, Signing,
+};
 use vc_model::RenderedRequest;
 
 /// The settings whose values are secret: no error message may hold them.
@@ -50,8 +54,11 @@ pub async fn action_runner_suite(runner: &dyn ActionRunner) {
     }
 }
 
-/// The contract every [`Browser`] meets (D112): it opens an `http` URL and refuses anything
-/// else, so a hostile `authorizationUrl` cannot start another program.
+/// The contract every [`Browser`] meets (D112): it opens only `http` URLs.
+///
+/// Anything else is refused, so a hostile `authorizationUrl` cannot start another program, and
+/// no device code to enter at such a URL is shown either; nor is a device code that holds a
+/// control character or is longer than 64 characters.
 ///
 /// # Panics
 ///
@@ -61,6 +68,18 @@ pub async fn browser_suite(browser: &dyn Browser) {
     assert!(opened.is_ok(), "opens an http URL: {opened:?}");
     for refused in ["file:///etc/passwd", "javascript:alert(1)", "--help", ""] {
         assert!(browser.open(refused).await.is_err(), "refuses `{refused}`");
+        let code = DeviceCode::new("tv", Secret::new("WDJB-MJHT"), (refused, Duration::from_mins(10)));
+        assert!(browser.show_code(&code).await.is_err(), "shows no code to enter at `{refused}`");
+    }
+    refuses_unsafe_codes(browser).await;
+}
+
+/// No device code that holds a control character or is longer than 64 characters is shown.
+async fn refuses_unsafe_codes(browser: &dyn Browser) {
+    let long = "W".repeat(65);
+    for hostile in ["WDJB\u{1b}[2J", "WDJB\u{9b}2J", &long] {
+        let code = DeviceCode::new("tv", Secret::new(hostile), ("http://127.0.0.1:9/device", Duration::from_mins(10)));
+        assert!(browser.show_code(&code).await.is_err(), "shows no code with control characters or over 64 characters");
     }
 }
 
@@ -92,7 +111,8 @@ pub fn keychain_suite(keychain: &dyn Keychain) {
 ///
 /// When the signer breaks the contract or cannot sign `request`.
 pub fn request_signer_suite(signer: &dyn RequestSigner, request: &RenderedRequest, now_ms: u64) {
-    let outcome = signer.sign(request.clone(), now_ms);
+    let at = Signing::at(now_ms);
+    let outcome = signer.sign(request.clone(), &at);
     assert!(outcome.is_ok(), "signing {request:?} failed: {outcome:?}");
     let sent = outcome.unwrap_or_else(|_| request.clone());
     assert_ne!(sent.headers, request.headers, "signing sets a header");
@@ -103,5 +123,5 @@ pub fn request_signer_suite(signer: &dyn RequestSigner, request: &RenderedReques
     for name in request.headers.keys() {
         assert!(sent.headers.contains_key(name), "`{name}` is still sent");
     }
-    assert_eq!(signer.sign(request.clone(), now_ms).ok(), Some(sent), "one request at one time signs the same");
+    assert_eq!(signer.sign(request.clone(), &at).ok(), Some(sent), "one request at one time signs the same");
 }

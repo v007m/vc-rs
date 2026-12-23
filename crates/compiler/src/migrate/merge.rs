@@ -40,9 +40,21 @@ impl Product {
     fn fix(&self, text: &str) -> Option<Fix> {
         let mut edits = edits::rewrite_in(text, (&self.old, self.block), &self.pairs)?;
         edits.extend(self.extra.clone());
+        Some(Fix::certain(format!("Write `{}`", self.written()), edits))
+    }
+
+    /// The help when no fix writes the merged pairs, as in a JSON file: what to write by hand.
+    fn by_hand(&self, json: bool) -> String {
+        if json {
+            return apply::json_help(edits::written(&self.old, &self.pairs));
+        }
+        format!("write `{}` by hand", self.written())
+    }
+
+    /// The merged pairs as written: `limits: {concurrency: 4, hookThreads: 2}`.
+    fn written(&self) -> String {
         let shown = edits::written(&self.old, &self.pairs);
-        let written = shown.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
-        Some(Fix::certain(format!("Write `{written}`"), edits))
+        shown.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -83,16 +95,16 @@ fn merge(site: Site<'_>, (at, slot): (usize, usize), cx: &mut Cx<'_>) -> bool {
         if plan.pairs.is_empty() { edits::remove(cx.text, &own) } else { edits::rewrite(cx.text, &own, &plan.pairs) };
     product.extra.extend(more.filter(|_| !cx.json).unwrap_or_default());
     let fix = product.fix(cx.text).filter(|_| !cx.json && !product.extra.is_empty());
+    let help = fix.as_ref().map_or_else(|| product.by_hand(cx.json), |fix| apply::lower_first(&fix.title));
     product.diagnostics.push(cx.diagnostics.len());
     for at in &product.diagnostics {
         if let Some(diagnostic) = cx.diagnostics.get_mut(*at) {
             diagnostic.fixes = fix.iter().cloned().collect();
-            if let Some(fix) = &fix {
-                diagnostic.help = vec![apply::lower_first(&fix.title)];
-            }
+            diagnostic.help = vec![help.clone()];
         }
     }
     plan.fix = fix;
+    plan.help = help;
     if matches!(plan.tree, Tree::Replace(_)) {
         let slot = entries.iter_mut().find(|entry| entry.key == key && entry.key_span == product.old.key_span);
         if let Some(entry) = slot {

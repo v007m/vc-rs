@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { instances, rowLine, tagRollup, type TagRow } from './tags.ts';
+import { instances, rowLine, tagChips, tagRollup, type TagRow } from './tags.ts';
 
 const row: TagRow = {
   tag: 'owasp-llm01',
@@ -45,5 +45,23 @@ describe('tags', () => {
         },
       ],
     });
+  });
+
+  it('makes chips in order, a known tag with its title and link, an unsafe link dropped', () => {
+    const known = [
+      { tag: 'owasp-llm01', title: 'Prompt Injection', link: 'https://genai.owasp.org/' },
+      { tag: 'atlas-aml-t0051', link: 'https://atlas.mitre.org/techniques/AML.T0051' },
+      { tag: 'acme-x', title: 'X', link: 'javascript:alert(1)' },
+    ];
+    expect(tagChips(['smoke', 'owasp-llm01', 'atlas-aml-t0051', 'acme-x'], known)).toEqual([
+      { tag: 'smoke' },
+      { tag: 'owasp-llm01', title: 'Prompt Injection', link: 'https://genai.owasp.org/' },
+      {
+        tag: 'atlas-aml-t0051',
+        title: undefined,
+        link: 'https://atlas.mitre.org/techniques/AML.T0051',
+      },
+      { tag: 'acme-x', title: 'X', link: undefined },
+    ]);
   });
 });

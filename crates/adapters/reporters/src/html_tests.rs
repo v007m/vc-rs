@@ -136,3 +136,43 @@ fn keeps_each_looped_call_with_its_test() {
     assert_eq!(failed["transcript"]["turns"][0]["tools"][1]["error"], "unknown tool sendEmail");
     assert_eq!(data["tests/0"]["2"]["conversations"], serde_json::json!([]));
 }
+
+/// D1520: every known tag of the run's tests, once, with its registry title and link, so the
+/// report shows tags as chips without a copy of the registry.
+#[test]
+fn keeps_each_known_tag_with_its_title_and_link_once() {
+    let mut tagged = testing::snapshot();
+    tagged.tests[0].tags = vec!["smoke".to_owned(), "owasp-llm01".to_owned()];
+    tagged.tests[1].tags = vec!["owasp-llm01".to_owned(), "atlas-aml-t0051".to_owned(), "owasp-llm99".to_owned()];
+    let (_, saved) = rendered(HtmlLayout::Single, &tagged);
+    let known = serde_json::json!([
+        {"tag": "atlas-aml-t0051", "title": null, "link": "https://atlas.mitre.org/techniques/AML.T0051"},
+        {"tag": "owasp-llm01", "title": "Prompt Injection", "link": "https://genai.owasp.org/"},
+    ]);
+    assert_eq!(packed_data(&saved[0].1)["summary"]["knownTags"], known);
+    let (_, plain) = rendered(HtmlLayout::Single, &testing::snapshot());
+    assert_eq!(packed_data(&plain[0].1)["summary"]["knownTags"], serde_json::json!([]));
+}
+
+/// D1521: an exchange's paraphrase notes are in its test's data, each cost in USD.
+#[test]
+fn keeps_an_exchange_s_paraphrase_notes_with_their_cost_in_usd() {
+    let mut snapshot = testing::snapshot();
+    let note = vc_model::AskedNote {
+        pipe: "paraphrase".to_owned(),
+        api: "rewriters#mini".to_owned(),
+        model: Some("mini-1".to_owned()),
+        variant: 2,
+        cached: false,
+        cost: Some(1_500_000_000),
+        rewrites_hash: "0123456789ab".to_owned(),
+    };
+    snapshot.tests[1].exchanges =
+        vec![ExchangeView { asked: vec![note], ..ExchangeView::default() }, ExchangeView::default()];
+    let (_, saved) = rendered(HtmlLayout::Single, &snapshot);
+    let exchanges = &packed_data(&saved[0].1)["tests/0"]["1"]["exchanges"];
+    let want = serde_json::json!([{"pipe": "paraphrase", "api": "rewriters#mini", "model": "mini-1", "variant": 2,
+                                   "cached": false, "cost": 0.0015, "rewritesHash": "0123456789ab"}]);
+    assert_eq!(exchanges[0]["asked"], want);
+    assert_eq!(exchanges[1].get("asked"), None, "an exchange with no notes has no key");
+}

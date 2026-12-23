@@ -220,6 +220,9 @@ impl<'p, V: Visit> Walker<'p, V> {
             self.vars(&def.vars);
             self.templates(def.expires_in.iter());
             self.actions(&def.requests);
+            for source in def.token_from.values() {
+                self.auth(source);
+            }
         }
     }
 
