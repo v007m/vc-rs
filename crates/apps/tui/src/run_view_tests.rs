@@ -5,7 +5,7 @@ use ratatui::widgets::Widget;
 use vc_engine::{TagRollup, TagRow, TestStatus, Totals};
 
 use super::{file_row, first_shown, tags_pane, test_row};
-use crate::detail_view::{check_lines, detail_pane};
+use crate::detail_view::{Shown, check_lines, detail_pane};
 use crate::run_model::{CheckLine, FileGroup, Finished};
 
 /// A failed test whose ID, label and location carry an OSC title sequence and a bell.
@@ -35,7 +35,9 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     assert_eq!(text(&file_row(&group)), "▾ users·]0;x  ✕ 1 ");
     assert_eq!(text(&test_row(&test)), "  ✕ a·]0;owned·");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
-    detail_pane(Some(&test), None, false).render(buffer.area, &mut buffer);
+    let sources = std::collections::HashMap::new();
+    let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources };
+    detail_pane(Some(&test), None, &shown).render(buffer.area, &mut buffer);
     let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
     assert!(!shown.contains(['\u{1b}', '\u{7}']), "{shown}");
     for cleaned in ["a·]0;owned·", "users.crud#a·]0;owned·", "crud.test.yaml·[2J:4"] {
@@ -57,6 +59,8 @@ fn a_score_check_shows_its_value_after_its_label_and_its_reason_under_it() {
         passed: false,
         label: "scores.citesPolicy".to_owned(),
         line: Some(9),
+        at: None,
+        diff: None,
         detail: Some("expected {\"$gte\":0.75}, got 0.5 (2 of 4 terms)".to_owned()),
         score: Some("0.50".to_owned()),
         unknown: false,
@@ -74,6 +78,8 @@ fn an_unknown_score_is_marked_and_a_held_judge_score_shows_its_critique() {
         passed: true,
         label: "scores.grounded".to_owned(),
         line: Some(12),
+        at: None,
+        diff: None,
         detail: None,
         score: Some("unknown".to_owned()),
         unknown: true,

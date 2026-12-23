@@ -90,6 +90,9 @@ In the chosen test's view, `↑` `↓` still move between tests, and:
 | `esc` | Back to the tests |
 | `pgup` / `pgdn` | Scroll the test's view |
 | `Enter` | Show each tool row of a conversation whole (press again to cut them to one line) |
+| `d` | Fold the failed checks' diffs (press again to show them) |
+
+Under each failed check, the test's view shows the line it is written on and the one before, numbered, with the check marked `^` underneath, and, when the check compared two objects or lists, the diff of what it expected (`-`, red) and what came back (`+`, green). The file is read the first time you open a test that needs it, once a run.
 
 A new run goes back to the tests. In a terminal narrower than 100 columns, the test's view takes the whole tab.
 

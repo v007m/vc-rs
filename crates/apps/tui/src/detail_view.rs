@@ -2,18 +2,34 @@
 //! and attempts), the step timeline of its last attempt, its checks, its looped calls'
 //! conversations and its summary.
 
+use std::collections::HashMap;
+
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 use vc_engine::TestStatus;
 
+use crate::diff_view::diff_lines;
+use crate::excerpt::excerpt;
 use crate::run_model::{CheckLine, Finished, SummaryLine};
 use crate::step_line::{StepLine, millis_text};
 use crate::summary_view::summary_lines;
 use crate::theme::{self, clean};
 use crate::transcript_view::conversation_lines;
 
-/// The chosen test, its tool rows whole when `open`, and its test's summary once it has one.
-pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, open: bool) -> Paragraph<'static> {
+/// How the chosen test is shown: its tool rows whole or cut, its diffs open or folded, and the
+/// files read for its excerpts.
+#[derive(Clone, Copy, Debug)]
+pub struct Shown<'a> {
+    /// Whether Enter opened each tool row of a conversation whole (D1384).
+    pub tools_open: bool,
+    /// Whether `d` folded the failed checks' diffs.
+    pub diffs_folded: bool,
+    /// The files read for the excerpts, by path; `None` while read or when they could not be.
+    pub sources: &'a HashMap<String, Option<String>>,
+}
+
+/// The chosen test as `shown`, and its test's summary once it has one.
+pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, shown: &Shown<'_>) -> Paragraph<'static> {
     let Some(test) = test else {
         return Paragraph::new(Span::styled("Choose a test with ↑↓.", theme::DIM)).block(theme::pane("Test"));
     };
@@ -25,10 +41,10 @@ pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, open:
     if !test.checks.is_empty() {
         lines.push(Line::default());
     }
-    lines.extend(test.checks.iter().flat_map(check_lines));
+    lines.extend(test.checks.iter().flat_map(|check| check_block(check, shown)));
     for conversation in &test.conversations {
         lines.push(Line::default());
-        lines.extend(conversation_lines(conversation, open));
+        lines.extend(conversation_lines(conversation, shown.tools_open));
     }
     if let Some(summary) = summary {
         lines.push(Line::default());
@@ -76,6 +92,21 @@ fn step_line(step: &StepLine) -> Line<'static> {
         spans.push(Span::styled(format!("  {millis}ms"), theme::DIM));
     }
     Line::from(spans)
+}
+
+/// A check's lines, then, when it failed, its source excerpt once its file is read and its diff
+/// unless folded.
+fn check_block(check: &CheckLine, shown: &Shown<'_>) -> Vec<Line<'static>> {
+    let mut lines = check_lines(check);
+    if check.passed {
+        return lines;
+    }
+    let source = check.at.as_ref().and_then(|at| Some((at, shown.sources.get(&at.path)?.as_deref()?)));
+    lines.extend(source.map(|(at, text)| excerpt(text, at)).unwrap_or_default());
+    if !shown.diffs_folded {
+        lines.extend(check.diff.as_deref().map(diff_lines).unwrap_or_default());
+    }
+    lines
 }
 
 /// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value (`? … unknown` in the

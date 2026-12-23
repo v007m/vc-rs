@@ -65,6 +65,8 @@ pub enum Ask {
     /// Write a drafted edit, then read the project again: [`Update::Saved`], then
     /// [`Update::Explored`].
     Save(Changes),
+    /// Read these project files for the Run tab's excerpts: [`Update::Sources`].
+    Source(Vec<String>),
 }
 
 /// The work in flight that [`Ask::Stop`] stops and quitting ends: a run or a load run, one at
@@ -77,6 +79,9 @@ pub enum Flight {
     /// A load run, on the Load tab.
     Load,
 }
+
+/// A file an [`Ask::Source`] named: its path, and its text or why it could not be read.
+pub type SourceRead = (String, Result<String, String>);
 
 /// What the engine sent back for an [`Ask`].
 #[derive(Clone, Debug)]
@@ -159,6 +164,8 @@ pub enum Update {
     Written(Vec<String>),
     /// The import was refused, or could not be written; the error's text and its help.
     ImportFailed(String),
+    /// Each file an [`Ask::Source`] named, with its text or why it could not be read.
+    Sources(Vec<SourceRead>),
     /// The file an [`Ask::Open`] named, as the editor opens it.
     Opened {
         /// Its path, as asked.

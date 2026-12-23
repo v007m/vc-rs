@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 use vc_engine::{RunReport, TagRollup, TestStatus, Totals};
 
-use crate::detail_view::detail_pane;
+use crate::detail_view::{Shown, detail_pane};
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
 use crate::theme::{self, clean};
@@ -48,7 +48,9 @@ fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
 fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     let selected = screen.selected();
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
-    detail_pane(selected, summary, screen.tools_open())
+    let shown =
+        Shown { tools_open: screen.tools_open(), diffs_folded: screen.diffs_folded(), sources: screen.sources() };
+    detail_pane(selected, summary, &shown)
 }
 
 /// The rows the chosen test's pane holds, wrapped at the width it was last drawn.

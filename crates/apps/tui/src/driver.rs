@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::{self, Receiver, Sender};
 use vc_engine::{Changes, Engine, EngineError, LoadRequest, LoadWatch, RunFeed, RunRequest, RunWatch, interrupts};
 
-use crate::driver_edit::{drafted_edit, opened, saved};
+use crate::driver_edit::{drafted_edit, opened, saved, sources};
 use crate::driver_explore::{edited, explain, explore};
 use crate::driver_history::{compare, history};
 use crate::driver_import::{draft, written};
@@ -81,6 +81,13 @@ impl Driver {
             Ask::Write(changes) => self.read(Update::ImportFailed, move |engine| vec![written(engine, &changes)]),
             Ask::Open(path) => self.read(Update::EditFailed, move |engine| vec![opened(engine, path)]),
             Ask::Edit(request) => self.read(Update::EditFailed, move |engine| vec![drafted_edit(engine, &request)]),
+            Ask::Source(paths) => {
+                let asked = paths.clone();
+                let failed = move |reason: String| {
+                    Update::Sources(asked.into_iter().map(|path| (path, Err(reason.clone()))).collect())
+                };
+                self.read(failed, move |engine| vec![sources(engine, paths)]);
+            }
             Ask::Save(changes) => {
                 let window = self.explored;
                 self.read(Update::EditFailed, move |engine| saved(engine, &changes, window));

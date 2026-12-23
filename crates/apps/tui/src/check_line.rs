@@ -4,6 +4,7 @@
 use serde_json::Value;
 use vc_engine::{CheckResult, Names, Score};
 
+use crate::excerpt::SpanAt;
 use crate::theme::clean;
 
 /// One check of a finished test.
@@ -15,6 +16,11 @@ pub struct CheckLine {
     pub label: String,
     /// The line it is written on, when the program has its file.
     pub line: Option<u32>,
+    /// Where it is written, when the program has its file, for its excerpt (D1566).
+    pub at: Option<SpanAt>,
+    /// A failed check's unified diff of the expected and actual JSON, when both are objects or
+    /// lists.
+    pub diff: Option<String>,
     /// Why it failed: the expected and actual values, or the error it hit.
     pub detail: Option<String>,
     /// A `scores` check's value: `0.82`, `0.82 measured` for an entry that does not gate,
@@ -34,13 +40,20 @@ pub const CRITIQUE_CHARS: usize = 1000;
 
 /// A check as the Run tab shows it.
 pub fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
-    let line = names.location(check.span).map(|at| at.line);
+    let span = check.span;
+    let at = names.location(span).map(|at| SpanAt {
+        path: at.path,
+        start: (at.line, at.column),
+        end: (span.end.line, span.end.column),
+    });
     let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
     let score = check.score.as_ref();
     CheckLine {
         passed: check.passed,
         label: clean(&vc_engine::check_label(check)),
-        line,
+        line: at.as_ref().map(|at| at.start.0),
+        at,
+        diff: check.diff.clone().filter(|_| !check.passed),
         detail,
         score: score.map(score_text),
         unknown: score.is_some_and(Score::is_unknown),

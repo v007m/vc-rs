@@ -2,6 +2,7 @@
 //! chosen test's checks and the latest requests on the right.
 
 use std::cell::Cell;
+use std::collections::HashMap;
 
 use crossterm::event::KeyCode;
 use ratatui::Frame;
@@ -37,6 +38,8 @@ pub struct RunScreen {
     views: Stack<RunView>,
     scroll: u16,
     detail_width: Cell<u16>,
+    diffs_folded: bool,
+    sources: HashMap<String, Option<String>>,
 }
 
 impl RunScreen {
@@ -52,6 +55,8 @@ impl RunScreen {
             views,
             scroll: 0,
             detail_width: Cell::new(0),
+            diffs_folded: false,
+            sources: HashMap::new(),
         }
     }
 
@@ -76,6 +81,36 @@ impl RunScreen {
         self.detail_width.get()
     }
 
+    /// Whether `d` folded the failed checks' diffs.
+    pub const fn diffs_folded(&self) -> bool {
+        self.diffs_folded
+    }
+
+    /// The files read for this run's excerpts; `None` while one is read or when it could not be.
+    pub const fn sources(&self) -> &HashMap<String, Option<String>> {
+        &self.sources
+    }
+
+    /// Asks once a run for the files the chosen test's failed checks are written in, when its
+    /// view is shown.
+    fn wanted(&mut self) -> Option<Ask> {
+        if self.view() != RunView::Test {
+            return None;
+        }
+        let checks = self.selected().map(|test| test.checks.as_slice()).unwrap_or_default();
+        let mut paths: Vec<String> = checks
+            .iter()
+            .filter(|check| !check.passed)
+            .filter_map(|check| check.at.as_ref())
+            .map(|at| at.path.clone())
+            .collect();
+        paths.sort();
+        paths.dedup();
+        paths.retain(|path| !self.sources.contains_key(path));
+        self.sources.extend(paths.iter().map(|path| (path.clone(), None)));
+        (!paths.is_empty()).then_some(Ask::Source(paths))
+    }
+
     /// The keys of the view shown.
     fn view_keys(&self) -> &'static [Binding<Self>] {
         match self.view() {
@@ -90,7 +125,7 @@ impl RunScreen {
             self.views.push(RunView::Test);
             self.scroll = 0;
         }
-        None
+        self.wanted()
     }
 
     /// Goes back to the view under the one shown.
@@ -168,6 +203,11 @@ impl RunScreen {
     pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.cursor = clamp_step(self.cursor, self.listed().count(), down?);
         self.scroll = 0;
+        self.wanted()
+    }
+
+    pub(crate) const fn toggle_diffs(&mut self) -> Option<Ask> {
+        self.diffs_folded = !self.diffs_folded;
         None
     }
 
@@ -218,10 +258,14 @@ impl Screen for RunScreen {
                 if matches!(item, RunFeed::Started(_)) {
                     (self.cursor, self.scroll) = (0, 0);
                     self.views.clear();
+                    self.sources.clear();
                 }
                 self.model.feed(item);
             }
             Update::RunFailed(reason) => self.model.failed(reason),
+            Update::Sources(read) => {
+                self.sources.extend(read.iter().map(|(path, text)| (path.clone(), text.as_ref().ok().cloned())));
+            }
             _ => {}
         }
     }

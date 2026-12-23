@@ -25,4 +25,4 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 │                                                                                        │
 │                                                                                        │
 └────────────────────────────────────────────────────────────────────────────────────────┘
-  esc  back  ↑↓  move  pgup/pgdn  scroll  ⏎  tool rows  x  stop  ?  help  q  quit
+  esc  back  ↑↓  move  pgup/pgdn  scroll  ⏎  tool rows  d  diffs  ?  help  q  quit
