@@ -2236,6 +2236,12 @@ Round 159 (19 December 2026; the #182 review's findings on E10's scorers and sum
 | --- | --- | --- | --- |
 | D1503 | Review fixes: `overall`, pairwise logprobs, digit verdicts, `choice`, matrix fix | `overall`'s per-instance verdict merges its gating samples as one label's occurrences merge: fail if any failed, else error if any erred, else unknown if any is unknown, else pass; an error or unknown instance has no value and is left out and counted in `excluded`, so an unscored gate never passes and an unknown never fails (D1247). Pairwise orders agree or not by their verdict words (each word's own score, `Outcome::Decided.stated`), never the weighted floats; under `logprobs: true` an agreeing pair scores the mean of the two orders' weighted scores, and a disagreeing pair stays the 0.5 position-bias tie. G-Eval weighting applies only when the verdict token, stripped, is the whole text verdict word; a `10` split into `1` and `0` is read from its text (`text`). `choice`'s `answer` rule takes an option only when `)`, `.`, `:` or the line's end follows it, so "the answer is a judgement call" names no option. V2223's duplicate fix deletes a block list item's whole `- item` line, newline included | Refines D1311, D1240, D1242, D1206, D1314 |
 
+Round 165 (23 December 2026; the RUSTSEC-2026-0709 dependency fix for the 0.3.0 release; D1620 follows the #98 lane's D1590–D1619):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1620 | `rquickjs` 0.15 for RUSTSEC-2026-0709 | The hooks adapter moves from `rquickjs` 0.14.0 to 0.15.0 (`rquickjs-core` and `rquickjs-sys` with it), because the quickjs-ng snapshot `rquickjs-sys` 0.14.0 vendors has use-after-free bugs reported as exploited; 0.15.0 vendors the fixed engine. No new crate joins the tree. The adapter uses none of the 0.15 breaking APIs (`execute_pending_job`, `JobException`, `CString`, the async runtime), so its code is unchanged. One behaviour moves with the crate: a promise job that fails while a hook's promise is awaited now reports that job's exception, where 0.14 dropped it and the hook could end as "its promise never settled"; a promise that never settles still reports that. Hook results, faults and the hooks and script tests are otherwise unchanged | refines D46 (version only) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

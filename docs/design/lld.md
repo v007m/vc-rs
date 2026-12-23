@@ -136,7 +136,7 @@ Third-party crates:
 | Keychain and encryption | `keyring-core` 1 with one native store per system (`apple-native-keyring-store`, `windows-native-keyring-store`, `linux-keyutils-keyring-store`), `chacha20poly1305` 0.11 | Cache encryption key in the OS keychain (`OsKeychain`); cache entries sealed with ChaCha20-Poly1305 in `vc-adapter-store` |
 | Plugin confinement | `landlock` 0.4 (Linux only); macOS's `/usr/bin/sandbox-exec` | Enforces a plugin's declared file and network permissions on its process without `unsafe` (D254) |
 | Secret redaction | `aho-corasick` 1 | Fast multi-string replacement over every output |
-| TypeScript hooks | `rquickjs` 0.14, `oxc` 0.155 | Measured in the spike: 4.2 MB, about 20 µs per call |
+| TypeScript hooks | `rquickjs` 0.15, `oxc` 0.155 | Measured in the spike: 4.2 MB, about 20 µs per call |
 | OpenAPI | `oas3` 0.22, `default-features = false` (D199) | One 3.1 model; Swagger 2.0 and 3.0 are up-converted first |
 | HAR | `har` 0.9 | HAR 1.2 and 1.3 parsing |
 | Load statistics | `hdrhistogram` 7 | Latency histograms without coordinated-omission bias |
