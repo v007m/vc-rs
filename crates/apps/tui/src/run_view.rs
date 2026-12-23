@@ -182,7 +182,7 @@ fn rows(screen: &RunScreen) -> (Vec<Row<'_>>, Option<usize>) {
         rows.push(Row::File(group));
         for row in listed {
             if matches!(row, Row::Test(_)) {
-                chosen = chosen.or_else(|| (position == screen.cursor()).then_some(rows.len()));
+                chosen = chosen.or_else(|| (position == screen.selection().cursor()).then_some(rows.len()));
                 position += 1;
             }
             rows.push(row);
@@ -194,11 +194,12 @@ fn rows(screen: &RunScreen) -> (Vec<Row<'_>>, Option<usize>) {
 /// A file's rows: its tests listed and, unless only failures are, those waiting; in plan order
 /// the waiting go among the finished, in another order after them.
 fn group_rows<'a>(screen: &RunScreen, group: &'a FileGroup) -> Vec<Row<'a>> {
-    let mut rows: Vec<Row<'a>> = screen.ordered(group).into_iter().map(Row::Test).collect();
-    if !screen.failures_only() {
+    let selection = screen.selection();
+    let mut rows: Vec<Row<'a>> = selection.ordered(group).into_iter().map(Row::Test).collect();
+    if !selection.failures_only() {
         rows.extend(group.waiting.iter().map(Row::Waiting));
     }
-    if screen.sort() == Sort::Plan {
+    if selection.sort() == Sort::Plan {
         rows.sort_by_key(Row::order);
     }
     rows
@@ -222,8 +223,9 @@ fn draw_tests(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
         Row::Waiting(waiting) => ListItem::new(waiting_row(waiting)),
     });
     let files = screen.model().files.len();
-    let only = if screen.failures_only() { " · failures only" } else { "" };
-    let title = format!("Tests · {files} files{only}{}", screen.sort().title());
+    let selection = screen.selection();
+    let only = if selection.failures_only() { " · failures only" } else { "" };
+    let title = format!("Tests · {files} files{only}{}", selection.sort().title());
     let list = List::new(items).block(theme::pane(&title)).highlight_style(theme::SELECTED);
     let selected = chosen.map(|chosen| chosen.saturating_sub(first));
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(selected));

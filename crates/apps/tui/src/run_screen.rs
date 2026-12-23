@@ -13,8 +13,8 @@ use crate::exchange_model::KeptExchange;
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
-use crate::run_model::{FileGroup, Finished, RunModel, StepLine};
-use crate::run_tree::Sort;
+use crate::run_model::{Finished, RunModel, StepLine};
+use crate::run_selection::Selection;
 use crate::run_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, scrolled};
 
@@ -37,9 +37,7 @@ const STOPPING: KeyHelp = ("x", "again: skip cleanups");
 pub struct RunScreen {
     profiles: Vec<String>,
     model: RunModel,
-    cursor: usize,
-    failures_only: bool,
-    sort: Sort,
+    selection: Selection,
     tools_open: bool,
     views: Stack<RunView>,
     step: usize,
@@ -57,9 +55,7 @@ impl RunScreen {
         Self {
             profiles,
             model: RunModel::default(),
-            cursor: 0,
-            failures_only: false,
-            sort: Sort::Plan,
+            selection: Selection::default(),
             tools_open: false,
             views,
             step: 0,
@@ -211,9 +207,9 @@ impl RunScreen {
         &self.model
     }
 
-    /// Whether only failed and blocked tests are listed.
-    pub const fn failures_only(&self) -> bool {
-        self.failures_only
+    /// Which tests are listed and which is chosen.
+    pub const fn selection(&self) -> &Selection {
+        &self.selection
     }
 
     /// Whether Enter opened each tool row of a conversation whole (D1384).
@@ -221,36 +217,14 @@ impl RunScreen {
         self.tools_open
     }
 
-    /// The position of the chosen test among those listed.
-    pub const fn cursor(&self) -> usize {
-        self.cursor
-    }
-
-    /// Whether `test` is listed: every test, or with `f` only the failed and blocked ones.
-    pub const fn shows(&self, test: &Finished) -> bool {
-        !self.failures_only || failing(test.status)
-    }
-
-    /// How each file's finished tests are ordered.
-    pub const fn sort(&self) -> Sort {
-        self.sort
-    }
-
-    /// The finished tests of `group` listed, in the order `s` chose.
-    pub fn ordered<'a>(&self, group: &'a FileGroup) -> Vec<&'a Finished> {
-        let mut tests: Vec<&Finished> = group.tests.iter().filter(|test| self.shows(test)).collect();
-        self.sort.apply(&mut tests);
-        tests
-    }
-
     /// The tests listed, file by file.
     pub fn listed(&self) -> Vec<&Finished> {
-        self.model.files.iter().flat_map(|group| self.ordered(group)).collect()
+        self.selection.listed(&self.model)
     }
 
     /// The chosen test, when any is listed.
     pub fn selected(&self) -> Option<&Finished> {
-        self.listed().get(self.cursor).copied()
+        self.listed().get(self.selection.cursor()).copied()
     }
 
     /// Starts a run of `select`, or of the last run's failures, unless one is in progress.
@@ -277,7 +251,7 @@ impl RunScreen {
     }
 
     pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
-        self.cursor = clamp_step(self.cursor, self.listed().len(), down?);
+        self.selection.step(self.listed().len(), down?);
         self.scroll = 0;
         self.wanted()
     }
@@ -288,14 +262,12 @@ impl RunScreen {
     }
 
     pub(crate) const fn cycle_sort(&mut self) -> Option<Ask> {
-        self.sort = self.sort.next();
-        self.cursor = 0;
+        self.selection.cycle_sort();
         None
     }
 
     pub(crate) const fn toggle_failures(&mut self) -> Option<Ask> {
-        self.failures_only = !self.failures_only;
-        self.cursor = 0;
+        self.selection.toggle_failures();
         None
     }
 
@@ -338,7 +310,8 @@ impl Screen for RunScreen {
         match update {
             Update::Run(item) => {
                 if matches!(item, RunFeed::Started(_)) {
-                    (self.cursor, self.scroll) = (0, 0);
+                    self.selection.first();
+                    self.scroll = 0;
                     self.views.clear();
                     self.sources.clear();
                 }

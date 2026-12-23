@@ -66,6 +66,7 @@ mod request_order;
 mod run_keys;
 mod run_model;
 mod run_screen;
+mod run_selection;
 mod run_tree;
 mod run_view;
 mod screen;
