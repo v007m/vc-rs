@@ -11,6 +11,7 @@ use vc_engine::{
 use crate::attempts::{Attempts, Left};
 pub use crate::check_line::CheckLine;
 use crate::check_line::check_line;
+use crate::request_order::{Place, RequestOrder};
 use crate::theme::{clean, first_line};
 
 /// The requests kept for the Requests pane, newest last.
@@ -96,12 +97,15 @@ pub struct RequestLine {
     pub by: String,
     /// What its asking pipes got, a line each (D1521); masked by the run.
     pub asked: Vec<String>,
+    /// Its place in plan order, which the pane takes once the run is done (D1565).
+    pub place: Place,
 }
 
 /// The run as the Run tab shows it.
 #[derive(Debug, Default)]
 pub struct RunModel {
     names: Option<Names>,
+    order: RequestOrder,
     /// Where the run is.
     pub phase: Phase,
     /// The instances the plan holds.
@@ -112,7 +116,7 @@ pub struct RunModel {
     pub files: Vec<FileGroup>,
     /// Each summarised test's summary, in the order they came (after the test's last instance).
     pub summaries: Vec<SummaryLine>,
-    /// The latest requests, newest last.
+    /// The latest requests, newest last while the run goes, then in plan order (D1565).
     pub requests: VecDeque<RequestLine>,
     /// Every request the run has sent, those [`Self::requests`] no longer keeps included.
     pub sent: u64,
@@ -154,11 +158,15 @@ impl RunModel {
         match item {
             RunFeed::Started(names) => {
                 let stopping = self.stopping;
-                *self = Self { names: Some(names.clone()), phase: Phase::Running, stopping, ..Self::default() };
+                let order = RequestOrder::new(names);
+                *self = Self { names: Some(names.clone()), order, phase: Phase::Running, stopping, ..Self::default() };
             }
             RunFeed::Event(sequenced) => self.event(&sequenced.event),
             RunFeed::Missed { count } => self.missed = self.missed.saturating_add(*count),
-            RunFeed::Done(report) => self.phase = Phase::Done(report.clone()),
+            RunFeed::Done(report) => {
+                self.phase = Phase::Done(report.clone());
+                self.requests.make_contiguous().sort_by_key(|line| line.place);
+            }
             _ => {}
         }
     }
@@ -178,9 +186,10 @@ impl RunModel {
             Event::RunStarted { instances, .. } => self.planned = *instances,
             Event::ActionStarted { action, owner } => self.checks.started(*owner, action.index()),
             Event::CheckEvaluated { owner, check, .. } => self.checks.push(*owner, check_line(names, check)),
-            Event::Exchanged { action, exchange, asked, .. } => {
+            Event::Exchanged { action, owner, exchange, asked } => {
                 let asked = asked.iter().map(|note| clean(&note.line())).collect();
-                let line = RequestLine { asked, ..request_line(exchange, &names.action(*action)) };
+                let place = self.order.place(names, *owner);
+                let line = RequestLine { asked, place, ..request_line(exchange, &names.action(*action)) };
                 self.sent = self.sent.saturating_add(1);
                 self.requests.push_back(line);
                 if self.requests.len() > REQUESTS {
@@ -259,5 +268,6 @@ fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
         millis: exchange.timing.total.as_millis(),
         by: clean(by),
         asked: Vec::new(),
+        place: Place::default(),
     }
 }

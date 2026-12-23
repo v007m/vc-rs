@@ -343,3 +343,63 @@ async fn a_requests_paraphrase_notes_show_under_it_in_the_requests_pane() {
         "{shown}"
     );
 }
+
+/// The feed with its requests sent in another order, as a run of the files side by side sends
+/// them: each owner's requests keep their order, the owners come in reverse.
+fn owners_reversed(items: &[RunFeed]) -> Vec<RunFeed> {
+    let exchanged = |item: &RunFeed| matches!(item, RunFeed::Event(Sequenced { event: Event::Exchanged { .. }, .. }));
+    let mut groups: Vec<(OwnerKey, Vec<RunFeed>)> = Vec::new();
+    for item in items.iter().filter(|item| exchanged(item)) {
+        let RunFeed::Event(Sequenced { event: Event::Exchanged { owner, .. }, .. }) = item else { continue };
+        match groups.iter_mut().find(|(own, _)| own == owner) {
+            Some((_, group)) => group.push(item.clone()),
+            None => groups.push((*owner, vec![item.clone()])),
+        }
+    }
+    let mut reordered = groups.into_iter().rev().flat_map(|(_, group)| group);
+    items
+        .iter()
+        .map(|item| if exchanged(item) { reordered.next().unwrap_or_else(|| item.clone()) } else { item.clone() })
+        .collect()
+}
+
+/// The feed with each request sent to its own path, `/r0`, `/r1`, … in the order sent.
+fn numbered(items: Vec<RunFeed>) -> Vec<RunFeed> {
+    let mut sent = 0;
+    let mut number = |mut item: RunFeed| {
+        if let RunFeed::Event(Sequenced { event: Event::Exchanged { exchange, .. }, .. }) = &mut item {
+            if let Ok(uri) = format!("http://x/r{sent}").parse() {
+                exchange.request.uri = uri;
+            }
+            sent += 1;
+        }
+        item
+    };
+    items.into_iter().map(&mut number).collect()
+}
+
+/// The Requests pane's rows of `shown`.
+fn requests(shown: &str) -> Vec<String> {
+    let rows = shown.lines().skip_while(|row| !row.contains("┌ Requests")).skip(1);
+    rows.map(|row| row.split('│').nth(3).unwrap_or_default().trim().to_owned()).filter(|row| !row.is_empty()).collect()
+}
+
+#[tokio::test]
+async fn a_finished_runs_requests_are_in_plan_order_however_they_arrived() {
+    let ask = press(&mut tui(), &[KeyCode::Char('a')]);
+    let feed = numbered(feed_of(&engine().unwrap(), ask).await.unwrap());
+    let (mut planned, mut arrived) = (tui(), tui());
+    for (shown, items) in [(&mut planned, feed.clone()), (&mut arrived, owners_reversed(&feed))] {
+        press(shown, &[KeyCode::Char('a')]);
+        for item in items.into_iter().filter(|item| !matches!(item, RunFeed::Done(_))) {
+            shown.update(&Update::Run(item));
+        }
+    }
+    let running = (requests(&screen(&planned, SIZE)), requests(&screen(&arrived, SIZE)));
+    assert_eq!(running.0.len(), 3, "{running:?}");
+    assert_eq!(running.0.iter().rev().cloned().collect::<Vec<_>>(), running.1, "arrival order while running");
+    let done = feed.last().cloned().unwrap();
+    planned.update(&Update::Run(done.clone()));
+    arrived.update(&Update::Run(done));
+    assert_eq!(screen(&planned, SIZE), screen(&arrived, SIZE), "plan order once done");
+}

@@ -54,6 +54,7 @@ mod input;
 mod keymap;
 mod load_screen;
 mod load_view;
+mod request_order;
 mod run_model;
 mod run_screen;
 mod run_view;
