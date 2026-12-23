@@ -4,13 +4,15 @@
 use std::fmt::Debug;
 use std::time::Duration;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{
     Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunFeed, RunRequest, RunRow, SaveFile, SkipRequest,
     TestRow, TestTrend,
 };
+
+use crate::keymap::{Gesture, KeyHelp};
 
 /// Work a key asks for that needs the engine; [`crate::run`] carries it out and sends back
 /// [`Update`]s.
@@ -213,8 +215,8 @@ pub fn refound<T>(rows: &[T], chosen: impl Fn(&T) -> bool, cursor: usize) -> usi
 pub trait Screen: Debug + Send {
     /// The title, in the tab bar and on the pane.
     fn title(&self) -> &'static str;
-    /// The tab's own keys, for the footer: a key and what it does.
-    fn keys(&self) -> &'static [(&'static str, &'static str)];
+    /// The tab's own keys, from its keymap, for the footer and the help: a key and what it does.
+    fn bindings(&self) -> Vec<KeyHelp>;
     /// The tab was chosen; what it asks of the engine to show, if anything.
     fn shown(&mut self) -> Option<Ask> {
         None
@@ -223,8 +225,9 @@ pub trait Screen: Debug + Send {
     fn typing(&self) -> bool {
         false
     }
-    /// Applies a key the shell did not take; what it asks of the engine, if anything.
-    fn press(&mut self, key: KeyEvent) -> Option<Ask>;
+    /// Applies a gesture the shell did not take, through the tab's keymap; what it asks of the
+    /// engine, if anything.
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask>;
     /// Takes an update meant for this screen and ignores the rest.
     fn take(&mut self, update: &Update);
     /// Draws the screen into `area`.

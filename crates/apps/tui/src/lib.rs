@@ -20,8 +20,15 @@
 //! ```
 
 mod app;
+mod attempts;
+mod check_line;
 mod driver;
 mod driver_edit;
+mod driver_explore;
+mod driver_history;
+mod driver_import;
+mod driver_load;
+mod driver_run;
 mod edit_session;
 mod edit_view;
 mod error;
@@ -44,6 +51,7 @@ mod history_view;
 mod import_screen;
 mod import_view;
 mod input;
+mod keymap;
 mod load_screen;
 mod load_view;
 mod run_model;

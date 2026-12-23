@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use vc_engine::{Changes, Engine, SaveFile};
 
-use crate::driver::{explore, told};
+use crate::driver_explore::explore;
+use crate::driver_import::told;
 use crate::screen::Update;
 
 /// The text of the file at `path`, with its digest.

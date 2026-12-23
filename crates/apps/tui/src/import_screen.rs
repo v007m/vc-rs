@@ -9,19 +9,52 @@ use vc_engine::{Changes, ImportRequest};
 
 use crate::import_view;
 use crate::input::{Input, Typed};
+use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE, PAGE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, scrolled};
 use crate::theme::{clean, first_line};
 
 /// The Import tab's keys.
-const KEYS: [(&str, &str); 8] = [
-    ("↑↓", "field"),
-    ("←→", "importer"),
-    ("enter", "edit"),
-    ("d", "draft"),
-    ("n", "next"),
-    ("pgup/pgdn", "scroll"),
-    ("w", "write"),
-    ("x", "discard"),
+pub const KEYMAP: [Binding<ImportScreen>; 8] = [
+    Binding { key: "↑↓", label: "field", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding {
+        key: "←→",
+        label: "importer",
+        codes: &[KeyCode::Left, KeyCode::Right],
+        act: |screen, key| {
+            screen.turn(key.code == KeyCode::Right);
+            None
+        },
+    },
+    Binding {
+        key: "enter",
+        label: "edit",
+        codes: &[KeyCode::Enter, KeyCode::Char(' ')],
+        act: |screen, _| {
+            screen.enter();
+            None
+        },
+    },
+    Binding { key: "d", label: "draft", codes: &[KeyCode::Char('d')], act: |screen, _| screen.draft() },
+    Binding {
+        key: "n",
+        label: "next",
+        codes: &[KeyCode::Char('n')],
+        act: |screen, _| {
+            screen.next_file();
+            None
+        },
+    },
+    Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
+    Binding { key: "w", label: "write", codes: &[KeyCode::Char('w')], act: |screen, _| screen.write() },
+    Binding {
+        key: "x",
+        label: "discard",
+        codes: &[KeyCode::Char('x')],
+        act: |screen, _| {
+            screen.discard();
+            None
+        },
+    },
 ];
 /// The importer the form starts on, when the engine has it: the spec most imports are of.
 const FIRST: &str = "openapi";
@@ -186,7 +219,11 @@ impl ImportScreen {
     }
 
     /// Steps the importer: on, or back.
+    /// Turns the importer on or back, on its row only.
     const fn turn(&mut self, on: bool) {
+        if self.field != 0 {
+            return;
+        }
         let count = if self.importers.is_empty() { 1 } else { self.importers.len() };
         self.form.kind = if on { (self.form.kind + 1) % count } else { (self.form.kind + count - 1) % count };
     }
@@ -212,8 +249,15 @@ impl ImportScreen {
         }
     }
 
-    fn step(&mut self, down: bool) {
-        self.field = clamp_step(self.field, FIELDS, down);
+    fn step(&mut self, down: Option<bool>) -> Option<Ask> {
+        self.field = clamp_step(self.field, FIELDS, down?);
+        None
+    }
+
+    /// Scrolls the diff shown a page on or back.
+    fn page(&mut self, code: KeyCode) -> Option<Ask> {
+        self.scroll = scrolled(self.scroll, code, self.diff_lines())?;
+        None
     }
 
     /// Drops the draft, or the last failure, back to the form.
@@ -265,37 +309,21 @@ impl Screen for ImportScreen {
         "Import"
     }
 
-    fn keys(&self) -> &'static [(&'static str, &'static str)] {
-        &KEYS
+    fn bindings(&self) -> Vec<KeyHelp> {
+        keymap::helps(&KEYMAP)
     }
 
     fn typing(&self) -> bool {
         self.editing.is_some()
     }
 
-    fn press(&mut self, key: KeyEvent) -> Option<Ask> {
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Key(key) = *gesture;
         if self.editing.is_some() {
             self.type_into(key);
             return None;
         }
-        if let Some(down) = cursor_move(key.code) {
-            self.step(down);
-            return None;
-        }
-        if let Some(scroll) = scrolled(self.scroll, key.code, self.diff_lines()) {
-            self.scroll = scroll;
-            return None;
-        }
-        match key.code {
-            KeyCode::Left | KeyCode::Right if self.field == 0 => self.turn(key.code == KeyCode::Right),
-            KeyCode::Enter | KeyCode::Char(' ') => self.enter(),
-            KeyCode::Char('n') => self.next_file(),
-            KeyCode::Char('x') => self.discard(),
-            KeyCode::Char('d') => return self.draft(),
-            KeyCode::Char('w') => return self.write(),
-            _ => {}
-        }
-        None
+        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {

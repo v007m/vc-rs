@@ -8,8 +8,57 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::Frame;
 use vc_engine::{Engine, RunFeed};
 
+use crate::keymap::{self, Binding, Gesture};
 use crate::screen::{Ask, Flight, Screen, Update};
 use crate::{tabs, view};
+
+/// The keys every tab has, as the help lists them; the first binding listing a key takes it.
+pub const KEYMAP: [Binding<Tui>; 6] = [
+    Binding { key: "1-5", label: "choose a tab", codes: DIGITS, act: |tui, key| tui.choose_number(key.code) },
+    Binding { key: "tab", label: "next tab", codes: &[KeyCode::Tab], act: |tui, _| tui.choose(tui.tab + 1) },
+    Binding {
+        key: "shift-tab",
+        label: "previous tab",
+        codes: &[KeyCode::BackTab],
+        act: |tui, _| tui.choose(tui.tab + tui.screens.len() - 1),
+    },
+    Binding {
+        key: "?",
+        label: "open or close this help",
+        codes: &[KeyCode::Char('?')],
+        act: |tui, _| {
+            tui.help = !tui.help;
+            None
+        },
+    },
+    Binding {
+        key: "esc",
+        label: "close this help",
+        codes: &[KeyCode::Esc],
+        act: |tui, _| {
+            tui.help = false;
+            None
+        },
+    },
+    Binding { key: "q, ctrl-c", label: "quit", codes: &[KeyCode::Char('q')], act: |tui, key| tui.quit(key) },
+];
+
+/// The digit keys, which choose a tab by its number.
+const DIGITS: &[KeyCode] = &[
+    KeyCode::Char('0'),
+    KeyCode::Char('1'),
+    KeyCode::Char('2'),
+    KeyCode::Char('3'),
+    KeyCode::Char('4'),
+    KeyCode::Char('5'),
+    KeyCode::Char('6'),
+    KeyCode::Char('7'),
+    KeyCode::Char('8'),
+    KeyCode::Char('9'),
+];
+
+/// The global keys that work while the help is open; any other key is dropped then.
+const OVER_HELP: [char; 2] = ['?', 'q'];
 
 /// What `vc tui` was started with.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,47 +116,54 @@ impl Tui {
         if key.kind != KeyEventKind::Press {
             return None;
         }
-        let confirming = std::mem::take(&mut self.confirming);
-        let ask = self.apply(key, confirming);
+        let confirming = self.confirming;
+        let ask = self.apply(key);
+        if confirming {
+            self.confirming = false;
+        }
         if let Some(flight) = asked(ask.as_ref()).filter(|flight| !self.in_flight.contains(flight)) {
             self.in_flight.push(flight);
         }
         ask
     }
 
-    /// [`Tui::press`] for a key pressed; `confirming` when the key before was a `q` that asked
-    /// to be pressed again.
-    fn apply(&mut self, key: KeyEvent, confirming: bool) -> Option<Ask> {
-        let interrupt = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
-        let bare = !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-        match key.code {
-            _ if interrupt => self.quitting = true,
-            _ if self.current().is_some_and(Screen::typing) => return self.hand_on(key),
-            KeyCode::Char('q') if bare => self.quit(confirming),
-            KeyCode::Char('?') => self.help = !self.help,
-            KeyCode::Esc => self.help = false,
-            _ if self.help => {}
-            KeyCode::Tab => return self.choose(self.tab + 1),
-            KeyCode::BackTab => return self.choose(self.tab + self.screens.len() - 1),
-            KeyCode::Char(digit) if digit.is_ascii_digit() => return self.choose_number(digit),
-            _ => return self.hand_on(key),
+    /// [`Tui::press`] for a key pressed, through the global keymap, then the chosen tab's.
+    fn apply(&mut self, key: KeyEvent) -> Option<Ask> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
+            self.quitting = true;
+            return None;
         }
-        None
+        if self.current().is_some_and(Screen::typing) {
+            return self.hand_on(key);
+        }
+        let over_help =
+            matches!(key.code, KeyCode::Char(typed) if OVER_HELP.contains(&typed)) || key.code == KeyCode::Esc;
+        if self.help && !over_help {
+            return None;
+        }
+        match keymap::find(&KEYMAP, key.code) {
+            Some(binding) => (binding.act)(self, key),
+            None => self.hand_on(key),
+        }
     }
 
     /// Hands `key` to the chosen tab; what it asks for.
     fn hand_on(&mut self, key: KeyEvent) -> Option<Ask> {
-        self.screens.get_mut(self.tab).and_then(|screen| screen.press(key))
+        self.screens.get_mut(self.tab).and_then(|screen| screen.input(&Gesture::Key(key)))
     }
 
-    /// Quits, unless a run or load run is in flight and the key before was not this `q`: then
-    /// asks for `q` again.
-    const fn quit(&mut self, confirming: bool) {
-        if self.in_flight.is_empty() || confirming {
+    /// `q` without `ctrl` or `alt` quits, unless a run or load run is in flight and the key
+    /// before was not this `q`: then it asks for `q` again. With either held, the tab has it.
+    fn quit(&mut self, key: KeyEvent) -> Option<Ask> {
+        if key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
+            return if self.help { None } else { self.hand_on(key) };
+        }
+        if self.in_flight.is_empty() || self.confirming {
             self.quitting = true;
         } else {
             self.confirming = true;
         }
+        None
     }
 
     /// Hands what the engine sent back to the tabs. The end of a run or load run takes only
@@ -175,8 +231,9 @@ impl Tui {
         self.screens.get(self.tab).map(AsRef::as_ref)
     }
 
-    /// Chooses the tab numbered `digit` from 1, when there is one.
-    fn choose_number(&mut self, digit: char) -> Option<Ask> {
+    /// Chooses the tab numbered by the digit `code` from 1, when there is one.
+    fn choose_number(&mut self, code: KeyCode) -> Option<Ask> {
+        let KeyCode::Char(digit) = code else { return None };
         let number = digit.to_digit(10).and_then(|number| usize::try_from(number).ok());
         let number = number.filter(|number| (1..=self.screens.len()).contains(number))?;
         self.choose(number - 1)

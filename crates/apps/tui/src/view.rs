@@ -6,25 +6,16 @@ use ratatui::layout::{Constraint, Flex, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
-use crate::app::Tui;
+use crate::app::{self, Tui};
+use crate::keymap::{self, KeyHelp};
 use crate::screen::{Flight, Screen};
 use crate::theme;
 
 /// The keys every tab has, as the footer and the help show them.
-const GLOBAL_KEYS: [(&str, &str); 4] = [("1-5", "choose tab"), ("tab", "next tab"), ("?", "help"), ("q", "quit")];
+const GLOBAL_KEYS: [KeyHelp; 4] = [("1-5", "choose tab"), ("tab", "next tab"), ("?", "help"), ("q", "quit")];
 
 /// The global keys the footer still shows after a tab's own keys; the help lists the rest.
-const SHORT_KEYS: [(&str, &str); 2] = [("?", "help"), ("q", "quit")];
-
-/// The help's lines: a key and what it does.
-const HELP: [(&str, &str); 6] = [
-    ("1-5", "choose a tab"),
-    ("tab", "next tab"),
-    ("shift-tab", "previous tab"),
-    ("?", "open or close this help"),
-    ("esc", "close this help"),
-    ("q, ctrl-c", "quit"),
-];
+const SHORT_KEYS: [KeyHelp; 2] = [("?", "help"), ("q", "quit")];
 
 /// The width of the help's key column.
 const HELP_KEY_WIDTH: usize = 11;
@@ -73,18 +64,18 @@ pub fn draw(tui: &Tui, frame: &mut Frame<'_>) {
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
     frame.render_widget(Block::new().style(theme::BASE), frame.area());
     draw_header(tui, frame, header);
-    let own = tui.current().map(Screen::keys).unwrap_or_default();
+    let own = tui.current().map(Screen::bindings).unwrap_or_default();
     if let Some(screen) = tui.current() {
         screen.draw(frame, body);
     }
-    let global: &[(&str, &str)] = if own.is_empty() { &GLOBAL_KEYS } else { &SHORT_KEYS };
+    let global: &[KeyHelp] = if own.is_empty() { &GLOBAL_KEYS } else { &SHORT_KEYS };
     if tui.confirming() {
         frame.render_widget(Paragraph::new(Span::styled(CONFIRM[flown(tui.in_flight())], theme::WARN)), footer);
     } else {
-        frame.render_widget(Paragraph::new(footer_keys(own, global, footer.width)), footer);
+        frame.render_widget(Paragraph::new(footer_keys(&own, global, footer.width)), footer);
     }
     if tui.help() {
-        draw_help(own, frame, body);
+        draw_help(&own, frame, body);
     }
 }
 
@@ -116,11 +107,7 @@ fn tab_bar(tui: &Tui) -> Line<'static> {
 
 /// As many of the tab's `own` keys as fit `width` beside the `global` ones, the last dropped first,
 /// then the `global` ones, so `? help` always shows; the help lists every key.
-fn footer_keys(
-    own: &[(&'static str, &'static str)],
-    global: &[(&'static str, &'static str)],
-    width: u16,
-) -> Line<'static> {
+fn footer_keys(own: &[KeyHelp], global: &[KeyHelp], width: u16) -> Line<'static> {
     let room = usize::from(width).saturating_sub(keys(global.iter()).width());
     let fits = |count: &usize| own.get(..*count).is_some_and(|kept| keys(kept.iter()).width() <= room);
     let shown = (0..=own.len()).rev().find(fits).unwrap_or(0);
@@ -128,18 +115,19 @@ fn footer_keys(
 }
 
 /// `key label` pairs, each key marked.
-fn keys<'a>(pairs: impl Iterator<Item = &'a (&'static str, &'static str)>) -> Line<'static> {
+fn keys<'a>(pairs: impl Iterator<Item = &'a KeyHelp>) -> Line<'static> {
     let spans = pairs.flat_map(|(key, label)| {
         [Span::raw(" "), Span::styled(format!(" {key} "), theme::KEY), Span::styled(format!(" {label}"), theme::DIM)]
     });
     Line::from(spans.collect::<Vec<_>>())
 }
 
-/// The help, centred over `area`: the tab's own keys, then the global ones.
-fn draw_help(own: &[(&'static str, &'static str)], frame: &mut Frame<'_>, area: Rect) {
+/// The help, centred over `area`: the tab's own keys, then the global ones, from their keymaps.
+fn draw_help(own: &[KeyHelp], frame: &mut Frame<'_>, area: Rect) {
+    let global = keymap::helps(&app::KEYMAP);
     let lines: Vec<Line<'static>> = own
         .iter()
-        .chain(&HELP)
+        .chain(&global)
         .map(|(key, does)| {
             Line::from(vec![Span::styled(format!("{key:<HELP_KEY_WIDTH$}"), theme::TITLE), Span::raw(*does)])
         })

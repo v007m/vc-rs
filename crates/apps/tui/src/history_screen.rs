@@ -2,18 +2,23 @@
 //! the tests that keep failing or flaking, and the chosen run compared with the one before.
 //! It reads the history when first shown, and again on `r` or when shown after a run.
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{RunFeed, RunRow, TestRow, TestTrend};
 
 use crate::history_model::{self, Comparison};
 use crate::history_view;
+use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::first_line;
 
 /// The History tab's keys.
-const KEYS: [(&str, &str); 3] = [("↑↓", "move"), ("enter", "compare"), ("r", "reload")];
+pub const KEYMAP: [Binding<HistoryScreen>; 3] = [
+    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "enter", label: "compare", codes: &[KeyCode::Enter], act: |screen, _| screen.compare() },
+    Binding { key: "r", label: "reload", codes: &[KeyCode::Char('r')], act: |screen, _| screen.reload() },
+];
 
 /// Where reading the history has got to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -106,8 +111,9 @@ impl HistoryScreen {
         Some(Ask::Compare { before, after })
     }
 
-    fn step(&mut self, down: bool) {
-        self.cursor = clamp_step(self.cursor, self.runs.len(), down);
+    fn step(&mut self, down: Option<bool>) -> Option<Ask> {
+        self.cursor = clamp_step(self.cursor, self.runs.len(), down?);
+        None
     }
 
     /// Takes the runs read, the cursor kept on the run it was on.
@@ -143,25 +149,17 @@ impl Screen for HistoryScreen {
         "History"
     }
 
-    fn keys(&self) -> &'static [(&'static str, &'static str)] {
-        &KEYS
+    fn bindings(&self) -> Vec<KeyHelp> {
+        keymap::helps(&KEYMAP)
     }
 
     fn shown(&mut self) -> Option<Ask> {
         if self.reading == ReadState::Unread || self.stale() { self.reload() } else { None }
     }
 
-    fn press(&mut self, key: KeyEvent) -> Option<Ask> {
-        if let Some(down) = cursor_move(key.code) {
-            self.step(down);
-            return None;
-        }
-        match key.code {
-            KeyCode::Enter => return self.compare(),
-            KeyCode::Char('r') => return self.reload(),
-            _ => {}
-        }
-        None
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Key(key) = gesture;
+        keymap::dispatch(&KEYMAP, self, *key)
     }
 
     fn take(&mut self, update: &Update) {
