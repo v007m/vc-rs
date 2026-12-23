@@ -41,6 +41,7 @@ mod exchange_store;
 mod exchange_view;
 mod explore_screen;
 mod explore_view;
+mod filter;
 mod guide_answers;
 mod guide_check;
 mod guide_command;

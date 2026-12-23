@@ -77,9 +77,12 @@ Runs tests and shows results as they arrive.
 | --- | --- |
 | `↑` `↓` or `j` `k` | Move between tests |
 | `Enter` | Open the chosen test's view |
+| `/` | Filter the tests (see below); `Enter` keeps the filter, `esc` clears it |
+| `esc` | Clear the filter |
+| `space` | Mark the selected test, or unmark it |
 | `s` | Order each file's tests by when they finished, then slowest first, then back to as written |
 | `a` | Run every test |
-| `r` | Rerun the selected test |
+| `r` | Rerun the marked tests, or the selected test when none is marked |
 | `R` | Rerun the last run's failures |
 | `f` | Show only failed and blocked tests (press again to show all) |
 | `x` | Stop the run. Press `x` again to skip cleanups |
@@ -102,6 +105,8 @@ The exchange view shows the step's last request and response: the request line, 
 The TUI keeps the exchanges of every failed or blocked test and of the newest 200 others, at most 32 MiB in all. An older one says `not kept; vc history show <run> has it`.
 
 A new run goes back to the tests. In a terminal narrower than 100 columns, the test's view and the exchange view take the whole tab.
+
+The filter narrows the list as you type. Every word must match: a plain word matches part of the test's ID, ignoring case (`crud`, `creates`); `#smoke` matches a tag, and `#owasp-*` any tag starting `owasp-`, as `vc run -t` reads them; `@failed`, `@passed`, `@blocked`, `@flaky`, `@skipped`, `@allowed`, `@running` and `@waiting` match how a test stands. The Tests pane's title shows the filter in force (`Tests · 2 files · /crud @failed`). Marked tests show `●`.
 
 The screen has three panes:
 

@@ -17,4 +17,4 @@ running 0/3  ✓ 0  ✕ 0  ⊘ 0  ↻ 0  – 1  ⚠ 0   1 requests
 │                                  ││                                                    │
 │                                  ││                                                    │
 └──────────────────────────────────┘└────────────────────────────────────────────────────┘
-  ↑↓  move  ⏎  open  s  sort  x  stop  a  run all  r  rerun test  ?  help  q  quit
+  ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  ?  help  q  quit

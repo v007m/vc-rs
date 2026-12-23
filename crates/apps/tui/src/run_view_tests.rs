@@ -16,6 +16,7 @@ fn hostile() -> Finished {
         status: TestStatus::Failed,
         key: 0,
         order: (4, 0),
+        tags: Vec::new(),
         attempts: 1,
         duration: std::time::Duration::ZERO,
         location: Some("services/users/crud.test.yaml\u{1b}[2J:4".to_owned()),
@@ -35,7 +36,7 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     let test = hostile();
     let group = FileGroup { file: "users\u{1b}]0;x".to_owned(), tests: vec![test.clone()], waiting: Vec::new() };
     assert_eq!(text(&file_row(&group)), "▾ users·]0;x  ✕ 1 ");
-    assert_eq!(text(&test_row(&test)), "  ✕ a·]0;owned·  0ms");
+    assert_eq!(text(&test_row(&test, false)), "  ✕ a·]0;owned·  0ms");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
     let sources = std::collections::HashMap::new();
     let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources, step: None };

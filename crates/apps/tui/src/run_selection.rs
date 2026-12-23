@@ -1,10 +1,14 @@
 //! Which of a run's finished tests the Run tab lists, in what order, and which one is chosen:
 //! every test or with `f` only the failed and blocked ones, each file's in the order `s` chose
-//! (D1584).
+//! (D1584), and with `/` only those the filter line matches (D1585); and the tests marked with
+//! `space`, which `r` reruns.
 
+use std::collections::BTreeSet;
+
+use crate::filter::{Filter, State, Subject};
 use crate::run_model::{FileGroup, Finished, RunModel};
 use crate::run_screen::failing;
-use crate::run_tree::Sort;
+use crate::run_tree::{Sort, Waiting};
 use crate::screen::clamp_step;
 
 /// The tests listed and the chosen one.
@@ -13,6 +17,8 @@ pub struct Selection {
     cursor: usize,
     failures_only: bool,
     sort: Sort,
+    filter: Filter,
+    marks: BTreeSet<String>,
 }
 
 impl Selection {
@@ -31,9 +37,39 @@ impl Selection {
         self.sort
     }
 
-    /// Whether `test` is listed: every test, or with `f` only the failed and blocked ones.
-    pub const fn shows(&self, test: &Finished) -> bool {
-        !self.failures_only || failing(test.status)
+    /// The filter line in force.
+    pub const fn filter(&self) -> &Filter {
+        &self.filter
+    }
+
+    /// Whether `test` is listed: with `f` only a failed or blocked one, and only one the filter
+    /// line matches.
+    pub fn shows(&self, test: &Finished) -> bool {
+        let subject = Subject { id: &test.test, tags: &test.tags, state: State::Done(test.status) };
+        (!self.failures_only || failing(test.status)) && self.filter.matches(&subject)
+    }
+
+    /// Whether `waiting` is listed: not with `f`, and only when the filter line matches it.
+    pub fn shows_waiting(&self, waiting: &Waiting) -> bool {
+        let state = if waiting.running { State::Running } else { State::Waiting };
+        !self.failures_only && self.filter.matches(&Subject { id: &waiting.test, tags: &waiting.tags, state })
+    }
+
+    /// Lists only the tests `filter` matches, from the first.
+    pub fn set_filter(&mut self, filter: Filter) {
+        (self.filter, self.cursor) = (filter, 0);
+    }
+
+    /// The tests marked, by full ID.
+    pub const fn marks(&self) -> &BTreeSet<String> {
+        &self.marks
+    }
+
+    /// Marks `test`, or unmarks it.
+    pub fn toggle_mark(&mut self, test: &str) {
+        if !self.marks.remove(test) {
+            self.marks.insert(test.to_owned());
+        }
     }
 
     /// The finished tests of `group` listed, in the order `s` chose.

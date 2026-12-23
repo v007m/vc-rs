@@ -58,6 +58,8 @@ pub struct Finished {
     pub duration: std::time::Duration,
     /// Where it is written: `services/users/crud.test.yaml:4`.
     pub location: Option<String>,
+    /// Its tags, the file's first, for the filter line (D1585).
+    pub tags: Vec<String>,
     /// Why it failed, was blocked or was skipped.
     pub reason: Option<String>,
     /// Its last attempt's steps, in the order they started (D1566).
@@ -295,6 +297,7 @@ fn finished(names: &Names, result: &TestResult, left: Left) -> Finished {
         attempts,
         duration,
         location,
+        tags: names.tags(result.test),
         reason,
         steps,
         checks,

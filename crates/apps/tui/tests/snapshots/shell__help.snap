@@ -6,15 +6,15 @@ expression: screen(&tui)
 no run yet · a runs every te┌ Help ────────────────────────────────────┐
 ┌ Tests · 0 files ──────────│↑↓         move                           │───────────────────────────┐
 │                           │⏎          open                           │                           │
-│                           │s          sort                           │                           │
+│                           │/          filter                         │                           │
+│                           │space      mark                           │                           │
+│                           │s          sort                           │───────────────────────────┘
+│                           │esc        clear filter                   │───────────────────────────┐
 │                           │x          stop                           │                           │
-│                           │a          run all                        │───────────────────────────┘
-│                           │r          rerun test                     │───────────────────────────┐
+│                           │a          run all                        │                           │
+│                           │r          rerun test                     │                           │
 │                           │R          rerun failed                   │                           │
 │                           │f          failures                       │                           │
 │                           │1-5        choose a tab                   │                           │
-│                           │tab        next tab                       │                           │
-│                           │shift-tab  previous tab                   │                           │
-│                           │?          open or close this help        │                           │
 └───────────────────────────└──────────────────────────────────────────┘───────────────────────────┘
-  ↑↓  move  ⏎  open  s  sort  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit
+  ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  x  stop  ?  help  q  quit

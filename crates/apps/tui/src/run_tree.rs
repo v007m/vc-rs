@@ -17,6 +17,10 @@ pub type Order = (u32, usize);
 pub struct Waiting {
     /// The instance.
     pub instance: InstanceId,
+    /// Its test's full ID: `users.crud#createsUser`.
+    pub test: String,
+    /// Its test's tags, for the filter line.
+    pub tags: Vec<String>,
     /// The instance within its file: `createsUser [repeat 2]`.
     pub label: String,
     /// Its place in the file.
@@ -42,7 +46,8 @@ pub fn planned(names: &Names) -> Vec<FileGroup> {
     for (position, planned) in names.planned().iter().enumerate() {
         let order = (line(names.test_location(planned.test)), position);
         let label = clean(&inner(&names.label(planned.test, Some(planned.instance))));
-        let waiting = Waiting { instance: planned.instance, label, order, running: false };
+        let (test, tags) = (names.test(planned.test).to_owned(), names.tags(planned.test));
+        let waiting = Waiting { instance: planned.instance, test, tags, label, order, running: false };
         if let Some(group) = group(&mut files, names.file_of(planned.test)) {
             group.waiting.push(waiting);
         }

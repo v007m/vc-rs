@@ -196,9 +196,7 @@ fn rows(screen: &RunScreen) -> (Vec<Row<'_>>, Option<usize>) {
 fn group_rows<'a>(screen: &RunScreen, group: &'a FileGroup) -> Vec<Row<'a>> {
     let selection = screen.selection();
     let mut rows: Vec<Row<'a>> = selection.ordered(group).into_iter().map(Row::Test).collect();
-    if !selection.failures_only() {
-        rows.extend(group.waiting.iter().map(Row::Waiting));
-    }
+    rows.extend(group.waiting.iter().filter(|waiting| selection.shows_waiting(waiting)).map(Row::Waiting));
     if selection.sort() == Sort::Plan {
         rows.sort_by_key(Row::order);
     }
@@ -219,13 +217,13 @@ fn draw_tests(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     let first = first_shown(chosen, room);
     let items = rows.iter().skip(first).take(room).map(|row| match row {
         Row::File(group) => ListItem::new(file_row(group)),
-        Row::Test(test) => ListItem::new(test_row(test)),
+        Row::Test(test) => ListItem::new(test_row(test, screen.selection().marks().contains(&test.test))),
         Row::Waiting(waiting) => ListItem::new(waiting_row(waiting)),
     });
     let files = screen.model().files.len();
     let selection = screen.selection();
     let only = if selection.failures_only() { " · failures only" } else { "" };
-    let title = format!("Tests · {files} files{only}{}", selection.sort().title());
+    let title = format!("Tests · {files} files{only}{}{}", selection.sort().title(), filtered(screen));
     let list = List::new(items).block(theme::pane(&title)).highlight_style(theme::SELECTED);
     let selected = chosen.map(|chosen| chosen.saturating_sub(first));
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(selected));
@@ -248,10 +246,21 @@ fn waiting_row(waiting: &Waiting) -> Line<'static> {
     Line::from(vec![Span::raw("  "), Span::styled(mark, style), Span::styled(format!(" {}", waiting.label), style)])
 }
 
-/// `  ✕ createsUser ×2`.
-fn test_row(test: &Finished) -> Line<'static> {
+/// ` · /crud @failed` for the filter line in force, with a cursor while it is typed.
+fn filtered(screen: &RunScreen) -> String {
+    let filter = screen.selection().filter();
+    match screen.filter_typed() {
+        Some(typed) => format!(" · /{}▏", clean(typed)),
+        None if !filter.is_empty() => format!(" · /{}", clean(filter.text())),
+        None => String::new(),
+    }
+}
+
+/// `  ✕ createsUser ×2  48ms`, `● ` in front once marked.
+fn test_row(test: &Finished, marked: bool) -> Line<'static> {
     let (mark, style) = theme::mark(test.status);
-    let mut spans = vec![Span::raw("  "), Span::styled(mark, style), Span::raw(format!(" {}", clean(&test.label)))];
+    let lead = if marked { Span::styled("● ", theme::INFO) } else { Span::raw("  ") };
+    let mut spans = vec![lead, Span::styled(mark, style), Span::raw(format!(" {}", clean(&test.label)))];
     if test.attempts > 1 {
         spans.push(Span::styled(format!(" ×{}", test.attempts), theme::DIM));
     }

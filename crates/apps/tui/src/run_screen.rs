@@ -4,12 +4,14 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
 use crate::exchange_model::KeptExchange;
+use crate::filter::Filter;
+use crate::input::{Input, Typed};
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
@@ -38,6 +40,7 @@ pub struct RunScreen {
     profiles: Vec<String>,
     model: RunModel,
     selection: Selection,
+    typed: Option<Input>,
     tools_open: bool,
     views: Stack<RunView>,
     step: usize,
@@ -56,6 +59,7 @@ impl RunScreen {
             profiles,
             model: RunModel::default(),
             selection: Selection::default(),
+            typed: None,
             tools_open: false,
             views,
             step: 0,
@@ -217,6 +221,42 @@ impl RunScreen {
         self.tools_open
     }
 
+    /// The filter line as typed, while `/` has it.
+    pub fn filter_typed(&self) -> Option<&str> {
+        self.typed.as_ref().map(Input::text)
+    }
+
+    /// Opens the filter line on the filter in force.
+    pub(crate) fn start_filter(&mut self) -> Option<Ask> {
+        self.typed = Some(Input::new(self.selection.filter().text()));
+        None
+    }
+
+    /// Lists every test again.
+    pub(crate) fn clear_filter(&mut self) -> Option<Ask> {
+        self.selection.set_filter(Filter::default());
+        None
+    }
+
+    /// Applies a key to the filter line, which filters as it is typed: `enter` keeps it, `esc`
+    /// clears it.
+    fn type_filter(&mut self, key: KeyEvent) -> Option<Ask> {
+        let typed = self.typed.as_mut()?;
+        match typed.press(key) {
+            Typed::Editing => self.selection.set_filter(Filter::parse(typed.text())),
+            Typed::Done => self.typed = None,
+            Typed::Dropped => (self.typed, _) = (None, self.clear_filter()),
+        }
+        None
+    }
+
+    /// Marks the chosen test for `r`, or unmarks it.
+    pub(crate) fn toggle_mark(&mut self) -> Option<Ask> {
+        let test = self.selected()?.test.clone();
+        self.selection.toggle_mark(&test);
+        None
+    }
+
     /// The tests listed, file by file.
     pub fn listed(&self) -> Vec<&Finished> {
         self.selection.listed(&self.model)
@@ -245,9 +285,11 @@ impl RunScreen {
         self.start(SelectRequest::default(), true)
     }
 
+    /// Reruns the marked tests, or the chosen one when none is marked.
     pub(crate) fn rerun_selected(&mut self) -> Option<Ask> {
-        let test = self.selected()?.test.clone();
-        self.start(SelectRequest { ids: vec![test], ..SelectRequest::default() }, false)
+        let marked: Vec<String> = self.selection.marks().iter().cloned().collect();
+        let ids = if marked.is_empty() { vec![self.selected()?.test.clone()] } else { marked };
+        self.start(SelectRequest { ids, ..SelectRequest::default() }, false)
     }
 
     pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
@@ -293,6 +335,9 @@ impl Screen for RunScreen {
     }
 
     fn bindings(&self) -> Vec<KeyHelp> {
+        if self.typed.is_some() {
+            return vec![("⏎", "keep the filter"), ("esc", "clear it")];
+        }
         let helps = [keymap::helps(self.view_keys()), keymap::helps(&KEYMAP)].concat();
         if !(self.model.stopping && self.model.busy()) {
             return helps;
@@ -300,8 +345,15 @@ impl Screen for RunScreen {
         std::iter::once(STOPPING).chain(helps.into_iter().filter(|(key, _)| *key != STOPPING.0)).collect()
     }
 
+    fn typing(&self) -> bool {
+        self.typed.is_some()
+    }
+
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Key(key) = *gesture;
+        if self.typed.is_some() {
+            return self.type_filter(key);
+        }
         let binding = keymap::find(self.view_keys(), key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
         (binding.act)(self, key)
     }
