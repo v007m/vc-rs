@@ -5,16 +5,16 @@ expression: screen(&tui)
 ◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
 no run yet · a runs every te┌ Help ────────────────────────────────────┐
 ┌ Tests · 0 files ──────────│↑↓         move                           │───────────────────────────┐
+│                           │⏎          open                           │                           │
+│                           │x          stop                           │                           │
 │                           │a          run all                        │                           │
-│                           │r          rerun test                     │                           │
-│                           │R          rerun failed                   │                           │
-│                           │f          failures                       │───────────────────────────┘
-│                           │x          stop                           │───────────────────────────┐
-│                           │⏎          tool rows                      │                           │
+│                           │r          rerun test                     │───────────────────────────┘
+│                           │R          rerun failed                   │───────────────────────────┐
+│                           │f          failures                       │                           │
 │                           │1-5        choose a tab                   │                           │
 │                           │tab        next tab                       │                           │
 │                           │shift-tab  previous tab                   │                           │
 │                           │?          open or close this help        │                           │
-│                           │esc        close this help                │                           │
+│                           │esc        close this help, or go back    │                           │
 └───────────────────────────└──────────────────────────────────────────┘───────────────────────────┘
-  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ?  help  q  quit
+  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit

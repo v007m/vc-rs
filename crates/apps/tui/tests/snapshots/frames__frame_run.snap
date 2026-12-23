@@ -6,14 +6,14 @@ expression: "frames::text(&first)"
 failed 5/5  ✓ 4  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   5 requests  run #1
 ┌ Tests · 2 files ─────────────────────────────┐┌ createsUser ─────────────────────────────────────────────────────────┐
 │▾ users.crud  ✓ 2  ✕ 1  – 1                   ││✕ users.crud#createsUser                                              │
-│  – deletesUser                               ││services/users/crud.test.yaml:6                                       │
+│  – deletesUser                               ││services/users/crud.test.yaml:6 · 93ms                                │
 │  ✓ listsUsers                                ││expect.body.match.role: expected "member", got "guest"                │
 │  ✕ createsUser                               ││                                                                      │
-│  ✓ getsCreatedUser                           ││✓ status :9                                                           │
-│▾ orders.flow  ✓ 2                            ││✕ body.match.role :9                                                  │
-│  ✓ listsOrders                               ││    expected "member", got "guest"                                    │
-│  ✓ placesOrder                               ││                                                                      │
-│                                              ││                                                                      │
+│  ✓ getsCreatedUser                           ││✕ call users#create  POST /users  201  16ms                           │
+│▾ orders.flow  ✓ 2                            ││                                                                      │
+│  ✓ listsOrders                               ││✓ status :9                                                           │
+│  ✓ placesOrder                               ││✕ body.match.role :9                                                  │
+│                                              ││    expected "member", got "guest"                                    │
 │                                              ││                                                                      │
 │                                              ││                                                                      │
 │                                              ││                                                                      │
@@ -35,4 +35,4 @@ failed 5/5  ✓ 4  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   5 requests  run #1
 │                                              ││GET /users/1  200  25ms  call users#get                               │
 │                                              ││                                                                      │
 └──────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────┘
-  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ⏎  tool rows  ?  help  q  quit
+  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  f  failures  ?  help  q  quit

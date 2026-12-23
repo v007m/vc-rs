@@ -33,6 +33,8 @@ pub enum Phase {
     Failed(String),
 }
 
+pub use crate::step_line::StepLine;
+
 /// One finished test instance.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finished {
@@ -44,10 +46,14 @@ pub struct Finished {
     pub status: TestStatus,
     /// How many times it ran.
     pub attempts: u32,
+    /// How long it ran, across its attempts.
+    pub duration: std::time::Duration,
     /// Where it is written: `services/users/crud.test.yaml:4`.
     pub location: Option<String>,
     /// Why it failed, was blocked or was skipped.
     pub reason: Option<String>,
+    /// Its last attempt's steps, in the order they started (D1566).
+    pub steps: Vec<StepLine>,
     /// Its checks, in the order they ran.
     pub checks: Vec<CheckLine>,
     /// Its looped calls' conversations, in the order they ended (D1368).
@@ -184,12 +190,18 @@ impl RunModel {
         let Some(names) = self.names.as_ref() else { return };
         match event {
             Event::RunStarted { instances, .. } => self.planned = *instances,
-            Event::ActionStarted { action, owner } => self.checks.started(*owner, action.index()),
+            Event::ActionStarted { action, owner } => {
+                self.checks.started(*owner, *action, clean(&names.action(*action)));
+            }
+            Event::ActionFinished { action, owner, outcome } => {
+                self.checks.finished(*owner, *action, outcome.failure().is_some());
+            }
             Event::CheckEvaluated { owner, check, .. } => self.checks.push(*owner, check_line(names, check)),
             Event::Exchanged { action, owner, exchange, asked } => {
                 let asked = asked.iter().map(|note| clean(&note.line())).collect();
                 let place = self.order.place(names, *owner);
                 let line = RequestLine { asked, place, ..request_line(exchange, &names.action(*action)) };
+                self.checks.exchanged(*owner, *action, &line);
                 self.sent = self.sent.saturating_add(1);
                 self.requests.push_back(line);
                 if self.requests.len() > REQUESTS {
@@ -242,14 +254,16 @@ impl RunModel {
     }
 }
 
-fn finished(names: &Names, result: &TestResult, (checks, conversations): Left) -> Finished {
+fn finished(names: &Names, result: &TestResult, left: Left) -> Finished {
     let test = names.test(result.test).to_owned();
     let instance = names.instance(result);
     let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
     let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
-    Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks, conversations }
+    let Left { steps, checks, conversations } = left;
+    let (status, attempts, duration) = (result.status, result.attempts, result.duration);
+    Finished { test, label, status, attempts, duration, location, reason, steps, checks, conversations }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

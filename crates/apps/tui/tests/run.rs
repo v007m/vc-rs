@@ -313,8 +313,8 @@ async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_it
     for item in conversed(feed_of(&engine().unwrap(), ask).await.unwrap(), &transcript) {
         tui.update(&Update::Run(item));
     }
-    press(&mut tui, &[KeyCode::Down]);
-    let shown = screen(&tui, SIZE);
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
+    let shown = screen(&tui, (90, 24));
     assert!(shown.contains("Conversation · "), "{shown}");
     assert!(shown.contains("1 turn · 1 tool call (lookup) · answered · 900ms"), "{shown}");
     assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
@@ -402,4 +402,58 @@ async fn a_finished_runs_requests_are_in_plan_order_however_they_arrived() {
     planned.update(&Update::Run(done.clone()));
     arrived.update(&Update::Run(done));
     assert_eq!(screen(&planned, SIZE), screen(&arrived, SIZE), "plan order once done");
+}
+
+#[tokio::test]
+async fn enter_opens_the_chosen_tests_view_and_esc_goes_back() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
+    let tree = screen(&tui, (90, 24));
+    assert!(tree.lines().last().unwrap_or_default().contains("⏎  open"), "{tree}");
+    press(&mut tui, &[KeyCode::Enter]);
+    assert_snapshot!("run_test_view", screen(&tui, (90, 24)));
+    press(&mut tui, &[KeyCode::Esc]);
+    assert_eq!(screen(&tui, (90, 24)), tree, "esc goes back to the tree as it was");
+    assert!(!tui.quitting());
+}
+
+#[tokio::test]
+async fn esc_closes_the_help_before_it_goes_back() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter, KeyCode::Char('?'), KeyCode::Esc]);
+    let shown = screen(&tui, (90, 24));
+    assert!(!shown.contains("┌ Help") && shown.contains("esc  back"), "the help closed, the Test view stays:\n{shown}");
+    press(&mut tui, &[KeyCode::Esc]);
+    assert!(screen(&tui, (90, 24)).contains("┌ Tests"), "then esc goes back");
+}
+
+#[tokio::test]
+async fn the_test_view_shows_its_duration_attempts_and_steps_of_the_last_attempt() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    for mut item in retried(feed_of(&engine().unwrap(), ask).await.unwrap()) {
+        if let RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. }) = &mut item {
+            (result.duration, result.attempts) = (std::time::Duration::from_millis(2_160), 2);
+        }
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let shown = screen(&tui, SIZE);
+    assert!(shown.contains("services/users/crud.test.yaml:4 · 2.1s · 2 attempts"), "{shown}");
+    assert_eq!(shown.matches("✕ call users#create  POST /users  200  0ms").count(), 1, "one attempt's steps:\n{shown}");
+}
+
+#[tokio::test]
+async fn a_new_run_goes_back_to_the_tree() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, (90, 24)).contains("┌ Tests"), "the run's tree is shown");
 }

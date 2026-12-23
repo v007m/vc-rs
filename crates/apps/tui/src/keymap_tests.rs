@@ -3,7 +3,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 
 use super::{Binding, KeyHelp, find, helps};
-use crate::{Tui, TuiOptions, app, explore_screen, history_screen, import_screen, load_screen, run_screen};
+use crate::{Tui, TuiOptions, app, explore_screen, history_screen, import_screen, load_screen, run_keys};
 
 /// Each code of `table` sets off the binding listing it, not one before it.
 fn each_code_is_its_own<S>(table: &[Binding<S>]) {
@@ -31,7 +31,9 @@ fn press(tui: &mut Tui, code: KeyCode) {
 #[test]
 fn every_code_sets_off_the_binding_that_lists_it() {
     each_code_is_its_own(&app::KEYMAP);
-    each_code_is_its_own(&run_screen::KEYMAP);
+    each_code_is_its_own(&run_keys::KEYMAP);
+    each_code_is_its_own(&run_keys::TREE);
+    each_code_is_its_own(&run_keys::TEST);
     each_code_is_its_own(&explore_screen::KEYMAP);
     each_code_is_its_own(&history_screen::KEYMAP);
     each_code_is_its_own(&load_screen::KEYMAP);
@@ -41,7 +43,7 @@ fn every_code_sets_off_the_binding_that_lists_it() {
 #[test]
 fn every_binding_is_in_its_tabs_footer_and_help() {
     let tables: [Vec<KeyHelp>; 5] = [
-        helps(&run_screen::KEYMAP),
+        [helps(&run_keys::TREE), helps(&run_keys::KEYMAP)].concat(),
         helps(&explore_screen::KEYMAP),
         helps(&history_screen::KEYMAP),
         helps(&load_screen::KEYMAP),
@@ -67,6 +69,6 @@ fn every_binding_is_in_its_tabs_footer_and_help() {
 
 #[test]
 fn a_key_no_binding_lists_sets_off_nothing() {
-    assert!(find(&run_screen::KEYMAP, KeyCode::Char('z')).is_none());
+    assert!(find(&run_keys::KEYMAP, KeyCode::Char('z')).is_none());
     assert!(find(&app::KEYMAP, KeyCode::Char('z')).is_none());
 }

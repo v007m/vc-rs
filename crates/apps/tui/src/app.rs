@@ -33,10 +33,12 @@ pub const KEYMAP: [Binding<Tui>; 6] = [
     },
     Binding {
         key: "esc",
-        label: "close this help",
+        label: "close this help, or go back",
         codes: &[KeyCode::Esc],
-        act: |tui, _| {
-            tui.help = false;
+        act: |tui, key| {
+            if !std::mem::take(&mut tui.help) {
+                return tui.hand_on(key);
+            }
             None
         },
     },

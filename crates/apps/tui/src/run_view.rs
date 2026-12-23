@@ -7,30 +7,53 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 use vc_engine::{RunReport, TagRollup, TestStatus, Totals};
 
-use crate::run_model::{CheckLine, FileGroup, Finished, Phase, RequestLine, RunModel, SummaryLine};
-use crate::run_screen::RunScreen;
-use crate::summary_view::summary_lines;
+use crate::detail_view::detail_pane;
+use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
+use crate::run_screen::{RunScreen, RunView};
 use crate::theme::{self, clean};
-use crate::transcript_view::conversation_lines;
 
 /// The height of the Requests pane, borders included.
 const REQUESTS_HEIGHT: u16 = 8;
 
-/// Draws `screen` into `area`.
+/// Below this width the Test view takes the whole tab (D1561).
+const NARROW: u16 = 100;
+
+/// Draws `screen` into `area`: the tests on the left, the chosen test and the requests on the
+/// right; the Test view alone when the tab is narrow.
 pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    frame.render_widget(Paragraph::new(status_line(screen.model())), status);
+    if screen.view() == RunView::Test && body.width < NARROW {
+        draw_detail(screen, frame, body);
+        return;
+    }
     let [tests, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
     let [detail, requests] = Layout::vertical([Constraint::Fill(1), Constraint::Length(REQUESTS_HEIGHT)]).areas(right);
-    frame.render_widget(Paragraph::new(status_line(screen.model())), status);
     draw_tests(screen, frame, tests);
+    draw_detail(screen, frame, detail);
+    frame.render_widget(requests_pane(screen.model(), requests.height), requests);
+}
+
+/// The chosen test, scrolled; a finished run's rollup by tag before one is chosen.
+fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
+    screen.detail_drawn(area.width.saturating_sub(2));
+    let pane = match (screen.selected(), &screen.model().phase) {
+        (None, Phase::Done(report)) if !report.rollups.is_empty() => tags_pane(&report.rollups),
+        _ => chosen(screen),
+    };
+    frame.render_widget(pane.scroll((screen.scroll(), 0)), area);
+}
+
+/// The chosen test's pane.
+fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     let selected = screen.selected();
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
-    let pane = match (selected, &screen.model().phase) {
-        (None, Phase::Done(report)) if !report.rollups.is_empty() => tags_pane(&report.rollups),
-        _ => detail_pane(selected, summary, screen.tools_open()),
-    };
-    frame.render_widget(pane, detail);
-    frame.render_widget(requests_pane(screen.model(), requests.height), requests);
+    detail_pane(selected, summary, screen.tools_open())
+}
+
+/// The rows the chosen test's pane holds, wrapped at the width it was last drawn.
+pub fn detail_lines(screen: &RunScreen) -> usize {
+    chosen(screen).line_count(screen.detail_width().max(1))
 }
 
 /// `running 2/3  ✓ 1  ✕ 1 …`, or what the run is waiting for or how it ended, or why the run
@@ -181,32 +204,6 @@ fn test_row(test: &Finished) -> Line<'static> {
     Line::from(spans)
 }
 
-/// The chosen test: its ID, where it is written, why it ended so, its checks, its looped calls'
-/// conversations (each tool row whole when `open`), and its test's summary once it has one.
-fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, open: bool) -> Paragraph<'static> {
-    let Some(test) = test else {
-        return Paragraph::new(Span::styled("Choose a test with ↑↓.", theme::DIM)).block(theme::pane("Test"));
-    };
-    let (mark, style) = theme::mark(test.status);
-    let mut lines = vec![Line::from(vec![Span::styled(format!("{mark} "), style), Span::raw(clean(&test.test))])];
-    lines.extend(test.location.as_deref().map(|at| Line::styled(clean(at), theme::DIM)));
-    let reason_style = if test.status == TestStatus::Skipped { theme::DIM } else { theme::FAIL };
-    lines.extend(test.reason.clone().map(|reason| Line::styled(reason, reason_style)));
-    if !test.checks.is_empty() {
-        lines.push(Line::default());
-    }
-    lines.extend(test.checks.iter().flat_map(check_lines));
-    for conversation in &test.conversations {
-        lines.push(Line::default());
-        lines.extend(conversation_lines(conversation, open));
-    }
-    if let Some(summary) = summary {
-        lines.push(Line::default());
-        lines.extend(summary_lines(summary));
-    }
-    Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
-}
-
 /// A finished run's rollup by tag before a test is chosen (D1452, D1498): each known namespace
 /// its tests' tags are in, as `vc run --by-tag` prints it.
 fn tags_pane(rollups: &[TagRollup]) -> Paragraph<'static> {
@@ -218,27 +215,6 @@ fn tags_pane(rollups: &[TagRollup]) -> Paragraph<'static> {
         lines.extend(rows.map(Line::raw));
     }
     Paragraph::new(lines).block(theme::pane("Tags")).wrap(Wrap { trim: false })
-}
-
-/// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value (`? … unknown` in the
-/// warning colour, D1247), then why it failed, or a judge's critique when it held (D1249).
-fn check_lines(check: &CheckLine) -> Vec<Line<'static>> {
-    let (mark, style) = match (check.unknown, check.passed) {
-        (true, _) => ("?", theme::WARN),
-        (false, true) => ("✓", theme::PASS),
-        (false, false) => ("✕", theme::FAIL),
-    };
-    let line = check.line.map(|line| format!(" :{line}")).unwrap_or_default();
-    let score = check.score.as_ref().map(|score| format!(" {score}")).unwrap_or_default();
-    let head = Line::from(vec![
-        Span::styled(format!("{mark} "), style),
-        Span::raw(check.label.clone()),
-        Span::styled(score, if check.unknown { theme::WARN } else { theme::DIM }),
-        Span::styled(line, theme::DIM),
-    ]);
-    let why = check.detail.clone().map(|detail| Line::styled(format!("    {detail}"), theme::FAIL));
-    let critique = check.critique.clone().map(|critique| Line::styled(format!("    {critique}"), theme::DIM));
-    std::iter::once(head).chain(why).chain(critique).collect()
 }
 
 /// The latest requests that fit in `height`, newest last, each with its asking pipes' notes.

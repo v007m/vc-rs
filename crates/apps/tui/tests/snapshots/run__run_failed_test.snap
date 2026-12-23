@@ -6,13 +6,13 @@ expression: "screen(&tui, SIZE)"
 failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 ┌ Tests · 2 files ─────────────────────┐┌ createsUser ─────────────────────────────────────────────┐
 │▾ users.crud  ✓ 1  ✕ 1  – 1           ││✕ users.crud#createsUser                                  │
-│  – deletesUser                       ││services/users/crud.test.yaml:4                           │
+│  – deletesUser                       ││services/users/crud.test.yaml:4 · 0ms                     │
 │  ✓ listsUsers                        ││expect.status: expected [201], got 200                    │
 │  ✕ createsUser                       ││                                                          │
-│▾ orders.flow  ✓ 1                    ││✕ status :8                                               │
-│  ✓ listsOrders                       ││    expected [201], got 200                               │
-│                                      ││                                                          │
-│                                      ││                                                          │
+│▾ orders.flow  ✓ 1                    ││✕ call users#create  POST /users  200  0ms                │
+│  ✓ listsOrders                       ││                                                          │
+│                                      ││✕ status :8                                               │
+│                                      ││    expected [201], got 200                               │
 │                                      ││                                                          │
 │                                      ││                                                          │
 │                                      ││                                                          │
@@ -25,4 +25,4 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 │                                      ││                                                          │
 │                                      ││                                                          │
 └──────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
-  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ?  help  q  quit
+  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit

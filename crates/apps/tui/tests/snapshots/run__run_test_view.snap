@@ -1,0 +1,28 @@
+---
+source: crates/apps/tui/tests/run.rs
+expression: "screen(&tui, (90, 24))"
+---
+◆ vibranium shop  profile staging      1 Run   2 Explore   3 History   4 Load   5 Import
+failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
+┌ createsUser ───────────────────────────────────────────────────────────────────────────┐
+│✕ users.crud#createsUser                                                                │
+│services/users/crud.test.yaml:4 · 0ms                                                   │
+│expect.status: expected [201], got 200                                                  │
+│                                                                                        │
+│✕ call users#create  POST /users  200  0ms                                              │
+│                                                                                        │
+│✕ status :8                                                                             │
+│    expected [201], got 200                                                             │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+  esc  back  ↑↓  move  pgup/pgdn  scroll  ⏎  tool rows  x  stop  ?  help  q  quit

@@ -25,4 +25,4 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 │                                      ││                                                          │
 │                                      ││                                                          │
 └──────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
-  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ?  help  q  quit
+  ↑↓  move  ⏎  open  x  stop  a  run all  r  rerun test  R  rerun failed  ?  help  q  quit

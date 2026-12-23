@@ -1,0 +1,31 @@
+//! The Run tab's keymaps (D1562): the tab's own keys, which work in every view, and each view's.
+//! A view's table is read first, so a view may give a key a meaning of its own.
+
+use crossterm::event::KeyCode;
+
+use crate::keymap::{Binding, MOVE, PAGE};
+use crate::run_screen::RunScreen;
+use crate::screen::cursor_move;
+
+/// The keys of every view of the Run tab, `x` first so a narrow footer keeps it.
+pub const KEYMAP: [Binding<RunScreen>; 5] = [
+    Binding { key: "x", label: "stop", codes: &[KeyCode::Char('x')], act: |screen, _| screen.stop() },
+    Binding { key: "a", label: "run all", codes: &[KeyCode::Char('a')], act: |screen, _| screen.start_all() },
+    Binding { key: "r", label: "rerun test", codes: &[KeyCode::Char('r')], act: |screen, _| screen.rerun_selected() },
+    Binding { key: "R", label: "rerun failed", codes: &[KeyCode::Char('R')], act: |screen, _| screen.rerun_failed() },
+    Binding { key: "f", label: "failures", codes: &[KeyCode::Char('f')], act: |screen, _| screen.toggle_failures() },
+];
+
+/// The keys of the tree of tests.
+pub const TREE: [Binding<RunScreen>; 2] = [
+    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "⏎", label: "open", codes: &[KeyCode::Enter], act: |screen, _| screen.open() },
+];
+
+/// The keys of the chosen test's view.
+pub const TEST: [Binding<RunScreen>; 4] = [
+    Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
+    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
+    Binding { key: "⏎", label: "tool rows", codes: &[KeyCode::Enter], act: |screen, _| screen.toggle_tools() },
+];

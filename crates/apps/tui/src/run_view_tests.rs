@@ -4,7 +4,8 @@ use ratatui::text::Line;
 use ratatui::widgets::Widget;
 use vc_engine::{TagRollup, TagRow, TestStatus, Totals};
 
-use super::{check_lines, detail_pane, file_row, first_shown, tags_pane, test_row};
+use super::{file_row, first_shown, tags_pane, test_row};
+use crate::detail_view::{check_lines, detail_pane};
 use crate::run_model::{CheckLine, FileGroup, Finished};
 
 /// A failed test whose ID, label and location carry an OSC title sequence and a bell.
@@ -14,8 +15,10 @@ fn hostile() -> Finished {
         label: "a\u{1b}]0;owned\u{7}".to_owned(),
         status: TestStatus::Failed,
         attempts: 1,
+        duration: std::time::Duration::ZERO,
         location: Some("services/users/crud.test.yaml\u{1b}[2J:4".to_owned()),
         reason: None,
+        steps: Vec::new(),
         checks: Vec::new(),
         conversations: Vec::new(),
     }

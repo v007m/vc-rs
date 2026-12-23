@@ -1,26 +1,28 @@
 //! The Run tab: starts a watched run and shows it live, the tests by file on the left, the
 //! chosen test's checks and the latest requests on the right.
 
+use std::cell::Cell;
+
 use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
+use crate::keymap::{self, Binding, Gesture, KeyHelp};
+use crate::nav::Stack;
+use crate::run_keys::{KEYMAP, TEST, TREE};
 use crate::run_model::{Finished, RunModel};
 use crate::run_view;
-use crate::screen::{Ask, Flight, Screen, Update, clamp_step, cursor_move};
+use crate::screen::{Ask, Flight, Screen, Update, clamp_step, scrolled};
 
-/// The Run tab's keys.
-pub const KEYMAP: [Binding<RunScreen>; 7] = [
-    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
-    Binding { key: "a", label: "run all", codes: &[KeyCode::Char('a')], act: |screen, _| screen.start_all() },
-    Binding { key: "r", label: "rerun test", codes: &[KeyCode::Char('r')], act: |screen, _| screen.rerun_selected() },
-    Binding { key: "R", label: "rerun failed", codes: &[KeyCode::Char('R')], act: |screen, _| screen.rerun_failed() },
-    Binding { key: "f", label: "failures", codes: &[KeyCode::Char('f')], act: |screen, _| screen.toggle_failures() },
-    Binding { key: "x", label: "stop", codes: &[KeyCode::Char('x')], act: |screen, _| screen.stop() },
-    Binding { key: "⏎", label: "tool rows", codes: &[KeyCode::Enter], act: |screen, _| screen.toggle_tools() },
-];
+/// What the Run tab shows (D1561): the tree of tests, then the chosen test over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunView {
+    /// The tests by file.
+    Tree,
+    /// The chosen test: its steps, checks, conversations and summary.
+    Test,
+}
 /// The footer's `x` once it asked the run to stop, put first so a narrow footer keeps it.
 const STOPPING: KeyHelp = ("x", "again: skip cleanups");
 
@@ -32,12 +34,76 @@ pub struct RunScreen {
     cursor: usize,
     failures_only: bool,
     tools_open: bool,
+    views: Stack<RunView>,
+    scroll: u16,
+    detail_width: Cell<u16>,
 }
 
 impl RunScreen {
     /// The tab before any run, running under `profiles`.
     pub fn new(profiles: Vec<String>) -> Self {
-        Self { profiles, model: RunModel::default(), cursor: 0, failures_only: false, tools_open: false }
+        let views = Stack::new(RunView::Tree);
+        Self {
+            profiles,
+            model: RunModel::default(),
+            cursor: 0,
+            failures_only: false,
+            tools_open: false,
+            views,
+            scroll: 0,
+            detail_width: Cell::new(0),
+        }
+    }
+
+    /// The view shown.
+    pub fn view(&self) -> RunView {
+        *self.views.top()
+    }
+
+    /// How far the Test view is scrolled, in lines.
+    pub const fn scroll(&self) -> u16 {
+        self.scroll
+    }
+
+    /// The Test pane was drawn `width` columns wide within its borders, where its lines wrap,
+    /// so `pgdn` can reach its last row.
+    pub fn detail_drawn(&self, width: u16) {
+        self.detail_width.set(width);
+    }
+
+    /// The width the Test pane was last drawn at, within its borders.
+    pub const fn detail_width(&self) -> u16 {
+        self.detail_width.get()
+    }
+
+    /// The keys of the view shown.
+    fn view_keys(&self) -> &'static [Binding<Self>] {
+        match self.view() {
+            RunView::Tree => &TREE,
+            RunView::Test => &TEST,
+        }
+    }
+
+    /// Opens the chosen test's view, when a test is chosen.
+    pub(crate) fn open(&mut self) -> Option<Ask> {
+        if self.selected().is_some() && self.view() == RunView::Tree {
+            self.views.push(RunView::Test);
+            self.scroll = 0;
+        }
+        None
+    }
+
+    /// Goes back to the view under the one shown.
+    pub(crate) fn back(&mut self) -> Option<Ask> {
+        self.views.pop();
+        None
+    }
+
+    /// Scrolls the Test view a page on or back, as far as its last line.
+    pub(crate) fn page(&mut self, code: KeyCode) -> Option<Ask> {
+        let lines = run_view::detail_lines(self);
+        self.scroll = scrolled(self.scroll, code, lines)?;
+        None
     }
 
     /// The run as folded so far.
@@ -86,38 +152,39 @@ impl RunScreen {
         Some(Ask::Run(Box::new(RunRequest { plan, failed, ..RunRequest::default() })))
     }
 
-    fn start_all(&mut self) -> Option<Ask> {
+    pub(crate) fn start_all(&mut self) -> Option<Ask> {
         self.start(SelectRequest::default(), false)
     }
 
-    fn rerun_failed(&mut self) -> Option<Ask> {
+    pub(crate) fn rerun_failed(&mut self) -> Option<Ask> {
         self.start(SelectRequest::default(), true)
     }
 
-    fn rerun_selected(&mut self) -> Option<Ask> {
+    pub(crate) fn rerun_selected(&mut self) -> Option<Ask> {
         let test = self.selected()?.test.clone();
         self.start(SelectRequest { ids: vec![test], ..SelectRequest::default() }, false)
     }
 
-    fn step(&mut self, down: Option<bool>) -> Option<Ask> {
+    pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.cursor = clamp_step(self.cursor, self.listed().count(), down?);
+        self.scroll = 0;
         None
     }
 
-    const fn toggle_failures(&mut self) -> Option<Ask> {
+    pub(crate) const fn toggle_failures(&mut self) -> Option<Ask> {
         self.failures_only = !self.failures_only;
         self.cursor = 0;
         None
     }
 
-    const fn toggle_tools(&mut self) -> Option<Ask> {
+    pub(crate) const fn toggle_tools(&mut self) -> Option<Ask> {
         self.tools_open = !self.tools_open;
         None
     }
 
     /// Stops the run in progress: the first `x` lets its cleanups run, the next skips them, as
     /// the footer then says.
-    const fn stop(&mut self) -> Option<Ask> {
+    pub(crate) const fn stop(&mut self) -> Option<Ask> {
         if !self.model.busy() {
             return None;
         }
@@ -132,7 +199,7 @@ impl Screen for RunScreen {
     }
 
     fn bindings(&self) -> Vec<KeyHelp> {
-        let helps = keymap::helps(&KEYMAP);
+        let helps = [keymap::helps(self.view_keys()), keymap::helps(&KEYMAP)].concat();
         if !(self.model.stopping && self.model.busy()) {
             return helps;
         }
@@ -140,15 +207,17 @@ impl Screen for RunScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = gesture;
-        keymap::dispatch(&KEYMAP, self, *key)
+        let Gesture::Key(key) = *gesture;
+        let binding = keymap::find(self.view_keys(), key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
+        (binding.act)(self, key)
     }
 
     fn take(&mut self, update: &Update) {
         match update {
             Update::Run(item) => {
                 if matches!(item, RunFeed::Started(_)) {
-                    self.cursor = 0;
+                    (self.cursor, self.scroll) = (0, 0);
+                    self.views.clear();
                 }
                 self.model.feed(item);
             }
