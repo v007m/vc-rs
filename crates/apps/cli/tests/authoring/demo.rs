@@ -92,6 +92,20 @@ fn stopping_a_demo_that_is_not_running_succeeds_and_says_so() {
     assert!(crate::said(&output).contains(&port), "names the port");
 }
 
+/// The demo serves no project, so `--project` is named as ignored rather than dropped silently.
+#[test]
+fn a_project_given_to_the_demo_is_named_as_ignored() {
+    let (project, port) = (Project::empty(), free_port().to_string());
+    let args = ["--project", ".", "demo", "stop", "--port", &port];
+    let output = project.vc(&args).timeout(Duration::from_secs(20)).output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("warning: `--project` is ignored: `vc demo` serves the demo service, not a project"),
+        "{stderr}"
+    );
+}
+
 /// What `vc demo <args>` prints, run with pipes: only for a `vc` that launches no demo.
 fn printed(project: &Project, args: &[&str]) -> String {
     said_by(project.process(args))

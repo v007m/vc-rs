@@ -80,7 +80,8 @@ const SCHEMES: [(&str, bool, bool); 4] =
     [("http", false, false), ("https", true, false), ("grpc", false, true), ("grpcs", true, true)];
 
 /// The pooled clients of one identity, and its `id`, if any. `upgrades` offers only HTTP/1.1 by
-/// ALPN and carries the requests marked [`Upgrading`], a WebSocket's (D460); `grpc` speaks only
+/// ALPN, tunnels through a proxy even in the clear, and carries the requests marked
+/// [`Upgrading`], a WebSocket's (D460, #140); `grpc` speaks only
 /// HTTP/2, by ALPN over TLS and by prior knowledge in the clear, and carries gRPC calls (D787).
 struct Pool {
     client: Pooled,
@@ -127,18 +128,18 @@ impl HttpTransport {
         checked: HostRules,
     ) -> Result<Self, HttpAdapterError> {
         let proxy = Arc::new(options.proxy.matcher());
-        let build = |config, h2_only: bool| {
-            let connector = TimedConnector::new(config, Arc::clone(&proxy), options.connections.clone());
-            let connector = if h2_only { connector.requiring_h2() } else { connector };
+        let connector = |config| TimedConnector::new(config, Arc::clone(&proxy), options.connections.clone());
+        let build = |connector: TimedConnector, h2_only: bool| {
             let mut builder = Client::builder(TokioExecutor::new());
             builder.pool_idle_timeout(options.pool_idle).pool_timer(TokioTimer::new()).http2_only(h2_only);
             builder.build(connector)
         };
         let pooled = |identity: Option<&ClientIdentity>| -> Result<Pool, HttpAdapterError> {
             let config = tls::client_config(roots, identity)?;
-            let (upgrades, grpc) = (build(tls::http1_only(&config), false), build(tls::h2_only(&config), true));
+            let upgrades = build(connector(tls::http1_only(&config)).tunnelling(), false);
+            let grpc = build(connector(tls::h2_only(&config)).requiring_h2(), true);
             let id = identity.map(|identity| Arc::from(identity.id()));
-            Ok(Pool { client: build(config, false), upgrades, grpc, id })
+            Ok(Pool { client: build(connector(config), false), upgrades, grpc, id })
         };
         let clients = ClientTable::new(checked, pooled(None)?, |identity| pooled(Some(identity)))?;
         Ok(Self { clients: Arc::new(clients), proxy })
@@ -163,9 +164,15 @@ impl HttpTransport {
     }
 
     /// The request hyper sends: the rendered one with its authority written as [`wire_host`]
-    /// (D456) plus, for plain HTTP through a proxy with credentials, `proxy-authorization`. A
-    /// `grpc://` or `grpcs://` URL travels as `http://` or `https://`, marked as a gRPC call.
-    pub(crate) fn wire_request(&self, request: &RenderedRequest) -> Result<Request<WireBody>, TransportError> {
+    /// (D456) plus, for plain HTTP forwarded by a proxy with credentials, `proxy-authorization`.
+    /// A `grpc://` or `grpcs://` URL travels as `http://` or `https://`, marked as a gRPC call. An
+    /// `upgrading` request is marked [`Upgrading`]; it goes through a tunnel, so it never carries
+    /// the proxy's credentials.
+    pub(crate) fn wire_request(
+        &self,
+        request: &RenderedRequest,
+        upgrading: bool,
+    ) -> Result<Request<WireBody>, TransportError> {
         let not_http = || TransportError::InvalidRequest { reason: format!("{} is not an http(s) URL", request.uri) };
         let scheme = SCHEMES.iter().find(|(name, ..)| request.uri.scheme_str() == Some(name));
         let &(_, tls, grpc) = scheme.filter(|_| request.uri.host().is_some()).ok_or_else(not_http)?;
@@ -176,7 +183,10 @@ impl HttpTransport {
         if grpc {
             wire.extensions_mut().insert(Grpc);
         }
-        let proxy = self.proxy.intercept(wire.uri()).filter(|_| !tls && !grpc);
+        if upgrading {
+            wire.extensions_mut().insert(Upgrading);
+        }
+        let proxy = self.proxy.intercept(wire.uri()).filter(|_| !tls && !grpc && !upgrading);
         if let Some(auth) = proxy.as_ref().and_then(|found| found.basic_auth()) {
             wire.headers_mut().insert(PROXY_AUTHORIZATION, auth.clone());
         }
@@ -258,7 +268,7 @@ fn on_the_wire(uri: &Uri, tls: bool) -> Result<Uri, TransportError> {
 #[async_trait]
 impl Transport for HttpTransport {
     async fn send(&self, request: RenderedRequest, ctx: &SendContext) -> Result<Exchange, TransportError> {
-        let mut wire = self.wire_request(&request)?;
+        let mut wire = self.wire_request(&request, false)?;
         let encodings = http::HeaderValue::from_static(body::ACCEPT_ENCODING);
         wire.headers_mut().entry(ACCEPT_ENCODING).or_insert(encodings);
         self.answer(wire, ctx).await?.read(request, ctx.body_limit).await

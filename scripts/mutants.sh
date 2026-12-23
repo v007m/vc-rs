@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Mutation testing with a score floor (D119): fails when fewer than 85 % of the viable mutants are
-# caught. The full run covers the floor crates; the diff run also covers the server, the contracts
-# and every adapter. Usage: mutants.sh diff <base-ref> | mutants.sh full
+# caught. The full run covers the floor crates; the diff run also covers the engine, the CLI, the
+# TUI, the server, the contracts and every adapter (#134). `plan` prints the arguments a diff run
+# would give cargo-mutants and runs nothing. Usage: mutants.sh diff|plan <base-ref> | mutants.sh full
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 readonly MIN_PERCENT=85
 readonly CRATES="executor planner template compiler"
 # <folder under crates/>:<package> pairs that only the diff run covers; adapters are added below.
-readonly DIFF_ONLY="apps/server:vc-server contracts:vc-contracts"
+readonly DIFF_ONLY="engine:vc-engine apps/cli:vc-cli apps/tui:vc-tui apps/server:vc-server contracts:vc-contracts"
 # Generated code is never mutated.
 readonly EXCLUDES=(--exclude 'crates/contracts/src/gen/**')
 mode=${1:-}
@@ -35,7 +36,7 @@ case "$mode" in
   full)
     for crate in $CRATES; do packages+=(-p "vc-$crate"); done
     ;;
-  diff)
+  diff | plan)
     merge_base=$(git merge-base "$base" HEAD)
     for pair in $(diff_crates); do
       if ! git diff --quiet "$merge_base" -- "crates/${pair%%:*}"; then packages+=(-p "${pair#*:}"); fi
@@ -44,7 +45,7 @@ case "$mode" in
     git diff "$merge_base" >"$diff_file"
     ;;
   *)
-    echo "usage: $0 diff <base-ref> | full" >&2
+    echo "usage: $0 diff|plan <base-ref> | full" >&2
     exit 64
     ;;
 esac
@@ -56,6 +57,12 @@ fi
 
 args=("${packages[@]}" "${EXCLUDES[@]}" --output "$out" --test-tool nextest)
 if [[ -n "$diff_file" ]]; then args+=(--in-diff "$diff_file"); fi
+# The CLI's tests start the `vc-demo` binary from next to `vc`; testing vc-demo too builds it there.
+if [[ " ${packages[*]} " == *" vc-cli "* ]]; then args+=(--cargo-test-arg=--package=vc-demo); fi
+if [[ "$mode" == plan ]]; then
+  printf '%s\n' "${args[@]}"
+  exit 0
+fi
 
 status=0
 cargo mutants "${args[@]}" || status=$?

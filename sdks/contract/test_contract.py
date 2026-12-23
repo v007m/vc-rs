@@ -25,6 +25,8 @@ from typing import Any, cast
 
 import pytest
 
+import vibranium
+
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE.parents[1] / "site" / "src" / "examples"
 SCENARIOS = sorted(p.name for p in (HERE / "scenarios").iterdir() if (p / "scenario.py").is_file())
@@ -253,3 +255,14 @@ def test_python_and_typescript_report_the_same_places(scenario: str, tmp_path: P
     _node()
     want = normalized(run_code("ts", scenario, tmp_path))
     assert differences(normalized(run_code("py", scenario, tmp_path)), want) == []
+
+
+def test_a_run_with_no_files_added_and_no_tests_on_disk_is_refused(tmp_path: Path) -> None:
+    """#166: a code-test run that has nothing to run fails as nothing ran, not as an empty pass."""
+    project = _project(tmp_path / "project", keep_tests=False)
+    p = vibranium.project(project, env={**_env(), "VIBRANIUM_BIN": VC})
+    try:
+        with pytest.raises(vibranium.EngineError, match="has no tests"):
+            p.run().result(60)
+    finally:
+        p.close()

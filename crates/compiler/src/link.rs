@@ -188,7 +188,7 @@ fn follow(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics)
 /// The ID, reference, asset, data, key and profile checks, which run whether or not a file has
 /// an error of its own.
 /// Whether every unit's only errors are V1019. The unit's tree is already migrated in memory
-/// (`stage::unit`), so such a unit links as if its old spellings were fixed, and its link-stage
+/// (`stage::unit_seen`), so such a unit links as if its old spellings were fixed, and its link-stage
 /// V1019s show beside the key-level ones in one pass.
 #[must_use]
 pub fn migrating_only(entries: &[CacheEntry]) -> bool {

@@ -45,7 +45,7 @@ impl HttpTransport {
         request: RenderedRequest,
         (mode, ctx): (StreamMode, &SendContext),
     ) -> Result<Opened, TransportError> {
-        let mut wire = self.wire_request(&request)?;
+        let mut wire = self.wire_request(&request, false)?;
         let sends = mode == StreamMode::Grpc { sends: true };
         let sender = if sends { Some(kept_open(&mut wire, request.body.clone())?) } else { None };
         let answered = self.answer(wire, ctx).await?;

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Commit gates (D116) for every non-merge commit in <base-ref>..HEAD (default origin/master):
 #   GATE-COMMIT    the subject is not a conventional commit
-#   GATE-REFACTOR  a refactor: commit changes a test file or a diff hunk that holds an assertion
+#   GATE-REFACTOR  a refactor: commit changes a test file or a diff hunk that holds an assertion,
+#                  unless it only moves them: every assertion and test marker it removes it adds
+#                  back unchanged, white space aside (#135)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,6 +44,42 @@ touches_assertions() {
     END { if (changed && asserts) found = 1; exit !found }'
 }
 
+# Each assertion (assert!, assert_eq!, ..., expect(...)) and test marker (#[test], it(, test() on
+# either side of the commit's diff, one per line: "-" or "+" and then its text with all white space
+# taken out, a multi-line one joined up to its closing parenthesis. Context lines count on both
+# sides, so what the commit leaves as it is cancels out; the wide context keeps a statement whole.
+assertion_statements() {
+  git show --format= --unified=200 "$1" | awk '
+    function balance(s,   a, b) { a = s; b = s; return gsub(/[(]/, "", a) - gsub(/[)]/, "", b) }
+    function flush(side) { if (open[side]) print side buf[side]; open[side] = 0; buf[side] = ""; depth[side] = 0 }
+    function feed(side, text,   at) {
+      if (!open[side]) {
+        at = match(text, re)
+        if (at == 0) return
+        text = substr(text, at); open[side] = 1
+      }
+      gsub(/[ \t]/, "", text); buf[side] = buf[side] text; depth[side] += balance(text)
+      if (depth[side] <= 0) flush(side)
+    }
+    BEGIN { re = "assert(_[a-z_]+)?!|(^|[^A-Za-z_.[])expect[(]|#\\[([a-z_]+::)?test|^[ \t]*(it|test)(\\.[a-z]+)?[(]" }
+    /^diff --git / || /^@@/ { flush("-"); flush("+"); next }
+    /^(\+\+\+|---) / { next }
+    /^ / { t = substr($0, 2); feed("-", t); feed("+", t); next }
+    /^-/ { feed("-", substr($0, 2)); next }
+    /^\+/ { feed("+", substr($0, 2)); next }
+    END { flush("-"); flush("+") }'
+}
+
+# Whether the commit only moves its assertions and tests: what it removes and what it adds are the
+# same statements, in any order and place. awk, not grep, so no side left empty fails the pipe.
+moves_assertions_only() {
+  local statements removed added
+  statements=$(assertion_statements "$1")
+  removed=$(awk '/^-/ { print substr($0, 2) }' <<<"$statements" | LC_ALL=C sort)
+  added=$(awk '/^\+/ { print substr($0, 2) }' <<<"$statements" | LC_ALL=C sort)
+  [[ "$removed" == "$added" ]]
+}
+
 # A plain assignment, so a bad base fails under set -e instead of looping over nothing.
 shas=$(git rev-list --no-merges --reverse "$base..HEAD")
 for sha in $shas; do
@@ -50,7 +88,7 @@ for sha in $shas; do
   if ! [[ $subject =~ $SUBJECT_RE ]]; then
     report GATE-COMMIT "$short \"$subject\" is not a conventional commit (type(scope)!: subject)"
   fi
-  if [[ $subject =~ $REFACTOR_RE ]] && touches_assertions "$sha"; then
+  if [[ $subject =~ $REFACTOR_RE ]] && touches_assertions "$sha" && ! moves_assertions_only "$sha"; then
     report GATE-REFACTOR "$short \"$subject\" changes test assertions; move that change to a test: or feat: commit"
   fi
 done

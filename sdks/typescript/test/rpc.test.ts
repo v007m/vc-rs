@@ -406,17 +406,23 @@ describe('JSON-RPC client', () => {
     await expect(waiting).rejects.toThrow(/closed its output/);
   });
 
-  it('fails every request on an error with a null id, as the server sends for a bad message', async () => {
-    const { client } = wired((message, send) => {
-      if (message.method === 'bad')
-        send({ id: null, error: { code: -32700, message: 'not JSON' } });
-    });
-    const waiting = client.request('slow', {});
-    await expect(client.request('bad', {})).rejects.toThrow(
-      /the sidecar refused a message: not JSON \(-32700\)/,
-    );
-    await expect(waiting).rejects.toBeInstanceOf(ConnectionError);
-    await expect(client.request('later', {})).rejects.toBeInstanceOf(ConnectionError);
+  it('warns of an error with a null id and keeps the connection, as only framing errors end it', async () => {
+    const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      const { client } = wired((message, send) => {
+        if (message.method === 'bad')
+          send({ id: null, error: { code: -32700, message: 'not JSON' } });
+        send({ id: message.id, result: message.method });
+      });
+      await expect(client.request('bad', {})).resolves.toBe('bad');
+      expect(warned).toHaveBeenCalledWith('the sidecar refused a message: not JSON (-32700)', {
+        code: 'VIBRANIUM_REFUSED',
+      });
+      await expect(client.request('later', {})).resolves.toBe('later');
+      expect(client.closed).toBe(false);
+    } finally {
+      warned.mockRestore();
+    }
   });
 
   it('fails on a body that is not JSON', async () => {

@@ -35,8 +35,8 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let version = required(&root, "version")?;
     let kind = required(&root, "type")?;
     let kind = PluginKind::named(&kind).ok_or_else(|| {
-        let kinds = PluginKind::ALL.map(PluginKind::name).join(", ");
-        format!("its type `{kind}` is none of {kinds}")
+        let kinds = PluginKind::ALL.map(|kind| format!("`{}`", kind.name())).join(", ");
+        format!("its type `{kind}` is not one of {kinds}")
     })?;
     let entry = root.get("entry").ok_or_else(|| "it has no `entry`".to_owned())?;
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
@@ -173,7 +173,7 @@ mod tests {
         );
         assert_eq!(
             wrong("id: a\nversion: 1\ntype: pager\n"),
-            "its type `pager` is none of reporter, auth, importer, executor, scorer, format"
+            "its type `pager` is not one of `reporter`, `auth`, `importer`, `executor`, `scorer`, `format`"
         );
         assert_eq!(wrong("id: a\nversion: 1\ntype: auth\nentry: {}\n"), "it has no `entry.command`");
         assert_eq!(
