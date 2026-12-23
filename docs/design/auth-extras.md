@@ -1,6 +1,6 @@
 # HTTP Digest, OAuth2 device code and OAuth2 token exchange (#108)
 
-Status: approved by Sarath on 22 December 2026 (Round 162, D1530–D1551), with every recommendation: `md-5` 0.11 is added (Q1), the RFC 2069 legacy answer is given only when the server offers no `qop` (Q2), token exchange may name no client (Q3, extends D802), and a literal `password` is masked in every excerpt (Q4). The PR split is at the end; each PR's status is noted there.
+Status: approved by Sarath on 22 December 2026 (Round 162, D1530–D1551; refinements D1552–D1554), with every recommendation: `md-5` 0.11 is added (Q1), the RFC 2069 legacy answer is given only when the server offers no `qop` (Q2), token exchange may name no client (Q3, extends D802), and a literal `password` is masked in every excerpt (Q4). The PR split is at the end; each PR's status is noted there.
 
 ## Goal and scope
 
@@ -188,19 +188,20 @@ Ctrl-C drops the future. The token cache's single fetch means one prompt per def
 | D1542–D1544 | `oauth2TokenExchange`: keys and URNs, no client, token sources. |
 | D1545–D1547 | Redaction, checks, codes V2329 and V2330. |
 | D1548–D1551 | Mock, docs, SDKs, later. |
+| D1552–D1554 | Refinements while building: the device refusal's message and early `tokenUrl` check, where a device code may show, and what `vc new auth` asks. |
 
 The full text of each row is in `decision-log.md`, Round 162.
 
 ## PR split
 
-1. Shapes, `AUTH_NEEDS`, `NEVER_STALE`, `link/token_exchange.rs` (V1005 one-of, V2214, V2211, V2302), literal masking; this note, the syntax-reference rows, the D-rows.
-2. Token sources: `AuthDef::token_from`, V2002, V2329, V2330.
-3. Port: `Signing`, `NonceUse`, `Challenge`, `RequestSigner::challenge`, `Credentials::hidden`, `AuthError::{Challenge, Device}`, `Browser::show_code`.
-4. Pure Digest core with `md-5` and the RFC vectors.
-5. Digest wiring: nonce map, `stale_in`, `ChallengeRetry`, the registry entry.
-6. Digest mock and end to end; `digest.mdx`.
-7. Refactor: `kept.rs`, `TokenEndpoint::form`.
-8. Device provider.
-9. Device display, mock and end to end; `oauth2-device-code.mdx`.
-10. Token exchange in the executor and adapter.
-11. Token exchange mock and end to end; `vc new auth`, `oauth2-token-exchange.mdx`, the skills reference and `ui.md`.
+1. Shapes, `AUTH_NEEDS`, `NEVER_STALE`, `link/token_exchange.rs` (V1005 one-of, V2214, V2211, V2302), literal masking; this note, the syntax-reference rows, the D-rows. Done.
+2. Token sources: `AuthDef::token_from`, V2002, V2329, V2330. Done.
+3. Port: `Signing`, `NonceUse`, `Challenge`, `RequestSigner::challenge`, `Credentials::hidden`, `AuthError::{Challenge, Device}`, `Browser::show_code`. Done.
+4. Pure Digest core with `md-5` and the RFC vectors. Done.
+5. Digest wiring: nonce map, `ChallengeRetry`, the registry entry. Done; `stale_in` landed with 10, its first user.
+6. Digest mock and end to end; `digest.mdx`. Done.
+7. Refactor: `kept.rs`, `TokenEndpoint::form`. Done.
+8. Device provider. Done.
+9. Device display, mock and end to end; `oauth2-device-code.mdx`. Done.
+10. Token exchange in the executor and adapter. Done.
+11. Token exchange mock and end to end; `vc new auth`, `oauth2-token-exchange.mdx`, the skills reference and `ui.md`. Done.

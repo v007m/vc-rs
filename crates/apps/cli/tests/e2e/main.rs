@@ -27,6 +27,7 @@ mod demo;
 mod device;
 mod digest;
 mod examples;
+mod exchange;
 mod explain;
 mod generated;
 mod graphql;

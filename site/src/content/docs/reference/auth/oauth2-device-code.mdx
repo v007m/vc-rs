@@ -42,14 +42,14 @@ vc gets a token the first way that works:
 
 1. A `refreshToken` that renders to text: vc trades it for a token and keeps nothing.
 2. The refresh token kept in the keychain under the service `vibranium` and the account `<authId>@<clientId>`. When the server refuses it, vc forgets it.
-3. A sign-in, when a person is at a terminal. vc prints the page and the code on stderr and opens the page in your browser:
+3. A sign-in, when a person is at a terminal. vc prints the page and the code on stderr and opens the page in your browser. Here it is against a local test server:
 
    ```console
-   Sign in for tvLogin: open https://id.example/device and enter WDJB-MJHT (expires in 10 min)
+   Sign in for tvLogin: open http://127.0.0.1:18466/oauth/device/verify and enter MOCK-0001 (expires in 10 min)
    ```
 
    vc then asks the token endpoint every few seconds, as the server says, until you approve. It waits longer when the server says `slow_down` or is busy, and gives up when the code expires (at most 15 minutes).
-4. Otherwise the call fails with [V5114](/vc-rs/reference/diagnostics/v5114/) and the help line `a device sign-in needs a person at a terminal: run once with vc call in a terminal to keep a refresh token in the keychain, or set refreshToken from a secret in your CI profile`.
+4. Otherwise the call fails with [V5114](/vc-rs/reference/diagnostics/v5114/) and the help line "a device sign-in needs a person at a terminal: run once with `vc call` in a terminal to keep a refresh token in the keychain, or set `refreshToken` from a secret in your CI profile".
 
 - Only `vc run`, `vc call` and `vc load` show a code, and only when stderr is a terminal and `CI` is unset or empty. The TUI, `vc ui`, the MCP server and the SDKs never prompt.
 - A run signs in at most once per definition. A denied or expired sign-in fails the calls that use it for the rest of the run, without asking again.

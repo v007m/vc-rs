@@ -1,4 +1,4 @@
-//! `/oauth/token`, `/oauth/authorize` and the device grant's `/oauth/device`.
+//! `/oauth/token`, `/oauth/authorize` and the device grant's `/oauth/device`, and token exchange.
 
 mod support;
 
@@ -147,5 +147,31 @@ async fn a_denied_sign_in_is_access_denied_and_an_unknown_client_is_refused() ->
         .await?;
     assert_eq!(stranger.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(mock.get("/oauth/device/verify?user_code=NONE").send().await?.status(), StatusCode::NOT_FOUND);
+    Ok(())
+}
+
+const EXCHANGE: &str = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange";
+const ACCESS: &str = "urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token";
+
+#[tokio::test]
+async fn a_token_exchange_trades_an_issued_token_and_needs_no_client() -> TestResult {
+    let mock = Mock::start().await?;
+    let (_, issued) = token(&mock, Some(CLIENT), "grant_type=client_credentials").await?;
+    let subject = issued["access_token"].as_str().ok_or("no access_token")?.to_owned();
+    let form = format!("{EXCHANGE}&subject_token={subject}&subject_token_type={ACCESS}");
+    let (status, traded) = token(&mock, None, &form).await?;
+    assert_eq!(status, StatusCode::OK, "{traded}");
+    let traded = traded["access_token"].as_str().ok_or("no access_token")?;
+    assert_ne!(traded, subject);
+    let me = mock.get("/auth/me").header(AUTHORIZATION, format!("Bearer {traded}")).send().await?;
+    assert_eq!(me.status(), StatusCode::OK);
+    let actor = format!("{form}&actor_token={subject}&actor_token_type={ACCESS}");
+    assert_eq!(token(&mock, None, &actor).await?.0, StatusCode::OK, "an issued actor is taken too");
+    let unknown = format!("{EXCHANGE}&subject_token=forged&subject_token_type={ACCESS}");
+    let (status, refused) = token(&mock, None, &unknown).await?;
+    assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_grant")));
+    let untyped = format!("{EXCHANGE}&subject_token={subject}");
+    let (status, refused) = token(&mock, None, &untyped).await?;
+    assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_request")));
     Ok(())
 }

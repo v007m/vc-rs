@@ -22,6 +22,7 @@ mod llm_tools;
 mod llm_user;
 mod oauth;
 mod oauth_device;
+mod oauth_exchange;
 mod openapi;
 mod owned;
 mod record;

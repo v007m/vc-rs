@@ -2262,6 +2262,9 @@ Round 162 (22 December 2026; #108 HTTP Digest, OAuth2 device code and token exch
 | D1549 | Docs | The design note, syntax-reference, LLD, `ui.md`, three site pages and the skills reference; schema regenerated. | — |
 | D1550 | SDKs | No new builders: auth definitions are config YAML, and the SDKs refer to auth by ID. | — |
 | D1551 | Later | `Proxy-Authenticate`/407; `rspauth` checking; `username*` for non-ASCII names without `userhash`; HA1 as a setting; showing the device code in the TUI and web UI; an opt-in device sign-in in CI; several `audience` values; `vc auth login <id>` to fill the keychain ahead of a run. | — |
+| D1552 | Device refusals | The V5114 message of a device sign-in that did not complete carries its help after the reason, because run output shows an auth failure's message and not `AuthError::help`. A sign-in checks `tokenUrl` before it asks for a code, so a missing one shows no code. | refines D1541 |
+| D1553 | Device prompt | Only `vc run`, `vc call` and `vc load` may show a device code, and only when stderr is a terminal and `CI` is unset or empty (`EngineBuilder::device_sign_in`); the system browser then prints the line and opens the page when it is http or https. The mock's device codes hold no English word, so a leak test can look for any part of them. | refines D1541, D1548 |
+| D1554 | `vc new auth` | `digest` also asks for `algorithm` and `qop`; `oauth2DeviceCode` for `clientSecret` and `refreshToken`; `oauth2TokenExchange` for `subjectAuth`, `clientId`, `clientSecret` and `audience`. `subjectToken` and `actorToken` are written only as templates. | refines D1549 |
 
 ## Open
 

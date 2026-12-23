@@ -7,7 +7,7 @@ use axum::routing;
 use axum::{Form, Json, Router};
 use serde_json::{Value, json};
 
-use super::oauth_device;
+use super::{oauth_device, oauth_exchange};
 use crate::error::MockError;
 use crate::store::Store;
 
@@ -22,7 +22,8 @@ const USER: (&str, &str) = ("ada", "lovelace");
 type Fields = BTreeMap<String, String>;
 
 /// An OAuth 2.0 authorization server: `POST /oauth/token` answers the `client_credentials`,
-/// `password`, `refresh_token`, `authorization_code` and device code (`oauth_device`) grants, and `GET /oauth/authorize`
+/// `password`, `refresh_token`, `authorization_code`, device code (`oauth_device`) and token exchange (`oauth_exchange`)
+/// grants, and `GET /oauth/authorize`
 /// signs in at once and redirects to `redirect_uri` with a code and the `state`.
 /// Its access tokens work on `/auth/me` and last an hour, or `?expiresIn=` seconds. A token URL
 /// with `?audience=` refuses a form whose `audience` field is not that value (`invalid_target`).
@@ -39,7 +40,7 @@ async fn token(
     (Query(query), headers): (Query<Fields>, HeaderMap),
     Form(fields): Form<Fields>,
 ) -> Response {
-    if !known_client(&headers, &fields) {
+    if !known_client(&headers, &fields) && !oauth_exchange::asked(&fields) {
         return refused(StatusCode::UNAUTHORIZED, "invalid_client");
     }
     if !audience_holds(&query, &fields) {
@@ -60,14 +61,16 @@ enum Grant {
     Refresh,
     Code,
     Device,
+    Exchange,
 }
 
-const GRANTS: [(&str, Grant); 5] = [
+const GRANTS: [(&str, Grant); 6] = [
     ("client_credentials", Grant::ClientCredentials),
     ("password", Grant::Password),
     ("refresh_token", Grant::Refresh),
     ("authorization_code", Grant::Code),
     ("urn:ietf:params:oauth:grant-type:device_code", Grant::Device),
+    (oauth_exchange::GRANT, Grant::Exchange),
 ];
 
 /// Whether the grant in `fields` holds: `Ok(true)` when it earns a refresh token, else the
@@ -76,6 +79,7 @@ async fn grant(store: &Store, fields: &Fields) -> Result<Result<bool, &'static s
     let held = |holds: Option<bool>| holds.ok_or("invalid_grant");
     Ok(match kind(fields) {
         Some(Grant::Device) => return oauth_device::grant(store, fields).await,
+        Some(Grant::Exchange) => return oauth_exchange::grant(store, fields).await,
         kind => held(simple(store, fields, kind).await?),
     })
 }
@@ -99,7 +103,7 @@ async fn simple(store: &Store, fields: &Fields, kind: Option<Grant>) -> Result<O
             let code = field("code");
             Ok(store.call(move |state| state.sessions.redeems(&code)).await?.then_some(true))
         }
-        Some(Grant::Device) | None => Ok(None),
+        Some(Grant::Device | Grant::Exchange) | None => Ok(None),
     }
 }
 

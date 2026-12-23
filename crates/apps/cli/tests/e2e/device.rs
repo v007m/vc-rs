@@ -31,7 +31,7 @@ fn project(refresh: &str) -> Project {
 }
 
 /// What the run wrote and said, for [`assert_hidden`].
-fn seen(project: &Project, run: &std::process::Output) -> Vec<(String, String)> {
+pub fn seen(project: &Project, run: &std::process::Output) -> Vec<(String, String)> {
     let history = history_text(&project.path().join(".vibranium/history.db"));
     let mut seen = vec![("history.db rows".to_owned(), history), ("vc output".to_owned(), said(run))];
     files(project.path().join(".vibranium").as_path(), &mut seen);
