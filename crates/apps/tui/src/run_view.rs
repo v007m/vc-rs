@@ -8,6 +8,7 @@ use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 use vc_engine::{RunReport, TagRollup, TestStatus, Totals};
 
 use crate::detail_view::{Shown, detail_pane};
+use crate::exchange_view::exchange_pane;
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
 use crate::theme::{self, clean};
@@ -23,7 +24,7 @@ const NARROW: u16 = 100;
 pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
     frame.render_widget(Paragraph::new(status_line(screen.model())), status);
-    if screen.view() == RunView::Test && body.width < NARROW {
+    if screen.view() != RunView::Tree && body.width < NARROW {
         draw_detail(screen, frame, body);
         return;
     }
@@ -44,13 +45,24 @@ fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     frame.render_widget(pane.scroll((screen.scroll(), 0)), area);
 }
 
-/// The chosen test's pane.
+/// The chosen test's pane, or its chosen step's exchange in the Exchange view.
 fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     let selected = screen.selected();
+    if screen.view() == RunView::Exchange {
+        return exchange_of(screen, selected);
+    }
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
-    let shown =
-        Shown { tools_open: screen.tools_open(), diffs_folded: screen.diffs_folded(), sources: screen.sources() };
-    detail_pane(selected, summary, &shown)
+    let step = (screen.view() == RunView::Test).then_some(screen.step_cursor());
+    let (tools_open, diffs_folded, sources) = (screen.tools_open(), screen.diffs_folded(), screen.sources());
+    detail_pane(selected, summary, &Shown { tools_open, diffs_folded, sources, step })
+}
+
+/// The chosen step's last exchange, titled with the step, or where to find it once not kept.
+fn exchange_of(screen: &RunScreen, test: Option<&Finished>) -> Paragraph<'static> {
+    let step = test.and_then(|test| Some((test, test.steps.get(screen.step_cursor())?)));
+    let kept = step.and_then(|(test, step)| screen.model().exchange(test.key, step.exchange?));
+    let title = step.map_or_else(String::new, |(_, step)| step.name.clone());
+    exchange_pane(&title, kept, screen.model().run_number())
 }
 
 /// The rows the chosen test's pane holds, wrapped at the width it was last drawn.

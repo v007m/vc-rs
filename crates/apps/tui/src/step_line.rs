@@ -20,12 +20,14 @@ pub struct StepLine {
     pub millis: Option<u128>,
     /// Whether it failed; `None` while it runs.
     pub failed: Option<bool>,
+    /// Its last exchange, as an index into the instance's kept exchanges.
+    pub exchange: Option<usize>,
 }
 
 impl StepLine {
     /// The step `action`, named `name`, as it starts.
     pub const fn started(action: ActionId, name: String) -> Self {
-        Self { action, name, request: None, status: None, millis: None, failed: None }
+        Self { action, name, request: None, status: None, millis: None, failed: None, exchange: None }
     }
 }
 

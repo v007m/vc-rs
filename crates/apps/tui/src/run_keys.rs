@@ -23,10 +23,17 @@ pub const TREE: [Binding<RunScreen>; 2] = [
 ];
 
 /// The keys of the chosen test's view.
-pub const TEST: [Binding<RunScreen>; 5] = [
+pub const TEST: [Binding<RunScreen>; 6] = [
     Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
-    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "↑↓", label: "step", codes: MOVE, act: |screen, key| screen.step_move(cursor_move(key.code)) },
+    Binding { key: "⏎", label: "exchange", codes: &[KeyCode::Enter], act: |screen, _| screen.open() },
     Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
-    Binding { key: "⏎", label: "tool rows", codes: &[KeyCode::Enter], act: |screen, _| screen.toggle_tools() },
     Binding { key: "d", label: "diffs", codes: &[KeyCode::Char('d')], act: |screen, _| screen.toggle_diffs() },
+    Binding { key: "t", label: "tool rows", codes: &[KeyCode::Char('t')], act: |screen, _| screen.toggle_tools() },
+];
+
+/// The keys of the chosen step's exchange.
+pub const EXCHANGE: [Binding<RunScreen>; 2] = [
+    Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
+    Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
 ];

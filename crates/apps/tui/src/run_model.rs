@@ -11,7 +11,10 @@ use vc_engine::{
 use crate::attempts::{Attempts, Left};
 pub use crate::check_line::CheckLine;
 use crate::check_line::check_line;
+use crate::exchange_model::KeptExchange;
+use crate::exchange_store::ExchangeStore;
 use crate::request_order::{Place, RequestOrder};
+use crate::run_screen::failing;
 use crate::theme::{clean, first_line};
 
 /// The requests kept for the Requests pane, newest last.
@@ -44,6 +47,8 @@ pub struct Finished {
     pub label: String,
     /// How it ended.
     pub status: TestStatus,
+    /// Its place among the run's finished instances, which keys its kept exchanges.
+    pub key: usize,
     /// How many times it ran.
     pub attempts: u32,
     /// How long it ran, across its attempts.
@@ -135,6 +140,10 @@ pub struct RunModel {
     /// Where the last run had got to when this one was asked for.
     before: Option<Phase>,
     checks: Attempts,
+    /// The finished instances' exchanges, as many as the caps keep (D1567).
+    exchanges: ExchangeStore,
+    /// How many instances have finished, which keys the next one's exchanges.
+    ended: usize,
     /// Planned instances skipped at run time, as a cancelled run skips those it had not begun.
     skipped_planned: usize,
 }
@@ -201,7 +210,8 @@ impl RunModel {
                 let asked = asked.iter().map(|note| clean(&note.line())).collect();
                 let place = self.order.place(names, *owner);
                 let line = RequestLine { asked, place, ..request_line(exchange, &names.action(*action)) };
-                self.checks.exchanged(*owner, *action, &line);
+                let kept = || KeptExchange::new(exchange, line.asked.clone());
+                self.checks.exchanged((*owner, *action), &line, kept);
                 self.sent = self.sent.saturating_add(1);
                 self.requests.push_back(line);
                 if self.requests.len() > REQUESTS {
@@ -212,6 +222,19 @@ impl RunModel {
             Event::TestFinished { result } => self.finish(result),
             Event::SummaryFinished { summary } => self.summarise(summary),
             _ => {}
+        }
+    }
+
+    /// The exchange at `index` of the instance finished as `key`, while it is kept.
+    pub fn exchange(&self, key: usize, index: usize) -> Option<&KeptExchange> {
+        self.exchanges.get(key, index)
+    }
+
+    /// The finished run's number in the history, once it has one.
+    pub const fn run_number(&self) -> Option<u64> {
+        match &self.phase {
+            Phase::Done(report) => report.run,
+            _ => None,
         }
     }
 
@@ -239,9 +262,12 @@ impl RunModel {
 
     fn finish(&mut self, result: &TestResult) {
         let Some(names) = self.names.as_ref() else { return };
-        let left = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
+        let mut left = result.instance.map(|id| self.checks.take(OwnerKey::Instance(id))).unwrap_or_default();
         let file = names.file_of(result.test);
-        let finished = finished(names, result, left);
+        let key = self.ended;
+        self.ended += 1;
+        self.exchanges.keep(key, std::mem::take(&mut left.exchanges), failing(result.status));
+        let finished = Finished { key, ..finished(names, result, left) };
         self.totals.add(result.status);
         if result.status == TestStatus::Skipped && result.instance.is_some() {
             self.skipped_planned += 1;
@@ -261,9 +287,9 @@ fn finished(names: &Names, result: &TestResult, left: Left) -> Finished {
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
     let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
-    let Left { steps, checks, conversations } = left;
+    let Left { steps, checks, conversations, .. } = left;
     let (status, attempts, duration) = (result.status, result.attempts, result.duration);
-    Finished { test, label, status, attempts, duration, location, reason, steps, checks, conversations }
+    Finished { test, label, status, key: 0, attempts, duration, location, reason, steps, checks, conversations }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

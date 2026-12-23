@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use vc_engine::{ActionId, OwnerKey};
 
 use crate::check_line::CheckLine;
+use crate::exchange_model::KeptExchange;
 use crate::run_model::{ConversationLine, RequestLine};
 use crate::step_line::StepLine;
 
@@ -18,6 +19,8 @@ pub struct Left {
     pub checks: Vec<CheckLine>,
     /// Its looped calls' conversations.
     pub conversations: Vec<ConversationLine>,
+    /// Its exchanges, in the order they were sent, for the Exchange view (D1567).
+    pub exchanges: Vec<KeptExchange>,
 }
 
 /// What each test instance's attempt in progress has done. A retry runs the instance again from
@@ -41,11 +44,19 @@ impl Attempts {
         self.left.entry(owner).or_default().steps.push(StepLine::started(action, name));
     }
 
-    /// The last step `action` of `owner` sent `request`.
-    pub fn exchanged(&mut self, owner: OwnerKey, action: ActionId, request: &RequestLine) {
-        if let Some(step) = self.step(owner, action) {
-            (step.request, step.status, step.millis) =
-                (Some(request.request.clone()), Some(request.status), Some(request.millis));
+    /// The last step `action` of `owner` sent `request`, kept as `kept` makes it.
+    pub fn exchanged(
+        &mut self,
+        (owner, action): (OwnerKey, ActionId),
+        request: &RequestLine,
+        kept: impl FnOnce() -> KeptExchange,
+    ) {
+        let Some(left) = self.left.get_mut(&owner) else { return };
+        let index = left.exchanges.len();
+        left.exchanges.push(kept());
+        if let Some(step) = left.steps.iter_mut().rev().find(|step| step.action == action) {
+            (step.request, step.status, step.millis, step.exchange) =
+                (Some(request.request.clone()), Some(request.status), Some(request.millis), Some(index));
         }
     }
 

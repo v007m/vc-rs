@@ -14,6 +14,7 @@ fn hostile() -> Finished {
         test: "users.crud#a\u{1b}]0;owned\u{7}".to_owned(),
         label: "a\u{1b}]0;owned\u{7}".to_owned(),
         status: TestStatus::Failed,
+        key: 0,
         attempts: 1,
         duration: std::time::Duration::ZERO,
         location: Some("services/users/crud.test.yaml\u{1b}[2J:4".to_owned()),
@@ -36,7 +37,7 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     assert_eq!(text(&test_row(&test)), "  ✕ a·]0;owned·");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
     let sources = std::collections::HashMap::new();
-    let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources };
+    let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources, step: None };
     detail_pane(Some(&test), None, &shown).render(buffer.area, &mut buffer);
     let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
     assert!(!shown.contains(['\u{1b}', '\u{7}']), "{shown}");

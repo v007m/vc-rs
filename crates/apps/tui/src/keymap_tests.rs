@@ -34,6 +34,7 @@ fn every_code_sets_off_the_binding_that_lists_it() {
     each_code_is_its_own(&run_keys::KEYMAP);
     each_code_is_its_own(&run_keys::TREE);
     each_code_is_its_own(&run_keys::TEST);
+    each_code_is_its_own(&run_keys::EXCHANGE);
     each_code_is_its_own(&explore_screen::KEYMAP);
     each_code_is_its_own(&history_screen::KEYMAP);
     each_code_is_its_own(&load_screen::KEYMAP);

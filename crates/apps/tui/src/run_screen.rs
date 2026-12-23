@@ -11,18 +11,21 @@ use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
-use crate::run_keys::{KEYMAP, TEST, TREE};
-use crate::run_model::{Finished, RunModel};
+use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
+use crate::run_model::{Finished, RunModel, StepLine};
 use crate::run_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, scrolled};
 
-/// What the Run tab shows (D1561): the tree of tests, then the chosen test over it.
+/// What the Run tab shows (D1561): the tree of tests, the chosen test over it, and the chosen
+/// step's exchange over that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunView {
     /// The tests by file.
     Tree,
     /// The chosen test: its steps, checks, conversations and summary.
     Test,
+    /// The chosen step's last exchange (D1567).
+    Exchange,
 }
 /// The footer's `x` once it asked the run to stop, put first so a narrow footer keeps it.
 const STOPPING: KeyHelp = ("x", "again: skip cleanups");
@@ -36,6 +39,7 @@ pub struct RunScreen {
     failures_only: bool,
     tools_open: bool,
     views: Stack<RunView>,
+    step: usize,
     scroll: u16,
     detail_width: Cell<u16>,
     diffs_folded: bool,
@@ -53,6 +57,7 @@ impl RunScreen {
             failures_only: false,
             tools_open: false,
             views,
+            step: 0,
             scroll: 0,
             detail_width: Cell::new(0),
             diffs_folded: false,
@@ -116,21 +121,53 @@ impl RunScreen {
         match self.view() {
             RunView::Tree => &TREE,
             RunView::Test => &TEST,
+            RunView::Exchange => &EXCHANGE,
         }
     }
 
-    /// Opens the chosen test's view, when a test is chosen.
+    /// The position of the chosen step in the Test view.
+    pub const fn step_cursor(&self) -> usize {
+        self.step
+    }
+
+    /// The chosen test's chosen step, when it has steps.
+    fn chosen_step(&self) -> Option<&StepLine> {
+        self.selected()?.steps.get(self.step)
+    }
+
+    /// Shows `view` over the one shown, from its top.
+    fn push(&mut self, view: RunView) {
+        self.views.push(view);
+        self.scroll = 0;
+        if view == RunView::Test {
+            self.step = 0;
+        }
+    }
+
+    /// Opens the chosen test's view from the tree, or its chosen step's exchange from the
+    /// test's view, when there is one.
     pub(crate) fn open(&mut self) -> Option<Ask> {
-        if self.selected().is_some() && self.view() == RunView::Tree {
-            self.views.push(RunView::Test);
-            self.scroll = 0;
+        match self.view() {
+            RunView::Tree if self.selected().is_some() => self.push(RunView::Test),
+            RunView::Test if self.chosen_step().is_some_and(|step| step.exchange.is_some()) => {
+                self.push(RunView::Exchange);
+            }
+            _ => {}
         }
         self.wanted()
     }
 
-    /// Goes back to the view under the one shown.
+    /// Goes back to the view under the one shown, from its top.
     pub(crate) fn back(&mut self) -> Option<Ask> {
         self.views.pop();
+        self.scroll = 0;
+        None
+    }
+
+    /// Moves the Test view's step cursor.
+    pub(crate) fn step_move(&mut self, down: Option<bool>) -> Option<Ask> {
+        let steps = self.selected().map_or(0, |test| test.steps.len());
+        self.step = clamp_step(self.step, steps, down?);
         None
     }
 

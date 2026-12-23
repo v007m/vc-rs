@@ -26,6 +26,8 @@ pub struct Shown<'a> {
     pub diffs_folded: bool,
     /// The files read for the excerpts, by path; `None` while read or when they could not be.
     pub sources: &'a HashMap<String, Option<String>>,
+    /// The chosen step, marked, in the Test view.
+    pub step: Option<usize>,
 }
 
 /// The chosen test as `shown`, and its test's summary once it has one.
@@ -36,7 +38,7 @@ pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, shown
     let mut lines = header(test);
     if !test.steps.is_empty() {
         lines.push(Line::default());
-        lines.extend(test.steps.iter().map(step_line));
+        lines.extend(test.steps.iter().enumerate().map(|(at, step)| step_line(step, shown.step == Some(at))));
     }
     if !test.checks.is_empty() {
         lines.push(Line::default());
@@ -73,8 +75,8 @@ fn header(test: &Finished) -> Vec<Line<'static>> {
     lines
 }
 
-/// `✓ call users#create  POST /users  201  16ms`, `▸` while it runs.
-fn step_line(step: &StepLine) -> Line<'static> {
+/// `✓ call users#create  POST /users  201  16ms`, `▸` while it runs; highlighted when `chosen`.
+fn step_line(step: &StepLine, chosen: bool) -> Line<'static> {
     let (mark, style) = match step.failed {
         None => ("▸", theme::INFO),
         Some(false) => ("✓", theme::PASS),
@@ -91,7 +93,8 @@ fn step_line(step: &StepLine) -> Line<'static> {
     if let Some(millis) = step.millis {
         spans.push(Span::styled(format!("  {millis}ms"), theme::DIM));
     }
-    Line::from(spans)
+    let line = Line::from(spans);
+    if chosen { line.style(theme::SELECTED) } else { line }
 }
 
 /// A check's lines, then, when it failed, its source excerpt once its file is read and its diff
