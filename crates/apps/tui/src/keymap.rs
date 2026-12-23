@@ -51,3 +51,7 @@ pub fn helps<S>(table: &[Binding<S>]) -> Vec<KeyHelp> {
 pub const MOVE: &[KeyCode] = &[KeyCode::Up, KeyCode::Down, KeyCode::Char('j'), KeyCode::Char('k')];
 /// The page keys, `pgup` and `pgdn`.
 pub const PAGE: &[KeyCode] = &[KeyCode::PageUp, KeyCode::PageDown];
+
+#[cfg(test)]
+#[path = "keymap_tests.rs"]
+mod tests;

@@ -16,9 +16,6 @@ use crate::driver_load::scenarios;
 use crate::driver_run::{INTERRUPTS, Running, forward, ongoing, watched};
 use crate::screen::{Ask, Flight, Update};
 
-#[cfg(test)]
-use crate::driver_run::PANICKED;
-
 /// Feed items the run may get ahead of the UI by before it drops some (counted as missed).
 const FEED: usize = 4_096;
 /// Load seconds the run may get ahead of the UI by before it drops some.

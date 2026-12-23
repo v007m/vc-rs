@@ -85,5 +85,5 @@ fn cut(text: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "run_model_tests.rs"]
+#[path = "check_line_tests.rs"]
 mod tests;
