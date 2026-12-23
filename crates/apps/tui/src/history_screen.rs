@@ -16,9 +16,10 @@ use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::first_line;
 
 /// The History tab's keys.
-pub const KEYMAP: [Binding<HistoryScreen>; 7] = [
+pub const KEYMAP: [Binding<HistoryScreen>; 8] = [
     Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
     Binding { key: "enter", label: "compare", codes: &[KeyCode::Enter], act: |screen, _| screen.compare() },
+    Binding { key: "o", label: "open", codes: &[KeyCode::Char('o')], act: |screen, _| screen.open() },
     Binding { key: "m", label: "mark", codes: &[KeyCode::Char('m')], act: |screen, _| screen.mark() },
     Binding { key: "t", label: "kind", codes: &[KeyCode::Char('t')], act: |screen, _| screen.cycle_kind() },
     Binding { key: "p", label: "profile", codes: &[KeyCode::Char('p')], act: |screen, _| screen.cycle_profile() },
@@ -142,6 +143,13 @@ impl HistoryScreen {
         self.refilter(RunFilter { branch, ..self.filter.clone() })
     }
 
+    /// Asks for the chosen run, to show on the Run tab, unless it is a load run.
+    fn open(&mut self) -> Option<Ask> {
+        let run = self.runs.get(self.cursor).filter(|run| history_model::ran_tests(run))?;
+        self.compare_error = None;
+        Some(Ask::Stored(run.id.get()))
+    }
+
     /// Marks the chosen run to compare others with, or unmarks it.
     fn mark(&mut self) -> Option<Ask> {
         let chosen = self.runs.get(self.cursor)?.id.get();
@@ -228,6 +236,7 @@ impl Screen for HistoryScreen {
             Update::Compared(compared) => self.compared_runs(compared),
             Update::HistoryFailed(reason) => self.reading = ReadState::Failed(first_line(reason)),
             Update::CompareFailed { before, after, reason } => self.compare_failed((*before, *after), reason),
+            Update::StoredFailed(reason) => self.compare_error = Some(first_line(reason)),
             _ => {}
         }
     }

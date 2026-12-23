@@ -178,6 +178,9 @@ impl Tui {
         for screen in &mut self.screens {
             screen.take(update);
         }
+        if matches!(update, Update::Stored(_)) && !self.in_flight.contains(&Flight::Run) {
+            self.choose(tabs::RUN);
+        }
     }
 
     /// Whether a key asked to quit.

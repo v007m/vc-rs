@@ -172,6 +172,7 @@ Lists the last 30 stored runs, newest first, and compares them.
 | --- | --- |
 | `↑` `↓` | Move between runs |
 | `enter` | Compare the selected run with the marked one, or with the one before it |
+| `o` | Open the selected run on the Run tab |
 | `m` | Mark the selected run to compare others with, or unmark it |
 | `t` | Show only runs of the next kind seen (`run`, `load`, …), then every kind again |
 | `p` | Show only runs under the next profile seen, then every profile again |
@@ -184,6 +185,8 @@ Lists the last 30 stored runs, newest first, and compares them.
 - **Compare**: `enter` compares the selected run with the run you marked with `m` (shown `●#3`), or with the previous run of the same kind, as `vc history compare` does. It lists tests that are newly failing, newly blocked, fixed, slower or faster by more than 20%, and still failing, then the responses whose JSON shape changed (`users.get 200  +/email  ~/id number→string`). Load runs aren't compared.
 
 The status line names the filters in force (`3 stored runs, newest first · kind run · branch main`).
+
+`o` opens a stored run of tests on the Run tab, read-only until the next run: its tests by file with their times and reasons, and each test's checks, a failed one with what it expected and got. The history keeps no source lines or exchanges with a test, so the test view shows neither; `vc history show <run>` has what the run's report kept.
 
 When a run finishes while you're on another tab, History reloads the next time you open it.
 

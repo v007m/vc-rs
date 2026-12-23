@@ -35,6 +35,8 @@ pub enum Phase {
     Done(RunReport),
     /// The run could not start or ended in an error.
     Failed(String),
+    /// A run read from the history, by number, shown until the next run starts (D1587).
+    Stored(u64),
 }
 
 pub use crate::step_line::StepLine;
@@ -236,6 +238,7 @@ impl RunModel {
     pub const fn run_number(&self) -> Option<u64> {
         match &self.phase {
             Phase::Done(report) => report.run,
+            Phase::Stored(run) => Some(*run),
             _ => None,
         }
     }
@@ -324,3 +327,5 @@ fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
         place: Place::default(),
     }
 }
+#[path = "stored_model.rs"]
+mod stored;

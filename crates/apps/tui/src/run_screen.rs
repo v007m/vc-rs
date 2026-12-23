@@ -362,12 +362,13 @@ impl Screen for RunScreen {
         match update {
             Update::Run(item) => {
                 if matches!(item, RunFeed::Started(_)) {
-                    self.selection.first();
-                    self.scroll = 0;
-                    self.views.clear();
-                    self.sources.clear();
+                    self.fresh();
                 }
                 self.model.feed(item);
+            }
+            Update::Stored(run) if !self.model.busy() => {
+                self.fresh();
+                self.model = RunModel::stored(run);
             }
             Update::RunFailed(reason) => self.model.failed(reason),
             Update::Sources(read) => {
@@ -379,6 +380,16 @@ impl Screen for RunScreen {
 
     fn draw(&self, frame: &mut Frame<'_>, area: Rect) {
         run_view::draw(self, frame, area);
+    }
+}
+
+impl RunScreen {
+    /// Forgets the views, cursor and sources of the run shown, for another.
+    fn fresh(&mut self) {
+        self.selection.first();
+        self.scroll = 0;
+        self.views.clear();
+        self.sources.clear();
     }
 }
 

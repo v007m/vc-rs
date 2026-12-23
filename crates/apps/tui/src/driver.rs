@@ -10,7 +10,7 @@ use vc_engine::{Changes, Engine, EngineError, LoadRequest, LoadWatch, RunFeed, R
 
 use crate::driver_edit::{drafted_edit, opened, saved, sources};
 use crate::driver_explore::{edited, explain, explore};
-use crate::driver_history::{compare, history};
+use crate::driver_history::{compare, history, stored};
 use crate::driver_import::{draft, written};
 use crate::driver_load::scenarios;
 use crate::driver_run::{INTERRUPTS, Running, forward, ongoing, watched};
@@ -58,6 +58,7 @@ impl Driver {
         match ask {
             Ask::Run(request) => self.start(*request),
             Ask::Stop(kind) => self.stop(kind),
+            Ask::Stored(run) => self.read(Update::StoredFailed, move |engine| vec![stored(engine, run)]),
             Ask::History(filter) => self.read(Update::HistoryFailed, move |engine| vec![history(engine, &filter)]),
             Ask::Compare { before, after } => self.read(
                 move |reason| Update::CompareFailed { before, after, reason },
@@ -81,19 +82,22 @@ impl Driver {
             Ask::Write(changes) => self.read(Update::ImportFailed, move |engine| vec![written(engine, &changes)]),
             Ask::Open(path) => self.read(Update::EditFailed, move |engine| vec![opened(engine, path)]),
             Ask::Edit(request) => self.read(Update::EditFailed, move |engine| vec![drafted_edit(engine, &request)]),
-            Ask::Source(paths) => {
-                let asked = paths.clone();
-                let failed = move |reason: String| {
-                    Update::Sources(asked.into_iter().map(|path| (path, Err(reason.clone()))).collect())
-                };
-                self.read(failed, move |engine| vec![sources(engine, paths)]);
-            }
+            Ask::Source(paths) => self.source(paths),
             Ask::Copy(_) => {}
             Ask::Save(changes) => {
                 let window = self.explored;
                 self.read(Update::EditFailed, move |engine| saved(engine, &changes, window));
             }
         }
+    }
+
+    /// Reads the files at `paths` for the test view's excerpts; each one fails alike when the
+    /// read does.
+    fn source(&self, paths: Vec<String>) {
+        let asked = paths.clone();
+        let failed =
+            move |reason: String| Update::Sources(asked.into_iter().map(|path| (path, Err(reason.clone()))).collect());
+        self.read(failed, move |engine| vec![sources(engine, paths)]);
     }
 
     /// Reads the project's apis and tests for the Explore tab, in the files changed in the last

@@ -9,7 +9,7 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{
     Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunComparison, RunFeed, RunFilter, RunRequest,
-    RunRow, SaveFile, SkipRequest, TestTrend,
+    RunRow, SaveFile, SkipRequest, StoredRun, TestTrend,
 };
 
 use crate::keymap::{Gesture, KeyHelp};
@@ -27,6 +27,8 @@ pub enum Ask {
     /// Read the newest stored runs the filter counts and the tests' trends over them:
     /// [`Update::History`].
     History(RunFilter),
+    /// Read a stored run to show on the Run tab: [`Update::Stored`].
+    Stored(u64),
     /// Compare two stored runs test by test (`Engine::compare_runs`): [`Update::Compared`].
     Compare {
         /// The earlier run's number.
@@ -102,6 +104,10 @@ pub enum Update {
         /// Each test's results over the runs of kind `run`, in test ID order.
         trends: Vec<TestTrend>,
     },
+    /// The run an [`Ask::Stored`] asked for.
+    Stored(Box<StoredRun>),
+    /// The run an [`Ask::Stored`] asked for could not be read; the error's text.
+    StoredFailed(String),
     /// The comparison an [`Ask::Compare`] asked for.
     Compared(Box<RunComparison>),
     /// The history could not be read; the error's text.

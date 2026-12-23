@@ -16,6 +16,14 @@ pub fn history(engine: &Engine, filter: &RunFilter) -> Update {
     }
 }
 
+/// The stored run numbered `run`, as `vc history show` reads it.
+pub fn stored(engine: &Engine, run: u64) -> Update {
+    match engine.stored(&run.to_string()) {
+        Ok(stored) => Update::Stored(Box::new(stored)),
+        Err(error) => Update::StoredFailed(error.to_string()),
+    }
+}
+
 /// The run numbered `after` against the one numbered `before`, as `vc history compare` has it.
 pub fn compare(engine: &Engine, before: u64, after: u64) -> Update {
     match engine.compare_runs((&before.to_string(), &after.to_string()), SLOWER) {

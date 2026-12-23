@@ -10,6 +10,9 @@ use crate::run_screen::RunScreen;
 use crate::screen::Screen;
 
 /// Every tab's screen, for `options`.
+/// The Run tab's position, which a stored run opens on.
+pub const RUN: usize = 0;
+
 pub fn screens(options: &TuiOptions) -> Vec<Box<dyn Screen>> {
     vec![
         Box::new(RunScreen::new(options.profiles.clone())),

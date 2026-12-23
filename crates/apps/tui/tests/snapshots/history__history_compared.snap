@@ -31,4 +31,4 @@ expression: "screen(&tui, SIZE)"
 │                                                ││                                                │
 │                                                ││                                                │
 └────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
-  ↑↓  move  enter  compare  m  mark  t  kind  p  profile  b  branch  r  reload  ?  help  q  quit
+  ↑↓  move  enter  compare  o  open  m  mark  t  kind  p  profile  b  branch  ?  help  q  quit

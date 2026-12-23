@@ -279,3 +279,25 @@ fn t_and_b_read_the_runs_of_the_next_kind_and_branch_seen_then_any_again() {
     let no_kind = RunFilter { kind: None, ..branch };
     assert_eq!(press(&mut tui, &[KeyCode::Char('t')]), Some(Ask::History(no_kind)), "after the last kind, any");
 }
+
+#[tokio::test]
+async fn o_opens_the_chosen_stored_run_on_the_run_tab_with_its_tests_and_checks() {
+    let history = Arc::new(MemoryHistory::new());
+    let mut tui = tui();
+    let engine = engine_over(&history, 200).unwrap();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry_on(&engine, &mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Char('3')]);
+    tui.update(&read(&engine).unwrap());
+    let Some(Ask::Stored(run)) = press(&mut tui, &[KeyCode::Char('o')]) else { panic!("o opens the run") };
+    tui.update(&Update::Stored(Box::new(engine.stored(&run.to_string()).unwrap())));
+    assert_eq!(tui.tab(), "Run", "it opens on the Run tab");
+    let shown = screen(&tui, (110, 24));
+    assert!(shown.contains(&format!("stored run #{run}")) && shown.contains("✕ createsUser"), "{shown}");
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let shown = screen(&tui, (110, 24));
+    assert!(shown.contains("✕ status :8") && shown.contains("expected [201], got 200"), "its checks: {shown}");
+    press(&mut tui, &[KeyCode::Char('3')]);
+    tui.update(&Update::StoredFailed("run 9 is gone".to_owned()));
+    assert!(screen(&tui, SIZE).contains("error run 9 is gone"), "{}", screen(&tui, SIZE));
+}

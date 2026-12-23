@@ -104,6 +104,12 @@ fn phase_spans(model: &RunModel) -> Vec<Span<'static>> {
             numbered.chain(theme::notices(&report.notices)).collect()
         }
         Phase::Failed(reason) => failed(reason),
+        Phase::Stored(run) => {
+            let mut spans = vec![Span::styled(format!("stored run #{run}"), theme::INFO)];
+            spans.extend(counts(&model.totals, false));
+            spans.push(Span::styled("  · a runs every test", theme::DIM));
+            spans
+        }
     }
 }
 
