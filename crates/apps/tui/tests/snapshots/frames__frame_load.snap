@@ -1,0 +1,38 @@
+---
+source: crates/apps/tui/tests/frames.rs
+expression: "frames::text(&first)"
+---
+◆ vibranium shop  profile dev                                        1 Run   2 Explore   3 History   4 Load   5 Import
+running shop.peak · 11s · x stops it
+┌ Scenarios ─────────────────┐┌ Live ──────────────────────────────────────────────────────────────────────────────────┐
+│▸ shop.peak                 ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  breaching: p95 │
+│                            ││rps         ▁▁▂▂▃▄▅▆▇█                                                                  │
+│                            ││p95 ms     ▄▅▅▅▆▆▆▇▇▇█                                                                  │
+│                            │└────────────────────────────────────────────────────────────────────────────────────────┘
+│                            │┌ Seconds ───────────────────────────────────────────────────────────────────────────────┐
+│                            ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  breaching: p95 │
+│                            ││   10s  50 users  900 rps  p50 58 ms  p95 200 ms  p99 300 ms  2 errors  breaching: p95  │
+│                            ││    9s  44 users  792 rps  p50 56 ms  p95 192 ms  p99 289 ms  2 errors                  │
+│                            ││    8s  38 users  684 rps  p50 54 ms  p95 184 ms  p99 278 ms  2 errors                  │
+│                            ││    7s  32 users  576 rps  p50 52 ms  p95 176 ms  p99 267 ms  1 error                   │
+│                            ││    6s  26 users  468 rps  p50 50 ms  p95 168 ms  p99 256 ms  1 error                   │
+│                            ││    5s  20 users  360 rps  p50 48 ms  p95 160 ms  p99 245 ms  1 error                   │
+│                            ││    4s  16 users  288 rps  p50 46 ms  p95 152 ms  p99 234 ms  1 error                   │
+│                            ││    3s  12 users  216 rps  p50 44 ms  p95 144 ms  p99 223 ms  0 errors                  │
+│                            ││    2s  8 users  144 rps  p50 42 ms  p95 136 ms  p99 212 ms  0 errors                   │
+│                            ││    1s  4 users  72 rps  p50 40 ms  p95 128 ms  p99 201 ms  0 errors                    │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+│                            ││                                                                                        │
+└────────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────┘
+  ↑↓  move  enter  run  x  stop  r  reload  ?  help  q  quit

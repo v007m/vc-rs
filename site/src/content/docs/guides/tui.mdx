@@ -67,6 +67,12 @@ A test run and a load run can't overlap. If you start one while the other is goi
 
 Runs tests and shows results as they arrive.
 
+<Screenshot
+  src="tui/run"
+  alt="The Run tab after a run of the shop project: users.crud and orders.flow in the Tests pane with createsUser failed, its checks on the right with expected member, got guest, and the five requests in plan order below."
+  caption="A finished run with the failed test chosen."
+/>
+
 | Key | Action |
 | --- | --- |
 | `↑` `↓` or `j` `k` | Move between tests |
@@ -153,6 +159,12 @@ When a run finishes while you're on another tab, History reloads the next time y
 ## Load
 
 Runs the load scenarios in your `*.load.yaml` files and shows them second by second.
+
+<Screenshot
+  src="tui/load"
+  alt="The Load tab at second 11 of the shop.peak scenario: the Live pane with 56 users, 1008 requests per second and p95 breaching, rps and p95 sparklines, and the seconds so far newest first."
+  caption="A load run eleven seconds in, its p95 threshold breaching."
+/>
 
 | Key | Action |
 | --- | --- |

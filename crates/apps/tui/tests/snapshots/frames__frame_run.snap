@@ -1,0 +1,38 @@
+---
+source: crates/apps/tui/tests/frames.rs
+expression: "frames::text(&first)"
+---
+◆ vibranium shop  profile dev                                        1 Run   2 Explore   3 History   4 Load   5 Import
+failed 5/5  ✓ 4  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   5 requests  run #1
+┌ Tests · 2 files ─────────────────────────────┐┌ createsUser ─────────────────────────────────────────────────────────┐
+│▾ users.crud  ✓ 2  ✕ 1  – 1                   ││✕ users.crud#createsUser                                              │
+│  – deletesUser                               ││services/users/crud.test.yaml:6                                       │
+│  ✓ listsUsers                                ││expect.body.match.role: expected "member", got "guest"                │
+│  ✕ createsUser                               ││                                                                      │
+│  ✓ getsCreatedUser                           ││✓ status :9                                                           │
+│▾ orders.flow  ✓ 2                            ││✕ body.match.role :9                                                  │
+│  ✓ listsOrders                               ││    expected "member", got "guest"                                    │
+│  ✓ placesOrder                               ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              ││                                                                      │
+│                                              │└──────────────────────────────────────────────────────────────────────┘
+│                                              │┌ Requests ────────────────────────────────────────────────────────────┐
+│                                              ││GET /orders  200  54ms  call orders#list                              │
+│                                              ││POST /orders  201  63ms  call orders#place                            │
+│                                              ││GET /users  200  43ms  call users#list                                │
+│                                              ││POST /users  201  16ms  call users#create                             │
+│                                              ││GET /users/1  200  25ms  call users#get                               │
+│                                              ││                                                                      │
+└──────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────┘
+  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ⏎  tool rows  ?  help  q  quit
