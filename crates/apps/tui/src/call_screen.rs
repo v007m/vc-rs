@@ -248,10 +248,10 @@ impl Screen for CallScreen {
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Key(key) = *gesture;
-        if self.typed.is_some() {
-            return self.type_line(key);
+        match self.typed {
+            Some(_) => self.type_line(key),
+            None => keymap::dispatch(&KEYMAP, self, key),
         }
-        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {
