@@ -161,6 +161,13 @@ impl LoadScreen {
         None
     }
 
+    /// A click on a scenario chooses it; only `enter` starts a load run (D1594).
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        self.cursor = load_view::scenario_at(self, area, at)?;
+        None
+    }
+
     /// Keeps the closed second `event` tells; the run is under way from the first.
     fn tick(&mut self, event: &Event) {
         let (Some(tick), LoadPhase::Starting(scenario) | LoadPhase::Running(scenario)) = (Tick::of(event), &self.phase)
@@ -240,8 +247,8 @@ impl Screen for LoadScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = gesture;
-        keymap::dispatch(&KEYMAP, self, *key)
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
+        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {

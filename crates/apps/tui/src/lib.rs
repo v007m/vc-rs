@@ -61,6 +61,7 @@ mod history_filter;
 mod history_model;
 mod history_screen;
 mod history_view;
+mod hit;
 mod import_screen;
 mod import_view;
 mod input;

@@ -2,6 +2,7 @@
 //! help all read, so a key cannot do one thing and be listed as another (D1562).
 
 use crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::{Position, Rect};
 
 use crate::screen::Ask;
 
@@ -24,11 +25,18 @@ pub struct Binding<S> {
     pub act: Act<S>,
 }
 
-/// What the shell hands a screen: a key pressed.
+/// What the shell hands a screen: a key pressed, or a click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gesture {
     /// A key pressed.
     Key(KeyEvent),
+    /// A left click at `at`, on the tab drawn in `area` (D1594).
+    Click {
+        /// Where, on the terminal.
+        at: Position,
+        /// The area the tab's screen is drawn in.
+        area: Rect,
+    },
 }
 
 /// The binding of `table` that `code` sets off, when one does.

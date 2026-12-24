@@ -98,6 +98,11 @@ impl Selection {
         self.chosen
     }
 
+    /// The test at `position` among those listed is chosen, as a click chooses it.
+    pub const fn point(&mut self, position: usize) {
+        (self.cursor, self.chosen) = (position, true);
+    }
+
     /// The test under the cursor is chosen, as `enter` opens it.
     pub const fn choose(&mut self) {
         self.chosen = true;

@@ -18,9 +18,12 @@ pub struct TuiArgs {
     /// The palette, `dark` or `light`; over the `tui.theme` setting, which defaults to dark.
     #[arg(long, value_name = "THEME", value_parser = ["dark", "light"])]
     theme: Option<String>,
+    /// Leaves the mouse to the terminal, to select text: no clicks or wheel in the UI.
+    #[arg(long)]
+    no_mouse: bool,
 }
 
-/// `vc tui [--profile] [--theme]`: runs until `q`; exit 0, or 2 without a terminal or a project. Plugins'
+/// `vc tui [--profile] [--theme] [--no-mouse]`: runs until `q`; exit 0, or 2 without a terminal or a project. Plugins'
 /// stderr goes to `.vibranium/plugin-logs/<id>/stderr.log`, so it cannot garble the screen.
 pub fn run(args: &TuiArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
@@ -35,6 +38,7 @@ pub fn run(args: &TuiArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let name = root.file_name().map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into());
     let mut options = TuiOptions::new(name, args.profiles.clone());
     options.base.clone_from(&located.base);
+    options.mouse = !args.no_mouse;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     options.theme = runtime.block_on(theme(&located.engine, args.theme.as_deref()));
     let quit = runtime.block_on(vc_tui::run(located.engine, options));

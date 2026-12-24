@@ -195,6 +195,17 @@ impl CallScreen {
         None
     }
 
+    /// A click on an api chooses it; on the chosen one, it calls it, as `enter` does (D1594).
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        let position = call_view::api_at(self, area, at).filter(|_| self.typed.is_none())?;
+        if position == self.cursor {
+            return self.send();
+        }
+        self.cursor = position;
+        None
+    }
+
     fn copy(&mut self) -> Option<Ask> {
         let CallPhase::Done(called) = &self.phase else { return None };
         let curl = called.exchange.as_ref()?.curl.clone();
@@ -247,7 +258,7 @@ impl Screen for CallScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = *gesture;
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
         match self.typed {
             Some(_) => self.type_line(key),
             None => keymap::dispatch(&KEYMAP, self, key),

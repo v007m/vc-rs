@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crossterm::event::KeyEvent;
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
@@ -214,6 +214,19 @@ impl RunScreen {
         self.wanted()
     }
 
+    /// A click in the Tree view: on a test row it chooses the test; on the chosen one, it opens
+    /// it, as `enter` does (D1594).
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        let position = run_view::test_at(self, area, at).filter(|_| self.view() == RunView::Tree)?;
+        if self.selection.chosen() && position == self.selection.cursor() {
+            return self.input(&Gesture::Key(KeyEvent::from(KeyCode::Enter)));
+        }
+        self.selection.point(position);
+        (self.scroll, self.column) = (0, 0);
+        self.wanted()
+    }
+
     pub(crate) const fn cycle_sort(&mut self) -> Option<Ask> {
         self.selection.cycle_sort();
         None
@@ -256,7 +269,7 @@ impl Screen for RunScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = *gesture;
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
         if self.typed.is_some() {
             return self.type_filter(key);
         }

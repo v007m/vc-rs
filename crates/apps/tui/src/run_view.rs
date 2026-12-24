@@ -1,7 +1,7 @@
 //! Draws the Run tab: the status line, the tests by file, the chosen test and the requests.
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph};
@@ -10,6 +10,7 @@ use vc_engine::{RunReport, TestStatus, Totals};
 use crate::detail_view::{Shown, detail_pane};
 use crate::exchange_view::exchange_pane;
 use crate::grid_view::Fit;
+use crate::hit::{self, first_shown};
 use crate::overview_view::overview_pane;
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
@@ -27,17 +28,39 @@ const NARROW: u16 = 100;
 /// Draws `screen` into `area`: the tests on the left, the chosen test and the requests on the
 /// right; the Test view alone when the tab is narrow.
 pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
-    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    let (status, panes) = panes(screen, area);
     frame.render_widget(Paragraph::new(status_line(screen.model())), status);
-    if screen.view() != RunView::Tree && body.width < NARROW {
-        draw_detail(screen, frame, body);
-        return;
-    }
-    let [tests, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
-    let [detail, requests] = Layout::vertical([Constraint::Fill(1), Constraint::Length(REQUESTS_HEIGHT)]).areas(right);
+    let [tests, detail, requests] = match panes {
+        Ok(panes) => panes,
+        Err(body) => {
+            draw_detail(screen, frame, body);
+            return;
+        }
+    };
     draw_tests(screen, frame, tests);
     draw_detail(screen, frame, detail);
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
+}
+
+/// The status line, then the tests, detail and requests panes; or only the body, for the
+/// Test view alone, when the tab is narrow.
+fn panes(screen: &RunScreen, area: Rect) -> (Rect, Result<[Rect; 3], Rect>) {
+    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    if screen.view() != RunView::Tree && body.width < NARROW {
+        return (status, Err(body));
+    }
+    let [tests, right] = Layout::horizontal([Constraint::Percentage(40), Constraint::Fill(1)]).areas(body);
+    let [detail, requests] = Layout::vertical([Constraint::Fill(1), Constraint::Length(REQUESTS_HEIGHT)]).areas(right);
+    (status, Ok([tests, detail, requests]))
+}
+
+/// The position among the tests listed of the test row at `at`, the tab drawn in `area`.
+pub fn test_at(screen: &RunScreen, area: Rect, at: Position) -> Option<usize> {
+    let (_, Ok([tests, ..])) = panes(screen, area) else { return None };
+    let (rows, chosen) = rows(screen);
+    let row = hit::list_row(tests, at, (chosen, 0))?;
+    let tests_before = rows.get(..row)?.iter().filter(|row| matches!(row, Row::Test(_))).count();
+    matches!(rows.get(row), Some(Row::Test(_))).then_some(tests_before)
 }
 
 /// The chosen test, scrolled; a finished run's Overview before one is chosen (D1571); a
@@ -225,12 +248,6 @@ fn group_rows<'a>(screen: &RunScreen, group: &'a FileGroup) -> Vec<Row<'a>> {
         rows.sort_by_key(Row::order);
     }
     rows
-}
-
-/// The first of the rows shown when `room` rows fit: the chosen one last when it would be
-/// below them, as the list itself scrolls.
-fn first_shown(chosen: Option<usize>, room: usize) -> usize {
-    chosen.map_or(0, |chosen| chosen.saturating_add(1).saturating_sub(room))
 }
 
 /// The tests by file, the chosen one highlighted and kept in view; only the rows in view are

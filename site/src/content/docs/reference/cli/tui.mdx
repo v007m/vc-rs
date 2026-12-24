@@ -19,6 +19,7 @@ $ vc tui [OPTIONS]
 | --- | --- | --- | --- |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--theme` | `dark` or `light` | the `tui.theme` setting, else `dark` | The palette. See [themes](/vc-rs/guides/tui/#themes) |
+| `--no-mouse` | | off | Leaves the mouse to the terminal, so you can select text. See [mouse](/vc-rs/guides/tui/#mouse) |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -27,6 +28,7 @@ $ vc tui [OPTIONS]
 $ vc tui
 $ vc tui --profile staging
 $ vc tui --theme light
+$ vc tui --no-mouse
 $ vc tui --project ./api-tests --profile ci,eu
 ```
 

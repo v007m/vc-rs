@@ -2,7 +2,7 @@
 //! comparison.
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Cell, Paragraph, Row, Sparkline, Table, TableState};
@@ -11,6 +11,7 @@ use vc_engine::{RunRow, RunStatus, TestTrend, started};
 use crate::history_filter;
 use crate::history_model::{self, Comparison, Slower, checkout, mean, percent, seconds, took};
 use crate::history_screen::{HistoryScreen, ReadState};
+use crate::hit;
 use crate::theme;
 
 /// The runs' columns: number, start, checkout, pass rate, the counts and the time.
@@ -20,8 +21,7 @@ const FULL: u64 = 1_000;
 
 /// Draws `screen` into `area`.
 pub fn draw(screen: &HistoryScreen, frame: &mut Frame<'_>, area: Rect) {
-    let [status, runs, below] =
-        Layout::vertical([Constraint::Length(1), Constraint::Percentage(45), Constraint::Fill(1)]).areas(area);
+    let [status, runs, below] = areas(area);
     let [left, compare] = Layout::horizontal([Constraint::Percentage(50), Constraint::Fill(1)]).areas(below);
     let [trends, troubled] = Layout::vertical([Constraint::Length(4), Constraint::Fill(1)]).areas(left);
     frame.render_widget(Paragraph::new(status_line(screen)), status);
@@ -29,6 +29,18 @@ pub fn draw(screen: &HistoryScreen, frame: &mut Frame<'_>, area: Rect) {
     draw_trends(screen.runs(), frame, trends);
     frame.render_widget(troubled_pane(screen.trends()), troubled);
     frame.render_widget(compare_pane(screen), compare);
+}
+
+/// The status line, the Runs table and what is below it, of the tab drawn in `area`.
+fn areas(area: Rect) -> [Rect; 3] {
+    Layout::vertical([Constraint::Length(1), Constraint::Percentage(45), Constraint::Fill(1)]).areas(area)
+}
+
+/// The position of the run at `at`, the tab drawn in `area`, below the table's header row.
+pub fn run_at(screen: &HistoryScreen, area: Rect, at: Position) -> Option<usize> {
+    let [_, runs, _] = areas(area);
+    let listed = screen.runs().len();
+    hit::list_row(runs, at, ((listed > 0).then_some(screen.cursor()), 1)).filter(|row| *row < listed)
 }
 
 /// What has been read, or why it could not be.

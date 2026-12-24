@@ -2,7 +2,7 @@
 //! seconds so far or the run's summary.
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Sparkline};
@@ -10,6 +10,7 @@ use vc_engine::{Listed, LoadEnding, LoadReport};
 
 use crate::history_screen::ReadState;
 use crate::history_view::draw_bars;
+use crate::hit;
 use crate::load_dashboard::{counted, live_kpis, live_notes, report_kpis, report_notes};
 use crate::load_screen::{LoadPhase, LoadScreen, Tick};
 use crate::theme::{self, clean};
@@ -20,9 +21,7 @@ const LIVE_HEIGHT: u16 = 7;
 
 /// Draws `screen` into `area`.
 pub fn draw(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
-    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
-    let [scenarios, right] = Layout::horizontal([Constraint::Percentage(25), Constraint::Fill(1)]).areas(body);
-    let [live, below] = Layout::vertical([Constraint::Length(LIVE_HEIGHT), Constraint::Fill(1)]).areas(right);
+    let [status, scenarios, live, below] = areas(area);
     frame.render_widget(Paragraph::new(status_line(screen)), status);
     draw_scenarios(screen, frame, scenarios);
     draw_live(screen, frame, live);
@@ -99,6 +98,22 @@ const fn ending(report: &LoadReport) -> Style {
         (LoadEnding::Aborted, _) | (_, 3) => theme::FAIL,
         _ => theme::WARN,
     }
+}
+
+/// The status line, the Scenarios list, the dashboard and what is below it, of the tab drawn in
+/// `area`.
+fn areas(area: Rect) -> [Rect; 4] {
+    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    let [scenarios, right] = Layout::horizontal([Constraint::Percentage(25), Constraint::Fill(1)]).areas(body);
+    let [live, below] = Layout::vertical([Constraint::Length(LIVE_HEIGHT), Constraint::Fill(1)]).areas(right);
+    [status, scenarios, live, below]
+}
+
+/// The position of the scenario at `at`, the tab drawn in `area`.
+pub fn scenario_at(screen: &LoadScreen, area: Rect, at: Position) -> Option<usize> {
+    let [_, scenarios, ..] = areas(area);
+    let listed = screen.scenarios().len();
+    hit::list_row(scenarios, at, ((listed > 0).then_some(screen.cursor()), 0)).filter(|row| *row < listed)
 }
 
 fn draw_scenarios(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {

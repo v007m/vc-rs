@@ -78,6 +78,9 @@ pub struct TuiOptions {
     pub base: PathBuf,
     /// The palette and colour depth the screens are painted in (D1593).
     pub theme: Theme,
+    /// Whether the UI takes the mouse: clicks and the wheel (D1594); `--no-mouse` leaves it to
+    /// the terminal, to select text.
+    pub mouse: bool,
 }
 
 impl TuiOptions {
@@ -90,6 +93,7 @@ impl TuiOptions {
             importers: Engine::importers(),
             base: PathBuf::new(),
             theme: Theme::default(),
+            mouse: true,
         }
     }
 }
@@ -279,3 +283,6 @@ const fn ended(update: &Update) -> Option<Flight> {
         _ => None,
     }
 }
+
+#[path = "app_mouse.rs"]
+mod mouse;

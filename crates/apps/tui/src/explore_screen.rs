@@ -249,6 +249,19 @@ impl ExploreScreen {
         None
     }
 
+    /// A click on an item chooses it; on the chosen one, it explains it, as `enter` does
+    /// (D1594). Nothing while a file is edited or a skip reason typed.
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        let free = self.editing.is_none() && self.reason.is_none();
+        let position = explore_view::item_at(self, area, at).filter(|_| free)?;
+        if position == self.cursor {
+            return self.explain();
+        }
+        (self.cursor, self.scroll) = (position, 0);
+        None
+    }
+
     /// Scrolls the explanation a page on or back.
     fn page(&mut self, code: KeyCode) -> Option<Ask> {
         self.scroll = scrolled(self.scroll, code, self.explained_lines())?;
@@ -305,7 +318,7 @@ impl Screen for ExploreScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = *gesture;
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
         if let Some(session) = self.editing.as_mut() {
             let edited = session.press(key);
             self.note = None;

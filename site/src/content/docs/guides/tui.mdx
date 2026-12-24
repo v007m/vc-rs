@@ -275,6 +275,16 @@ Calls one api, as [`vc call`](/vc-rs/reference/cli/call/) does, and shows what c
 
 The result shows each check with its line, then the exchange as the Run tab's exchange view shows it. The status line gives the api, the response status and how many checks held. A call that can't be made, such as one with a var that isn't `name=value`, shows why and what to do about it. Each call is stored in the history as an `adhoc` run, as `vc call` stores it.
 
+## Mouse
+
+The mouse works alongside the keys:
+
+- Click a tab's name to go to it.
+- Click a row in a list (tests, items, runs, scenarios or apis) to select it. Click the selected row again to open it, as `Enter` does: it opens the test, explains the item, compares the run or calls the api. On **Load**, a click only selects; `Enter` starts the load run.
+- The wheel moves the selection up and down, as `↑` and `↓` do.
+
+While the UI has the mouse, your terminal can't select text with it. Most terminals let you select anyway with `shift` (`option` in iTerm2 and Terminal on macOS) held down. Or start it with `vc tui --no-mouse`.
+
 ## Themes
 
 The UI paints in the Strata dark palette. For a light terminal, start it with `vc tui --theme light`, or set it once in your user config:

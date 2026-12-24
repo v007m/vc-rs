@@ -67,8 +67,7 @@ pub fn draw(tui: &Tui, frame: &mut Frame<'_>) {
 
 /// Draws `tui` into the whole of `frame`, in the dark palette.
 fn paint(tui: &Tui, frame: &mut Frame<'_>) {
-    let [header, body, footer] =
-        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+    let [header, body, footer] = areas(frame.area());
     frame.render_widget(Block::new().style(theme::BASE), frame.area());
     draw_header(tui, frame, header);
     let own = tui.current().map(Screen::bindings).unwrap_or_default();
@@ -86,6 +85,31 @@ fn paint(tui: &Tui, frame: &mut Frame<'_>) {
     }
 }
 
+/// The header, the chosen tab's area and the footer, of a terminal of `size`.
+pub fn areas(size: Rect) -> [Rect; 3] {
+    Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(size)
+}
+
+/// The tab whose name in the tab bar of `header` is at `column`.
+pub fn tab_at(tui: &Tui, header: Rect, column: u16) -> Option<usize> {
+    let mut left = bar_area(tui, header).x;
+    for (position, span) in tab_bar(tui).spans.iter().enumerate() {
+        let right = left.saturating_add(u16::try_from(span.width()).unwrap_or(u16::MAX));
+        if (left..right).contains(&column) {
+            return (position % 2 == 0).then_some(position / 2);
+        }
+        left = right;
+    }
+    None
+}
+
+/// Where the tab bar sits: at the right of `header`.
+fn bar_area(tui: &Tui, header: Rect) -> Rect {
+    let width = u16::try_from(tab_bar(tui).width()).unwrap_or(u16::MAX);
+    let [_, bar] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(width)]).areas(header);
+    bar
+}
+
 /// The product mark, project and profiles on the left; the tab bar on the right.
 fn draw_header(tui: &Tui, frame: &mut Frame<'_>, area: Rect) {
     let options = tui.options();
@@ -96,11 +120,9 @@ fn draw_header(tui: &Tui, frame: &mut Frame<'_>, area: Rect) {
         Span::styled("  profile ", theme::DIM),
         Span::raw(theme::clean(&profiles)),
     ]);
-    let bar = tab_bar(tui);
-    let width = u16::try_from(bar.width()).unwrap_or(u16::MAX);
-    let [left_area, bar_area] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(width)]).areas(area);
-    frame.render_widget(Paragraph::new(left), left_area);
-    frame.render_widget(Paragraph::new(bar), bar_area);
+    let bar = bar_area(tui, area);
+    frame.render_widget(Paragraph::new(left), Rect { width: bar.x.saturating_sub(area.x), ..area });
+    frame.render_widget(Paragraph::new(tab_bar(tui)), bar);
 }
 
 /// `1 Run  2 Explore …`, the chosen one highlighted.

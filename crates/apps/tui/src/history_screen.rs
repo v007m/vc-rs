@@ -180,6 +180,17 @@ impl HistoryScreen {
         None
     }
 
+    /// A click on a run chooses it; on the chosen one, it compares it, as `enter` does (D1594).
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        let position = history_view::run_at(self, area, at)?;
+        if position == self.cursor {
+            return self.compare();
+        }
+        self.cursor = position;
+        None
+    }
+
     /// Takes the runs read, the cursor kept on the run it was on.
     fn read(&mut self, runs: &[RunRow], trends: &[TestTrend]) {
         let chosen = self.runs.get(self.cursor).map(|run| run.id.get());
@@ -223,8 +234,8 @@ impl Screen for HistoryScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = gesture;
-        keymap::dispatch(&KEYMAP, self, *key)
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
+        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {

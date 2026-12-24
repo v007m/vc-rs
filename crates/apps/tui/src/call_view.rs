@@ -2,13 +2,14 @@
 //! call's checks and exchange on the right.
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 
 use crate::call_screen::{CallPhase, CallScreen, Called, Field};
 use crate::detail_view::check_lines;
 use crate::exchange_view::exchange_lines;
+use crate::hit;
 use crate::load_dashboard::counted;
 use crate::theme::{self, clean};
 
@@ -17,13 +18,26 @@ const VARS_HEIGHT: u16 = 3;
 
 /// Draws `screen` into `area`.
 pub fn draw(screen: &CallScreen, frame: &mut Frame<'_>, area: Rect) {
-    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
-    let [apis, right] = Layout::horizontal([Constraint::Percentage(35), Constraint::Fill(1)]).areas(body);
-    let [vars, result] = Layout::vertical([Constraint::Length(VARS_HEIGHT), Constraint::Fill(1)]).areas(right);
+    let [status, apis, vars, result] = areas(area);
     frame.render_widget(Paragraph::new(status_line(screen)), status);
     draw_apis(screen, frame, apis);
     frame.render_widget(vars_pane(screen), vars);
     frame.render_widget(result_pane(screen).scroll((screen.scroll(), 0)), result);
+}
+
+/// The status line, the Apis, Vars and result panes of the tab drawn in `area`.
+fn areas(area: Rect) -> [Rect; 4] {
+    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    let [apis, right] = Layout::horizontal([Constraint::Percentage(35), Constraint::Fill(1)]).areas(body);
+    let [vars, result] = Layout::vertical([Constraint::Length(VARS_HEIGHT), Constraint::Fill(1)]).areas(right);
+    [status, apis, vars, result]
+}
+
+/// The position among the apis listed of the one at `at`, the tab drawn in `area`.
+pub fn api_at(screen: &CallScreen, area: Rect, at: Position) -> Option<usize> {
+    let [_, apis, ..] = areas(area);
+    let listed = screen.listed().len();
+    hit::list_row(apis, at, ((listed > 0).then_some(screen.cursor()), 0)).filter(|row| *row < listed)
 }
 
 /// What was read, or where the call is.

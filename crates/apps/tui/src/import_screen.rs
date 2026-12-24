@@ -318,7 +318,7 @@ impl Screen for ImportScreen {
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = *gesture;
+        let Gesture::Key(key) = *gesture else { return None };
         if self.editing.is_some() {
             self.type_into(key);
             return None;
