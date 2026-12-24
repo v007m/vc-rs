@@ -75,7 +75,7 @@ Workers carry out the commands. All of it is unit-tested without a webview.
 - **App:** About, Settings… (⌘,), Quit.
 - **File:** Open Project… (⌘O), New Project…, Open Recent, Close Window (⇧⌘W, because ⌘W is the page's tab close, D493).
 - **Edit:** the standard roles, which WKWebView needs for copy and paste.
-- **View:** the five spaces (⌘1–⌘5), Command Palette (⌘K), Reload (debug builds only).
+- **View:** the four spaces of the rail (⌘1–⌘4, the page's own keys) and Command Palette (⌘K); Settings is App › Settings… (⌘,) (D1619). Reload (debug builds only).
 - **Window**, and **Help** (Documentation, Report an Issue, Check for Updates…).
 - The page's own chords (⌘T, ⌘W, ⌘↵) are never menu accelerators.
 
@@ -94,7 +94,7 @@ The desktop posts a native notification through `tauri-plugin-notification`, fro
 - when a person's run ends while the window is not focused;
 - always, for a scheduled run.
 
-The text is the outcome, the duration and the label, never a value. The same channel feeds the "runs in progress" count that quit, switch and the tray use. Runs an agent starts over `/mcp` do not pass through `EngineApi`, so they are not counted.
+The text is the outcome, the duration and the label, never a value: "Run failed" over "users.crud · 4.2 s", with "All tests" for an empty selection. The notices wait in a channel of 64 (D1619). The same channel feeds the "runs in progress" count that quit, switch and the tray use. Runs an agent starts over `/mcp` do not pass through `EngineApi`, so they are not counted.
 
 ### Deep links (D1602)
 

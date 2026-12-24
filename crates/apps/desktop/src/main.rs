@@ -6,7 +6,9 @@
 
 mod error;
 mod login_env;
+mod menu;
 mod navigation;
+mod notify;
 mod serve;
 mod state;
 mod window;
@@ -46,12 +48,13 @@ fn run() -> Result<(), DesktopError> {
     let mut remembered = state::load(&data);
     let engine = serve::engine(&folder, login)?;
     remembered.opened(engine.root());
-    let serving = serve::start(&runtime, engine, serve::free(remembered.port))?;
+    let (serving, notices) = serve::start(&runtime, engine, serve::free(remembered.port))?;
     remembered.port = Some(serving.port);
     if let Err(error) = state::save(&data, &remembered) {
         eprintln!("vc-desktop: cannot save the recent projects: {error}");
     }
     window::open(&app, &serving)?;
+    notify::post(app.handle().clone(), notices);
     let mut serving = Some(serving);
     app.run(move |_, event| {
         if matches!(event, RunEvent::Exit)

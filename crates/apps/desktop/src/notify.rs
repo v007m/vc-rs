@@ -1,0 +1,79 @@
+//! Run notices as native notifications (D1600). A person's run that ends while the window is
+//! not focused is posted, and a scheduled run always is. The text is the outcome, the label and
+//! the duration: the label is a selector, a scenario or a schedule ID, never a value.
+
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager as _};
+use tauri_plugin_notification::NotificationExt as _;
+use tokio::sync::mpsc::Receiver;
+use vc_server::{RunKind, RunNotice, RunOutcome};
+
+use crate::window::MAIN;
+
+/// A notification's text.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Message {
+    /// What ended and how, such as "Run failed".
+    pub title: String,
+    /// The label and how long it took.
+    pub body: String,
+}
+
+/// Posts the notices on `notices` until the server stops sending them.
+pub fn post(app: AppHandle, mut notices: Receiver<RunNotice>) {
+    tauri::async_runtime::spawn(async move {
+        while let Some(notice) = notices.recv().await {
+            let focused = app.get_webview_window(MAIN).and_then(|window| window.is_focused().ok()).unwrap_or(false);
+            if let Some(message) = message(&notice, focused) {
+                drop(app.notification().builder().title(message.title).body(message.body).show());
+            }
+        }
+    });
+}
+
+/// What to post for `notice`, if anything, with the window `focused` or not.
+pub fn message(notice: &RunNotice, focused: bool) -> Option<Message> {
+    let RunNotice::Ended { kind, label, outcome, duration, .. } = notice else { return None };
+    if focused && *kind != RunKind::Scheduled {
+        return None;
+    }
+    let what = if label.is_empty() { "All tests" } else { label.as_str() };
+    Some(Message {
+        title: format!("{} {}", kind_word(*kind), outcome_words(*outcome)),
+        body: format!("{what} · {}", took(*duration)),
+    })
+}
+
+const fn kind_word(kind: RunKind) -> &'static str {
+    match kind {
+        RunKind::Run => "Run",
+        RunKind::Load => "Load test",
+        RunKind::Scheduled => "Scheduled run",
+    }
+}
+
+const fn outcome_words(outcome: RunOutcome) -> &'static str {
+    match outcome {
+        RunOutcome::Passed => "passed",
+        RunOutcome::Failed => "failed",
+        RunOutcome::NothingRan => "ran nothing",
+        RunOutcome::Breached => "breached a threshold",
+        RunOutcome::Cancelled => "was cancelled",
+        RunOutcome::Error => "stopped with an error",
+    }
+}
+
+/// `duration` as a person reads it: 850 ms, 4.2 s, 3 min 12 s.
+fn took(duration: Duration) -> String {
+    let millis = duration.as_millis();
+    match millis {
+        0..1_000 => format!("{millis} ms"),
+        1_000..60_000 => format!("{}.{} s", millis / 1_000, millis % 1_000 / 100),
+        _ => format!("{} min {} s", millis / 60_000, millis % 60_000 / 1_000),
+    }
+}
+
+#[cfg(test)]
+#[path = "notify_tests.rs"]
+mod tests;

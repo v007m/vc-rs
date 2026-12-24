@@ -6,11 +6,12 @@
 use tauri::webview::NewWindowResponse;
 use tauri::{App, AppHandle, Manager as _, Url, WebviewUrl, WebviewWindowBuilder};
 
+use crate::menu;
 use crate::navigation::{self, Navigation};
 use crate::serve::Serving;
 
 /// The window's label.
-const MAIN: &str = "main";
+pub const MAIN: &str = "main";
 
 /// The app, with no window yet: the server binds once the app knows its data folder.
 ///
@@ -23,6 +24,8 @@ pub fn app() -> tauri::Result<App> {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .menu(menu::bar)
+        .on_menu_event(|app, event| menu::chosen(app, &event))
         .build(tauri::generate_context!())
 }
 

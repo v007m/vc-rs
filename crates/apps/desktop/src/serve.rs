@@ -9,11 +9,11 @@ use std::sync::Arc;
 
 use tauri::Url;
 use tokio::runtime::Runtime;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use vc_engine::{Engine, EngineBuilder, EngineError};
 use vc_mcp::VcServer;
-use vc_server::{EmbeddedUi, EngineApi, ServerBuilder, ServerError};
+use vc_server::{EmbeddedUi, EngineApi, RunNotice, ServerBuilder, ServerError};
 
 use crate::error::DesktopError;
 use crate::login_env::LoginVars;
@@ -62,19 +62,28 @@ pub fn free(preferred: Option<u16>) -> u16 {
     preferred.filter(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok()).unwrap_or(0)
 }
 
-/// Serves `engine` on `127.0.0.1:port` (a free port when 0) with tasks on `runtime`.
+/// How many run notices may wait for the notifier before the newest are dropped (D1600).
+const NOTICES: usize = 64;
+
+/// Serves `engine` on `127.0.0.1:port` (a free port when 0) with tasks on `runtime`, and the
+/// notices of the runs it starts.
 ///
 /// # Errors
 ///
 /// [`DesktopError::NoUi`] when the web UI was not built in, [`DesktopError::Server`] when the
 /// port cannot be listened on, [`DesktopError::BadLaunch`] when the page cannot load.
-pub fn start(runtime: &Runtime, engine: Engine, port: u16) -> Result<Serving, DesktopError> {
+pub fn start(
+    runtime: &Runtime,
+    engine: Engine,
+    port: u16,
+) -> Result<(Serving, mpsc::Receiver<RunNotice>), DesktopError> {
     let ui = EmbeddedUi::default();
     if ui.is_empty() {
         return Err(DesktopError::NoUi);
     }
     let mcp = VcServer::new(engine, Vec::new(), Vec::new());
-    let api = EngineApi::new(mcp.engine(), runtime.handle()).into_scheduled_service();
+    let (sender, receiver) = mpsc::channel(NOTICES);
+    let api = EngineApi::new(mcp.engine(), runtime.handle()).run_notices(sender).into_scheduled_service();
     let (service, stop_mcp) = mcp.into_http();
     let builder = ServerBuilder::new(port).service(api).mcp(service).files(Arc::new(ui));
     let bound = runtime.block_on(builder.bind())?;
@@ -88,7 +97,7 @@ pub fn start(runtime: &Runtime, engine: Engine, port: u16) -> Result<Serving, De
         drop(stopped.await);
         stop_mcp();
     }));
-    Ok(Serving { launch, port, stop, served })
+    Ok((Serving { launch, port, stop, served }, receiver))
 }
 
 #[cfg(test)]
