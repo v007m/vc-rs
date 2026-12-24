@@ -33,6 +33,8 @@ pub const SETTINGS: PageItem =
 
 /// A menu ID that is a page item's, by prefix.
 const PAGE: &str = "page:";
+/// File › Close Window, on ⇧⌘W: ⌘W is the page's tab close (D493), and the standard item takes it.
+const CLOSE: (&str, &str) = ("file:close", "CmdOrCtrl+Shift+W");
 /// Help › Documentation.
 const DOCS: (&str, &str) = ("help:docs", "https://v007m.github.io/vc-rs/");
 /// Help › Report an Issue.
@@ -44,7 +46,8 @@ const ISSUES: (&str, &str) = ("help:issue", "https://github.com/v007m/vc-rs/issu
 ///
 /// [`tauri::Error`] when a menu cannot be made.
 pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let file = Submenu::with_items(app, "File", true, &[&PredefinedMenuItem::close_window(app, None)?])?;
+    let close = MenuItem::with_id(app, CLOSE.0, "Close Window", true, Some(CLOSE.1))?;
+    let file = Submenu::with_items(app, "File", true, &[&close])?;
     let minimize = PredefinedMenuItem::minimize(app, None)?;
     let window = Submenu::with_items(app, "Window", true, &[&minimize, &PredefinedMenuItem::maximize(app, None)?])?;
     Menu::with_items(app, &[&main(app)?, &file, &edit(app)?, &view(app)?, &window, &help(app)?])
@@ -99,9 +102,14 @@ fn page(app: &AppHandle, item: PageItem) -> tauri::Result<MenuItem<Wry>> {
 /// Carries out the menu item `event` names.
 pub fn chosen(app: &AppHandle, event: &MenuEvent) {
     let id = event.id().as_ref();
+    let window = app.get_webview_window(MAIN);
     if let Some(command) = id.strip_prefix(PAGE) {
-        if let Some(window) = app.get_webview_window(MAIN) {
+        if let Some(window) = window {
             drop(window.eval(script(command)));
+        }
+    } else if id == CLOSE.0 {
+        if let Some(window) = window {
+            drop(window.close());
         }
     } else if let Some((_, url)) = [DOCS, ISSUES].into_iter().find(|(known, _)| *known == id) {
         drop(tauri_plugin_opener::open_url(url, None::<&str>));

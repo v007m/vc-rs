@@ -1,4 +1,4 @@
-use super::{SETTINGS, VIEW, script};
+use super::{CLOSE, SETTINGS, VIEW, script};
 
 /// The chords the page keeps for itself (D493): tab close, new tab, run.
 const PAGE_CHORDS: [&str; 3] = ["CmdOrCtrl+W", "CmdOrCtrl+T", "CmdOrCtrl+Enter"];
@@ -10,6 +10,7 @@ fn no_accelerator_takes_a_chord_the_page_keeps() {
             assert!(!PAGE_CHORDS.contains(&accelerator), "{} takes {accelerator}", item.label);
         }
     }
+    assert!(!PAGE_CHORDS.contains(&CLOSE.1));
 }
 
 #[test]
