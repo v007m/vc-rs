@@ -16,6 +16,7 @@ use crate::run_screen::{RunScreen, RunView};
 use crate::run_tree::{Order, Sort, Waiting};
 use crate::step_line::millis_text;
 use crate::theme::{self, clean};
+use crate::transcript_view::transcript_pane;
 
 /// The height of the Requests pane, borders included.
 const REQUESTS_HEIGHT: u16 = 8;
@@ -39,9 +40,17 @@ pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
 }
 
-/// The chosen test, scrolled; a finished run's Overview before one is chosen (D1571).
+/// The chosen test, scrolled; a finished run's Overview before one is chosen (D1571); a
+/// conversation with its chosen row in view in the Transcript view (D1590).
 fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     screen.detail_drawn(area.width.saturating_sub(2));
+    let conversation = screen.conversation().filter(|_| screen.view() == RunView::Transcript);
+    if let Some(conversation) = conversation {
+        let (pane, line) = transcript_pane(conversation, screen.transcript());
+        let first = first_shown(Some(line), usize::from(area.height.saturating_sub(2)).max(1));
+        frame.render_widget(pane.scroll((u16::try_from(first).unwrap_or(u16::MAX), 0)), area);
+        return;
+    }
     frame.render_widget(detail(screen).scroll((screen.scroll(), 0)), area);
 }
 
@@ -63,9 +72,9 @@ fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     }
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
     let step = (screen.view() == RunView::Test).then_some(screen.step_cursor());
-    let (tools_open, diffs_folded, sources) = (screen.tools_open(), screen.diffs_folded(), screen.sources());
+    let (diffs_folded, sources) = (screen.diffs_folded(), screen.sources());
     let grid = Fit { width: usize::from(screen.detail_width()), first: screen.grid_column() };
-    detail_pane(selected, summary, &Shown { tools_open, diffs_folded, sources, step, grid })
+    detail_pane(selected, summary, &Shown { diffs_folded, sources, step, grid })
 }
 
 /// The chosen step's last exchange, titled with the step, or where to find it once not kept.

@@ -33,7 +33,7 @@ pub const TEST: [Binding<RunScreen>; 7] = [
     Binding { key: "⏎", label: "exchange", codes: &[KeyCode::Enter], act: |screen, _| screen.open() },
     Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
     Binding { key: "d", label: "diffs", codes: &[KeyCode::Char('d')], act: |screen, _| screen.toggle_diffs() },
-    Binding { key: "t", label: "tool rows", codes: &[KeyCode::Char('t')], act: |screen, _| screen.toggle_tools() },
+    Binding { key: "t", label: "transcript", codes: &[KeyCode::Char('t')], act: |screen, _| screen.open_transcript() },
     Binding {
         key: "←→",
         label: "cells",
@@ -47,4 +47,22 @@ pub const EXCHANGE: [Binding<RunScreen>; 3] = [
     Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
     Binding { key: "c", label: "copy as curl", codes: &[KeyCode::Char('c')], act: |screen, _| screen.copy() },
     Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
+];
+
+/// The keys of a conversation's Transcript view (D1570).
+pub const TRANSCRIPT: [Binding<RunScreen>; 4] = [
+    Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
+    Binding {
+        key: "↑↓",
+        label: "row",
+        codes: MOVE,
+        act: |screen, key| screen.transcript_move(cursor_move(key.code), false),
+    },
+    Binding { key: "⏎", label: "open tool", codes: &[KeyCode::Enter], act: |screen, _| screen.toggle_row() },
+    Binding {
+        key: "pgup/pgdn",
+        label: "page",
+        codes: PAGE,
+        act: |screen, key| screen.transcript_move(Some(key.code == KeyCode::PageDown), true),
+    },
 ];

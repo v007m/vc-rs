@@ -328,7 +328,7 @@ fn conversed(items: Vec<RunFeed>, transcript: &vc_engine::Transcript) -> Vec<Run
 }
 
 #[tokio::test]
-async fn the_chosen_tests_conversation_shows_under_its_checks_and_t_opens_its_tool_rows() {
+async fn the_chosen_tests_conversation_shows_under_its_checks_and_t_opens_its_transcript() {
     let transcript = serde_json::from_value(serde_json::json!({
         "stopped": "answered", "elapsedMs": 900, "opening": "where is 4411",
         "turns": [{"exchange": 0, "text": "", "finishReason": "tool_calls", "model": null, "elapsedMs": 400,
@@ -349,7 +349,11 @@ async fn the_chosen_tests_conversation_shows_under_its_checks_and_t_opens_its_to
     assert!(shown.contains("1 turn · 1 tool call (lookup) · answered · 900ms"), "{shown}");
     assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
     assert_eq!(press(&mut tui, &[KeyCode::Char('t')]), None);
-    assert!(screen(&tui, (90, 24)).contains("tool       lookup ← shipped  result"), "t opens them whole");
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    assert_snapshot!("run_transcript", screen(&tui, (90, 24)));
+    press(&mut tui, &[KeyCode::Enter, KeyCode::Esc]);
+    let back = screen(&tui, (90, 24));
+    assert!(back.contains("Conversation · ") && back.contains("esc  back"), "esc goes back to the test:\n{back}");
 }
 
 #[tokio::test]

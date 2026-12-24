@@ -13,11 +13,12 @@ use crate::filter::Filter;
 use crate::input::{Input, Typed};
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
-use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
+use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TRANSCRIPT, TREE};
 use crate::run_model::{Finished, RunModel};
 use crate::run_selection::Selection;
 use crate::run_view;
 use crate::screen::{Ask, Flight, Screen, Update};
+use crate::transcript_model::TranscriptCursor;
 
 /// What the Run tab shows (D1561): the tree of tests, the chosen test over it, and the chosen
 /// step's exchange over that.
@@ -29,6 +30,8 @@ pub enum RunView {
     Test,
     /// The chosen step's last exchange (D1567).
     Exchange,
+    /// A conversation of the chosen test (D1570).
+    Transcript,
 }
 /// The footer's `x` once it asked the run to stop, put first so a narrow footer keeps it.
 const STOPPING: KeyHelp = ("x", "again: skip cleanups");
@@ -40,7 +43,7 @@ pub struct RunScreen {
     model: RunModel,
     selection: Selection,
     typed: Option<Input>,
-    tools_open: bool,
+    transcript: TranscriptCursor,
     views: Stack<RunView>,
     step: usize,
     column: usize,
@@ -60,7 +63,7 @@ impl RunScreen {
             model: RunModel::default(),
             selection: Selection::default(),
             typed: None,
-            tools_open: false,
+            transcript: TranscriptCursor::default(),
             views,
             step: 0,
             column: 0,
@@ -88,6 +91,7 @@ impl RunScreen {
             RunView::Tree => &TREE,
             RunView::Test => &TEST,
             RunView::Exchange => &EXCHANGE,
+            RunView::Transcript => &TRANSCRIPT,
         }
     }
 
@@ -302,3 +306,5 @@ pub const fn failing(status: TestStatus) -> bool {
 
 #[path = "run_screen_detail.rs"]
 mod detail;
+#[path = "run_screen_transcript.rs"]
+mod transcript;

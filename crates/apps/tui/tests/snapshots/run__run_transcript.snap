@@ -1,0 +1,28 @@
+---
+source: crates/apps/tui/tests/run.rs
+expression: "screen(&tui, (90, 24))"
+---
+◆ vibranium shop  profile staging      1 Run   2 Explore   3 History   4 Load   5 Import
+failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
+┌ Conversation · call users#list ────────────────────────────────────────────────────────┐
+│1 turn · 1 tool call (lookup) · answered · 900ms                                        │
+│                                                                                        │
+│    user       where is 4411                                                            │
+│  1 assistant  → lookup {}  400ms                                                       │
+│    tool       lookup ← shipped  result                                                 │
+│      arguments                                                                         │
+│        {}                                                                              │
+│      result                                                                            │
+│        shipped                                                                         │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+  esc  back  ↑↓  row  ⏎  open tool  pgup/pgdn  page  x  stop  a  run all  ?  help  q  quit

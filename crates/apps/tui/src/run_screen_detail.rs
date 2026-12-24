@@ -99,18 +99,8 @@ impl RunScreen {
         None
     }
 
-    /// Whether Enter opened each tool row of a conversation whole (D1384).
-    pub const fn tools_open(&self) -> bool {
-        self.tools_open
-    }
-
     pub(crate) const fn toggle_diffs(&mut self) -> Option<Ask> {
         self.diffs_folded = !self.diffs_folded;
-        None
-    }
-
-    pub(crate) const fn toggle_tools(&mut self) -> Option<Ask> {
-        self.tools_open = !self.tools_open;
         None
     }
 

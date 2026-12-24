@@ -80,6 +80,7 @@ mod tabs;
 mod terminal;
 mod text_area;
 mod theme;
+mod transcript_model;
 mod transcript_view;
 mod view;
 

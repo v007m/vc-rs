@@ -17,12 +17,10 @@ use crate::summary_view::summary_lines;
 use crate::theme::{self, clean};
 use crate::transcript_view::conversation_lines;
 
-/// How the chosen test is shown: its tool rows whole or cut, its diffs open or folded, and the
-/// files read for its excerpts.
+/// How the chosen test is shown: its diffs open or folded, the files read for its excerpts, the
+/// chosen step and where its summary's grid is drawn.
 #[derive(Clone, Copy, Debug)]
 pub struct Shown<'a> {
-    /// Whether Enter opened each tool row of a conversation whole (D1384).
-    pub tools_open: bool,
     /// Whether `d` folded the failed checks' diffs.
     pub diffs_folded: bool,
     /// The files read for the excerpts, by path; `None` while read or when they could not be.
@@ -49,7 +47,7 @@ pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, shown
     lines.extend(test.checks.iter().flat_map(|check| check_block(check, shown)));
     for conversation in &test.conversations {
         lines.push(Line::default());
-        lines.extend(conversation_lines(conversation, shown.tools_open));
+        lines.extend(conversation_lines(conversation));
     }
     if let Some(summary) = summary {
         lines.push(Line::default());
