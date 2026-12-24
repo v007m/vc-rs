@@ -174,7 +174,7 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
     assert_eq!(report.error_kinds, [kind]);
     let text = report.text();
     assert!(text.starts_with("users.peak finished after "), "{text}");
-    assert!(text.contains("\nlatency p50 ") && text.contains(" ms · p90 ") && text.contains(" ms · p95 "), "{text}");
+    assert!(text.contains("\nlatency p50 ") && text.contains("ms · p90 ") && text.contains("ms · p95 "), "{text}");
     assert!(
         text.contains("\nbreached errorRate at 100% ($lt 50%)\n")
             && text.contains("\n  errors users#broken 500 V5101 × "),

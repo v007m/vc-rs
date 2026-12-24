@@ -52,7 +52,7 @@ async fn sends_the_api_alone_and_runs_its_cleanup_afterwards() {
     let (engine, recordings, _) = project();
     let report = engine.call(&call("users#create")).await.unwrap();
     assert_eq!(report.exit, 0);
-    assert_eq!(report.text, "201 Created · 0 ms · api expect passed\n{\n  \"id\": 7\n}\n");
+    assert_eq!(report.text, "201 Created · 0ms · api expect passed\n{\n  \"id\": 7\n}\n");
     assert_eq!(report.response.as_ref().map(|response| response["body"]["id"].clone()), Some(7.into()));
     assert_eq!(sent(&recordings), ["POST /users", "DELETE /users/7"], "beforeRun is skipped");
 }
@@ -77,8 +77,8 @@ async fn a_failed_expect_exits_1_and_says_why() {
     let (engine, _, history) = project();
     let report = engine.call(&call("users#teapot")).await.unwrap();
     assert_eq!(report.exit, 1);
-    assert!(report.text.starts_with("200 OK · 0 ms · api expect failed\n"), "{}", report.text);
-    assert!(report.text.contains("✕ expect.status: expected [418], got 200"), "{}", report.text);
+    assert!(report.text.starts_with("200 OK · 0ms · api expect failed\n"), "{}", report.text);
+    assert!(report.text.contains("✕ expect.status: expected 418, got 200"), "{}", report.text);
     let runs = history.runs(10, &RunFilter::default()).unwrap();
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].start.kind.as_str(), runs[0].status), ("adhoc", Some(RunStatus::Failed)));

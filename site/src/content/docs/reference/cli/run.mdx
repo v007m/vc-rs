@@ -185,6 +185,9 @@ An empty selection is refused before anything runs: no report is written and no 
 $ vc run --tag nope
 error: no test has the tag `nope`
   = help: `vc list tests` lists the tests and their tags
+$ vc run --tag Sample
+error: no test has the tag `Sample`
+  = help: did you mean the tag `sample`?
 $ vc run --profile staging
 error: --profile: no profile `staging`
   = help: the profiles are dev

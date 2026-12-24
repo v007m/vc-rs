@@ -54,7 +54,7 @@ error[V2002]: unknown profile `prod`
 1 error · 0 warnings · 1 file checked
 ```
 
-A tag no test has is the warning V4021, so a typo does not silence the alert unnoticed:
+A tag no test has is the warning V4021, so a typo does not silence the alert unnoticed. When a test has a tag close to it, the help names that tag and the fix writes it (a certain fix only when the case alone differs):
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -76,7 +76,8 @@ warning[V4021]: no test has the tag `smok`
   |
 7 |     tags: [smok]
   |            ^^^^ matches no test
-  = help: write a tag, ID or pattern that a test has, or remove it; `vc list tests` lists the tests and their tags
+  = help: did you mean the tag `smoke`?
+  = fix: Write `smoke`
 
 0 errors · 1 warning · 3 files checked
 ```

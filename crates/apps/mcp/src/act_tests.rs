@@ -75,3 +75,12 @@ async fn write_definition_writes_a_file_that_compiles() {
     let missing = WriteDefinition.call(&cx(&engine, "dev"), &args(json!({"path": path}))).await;
     assert_eq!(missing.unwrap_err().to_string(), "argument `text`: is required");
 }
+
+/// A refusal's help names the tool an agent uses, not the CLI command (D1633).
+#[tokio::test]
+async fn a_refusal_names_the_tool_not_the_cli_command() {
+    let (_dir, engine) = project();
+    let error = RunTests.call(&cx(&engine, "dev"), &args(json!({"tags": ["zzz-none"]}))).await.unwrap_err();
+    let refusal = error.refusal();
+    assert_eq!(refusal["help"], "`list_definitions` lists the tests and their tags", "{refusal}");
+}

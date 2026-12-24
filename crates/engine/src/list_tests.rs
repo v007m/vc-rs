@@ -218,4 +218,7 @@ fn a_list_of_a_tag_that_matches_nothing_is_empty_with_the_reason_as_a_note() {
     let report = engine(FakeVcs::default()).list(&ListRequest { select, ..ListRequest::default() }).unwrap();
     assert_eq!(report.items.len(), 0);
     assert_eq!(report.notices, ["no test has the tag `nope`"]);
+    let select = SelectRequest { tags: vec!["Smoke".into()], ..SelectRequest::default() };
+    let report = engine(FakeVcs::default()).list(&ListRequest { select, ..ListRequest::default() }).unwrap();
+    assert_eq!(report.notices, ["no test has the tag `Smoke`; did you mean the tag `smoke`?"]);
 }

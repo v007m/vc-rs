@@ -65,6 +65,34 @@ fn a_test_id_that_is_not_camel_case_is_renamed_from_its_name_or_itself() {
     );
 }
 
+/// A step ID that is not camelCase is V4001 too, renamed with every `step.<id>` that reads it;
+/// certain only for a case change, and no fix when the ID is written where no reference covers it.
+#[test]
+fn a_step_id_that_is_not_camel_case_is_renamed_with_what_reads_it() {
+    let tests = concat!(
+        "tests:\n",
+        "  - id: makesUser\n    steps:\n",
+        "      - id: First_Step\n        call: users#get\n",
+        "      - id: second\n        call: users#get\n        headers: {x-id: '${step.First_Step.body.id}'}\n",
+        "  - id: readsUser\n    steps:\n",
+        "      - id: Fetch\n        call: users#get\n",
+        "      # Kept_Id is read by hand\n",
+        "      - id: Kept_Id\n        call: users#get\n",
+    );
+    let found = found(&[CONFIG, USERS, ("services/users/crud.test.yaml", tests)]);
+    let steps: Vec<_> = found.into_iter().filter(|(_, message, _)| message.starts_with("step ID")).collect();
+    let warning = |id: &str, edits| (Code::V4001, format!("step ID `{id}` is not camelCase"), edits);
+    let first = renamed("First_Step", "firstStep");
+    assert_eq!(
+        steps,
+        [
+            warning("Fetch", vec![renamed("Fetch", "fetch")]),
+            warning("First_Step", vec![first.clone(), first]),
+            warning("Kept_Id", vec![]),
+        ]
+    );
+}
+
 #[test]
 fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_and_a_guess_gets_no_fix() {
     let tests = concat!(

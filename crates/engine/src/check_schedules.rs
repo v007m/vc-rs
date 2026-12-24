@@ -3,7 +3,7 @@
 //! that names nothing is V2003; a tag, grep or glob that selects no test is V4021. The compiler
 //! may not import the planner, so these run in the engine, once the program is built.
 
-use vc_diagnostics::{Code, Diagnostic};
+use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
 use vc_model::{Program, SourceFileId, SourceFiles};
 use vc_parser::Node;
 use vc_planner::{PlanError, PlanOptions, Selection};
@@ -43,25 +43,43 @@ fn word_finding(program: &Program, word: &Node) -> Option<Diagnostic> {
             let found = Diagnostic::new(Code::V2003, word.span, refusal.to_string()).label("no such test or file");
             Some(refusal.help().into_iter().fold(found, Diagnostic::help))
         }
-        PlanError::UnknownSelector { .. } => Some(unmatched(word, &refusal.to_string())),
-        PlanError::NothingSelected { reason } => Some(unmatched(word, &reason)),
+        PlanError::UnknownSelector { .. } => Some(unmatched(word, &refusal.to_string(), None)),
+        PlanError::NothingSelected { reason, suggestion } => Some(unmatched(word, &reason, suggestion.as_deref())),
         _ => None,
     }
 }
 
-/// The finding on the alert tag `tag`, when no test has it.
+/// The finding on the alert tag `tag`, when no test has it; a fix to the closest tag when the
+/// tag is written plainly, certain when only the case differs (D952, D1632).
 fn tag_finding(program: &Program, tag: &Node) -> Option<Diagnostic> {
-    let selection = Selection { tags: vec![tag.as_str()?.to_owned()], ..Selection::default() };
-    match refusal(program, &selection)? {
-        PlanError::NothingSelected { reason } => Some(unmatched(tag, &reason)),
-        _ => None,
+    let written = tag.as_str()?;
+    let selection = Selection { tags: vec![written.to_owned()], ..Selection::default() };
+    let PlanError::NothingSelected { reason, suggestion } = refusal(program, &selection)? else { return None };
+    let found = unmatched(tag, &reason, suggestion.as_deref());
+    match suggestion {
+        Some(near) if tag.span.byte_range().len() == written.len() => {
+            let edit = vec![TextEdit::replace(tag.span, near.as_str())];
+            let title = format!("Write `{near}`");
+            let fix = if near.eq_ignore_ascii_case(written) {
+                Fix::certain(title, edit)
+            } else {
+                Fix::suggested(title, edit)
+            };
+            Some(found.fix(fix))
+        }
+        _ => Some(found),
     }
 }
 
-fn unmatched(node: &Node, reason: &str) -> Diagnostic {
-    Diagnostic::new(Code::V4021, node.span, reason).label("matches no test").help(
-        "write a tag, ID or pattern that a test has, or remove it; `vc list tests` lists the tests and their tags",
-    )
+/// V4021 on `node`, with the tag closest to it when there is one.
+fn unmatched(node: &Node, reason: &str, near: Option<&str>) -> Diagnostic {
+    let found = Diagnostic::new(Code::V4021, node.span, reason).label("matches no test");
+    match near {
+        Some(near) => found.help(format!("did you mean the tag `{near}`?")),
+        None => found.help(
+            "write a tag, ID or pattern that a test has, or remove it; `vc list tests` lists the tests and their tags",
+        ),
+    }
 }
 
 /// Why the planner refuses `selection` over `program`; `None` when it selects a test.

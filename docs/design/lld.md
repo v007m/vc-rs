@@ -1048,7 +1048,7 @@ pub struct PlanOptions {
 pub enum PlanError {
     Diagnostics(Vec<Diagnostic>),
     UnknownSelector { selector: String, suggestions: Vec<String> },  // did-you-mean over test and file IDs (strsim)
-    NothingSelected { reason: String },            // no test has the tag, matches the grep, or the project has none (D960)
+    NothingSelected { reason: String, suggestion: Option<String> }, // no test has the tag, matches the grep, or the project has none (D960); the tag closest to a lone `--tag` (D1632)
     NothingChanged,                                // `--changed` touched no test: a note, exit 0 (D972)
     NoSuchInstance { selector: String, count: u32 },
     NoSuchCell { test: String, asked: String, cells: Vec<String> },  // `--var` names matrix values no cell has; help lists the cells (D1316)
@@ -1822,7 +1822,7 @@ M5 stream B adds these commands:
 - The tools and the engine method each maps to:
   - reading (`read.rs`, `history.rs`): `list_definitions {kind?, ids?, tags?}` → `list`; `search {query}` → `list` over tests and apis, matching ID or name ignoring case; `get_definition {id}` → `explain`; `check {paths?}` → `check` with the `JsonRenderer` diagnostics and a summary; `query_history {limit?, run?}` → `history` or `stored`; `explain_failure {test, run?}` → the test's rows in `stored` beside `explain`.
   - acting (`act.rs`): `run_tests {ids?, tags?, grep?}` → `run` with `RunRequest.agent`; `call_api {api, vars?, keep?}` → `call` with `CallRequest.agent`; `write_definition {path, text}` → `write_definition`.
-- Every result is structured content (a JSON object). An error is a tool result with `isError` set and `{kind, reason, help}`: `kind` is `refused` (the policy or a person said no), `arguments` (a bad argument) or `error`.
+- Every result is structured content (a JSON object). An error is a tool result with `isError` set and `{kind, reason, help}`: `kind` is `refused` (the policy or a person said no), `arguments` (a bad argument) or `error`. The engine words its help for the CLI; `wording.rs` rewords it for an agent, in every `help` and in `call_api`'s notices and text help lines: `` `vc list tests` `` as `` `list_definitions` ``, `` `--var name=…` `` as `` `vars: {"name": …}` `` (D1633).
 - Reading tools are logged to `agent_actions` by the server (`ok` or `failed: …`); the acting ones are gated and logged by the engine.
 - `vc mcp` writes nothing but the protocol to stdout: an agent's run is quiet (`Setup.quiet`), so the console reporter prints nothing while the report files are still saved.
 
@@ -2081,7 +2081,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V3203 | warning | Call to a `deprecated` api | — |
 | V3204 | warning | Unquoted text value that YAML cut at `  # ` (a comment) | — (suggested: quote it) |
 | V3210 | warning | A `jwt`, `oauth2JwtBearer` or `clientAssertion` HS256/384/512 `key` written as text is shorter than its hash (32, 48 or 64 bytes; RFC 7518 section 3.2). A JWK is measured at run time (D774, D778) | — |
-| V4001 | warning | Test ID breaks the convention | a case-only rename is certain; a rename from the name or a separator change is a suggested ``Rename `a` to `b` `` (D970); either also edits the references |
+| V4001 | warning | Test or step ID breaks the convention | a case-only rename is certain; a rename from the name or a separator change is a suggested ``Rename `a` to `b` `` (D970); either also edits the references. A step ID (an action ID in a test file) is only held to camelCase; its fix also edits each `step.<id>` that reads it, and is left out when the ID is written anywhere else in the test or file (D1634) |
 | V4002 | warning | Api ID is not camelCase | a case-only rename is certain, any other rename is suggested (D970); either also edits the references |
 | V4003 | warning | A file ID has a character outside lowercase letters, digits and dashes (a capital included), a test file's area repeats its service (`users.users`), or a definition file is named `*.api.yml`, `*.test.yml`, `*.load.yml` or `vibranium.config.yml`, which is not read (D956) | — (`vc rename` moves it; help: rename a `.yml` file to `.yaml`) |
 | V4004 | warning | A tag is not lower kebab-case, or a profile ID is not camelCase (D886) | a case-only tag rename is certain and also edits the same tag in `alerts[].tags` and in an exact `-t`/`--tag` schedule selector; any other tag rename is suggested (D970); a profile gets help only |

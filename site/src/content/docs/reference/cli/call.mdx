@@ -59,7 +59,7 @@ apis:
 
 ```console
 $ vc call sample#listUsers
-200 OK · 2 ms · api expect passed
+200 OK · 2ms · api expect passed
 [
   {
     "id": "1",
@@ -78,7 +78,7 @@ The first line is the status, the time, and whether the api's `expect` passed. J
 
 ```console
 $ vc call sample#getUser --var userId=1
-200 OK · 8 ms · api expect passed
+200 OK · 8ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"
@@ -89,8 +89,8 @@ $ vc call sample#getUser --var userId=1
 
 ```console
 $ vc call sample#getUser --var userId=999
-404 Not Found · 1 ms · api expect failed
-✕ expect.status: expected ["2xx"], got 404
+404 Not Found · 1ms · api expect failed
+✕ expect.status: expected 2xx, got 404
 $ echo $?
 1
 ```
@@ -99,7 +99,7 @@ $ echo $?
 
 ```console
 $ vc call sample#createUser
-201 Created · 1 ms · api expect passed
+201 Created · 1ms · api expect passed
 {
   "email": "maryjane@example.com",
   "id": "5",
@@ -113,7 +113,7 @@ $ vc call sample#createUser
 
 ```console
 $ vc call sample#getUser --var userId=1 --save-as-test sample.calls#getsAda --expect-field body.name --expect-field body.id
-200 OK · 1 ms · api expect passed
+200 OK · 1ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"

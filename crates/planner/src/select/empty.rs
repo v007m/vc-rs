@@ -11,7 +11,19 @@ pub fn nothing_selected(program: &Program, selection: &Selection, touched: bool)
         return PlanError::NothingChanged;
     }
     let reason = if program.tests.is_empty() { "the project has no tests".to_owned() } else { filtered(selection) };
-    PlanError::NothingSelected { reason }
+    PlanError::NothingSelected { reason, suggestion: near_tag(program, selection) }
+}
+
+/// The tag closest to a lone plain `--tag` that no test has, ignoring case: `sample` for
+/// `Sample` (D1632).
+fn near_tag(program: &Program, selection: &Selection) -> Option<String> {
+    let [wanted] = selection.tags.as_slice() else { return None };
+    if wanted.contains([',', '&', '!', '*']) {
+        return None;
+    }
+    let file_tags = program.test_files.values().flat_map(|file| &file.tags);
+    let tags = file_tags.chain(program.tests.values().flat_map(|test| &test.tags)).map(|tag| tag.0.as_str());
+    super::closest(wanted, tags).into_iter().next()
 }
 
 /// "no test has the tag `nope`", "no test matches the tags `a` and `b`" (each `--tag` in its own

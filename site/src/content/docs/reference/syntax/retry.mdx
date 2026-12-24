@@ -93,16 +93,16 @@ The default key lets `vc call demo#flaky` run on its own. Each call is a new run
 
 ```console
 $ vc call demo#flaky
-503 Service Unavailable · 2 ms · api expect failed
+503 Service Unavailable · 2ms · api expect failed
 {
   "attempt": 1
 }
-✕ expect.status: expected ["2xx"], got 503
+✕ expect.status: expected 2xx, got 503
 ```
 
 ```console
 $ vc call sample#listUsers
-200 OK · 3 ms · api expect passed
+200 OK · 3ms · api expect passed
 [
   {
     "id": "1",
@@ -159,7 +159,7 @@ Retry
   43 |     name: Get a user
      |     ^^^^^^^^^^^^^^^^
   44 |     path: /users/${var.userId}
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 404
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected 2xx, got 404
      = note: expected by api sample#getUser
 ⊘ sample.retry#blocksWithoutRetry — Is blocked by its before, so is not retried blocked   11ms
   error[V5106]: blocked by command

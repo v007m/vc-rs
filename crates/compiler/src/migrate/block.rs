@@ -1,6 +1,7 @@
 //! A moved or rewritten value in the style its author wrote: flow text gives block text when the
 //! old entry was a block map or list. Comments inside the old block are not kept, since the
-//! value is written again from its tree.
+//! value is written again from its tree; a rewrite that only renames keys is written as key
+//! renames instead, which keeps them (`edits::rewrite_in`, D1635).
 
 use vc_model::SourceFileId;
 use vc_parser::{Entry, Node, ScalarKind, Syntax, Value, write_text};

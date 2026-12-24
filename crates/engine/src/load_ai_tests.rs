@@ -32,8 +32,8 @@ fn each_number_says_how_many_calls_had_it() {
     let ai = LoadAi::of(&tally(&[READ, unstreamed, AiStats::default()]), 2).unwrap();
     assert_eq!(
         ai.line(),
-        "ai 3 calls · first token p50 120.1 ms · p95 120.1 ms · p99 120.1 ms (1 of them) · \
-         per token p95 4.0 ms (1 of them) · 60 output tokens (30.0/s, 2 of them) · cost 0.00003 USD (2 of them)"
+        "ai 3 calls · first token p50 120.1ms · p95 120.1ms · p99 120.1ms (1 of them) · \
+         per token p95 4.0ms (1 of them) · 60 output tokens (30.0/s, 2 of them) · cost 0.00003 USD (2 of them)"
     );
     let json = ai.json();
     assert_eq!(json["calls"], 3);

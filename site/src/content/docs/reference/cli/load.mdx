@@ -51,16 +51,16 @@ thresholds:
 
 ```console
 $ vc load sample.smoke
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  733 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-    3s  3 users  1168 rps  p50 1 ms  p95 3 ms  p99 3 ms  0 errors
-    4s  5 users  2420 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-    5s  3 users  2640 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-    5s  0 users  2640 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-sample.smoke — Sample smoke load · finished after 5 s · 7519 iterations (1503.8/s) · 1879.8 rps · 0 errors
-latency p50 1.7 ms · p90 2.6 ms · p95 2.9 ms · p99 3.6 ms · max 7.9 ms
-test sample.basics#createsUser · 1880 iterations (376.0/s) · 752.0 rps · 0 errors · p50 1.9 ms · p90 3.0 ms · p95 3.3 ms · p99 3.9 ms · max 7.9 ms
-test sample.extra#echoesBody · 5639 iterations (1127.8/s) · 1127.8 rps · 0 errors · p50 1.6 ms · p90 2.4 ms · p95 2.6 ms · p99 3.2 ms · max 7.0 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  2 users  733 rps  p50 1ms  p95 2ms  p99 3ms  0 errors
+    3s  3 users  1168 rps  p50 1ms  p95 3ms  p99 3ms  0 errors
+    4s  5 users  2420 rps  p50 1ms  p95 2ms  p99 3ms  0 errors
+    5s  3 users  2640 rps  p50 1ms  p95 2ms  p99 3ms  0 errors
+    5s  0 users  2640 rps  p50 1ms  p95 2ms  p99 3ms  0 errors
+sample.smoke — Sample smoke load · finished after 5s · 7519 iterations (1503.8/s) · 1879.8 rps · 0 errors
+latency p50 1.7ms · p90 2.6ms · p95 2.9ms · p99 3.6ms · max 7.9ms
+test sample.basics#createsUser · 1880 iterations (376.0/s) · 752.0 rps · 0 errors · p50 1.9ms · p90 3.0ms · p95 3.3ms · p99 3.9ms · max 7.9ms
+test sample.extra#echoesBody · 5639 iterations (1127.8/s) · 1127.8 rps · 0 errors · p50 1.6ms · p90 2.4ms · p95 2.6ms · p99 3.2ms · max 7.0ms
 ```
 
 The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency. A mix test's `summary` is not reduced in a load run: a warning says `<test>'s summary is not judged in a load run` once for each such test.
@@ -71,13 +71,13 @@ The live lines go to stderr; the summary goes to stdout. Each live line shows th
 
 ```console
 $ vc load sample.strict
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 user  312 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p95
-    2s  0 users  312 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors
-sample.strict — Too strict on purpose · finished after 2 s · 625 iterations (312.5/s) · 312.5 rps · 0 errors
-latency p50 1.4 ms · p90 2.1 ms · p95 2.4 ms · p99 2.7 ms · max 4.5 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  1 user  312 rps  p50 1ms  p95 2ms  p99 2ms  0 errors  breaching: p95
+    2s  0 users  312 rps  p50 1ms  p95 2ms  p99 2ms  0 errors
+sample.strict — Too strict on purpose · finished after 2s · 625 iterations (312.5/s) · 312.5 rps · 0 errors
+latency p50 1.4ms · p90 2.1ms · p95 2.4ms · p99 2.7ms · max 4.5ms
 breached p95 at 2.365ms ($lt 1ms)
-test sample.basics#listsUsers · 625 iterations (312.5/s) · 312.5 rps · 0 errors · p50 1.4 ms · p90 2.1 ms · p95 2.4 ms · p99 2.7 ms · max 4.5 ms
+test sample.basics#listsUsers · 625 iterations (312.5/s) · 312.5 rps · 0 errors · p50 1.4ms · p90 2.1ms · p95 2.4ms · p99 2.7ms · max 4.5ms
 $ echo $?
 3
 ```
@@ -91,11 +91,11 @@ When iterations fail, the summary groups them under the test that failed, by the
 ```console
 $ vc load sample.strict --set vars.sampleUrl=http://127.0.0.1:9
 ...
-sample.strict — Too strict on purpose · finished after 2 s · 604 iterations (302.0/s) · 0.0 rps · 604 errors
-latency p50 1.6 ms · p90 2.0 ms · p95 2.3 ms · p99 3.3 ms · max 3.9 ms
+sample.strict — Too strict on purpose · finished after 2s · 604 iterations (302.0/s) · 0.0 rps · 604 errors
+latency p50 1.6ms · p90 2.0ms · p95 2.3ms · p99 3.3ms · max 3.9ms
 breached p95 at 2.325ms ($lt 1ms)
 breached errorRate at 100% ($lt 1%)
-test sample.basics#listsUsers · 604 iterations (302.0/s) · 0.0 rps · 604 errors · p50 1.6 ms · p90 2.0 ms · p95 2.3 ms · p99 3.3 ms · max 3.9 ms
+test sample.basics#listsUsers · 604 iterations (302.0/s) · 0.0 rps · 604 errors · p50 1.6ms · p90 2.0ms · p95 2.3ms · p99 3.3ms · max 3.9ms
   errors sample#listUsers V5105 × 604
 ```
 

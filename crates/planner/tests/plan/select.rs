@@ -99,8 +99,21 @@ fn an_instance_selector_picks_one_instance() {
 fn a_tag_that_matches_nothing_is_refused_with_the_tag() {
     let program = common::project();
     let error = common::try_plan(&program, &tags(&["nope"])).unwrap_err();
-    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into() });
+    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into(), suggestion: None });
     assert_eq!(error.help().as_deref(), Some("`vc list tests` lists the tests and their tags"));
+}
+
+/// A lone `--tag` that only a near tag would match names that tag; an expression gets none.
+#[test]
+fn a_tag_close_to_a_known_one_suggests_it() {
+    let program = common::project();
+    for (wanted, near) in [("Smoke", Some("smoke")), ("slw", Some("slow")), ("Smoke,nope", None), ("zzzz", None)] {
+        let error = common::try_plan(&program, &tags(&[wanted])).unwrap_err();
+        let PlanError::NothingSelected { suggestion, .. } = &error else { panic!("{error:?}") };
+        assert_eq!(suggestion.as_deref(), near, "{wanted}");
+    }
+    let error = common::try_plan(&program, &tags(&["Smoke"])).unwrap_err();
+    assert_eq!(error.help().as_deref(), Some("did you mean the tag `smoke`?"));
 }
 
 #[test]
@@ -118,7 +131,7 @@ fn every_filter_names_itself_in_the_reason_of_an_empty_selection() {
     ];
     for (selection, reason) in table {
         let error = common::try_plan(&program, &selection).unwrap_err();
-        assert_eq!(error, PlanError::NothingSelected { reason: reason.into() });
+        assert_eq!(error, PlanError::NothingSelected { reason: reason.into(), suggestion: None });
     }
 }
 
@@ -129,7 +142,7 @@ fn a_changed_selection_that_touches_no_test_is_not_a_failure() {
     assert_eq!(error, PlanError::NothingChanged);
     let touched = Selection { tags: vec!["nope".into()], ..changed(&["users"]) };
     let error = common::try_plan(&program, &touched).unwrap_err();
-    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into() });
+    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into(), suggestion: None });
 }
 
 #[test]
