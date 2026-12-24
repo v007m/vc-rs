@@ -5,7 +5,7 @@ mod support;
 
 use crossterm::event::KeyCode;
 use insta::assert_snapshot;
-use support::{carry, engine, feed_of, press, run_of, screen, tui};
+use support::{Outcome, carry, engine, feed_of, press, run_of, screen, tui};
 use vc_engine::{Event, OwnerKey, RunFeed, SelectRequest, Sequenced, TestStatus};
 use vc_tui::{Ask, Flight, Tui, Update};
 
@@ -206,7 +206,7 @@ fn every_test_ending_as_counts_as_finished(mut tui: Tui, feed: Vec<RunFeed>, sta
 /// and a failed one is counted on the status line.
 #[tokio::test]
 async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line() {
-    let mut tui = summarised(|summary| summary).await;
+    let mut tui = summarised(|summary| summary).await.unwrap();
     press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
     let shown = screen(&tui, (120, 30));
     assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
@@ -227,7 +227,8 @@ async fn a_matrix_summarys_cells_are_columns_that_scroll_sideways() {
         summary.cells = vec![labelled("model=a"), labelled("model=b"), labelled("model=c")];
         summary
     })
-    .await;
+    .await
+    .unwrap();
     press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
     let wide = screen(&tui, (130, 30));
     assert!(wide.contains("model=a                   model=b") && wide.contains("cells 1–2 of 3 · ←→"), "{wide}");
@@ -241,10 +242,10 @@ async fn a_matrix_summarys_cells_are_columns_that_scroll_sideways() {
 }
 
 /// The Run tab after a run whose failed test has the summary `shaped` makes of [`summary`].
-async fn summarised(shaped: impl Fn(vc_engine::SummaryResult) -> vc_engine::SummaryResult) -> Tui {
+async fn summarised(shaped: impl Fn(vc_engine::SummaryResult) -> vc_engine::SummaryResult) -> Outcome<Tui> {
     let mut tui = tui();
     let ask = press(&mut tui, &[KeyCode::Char('a')]);
-    let mut feed = feed_of(&engine().unwrap(), ask).await.unwrap();
+    let mut feed = feed_of(&engine()?, ask).await?;
     let failed = feed.iter().find_map(|item| match item {
         RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. })
             if result.status == TestStatus::Failed =>
@@ -254,12 +255,12 @@ async fn summarised(shaped: impl Fn(vc_engine::SummaryResult) -> vc_engine::Summ
         _ => None,
     });
     let at = feed.len().saturating_sub(1);
-    let event = Event::SummaryFinished { summary: Box::new(shaped(summary(&failed.unwrap()))) };
+    let event = Event::SummaryFinished { summary: Box::new(shaped(summary(&failed.ok_or("a test failed")?))) };
     feed.insert(at, RunFeed::Event(Sequenced { seq: 999, event }));
     for item in feed {
         tui.update(&Update::Run(item));
     }
-    tui
+    Ok(tui)
 }
 
 /// A failed summary of `failed`'s test: one entry, its pass rate under its gate.
