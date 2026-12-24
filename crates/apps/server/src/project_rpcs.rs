@@ -36,6 +36,7 @@ pub async fn get_project(
     _: wire::GetProjectRequest,
 ) -> Result<wire::GetProjectResponse, ConnectError> {
     let info = api.blocking(vc_engine::Engine::project_info).await?;
+    let shell = api.shell();
     Ok(wire::GetProjectResponse {
         name: info.name,
         default_profile: info.defaults.into_iter().next(),
@@ -43,6 +44,9 @@ pub async fn get_project(
         vc_version: info.vc_version,
         auths: info.auths,
         configured: info.configured,
+        scratchpad: info.scratchpad,
+        shell: shell.kind().into(),
+        recent: shell.recent(),
     })
 }
 

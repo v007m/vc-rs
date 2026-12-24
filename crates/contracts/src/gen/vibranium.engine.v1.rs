@@ -362,7 +362,7 @@ pub struct Selection {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetProjectRequest {
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetProjectResponse {
     /// The project folder's name.
     #[prost(string, tag="1")]
@@ -381,6 +381,85 @@ pub struct GetProjectResponse {
     /// Whether the folder holds `vibranium.config.yaml`; without it the UI offers onboarding (D716).
     #[prost(bool, tag="6")]
     pub configured: bool,
+    /// Whether the root is the Scratch Pad (D1681, D1683): the Client works, test views need a project.
+    #[prost(bool, tag="7")]
+    pub scratchpad: bool,
+    /// Where the page runs, as the launcher says: a browser tab (`vc ui`) or the desktop app.
+    #[prost(enumeration="Shell", tag="8")]
+    pub shell: i32,
+    /// The desktop's recent projects, newest first; empty in a browser. `RequestShell` names one
+    /// by its index here.
+    #[prost(message, repeated, tag="9")]
+    pub recent: ::prost::alloc::vec::Vec<RecentProject>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RecentProject {
+    /// The project's name.
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    /// Its folder, shown with `~` for the home folder; for display only.
+    #[prost(string, tag="2")]
+    pub path: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestShellRequest {
+    #[prost(enumeration="ShellAction", tag="1")]
+    pub action: i32,
+    /// For `OPEN_RECENT` only: an index into `GetProjectResponse.recent`, never a path.
+    #[prost(uint32, optional, tag="2")]
+    pub recent: ::core::option::Option<u32>,
+    /// A view to open once the shell has switched, such as `/client?import=scratchpad`; checked
+    /// against the views a deep link may open (D1705).
+    #[prost(string, optional, tag="3")]
+    pub then_view: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RequestShellResponse {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListScratchpadSecretsRequest {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ScratchpadSecret {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    /// Whether the OS keychain holds a value for it.
+    #[prost(bool, tag="2")]
+    pub stored: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListScratchpadSecretsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub secrets: ::prost::alloc::vec::Vec<ScratchpadSecret>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetSecretRequest {
+    /// An identifier: letters, digits and `_`, not starting with a digit.
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    /// The value; it is never echoed or logged.
+    #[prost(string, tag="2")]
+    pub value: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetSecretResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveSecretsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub names: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Every secret the Scratch Pad declares, in place of `names`.
+    #[prost(bool, tag="2")]
+    pub all: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveSecretsResponse {
+    /// The names now gone.
+    #[prost(string, repeated, tag="1")]
+    pub removed: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The names whose values are gone but which a saved request still uses, so stay declared.
+    #[prost(string, repeated, tag="2")]
+    pub kept: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListDefinitionsRequest {
@@ -1290,6 +1369,9 @@ pub struct ExplainApiRequest {
     /// The form's unsaved edits, as a `Call` would send them: explained in place of the file.
     #[prost(message, optional, tag="5")]
     pub draft: ::core::option::Option<ApiDraft>,
+    /// An ad hoc call, explained in place of an api (D1700); `api` and `draft` are then empty.
+    #[prost(message, optional, tag="6")]
+    pub adhoc: ::core::option::Option<AdhocCall>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ExplainApiResponse {
@@ -2688,6 +2770,72 @@ pub struct ReleaseRequest {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReleaseResponse {
+}
+/// Where the web UI runs (D1683, D1701): it picks the shortcuts and whether shell buttons work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum Shell {
+    Unspecified = 0,
+    Browser = 1,
+    Desktop = 2,
+}
+impl Shell {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SHELL_UNSPECIFIED",
+            Self::Browser => "SHELL_BROWSER",
+            Self::Desktop => "SHELL_DESKTOP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SHELL_UNSPECIFIED" => Some(Self::Unspecified),
+            "SHELL_BROWSER" => Some(Self::Browser),
+            "SHELL_DESKTOP" => Some(Self::Desktop),
+            _ => None,
+        }
+    }
+}
+/// What the page asks the desktop shell to do (D1687).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ShellAction {
+    Unspecified = 0,
+    OpenProject = 1,
+    NewProject = 2,
+    OpenScratchpad = 3,
+    OpenRecent = 4,
+}
+impl ShellAction {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SHELL_ACTION_UNSPECIFIED",
+            Self::OpenProject => "SHELL_ACTION_OPEN_PROJECT",
+            Self::NewProject => "SHELL_ACTION_NEW_PROJECT",
+            Self::OpenScratchpad => "SHELL_ACTION_OPEN_SCRATCHPAD",
+            Self::OpenRecent => "SHELL_ACTION_OPEN_RECENT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SHELL_ACTION_UNSPECIFIED" => Some(Self::Unspecified),
+            "SHELL_ACTION_OPEN_PROJECT" => Some(Self::OpenProject),
+            "SHELL_ACTION_NEW_PROJECT" => Some(Self::NewProject),
+            "SHELL_ACTION_OPEN_SCRATCHPAD" => Some(Self::OpenScratchpad),
+            "SHELL_ACTION_OPEN_RECENT" => Some(Self::OpenRecent),
+            _ => None,
+        }
+    }
 }
 /// What to list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]

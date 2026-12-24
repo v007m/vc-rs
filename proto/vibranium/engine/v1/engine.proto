@@ -176,6 +176,20 @@ service EngineService {
   rpc Export(ExportRequest) returns (ExportResponse);
   // Drops a program handle; a later use of it is `not_found`. Only `vc sdk serve` answers it.
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  // Asks the desktop shell to show Open Project, New Project, the Scratch Pad or a recent
+  // project (D1687): forwarded one way to the launcher, which shows its own native UI before it
+  // acts. The page never sends a path. `unimplemented` where no shell listens (`vc ui`,
+  // `vc sdk serve`); `resource_exhausted` while the shell is busy with earlier requests.
+  rpc RequestShell(RequestShellRequest) returns (RequestShellResponse);
+  // The Scratch Pad's secrets by name, each with whether the OS keychain holds a value; never a
+  // value (D1704). Refused outside the Scratch Pad.
+  rpc ListScratchpadSecrets(ListScratchpadSecretsRequest) returns (ListScratchpadSecretsResponse);
+  // Stores a Scratch Pad secret in the OS keychain and declares its name (D1688). Write-only: no
+  // RPC gives a value back. Refused outside the Scratch Pad.
+  rpc SetSecret(SetSecretRequest) returns (SetSecretResponse);
+  // Deletes Scratch Pad secrets from the keychain, and their names unless a saved request still
+  // uses them (D1704). Refused outside the Scratch Pad.
+  rpc RemoveSecrets(RemoveSecretsRequest) returns (RemoveSecretsResponse);
 }
 
 // Which tests or apis to act on, as `vc run` selects them.
@@ -207,6 +221,81 @@ message GetProjectResponse {
   repeated string auths = 5;
   // Whether the folder holds `vibranium.config.yaml`; without it the UI offers onboarding (D716).
   bool configured = 6;
+  // Whether the root is the Scratch Pad (D1681, D1683): the Client works, test views need a project.
+  bool scratchpad = 7;
+  // Where the page runs, as the launcher says: a browser tab (`vc ui`) or the desktop app.
+  Shell shell = 8;
+  // The desktop's recent projects, newest first; empty in a browser. `RequestShell` names one
+  // by its index here.
+  repeated RecentProject recent = 9;
+}
+
+// Where the web UI runs (D1683, D1701): it picks the shortcuts and whether shell buttons work.
+enum Shell {
+  SHELL_UNSPECIFIED = 0;
+  SHELL_BROWSER = 1;
+  SHELL_DESKTOP = 2;
+}
+
+message RecentProject {
+  // The project's name.
+  string name = 1;
+  // Its folder, shown with `~` for the home folder; for display only.
+  string path = 2;
+}
+
+// What the page asks the desktop shell to do (D1687).
+enum ShellAction {
+  SHELL_ACTION_UNSPECIFIED = 0;
+  SHELL_ACTION_OPEN_PROJECT = 1;
+  SHELL_ACTION_NEW_PROJECT = 2;
+  SHELL_ACTION_OPEN_SCRATCHPAD = 3;
+  SHELL_ACTION_OPEN_RECENT = 4;
+}
+
+message RequestShellRequest {
+  ShellAction action = 1;
+  // For `OPEN_RECENT` only: an index into `GetProjectResponse.recent`, never a path.
+  optional uint32 recent = 2;
+  // A view to open once the shell has switched, such as `/client?import=scratchpad`; checked
+  // against the views a deep link may open (D1705).
+  optional string then_view = 3;
+}
+
+message RequestShellResponse {}
+
+message ListScratchpadSecretsRequest {}
+
+message ScratchpadSecret {
+  string name = 1;
+  // Whether the OS keychain holds a value for it.
+  bool stored = 2;
+}
+
+message ListScratchpadSecretsResponse {
+  repeated ScratchpadSecret secrets = 1;
+}
+
+message SetSecretRequest {
+  // An identifier: letters, digits and `_`, not starting with a digit.
+  string name = 1;
+  // The value; it is never echoed or logged.
+  string value = 2;
+}
+
+message SetSecretResponse {}
+
+message RemoveSecretsRequest {
+  repeated string names = 1;
+  // Every secret the Scratch Pad declares, in place of `names`.
+  bool all = 2;
+}
+
+message RemoveSecretsResponse {
+  // The names now gone.
+  repeated string removed = 1;
+  // The names whose values are gone but which a saved request still uses, so stay declared.
+  repeated string kept = 2;
 }
 
 // What to list.
@@ -916,6 +1005,8 @@ message ExplainApiRequest {
   repeated string sets = 4;
   // The form's unsaved edits, as a `Call` would send them: explained in place of the file.
   optional ApiDraft draft = 5;
+  // An ad hoc call, explained in place of an api (D1700); `api` and `draft` are then empty.
+  optional AdhocCall adhoc = 6;
 }
 
 message ExplainApiResponse {
