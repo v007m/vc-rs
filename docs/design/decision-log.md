@@ -2345,6 +2345,14 @@ Round 166 (24 December 2026; the 0.3.0 release, decided in design):
 | --- | --- | --- | --- |
 | D1621 | Version 0.3.0 | The workspace version moves to 0.3.0 for the release of everything merged since `v0.2.0` (#91, #100, the E1–E10 evaluation track with UI v2, #108, #183–#186 and the RUSTSEC-2026-0709 fix of D1620). Docs examples that print the running version show 0.3.0; CTRF's `specVersion` 0.2.0 and plugin versions are not the CLI's and stay. The SDK packages keep `0.0.0` in source and take their version from the tag (D1133). The GitHub release body is the hand-written notes, with breaking changes listed; as D1130 says, the tap and npm packages are published from the release by hand until the tokens exist. | — |
 
+Round 168 (24 December 2026; #165, the web e2e specs run against UI v2; numbered from D1646 as allotted):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1646 | e2e specs on UI v2 (#165) | All 49 specs in `web/tests` pass under `VC_E2E=1`; each screen they cover still exists, so none moved to `to_be_deleted/`. Names are matched exactly where a split button shares a word (**Send** and **More send options**). A stored run's heading is looked up in the main view, since the top row's `h1` and the run card's `h2` both say "Run #n". Revert is picked from the editor's **File actions** menu, where the bar folds it at the default 1280 px (D669). A recent run's link name allows the space Chromium puts before the visually hidden ", Passed". The HAR fixture gains a `GET /users` before the create, and the reorder spec swaps those two stages: swapping create and get would use `userId` before it is saved, which the flow save rightly refuses (V2101). A run's outcome is read through `runStatus` in `support.ts`, the run badge rule of #157 | — |
+| D1647 | Nightly web e2e job | `nightly.yml` gets a `web-e2e` job on Ubuntu (`timeout-minutes: 45`): it builds the web UI, `vc` with `web-ui` and `vc-mock-server`, starts the mock on 18080, runs `pnpm --dir web test` with `VC_E2E=1` and `VC_BIN`, and uploads `web/test-results` on failure. `ci.yml` is unchanged, as Actions minutes are scarce; workflow edit allowed by Sarath | — |
+| D1648 | Two app fixes the specs found | **See it in Runs** under a running Tests selection links to `/runs/live`, not All runs. `/client` has one `h1`: the top row's visually hidden title; the Client screen's own copy is dropped | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
