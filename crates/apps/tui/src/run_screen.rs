@@ -102,7 +102,10 @@ impl RunScreen {
     /// test's view, when there is one.
     pub(crate) fn open(&mut self) -> Option<Ask> {
         match self.view() {
-            RunView::Tree if self.selected().is_some() => self.push(RunView::Test),
+            RunView::Tree if self.selected().is_some() => {
+                self.selection.choose();
+                self.push(RunView::Test);
+            }
             RunView::Test if self.chosen_step().is_some_and(|step| step.exchange.is_some()) => {
                 self.push(RunView::Exchange);
             }

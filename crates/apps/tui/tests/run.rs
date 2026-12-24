@@ -460,3 +460,19 @@ async fn a_new_run_goes_back_to_the_tree() {
     carry(&mut tui, ask).await.unwrap();
     assert!(screen(&tui, (90, 24)).contains("┌ Tests"), "the run's tree is shown");
 }
+
+/// D1571: a finished run shows its Overview until a key chooses a test, and the next run shows
+/// its own again.
+#[tokio::test]
+async fn a_finished_run_shows_its_overview_until_a_test_is_chosen() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, SIZE).contains("┌ Overview"));
+    press(&mut tui, &[KeyCode::Up]);
+    let chosen = screen(&tui, SIZE);
+    assert!(!chosen.contains("┌ Overview") && chosen.contains("┌ listsOrders"), "↑ chose the first test:\n{chosen}");
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, SIZE).contains("┌ Overview"), "the next run starts unchosen");
+}

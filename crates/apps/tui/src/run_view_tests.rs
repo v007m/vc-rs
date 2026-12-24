@@ -2,9 +2,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
 use ratatui::widgets::Widget;
-use vc_engine::{TagRollup, TagRow, TestStatus, Totals};
+use vc_engine::TestStatus;
 
-use super::{file_row, first_shown, tags_pane, test_row};
+use super::{file_row, first_shown, test_row};
 use crate::detail_view::{Shown, check_lines, detail_pane};
 use crate::run_model::{CheckLine, FileGroup, Finished};
 
@@ -103,21 +103,4 @@ fn an_unknown_score_is_marked_and_a_held_judge_score_shows_its_critique() {
     };
     let shown: Vec<String> = check_lines(&cached).iter().map(text).collect();
     assert_eq!(shown, ["✓ scores.grounded 1.00 cached :12", "    pass: polite and plain. (judges#strict)"]);
-}
-
-#[test]
-fn a_finished_runs_tags_show_before_a_test_is_chosen_with_their_titles() {
-    let totals = Totals { passed: 2, failed: 1, ..Totals::default() };
-    let row =
-        TagRow { tag: "owasp-llm01".to_owned(), title: Some("Prompt Injection\u{1b}[2J".to_owned()), tests: 2, totals };
-    let rollups = [TagRollup { namespace: "owasp".to_owned(), rows: vec![row] }];
-    let mut buffer = Buffer::empty(Rect::new(0, 0, 90, 6));
-    tags_pane(&rollups).render(buffer.area, &mut buffer);
-    let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
-    assert!(!shown.contains('\u{1b}'), "{shown}");
-    for part in
-        [" Tags ", "by tag (owasp)", "owasp-llm01 Prompt Injection·[2J  2 tests · 3 instances · 2 passed · 1 failed"]
-    {
-        assert!(shown.contains(part), "{part} in {shown}");
-    }
 }

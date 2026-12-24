@@ -11,12 +11,9 @@ use vc_model::{
 
 use crate::blocks::FileBlocks;
 use crate::collect::{Collector, TestRecord};
-use crate::judges::JudgeTally;
 use crate::loop_view::{self, Part};
-use crate::paraphrases::ParaphraseTally;
-use crate::plugin_scores::PluginTally;
 use crate::teardown::Teardown;
-use crate::{Color, Destination, ReporterContext, failure, score_view, summary_block, text};
+use crate::{Color, Destination, ReporterContext, failure, score_view, summary_block, tallies, text};
 
 /// The width test names are padded to, so durations line up.
 const NAME_WIDTH: usize = 60;
@@ -163,14 +160,8 @@ impl SpecReporter {
         let mut tail = vec![text::duration(run.duration)];
         tail.extend(profiles(&self.names, &run.profiles));
         let mut out = format!("\n{counts:<NAME_WIDTH$} {}\n", tail.join(" · "));
-        if let Some(judges) = JudgeTally::of_collected(&self.collector).line() {
-            let _ = writeln!(out, "{judges}");
-        }
-        if let Some(plugins) = PluginTally::of_collected(&self.collector).line() {
-            let _ = writeln!(out, "{plugins}");
-        }
-        if let Some(paraphrases) = ParaphraseTally::of_collected(&self.collector).line() {
-            let _ = writeln!(out, "{paraphrases}");
+        for tally in tallies::lines(&self.collector) {
+            let _ = writeln!(out, "{tally}");
         }
         let setup = self.teardown.setup_failed(&self.collector.lifecycle);
         if !setup.is_empty() {

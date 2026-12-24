@@ -64,6 +64,7 @@ mod keymap;
 mod load_screen;
 mod load_view;
 mod nav;
+mod overview_view;
 mod request_order;
 mod run_keys;
 mod run_model;

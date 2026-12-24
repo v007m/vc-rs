@@ -4,11 +4,12 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
-use vc_engine::{RunReport, TagRollup, TestStatus, Totals};
+use ratatui::widgets::{List, ListItem, ListState, Paragraph};
+use vc_engine::{RunReport, TestStatus, Totals};
 
 use crate::detail_view::{Shown, detail_pane};
 use crate::exchange_view::exchange_pane;
+use crate::overview_view::overview_pane;
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
 use crate::run_tree::{Order, Sort, Waiting};
@@ -37,14 +38,20 @@ pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
 }
 
-/// The chosen test, scrolled; a finished run's rollup by tag before one is chosen.
+/// The chosen test, scrolled; a finished run's Overview before one is chosen (D1571).
 fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     screen.detail_drawn(area.width.saturating_sub(2));
-    let pane = match (screen.selected(), &screen.model().phase) {
-        (None, Phase::Done(report)) if !report.rollups.is_empty() => tags_pane(&report.rollups),
+    frame.render_widget(detail(screen).scroll((screen.scroll(), 0)), area);
+}
+
+/// The chosen test's pane, or the finished run's Overview before a test is chosen.
+fn detail(screen: &RunScreen) -> Paragraph<'static> {
+    match &screen.model().phase {
+        Phase::Done(report) if !screen.selection().chosen() && screen.view() == RunView::Tree => {
+            overview_pane(screen.model(), report)
+        }
         _ => chosen(screen),
-    };
-    frame.render_widget(pane.scroll((screen.scroll(), 0)), area);
+    }
 }
 
 /// The chosen test's pane, or its chosen step's exchange in the Exchange view.
@@ -70,7 +77,7 @@ fn exchange_of(screen: &RunScreen) -> Paragraph<'static> {
 
 /// The rows the chosen test's pane holds, wrapped at the width it was last drawn.
 pub fn detail_lines(screen: &RunScreen) -> usize {
-    chosen(screen).line_count(screen.detail_width().max(1))
+    detail(screen).line_count(screen.detail_width().max(1))
 }
 
 /// `running 2/3  ✓ 1  ✕ 1 …`, or what the run is waiting for or how it ended, or why the run
@@ -126,7 +133,7 @@ fn progress(word: &'static str, style: Style, model: &RunModel) -> Vec<Span<'sta
 }
 
 /// ` ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1`, without the zeros unless `zeros`.
-fn counts(totals: &Totals, zeros: bool) -> Vec<Span<'static>> {
+pub fn counts(totals: &Totals, zeros: bool) -> Vec<Span<'static>> {
     let counted = [
         (TestStatus::Passed, totals.passed),
         (TestStatus::Failed, totals.failed),
@@ -274,19 +281,6 @@ fn test_row(test: &Finished, marked: bool) -> Line<'static> {
         spans.push(Span::styled(format!("  {}", millis_text(test.duration)), theme::DIM));
     }
     Line::from(spans)
-}
-
-/// A finished run's rollup by tag before a test is chosen (D1452, D1498): each known namespace
-/// its tests' tags are in, as `vc run --by-tag` prints it.
-fn tags_pane(rollups: &[TagRollup]) -> Paragraph<'static> {
-    let mut lines = vec![Line::styled("Choose a test with ↑↓.", theme::DIM)];
-    for rollup in rollups {
-        lines.push(Line::default());
-        let mut rows = rollup.lines().into_iter().map(|line| clean(&line));
-        lines.extend(rows.next().map(|header| Line::styled(header, theme::TITLE)));
-        lines.extend(rows.map(Line::raw));
-    }
-    Paragraph::new(lines).block(theme::pane("Tags")).wrap(Wrap { trim: false })
 }
 
 /// The latest requests that fit in `height`, newest last, each with its asking pipes' notes.

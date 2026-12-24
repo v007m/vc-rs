@@ -1840,6 +1840,7 @@ pub vc_engine::RunReport::rollups: alloc::vec::Vec<vc_model::tag_rollup::TagRoll
 pub vc_engine::RunReport::run: core::option::Option<u64>
 pub vc_engine::RunReport::seed: u64
 pub vc_engine::RunReport::summaries: alloc::vec::Vec<vc_model::summary_result::SummaryResult>
+pub vc_engine::RunReport::tallies: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for vc_engine::RunReport
 pub fn vc_engine::RunReport::clone(&self) -> Self
 impl core::cmp::Eq for vc_engine::RunReport

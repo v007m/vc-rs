@@ -108,6 +108,8 @@ A new run goes back to the tests. In a terminal narrower than 100 columns, the t
 
 The filter narrows the list as you type. Every word must match: a plain word matches part of the test's ID, ignoring case (`crud`, `creates`); `#smoke` matches a tag, and `#owasp-*` any tag starting `owasp-`, as `vc run -t` reads them; `@failed`, `@passed`, `@blocked`, `@flaky`, `@skipped`, `@allowed`, `@running` and `@waiting` match how a test stands. The Tests pane's title shows the filter in force (`Tests · 2 files · /crud @failed`). Marked tests show `●`.
 
+When a run ends, the right side shows its **Overview** until you choose a test with `↑` `↓` or open one with `Enter`: how many instances finished, with the counts by status, the requests sent and the seed when the run drew data from it, then the `judges:`, `plugin scores:` and `paraphrases:` lines `vc run` prints under its counts, a table of tags for each namespace the tests' tags are in (tag, title, tests, instances, results), and each test's summary. The next run shows its own Overview.
+
 The screen has three panes:
 
 - **Tests**: every test of the run from the moment it starts, under its file, in the order the tests are written. A test waiting its turn shows `·`, a test running shows `▸`, and a finished one its status mark and how long it took (`✓ listsUsers  48ms`). A test that took more than one attempt shows `×3` and so on. Each file shows its counts and, while the run goes, how many of its tests are still to come (`· 2`). `s` orders each file's finished tests by when they finished, or slowest first; the waiting then come after them.

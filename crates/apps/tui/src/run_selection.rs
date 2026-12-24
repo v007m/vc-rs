@@ -15,6 +15,9 @@ use crate::screen::clamp_step;
 #[derive(Debug, Default)]
 pub struct Selection {
     cursor: usize,
+    /// Whether a key chose a test since the run started; until then a finished run shows its
+    /// Overview (D1571).
+    chosen: bool,
     failures_only: bool,
     sort: Sort,
     filter: Filter,
@@ -87,11 +90,22 @@ impl Selection {
     /// Moves the cursor a step among `count` tests listed.
     pub fn step(&mut self, count: usize, down: bool) {
         self.cursor = clamp_step(self.cursor, count, down);
+        self.chosen = true;
     }
 
-    /// Chooses the first test listed.
+    /// Whether a key chose a test since the run started.
+    pub const fn chosen(&self) -> bool {
+        self.chosen
+    }
+
+    /// The test under the cursor is chosen, as `enter` opens it.
+    pub const fn choose(&mut self) {
+        self.chosen = true;
+    }
+
+    /// Goes back to the first test listed, none chosen yet.
     pub const fn first(&mut self) {
-        self.cursor = 0;
+        (self.cursor, self.chosen) = (0, false);
     }
 
     /// Lists only the failed and blocked tests, or every test again.
