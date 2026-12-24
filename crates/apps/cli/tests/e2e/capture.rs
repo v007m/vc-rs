@@ -9,7 +9,10 @@ use crate::{CONFIG, Project, SCRIPTED, USERS};
 /// Two files: the first waits on `/slow`, so without plan order the second would finish first.
 const FILES: [(&str, &str); 2] = [
     ("services/scripted/waits.test.yaml", "tests:\n  - id: waitsLong\n    call: scripted#slow\n    vars: {ms: 120}\n"),
-    ("services/users/crud.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n  - id: listsAgain\n    call: users#list\n"),
+    (
+        "services/users/crud.test.yaml",
+        "tests:\n  - id: listsUsers\n    call: users#list\n  - id: listsAgain\n    call: users#list\n",
+    ),
 ];
 
 /// What a captured `vc run` of a fresh project printed (but the `reports` line, which names the
@@ -21,7 +24,8 @@ fn captured(server: &MockHandle, start: &str) -> (String, String) {
     assert_eq!(ran.status.code(), Some(0), "{}", String::from_utf8_lossy(&ran.stderr));
     let listed = project.vc(&["history"]).env("TZ", "UTC").output().unwrap();
     let printed = String::from_utf8_lossy(&ran.stdout);
-    let printed: String = printed.lines().filter(|line| !line.starts_with("reports ")).map(|line| format!("{line}\n")).collect();
+    let printed: String =
+        printed.lines().filter(|line| !line.starts_with("reports ")).flat_map(|line| [line, "\n"]).collect();
     (printed, String::from_utf8_lossy(&listed.stdout).into_owned())
 }
 
