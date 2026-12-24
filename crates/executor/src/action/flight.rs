@@ -32,7 +32,7 @@ pub struct Flight {
     streams: Option<StreamPipeline>,
     bridge: HookBridge,
     after: Vec<HookRef>,
-    refused: watch::Receiver<Option<Failure>>,
+    refused: Option<watch::Receiver<Option<Failure>>>,
     matchers: Arc<MatcherRegistry>,
     runtime: Arc<dyn ProtocolRuntime>,
     named: Option<Named>,
@@ -180,12 +180,12 @@ impl Flight {
         (hooks, bridge): (RequestHooks, HookBridge),
         (matchers, runtime): (Arc<MatcherRegistry>, Arc<dyn ProtocolRuntime>),
     ) -> Self {
-        let (refusals, refused) = watch::channel(None);
-        let parts = if hooks.before_request.is_empty() {
-            parts
+        let (parts, refused) = if hooks.before_request.is_empty() {
+            (parts, None)
         } else {
+            let (refusals, refused) = watch::channel(None);
             let stage = HookStage::new(bridge.clone(), hooks.before_request, refusals);
-            PipelineParts { hooks: Arc::new(stage), ..parts }
+            (PipelineParts { hooks: Arc::new(stage), ..parts }, Some(refused))
         };
         let mode = runtime.stream().map(super::stream::StreamRuntime::mode);
         let opens = parts.streams.clone().zip(mode);
@@ -356,7 +356,7 @@ impl Flight {
     /// A transport error as a failure; a refused attempt is the failure of the hook that
     /// refused it.
     fn failed(&self, error: &TransportError, attempt: u32) -> Failure {
-        let refusal = || self.refused.borrow().clone();
+        let refusal = || self.refused.as_ref().and_then(|refused| refused.borrow().clone());
         let refused = if matches!(error, TransportError::InvalidRequest { .. }) { refusal() } else { None };
         refused.unwrap_or_else(|| Failure::new(self.said(error, attempt)).with_code(error.code().to_string()))
     }
