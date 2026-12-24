@@ -1,0 +1,45 @@
+[package]
+name = "vc-desktop"
+description = "The Vibranium desktop app: the web UI in a native window, with the engine in process."
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vc-desktop"
+path = "src/main.rs"
+
+[dependencies]
+rfd.workspace = true
+# `tauri::generate_context!` expands to code that names `serde_json` (the plugins' config).
+serde_json.workspace = true
+tauri = { workspace = true, features = ["tray-icon"] }
+tauri-plugin-deep-link.workspace = true
+tauri-plugin-notification.workspace = true
+tauri-plugin-opener.workspace = true
+tauri-plugin-single-instance = { workspace = true, features = ["deep-link"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+vc-engine.workspace = true
+vc-mcp = { workspace = true, features = ["http"] }
+vc-server = { workspace = true, features = ["ui"] }
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+# Used only inside the `generate_context!` expansion, where machete cannot see it.
+[package.metadata.cargo-machete]
+ignored = ["serde_json"]
+
+# Its bundles (dmg first, D1607, D1612) come from the Tauri bundler, never from cargo-dist.
+[package.metadata.dist]
+dist = false

@@ -137,7 +137,7 @@ No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` 
 - `build.rs` runs `tauri-build`. `tauri.conf.json` and `icons/` sit beside it.
 - Modules, each at most 400 lines: `main.rs` (thin), `lifecycle.rs` (the pure state machine), `state_file.rs`, `recent.rs`, `navigation.rs` (pure: allow, open outside or refuse), `deep_link.rs` (a pure parser), `menu_model.rs` (menus as data, then a thin muda adapter), `notices.rs` (a `RunNotice` as text), `login_env.rs`, `tray.rs` and `error.rs` (a `thiserror` `DesktopError`; no `anyhow`).
 - No `static`, no `Mutex` or `RwLock` (state lives in owner tasks reached through channels), at most 3 parameters, and no string `match` of 3 or more arms: menu IDs and deep-link views are registry tables.
-- Layer L7, beside `vc-cli`. It may depend on `vc-engine`, `vc-server` and `vc-mcp`. No crate depends on it, and it never depends on `vc-cli` or `vc-tui`. Sarath adds the arch-tests row:
+- Layer L7, beside `vc-cli`. It may depend on `vc-engine`, `vc-server` and `vc-mcp`. No crate depends on it, and it never depends on `vc-cli` or `vc-tui`. Its arch-tests row (D1615):
 
   ```rust
   ("vc-desktop", &["vc-engine", "vc-server", "vc-mcp"]),
@@ -150,7 +150,12 @@ No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` 
 
 - `tauri` 2 (feature `tray-icon`; no `devtools` in release builds), `tauri-build`, `tauri-plugin-notification`, `tauri-plugin-deep-link`, `tauri-plugin-single-instance` (feature `deep-link`), `tauri-plugin-opener` and `rfd`.
 - No JS package: `@tauri-apps/api` and `@tauri-apps/cli` are not used. `tauri-cli` is a mise tool, outside `Cargo.lock`.
-- `cargo deny`: the `[bans] skip` entries for the duplicate versions Tauri brings, and the `[advisories] ignore` entries for the unmaintained GTK3 bindings on Linux, are Sarath's to add. The skeleton PR reports the exact lists.
+- `serde_json` is a dependency too: `tauri::generate_context!` expands to code that names it. cargo-machete cannot see that, so the crate lists it under `[package.metadata.cargo-machete] ignored` (D1614).
+- `cargo deny` has these entries, which Sarath approved (D1614, D1615). `[bans] skip`, each a second version that Tauri's tree (or rfd's) brings beside the workspace's:
+  - `base64@0.21` (swift-rs, Tauri's macOS build helper), `hashbrown@0.12` and `indexmap@1` (schemars 0.8), `schemars@0.8`, `schemars_derive@0.8` and `serde_derive_internals@0.29` (tauri-utils and tauri-plugin; rmcp is on schemars 1);
+  - `libloading@0.8` (rfd via wayland-sys and dlib), `quick-xml@0.41` (rfd via wayland-scanner), `system-deps@7` (soup3-sys), `miniz_oxide@0.8` (png, the icons);
+  - `zbus@5` and `zbus_macros@5` (the notification, opener and single-instance plugins on Linux; notify-rust is on zbus 6), `windows-sys@0.101` and `windows-link@0.101` (zbus 6, async-io and polling).
+- `[advisories] ignore`: RUSTSEC-2026-0370 (`zvariant` 5), RUSTSEC-2026-0371 (`zbus_names` 4) and RUSTSEC-2026-0372 (`zvariant_derive` 5), unmaintained since zbus 6 took them in, and reached only through zbus 5 on Linux. They go when the plugins move to zbus 6.
 - `openssl-sys` stays banned: there is no updater and no native-tls.
 
 ## Packaging and signing
@@ -230,7 +235,7 @@ Budgets, checked in that job: binary at most `vc` + 12 MB; dmg at most 40 MB; NS
 2. Proto and server: `WatchFiles`.
 3. Web: the watch refresh and the `vc:command` listener.
 4. Engine: `EngineBuilder::login_environment`.
-5. The desktop skeleton: crate, `tauri.conf.json`, bind, window, navigation lock, graceful close, `launch_plugin`. Needs Sarath's arch-tests row and `deny.toml` entries.
+5. The desktop skeleton: crate, `tauri.conf.json`, bind, window, navigation lock, graceful close, `launch_plugin`. With the arch-tests row and `deny.toml` entries Sarath approved (D1615).
 6. macOS packaging and signing: bundle config, icons, `scripts/desktop-sign-mac.sh`; a signed dmg once the certificate exists.
 7. Lifecycle, state and projects.
 8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates.

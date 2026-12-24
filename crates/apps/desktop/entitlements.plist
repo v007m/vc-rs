@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The hardened runtime with no App Sandbox (D1607): the engine reads any project folder and starts
+     the programs a project names, so nothing here widens what the runtime allows. -->
+<plist version="1.0">
+<dict>
+</dict>
+</plist>
