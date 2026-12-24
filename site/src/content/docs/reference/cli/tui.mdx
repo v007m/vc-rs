@@ -18,6 +18,7 @@ $ vc tui [OPTIONS]
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
+| `--theme` | `dark` or `light` | the `tui.theme` setting, else `dark` | The palette. See [themes](/vc-rs/guides/tui/#themes) |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -25,6 +26,7 @@ $ vc tui [OPTIONS]
 ```console
 $ vc tui
 $ vc tui --profile staging
+$ vc tui --theme light
 $ vc tui --project ./api-tests --profile ci,eu
 ```
 
@@ -32,7 +34,7 @@ Press `?` inside for the keys, and `q` to quit.
 
 <Screenshot
   src="tui/help"
-  alt="The vc tui screen on the History tab with the help panel open. The top line reads vibranium shop, profile dev, with the tabs 1 Run to 5 Import on the right; the help panel lists each key; the bottom line lists the keys for the tab."
+  alt="The vc tui screen on the History tab with the help panel open. The top line reads vibranium shop, profile dev, with the tabs 1 Run to 6 Call on the right; the help panel lists each key; the bottom line lists the keys for the tab."
   caption="The help panel, opened with ?, over the History tab."
 />
 

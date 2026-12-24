@@ -48,7 +48,7 @@ const fn flown(in_flight: &[Flight]) -> usize {
 
 /// Draws `tui` as it was when it quit, its footer saying the run in progress is being ended.
 pub fn draw_stopping(tui: &Tui, frame: &mut Frame<'_>) {
-    draw(tui, frame);
+    paint(tui, frame);
     let area = frame.area();
     let footer = Rect { y: area.bottom().saturating_sub(1), height: area.height.min(1), ..area };
     frame.render_widget(Clear, footer);
@@ -56,10 +56,17 @@ pub fn draw_stopping(tui: &Tui, frame: &mut Frame<'_>) {
         Paragraph::new(Span::styled(STOPPING[flown(tui.in_flight())], theme::WARN)).style(theme::BASE),
         footer,
     );
+    tui.options().theme.repaint(frame.buffer_mut());
 }
 
-/// Draws `tui` into the whole of `frame`.
+/// Draws `tui` into the whole of `frame`, in its theme.
 pub fn draw(tui: &Tui, frame: &mut Frame<'_>) {
+    paint(tui, frame);
+    tui.options().theme.repaint(frame.buffer_mut());
+}
+
+/// Draws `tui` into the whole of `frame`, in the dark palette.
+fn paint(tui: &Tui, frame: &mut Frame<'_>) {
     let [header, body, footer] =
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
     frame.render_widget(Block::new().style(theme::BASE), frame.area());

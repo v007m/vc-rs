@@ -275,6 +275,20 @@ Calls one api, as [`vc call`](/vc-rs/reference/cli/call/) does, and shows what c
 
 The result shows each check with its line, then the exchange as the Run tab's exchange view shows it. The status line gives the api, the response status and how many checks held. A call that can't be made, such as one with a var that isn't `name=value`, shows why and what to do about it. Each call is stored in the history as an `adhoc` run, as `vc call` stores it.
 
+## Themes
+
+The UI paints in the Strata dark palette. For a light terminal, start it with `vc tui --theme light`, or set it once in your user config:
+
+```yaml
+# ~/.config/vibranium/config.yaml
+tui:
+  theme: light
+```
+
+`VC_TUI_THEME=light` works too. `--theme` wins over both.
+
+With `NO_COLOR` set, the UI uses no colour at all: the marks (`✓` `✕` `⊘`), bold text and a reversed bar on the selected row still show what is what. Without `COLORTERM=truecolor` (or `24bit`), each colour is drawn as the nearest of the terminal's 256.
+
 ## Quitting during a run
 
 If a run or load run is going, `q` asks first:

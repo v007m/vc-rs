@@ -9,6 +9,7 @@ use ratatui::Frame;
 use vc_engine::{Engine, RunFeed};
 
 use crate::keymap::{self, Binding, Gesture};
+use crate::palette::Theme;
 use crate::screen::{Ask, Flight, Screen, Update};
 use crate::{tabs, view};
 
@@ -75,13 +76,21 @@ pub struct TuiOptions {
     /// Where a path typed into a tab starts from: the working folder, or the project root
     /// with `--project`; the process's working folder when empty.
     pub base: PathBuf,
+    /// The palette and colour depth the screens are painted in (D1593).
+    pub theme: Theme,
 }
 
 impl TuiOptions {
     /// Options for `project` under `profiles`, offering the engine's importers.
     #[must_use]
     pub fn new(project: impl Into<String>, profiles: Vec<String>) -> Self {
-        Self { project: project.into(), profiles, importers: Engine::importers(), base: PathBuf::new() }
+        Self {
+            project: project.into(),
+            profiles,
+            importers: Engine::importers(),
+            base: PathBuf::new(),
+            theme: Theme::default(),
+        }
     }
 }
 

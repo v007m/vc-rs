@@ -8,7 +8,7 @@ use vc_interfaces::{ConfigEntry, ConfigSource, ConfigSourceError, Environment};
 
 /// The top-level keys that are settings; anything else, such as `new.comments`, is a preference
 /// other commands read.
-const SETTINGS: &[&str] = &["profile", "profiles", "limits", "defaults", "reports", "vars"];
+const SETTINGS: &[&str] = &["profile", "profiles", "limits", "defaults", "reports", "tui", "vars"];
 
 /// The user's own preference that lets a plugin run unconfined where it cannot be confined
 /// (D260): read only here, never from the project's config, a profile or `.env`.
@@ -190,6 +190,12 @@ mod tests {
     fn a_user_config_meets_the_config_source_contract() {
         config_source_suite(&UserConfig::parse("defaults:\n  timeout: 5s\n", "user.yaml").unwrap());
         config_source_suite(&UserConfig::default());
+    }
+
+    #[test]
+    fn the_tui_theme_is_a_setting() {
+        let entries = UserConfig::parse("tui:\n  theme: light\n", "u.yaml").unwrap().entries().unwrap();
+        assert_eq!(entries, [ConfigEntry::new("tui.theme", "light", "u.yaml")]);
     }
 
     #[test]
