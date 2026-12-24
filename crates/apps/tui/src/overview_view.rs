@@ -6,13 +6,14 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 use vc_engine::{RunReport, TagRollup, TagRow};
 
+use crate::grid_view::Fit;
 use crate::run_model::{RunModel, SummaryLine};
 use crate::run_view::counts;
 use crate::summary_view::summary_lines;
 use crate::theme::{self, clean};
 
-/// The Overview of `model`'s run, which ended as `report`.
-pub fn overview_pane(model: &RunModel, report: &RunReport) -> Paragraph<'static> {
+/// The Overview of `model`'s run, which ended as `report`, drawn `width` columns wide.
+pub fn overview_pane(model: &RunModel, report: &RunReport, width: u16) -> Paragraph<'static> {
     let mut lines = totals(model, &report.tallies, report.generated.then_some(report.seed));
     for rollup in &report.rollups {
         lines.push(Line::default());
@@ -20,7 +21,7 @@ pub fn overview_pane(model: &RunModel, report: &RunReport) -> Paragraph<'static>
     }
     for summary in &model.summaries {
         lines.push(Line::default());
-        lines.extend(summarised(summary));
+        lines.extend(summarised(summary, Fit { width: usize::from(width), first: 0 }));
     }
     lines.push(Line::default());
     lines.push(Line::styled("Choose a test with ↑↓, or open it with ⏎.", theme::DIM));
@@ -67,8 +68,8 @@ fn tag_cells(row: &TagRow) -> [String; 5] {
 }
 
 /// The summarised test's ID, then its summary.
-fn summarised(summary: &SummaryLine) -> Vec<Line<'static>> {
-    std::iter::once(Line::styled(clean(&summary.test), theme::TITLE)).chain(summary_lines(summary)).collect()
+fn summarised(summary: &SummaryLine, fit: Fit) -> Vec<Line<'static>> {
+    std::iter::once(Line::styled(clean(&summary.test), theme::TITLE)).chain(summary_lines(summary, fit)).collect()
 }
 
 #[cfg(test)]

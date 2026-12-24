@@ -206,6 +206,42 @@ fn every_test_ending_as_counts_as_finished(mut tui: Tui, feed: Vec<RunFeed>, sta
 /// and a failed one is counted on the status line.
 #[tokio::test]
 async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line() {
+    let mut tui = summarised(|summary| summary).await;
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
+    let shown = screen(&tui, (120, 30));
+    assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
+    for line in
+        ["✕ summary  1 instance", "grounded  n         4 rows · 4 samples", "passRate  0.50 [0.15, 0.85] ✕ ≥0.9"]
+    {
+        assert!(shown.contains(line), "{line} in\n{shown}");
+    }
+    assert!(shown.contains("expected"), "{shown}");
+}
+
+/// D1589: a matrix summary's cells are columns, as many as fit, and `←→` scroll them.
+#[tokio::test]
+async fn a_matrix_summarys_cells_are_columns_that_scroll_sideways() {
+    let mut tui = summarised(|mut summary| {
+        let cell = summary.cells.remove(0);
+        let labelled = |label: &str| vc_engine::CellSummary { label: label.into(), ..cell.clone() };
+        summary.cells = vec![labelled("model=a"), labelled("model=b"), labelled("model=c")];
+        summary
+    })
+    .await;
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let wide = screen(&tui, (130, 30));
+    assert!(wide.contains("model=a                   model=b") && wide.contains("cells 1–2 of 3 · ←→"), "{wide}");
+    press(&mut tui, &[KeyCode::Right, KeyCode::Right, KeyCode::Right]);
+    let last = screen(&tui, (130, 30));
+    assert!(last.contains("cells 3–3 of 3") && !last.contains("model=b"), "the last cell, not past it:\n{last}");
+    press(&mut tui, &[KeyCode::Left]);
+    assert!(screen(&tui, (130, 30)).contains("cells 2–3 of 3"));
+    let narrow = screen(&tui, (40, 30));
+    assert!(narrow.contains("model=a\n") || narrow.contains("model=a "), "stacked when narrow:\n{narrow}");
+}
+
+/// The Run tab after a run whose failed test has the summary `shaped` makes of [`summary`].
+async fn summarised(shaped: impl Fn(vc_engine::SummaryResult) -> vc_engine::SummaryResult) -> Tui {
     let mut tui = tui();
     let ask = press(&mut tui, &[KeyCode::Char('a')]);
     let mut feed = feed_of(&engine().unwrap(), ask).await.unwrap();
@@ -218,19 +254,12 @@ async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line
         _ => None,
     });
     let at = feed.len().saturating_sub(1);
-    let event = Event::SummaryFinished { summary: Box::new(summary(&failed.unwrap())) };
+    let event = Event::SummaryFinished { summary: Box::new(shaped(summary(&failed.unwrap()))) };
     feed.insert(at, RunFeed::Event(Sequenced { seq: 999, event }));
     for item in feed {
         tui.update(&Update::Run(item));
     }
-    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
-    let shown = screen(&tui, (120, 30));
-    assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
-    for line in
-        ["✕ summary  1 instance", "grounded  n  4 rows · 4 samples", "passRate  0.50 [0.15, 0.85] ✕ ≥0.9", "expected"]
-    {
-        assert!(shown.contains(line), "{line} in\n{shown}");
-    }
+    tui
 }
 
 /// A failed summary of `failed`'s test: one entry, its pass rate under its gate.

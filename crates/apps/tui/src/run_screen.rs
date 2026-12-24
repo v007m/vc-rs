@@ -43,6 +43,7 @@ pub struct RunScreen {
     tools_open: bool,
     views: Stack<RunView>,
     step: usize,
+    column: usize,
     copied: Option<(usize, usize)>,
     scroll: u16,
     detail_width: Cell<u16>,
@@ -62,6 +63,7 @@ impl RunScreen {
             tools_open: false,
             views,
             step: 0,
+            column: 0,
             copied: None,
             scroll: 0,
             detail_width: Cell::new(0),
@@ -94,7 +96,7 @@ impl RunScreen {
         self.views.push(view);
         self.scroll = 0;
         if view == RunView::Test {
-            self.step = 0;
+            (self.step, self.column) = (0, 0);
         }
     }
 
@@ -204,7 +206,7 @@ impl RunScreen {
 
     pub(crate) fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.selection.step(self.listed().len(), down?);
-        self.scroll = 0;
+        (self.scroll, self.column) = (0, 0);
         self.wanted()
     }
 

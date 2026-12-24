@@ -9,6 +9,7 @@ use vc_engine::{RunReport, TestStatus, Totals};
 
 use crate::detail_view::{Shown, detail_pane};
 use crate::exchange_view::exchange_pane;
+use crate::grid_view::Fit;
 use crate::overview_view::overview_pane;
 use crate::run_model::{FileGroup, Finished, Phase, RequestLine, RunModel};
 use crate::run_screen::{RunScreen, RunView};
@@ -48,7 +49,7 @@ fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
 fn detail(screen: &RunScreen) -> Paragraph<'static> {
     match &screen.model().phase {
         Phase::Done(report) if !screen.selection().chosen() && screen.view() == RunView::Tree => {
-            overview_pane(screen.model(), report)
+            overview_pane(screen.model(), report, screen.detail_width())
         }
         _ => chosen(screen),
     }
@@ -63,7 +64,8 @@ fn chosen(screen: &RunScreen) -> Paragraph<'static> {
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
     let step = (screen.view() == RunView::Test).then_some(screen.step_cursor());
     let (tools_open, diffs_folded, sources) = (screen.tools_open(), screen.diffs_folded(), screen.sources());
-    detail_pane(selected, summary, &Shown { tools_open, diffs_folded, sources, step })
+    let grid = Fit { width: usize::from(screen.detail_width()), first: screen.grid_column() };
+    detail_pane(selected, summary, &Shown { tools_open, diffs_folded, sources, step, grid })
 }
 
 /// The chosen step's last exchange, titled with the step, or where to find it once not kept.

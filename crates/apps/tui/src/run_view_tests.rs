@@ -6,6 +6,7 @@ use vc_engine::TestStatus;
 
 use super::{file_row, first_shown, test_row};
 use crate::detail_view::{Shown, check_lines, detail_pane};
+use crate::grid_view::Fit;
 use crate::run_model::{CheckLine, FileGroup, Finished};
 
 /// A failed test whose ID, label and location carry an OSC title sequence and a bell.
@@ -39,7 +40,7 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     assert_eq!(text(&test_row(&test, false)), "  ✕ a·]0;owned·  0ms");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
     let sources = std::collections::HashMap::new();
-    let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources, step: None };
+    let shown = Shown { tools_open: false, diffs_folded: false, sources: &sources, step: None, grid: Fit::default() };
     detail_pane(Some(&test), None, &shown).render(buffer.area, &mut buffer);
     let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
     assert!(!shown.contains(['\u{1b}', '\u{7}']), "{shown}");

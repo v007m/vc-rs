@@ -27,13 +27,19 @@ pub const TREE: [Binding<RunScreen>; 6] = [
 ];
 
 /// The keys of the chosen test's view.
-pub const TEST: [Binding<RunScreen>; 6] = [
+pub const TEST: [Binding<RunScreen>; 7] = [
     Binding { key: "esc", label: "back", codes: &[KeyCode::Esc], act: |screen, _| screen.back() },
     Binding { key: "↑↓", label: "step", codes: MOVE, act: |screen, key| screen.step_move(cursor_move(key.code)) },
     Binding { key: "⏎", label: "exchange", codes: &[KeyCode::Enter], act: |screen, _| screen.open() },
     Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
     Binding { key: "d", label: "diffs", codes: &[KeyCode::Char('d')], act: |screen, _| screen.toggle_diffs() },
     Binding { key: "t", label: "tool rows", codes: &[KeyCode::Char('t')], act: |screen, _| screen.toggle_tools() },
+    Binding {
+        key: "←→",
+        label: "cells",
+        codes: &[KeyCode::Left, KeyCode::Right],
+        act: |screen, key| screen.shift_cells(key.code == KeyCode::Right),
+    },
 ];
 
 /// The keys of the chosen step's exchange.

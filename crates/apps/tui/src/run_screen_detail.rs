@@ -113,4 +113,17 @@ impl RunScreen {
         self.tools_open = !self.tools_open;
         None
     }
+
+    /// The first cell column the chosen test's summary grid shows (D1589).
+    pub const fn grid_column(&self) -> usize {
+        self.column
+    }
+
+    /// Scrolls the chosen test's summary grid a cell column right or left, within its columns.
+    pub(crate) fn shift_cells(&mut self, right: bool) -> Option<Ask> {
+        let summary = self.selected().and_then(|test| self.model().summary(&test.test))?;
+        let last = summary.grid.columns.len().saturating_sub(1);
+        self.column = if right { (self.column + 1).min(last) } else { self.column.saturating_sub(1) };
+        None
+    }
 }

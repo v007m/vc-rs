@@ -10,6 +10,7 @@ use vc_engine::TestStatus;
 
 use crate::diff_view::diff_lines;
 use crate::excerpt::excerpt;
+use crate::grid_view::Fit;
 use crate::run_model::{CheckLine, Finished, SummaryLine};
 use crate::step_line::{StepLine, millis_text};
 use crate::summary_view::summary_lines;
@@ -28,6 +29,8 @@ pub struct Shown<'a> {
     pub sources: &'a HashMap<String, Option<String>>,
     /// The chosen step, marked, in the Test view.
     pub step: Option<usize>,
+    /// Where the summary's grid is drawn (D1589).
+    pub grid: Fit,
 }
 
 /// The chosen test as `shown`, and its test's summary once it has one.
@@ -50,7 +53,7 @@ pub fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, shown
     }
     if let Some(summary) = summary {
         lines.push(Line::default());
-        lines.extend(summary_lines(summary));
+        lines.extend(summary_lines(summary, shown.grid));
     }
     Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
 }
