@@ -32,6 +32,7 @@ const TABLE: &[(&str, &[&str])] = &[
     ("vc-mcp", APP),
     ("vc-server", APP),
     ("vc-cli", &["vc-engine", "vc-tui", "vc-mcp", "vc-server"]),
+    ("vc-desktop", &["vc-engine", "vc-server", "vc-mcp"]),
     ("vc-testkit", &["vc-model", "vc-interfaces"]),
     ("vc-arch-tests", &[]),
     ("vc-mock-server", &[]),

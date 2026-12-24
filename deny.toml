@@ -4,7 +4,12 @@ all-features = false
 [advisories]
 yanked = "deny"
 # D330: unmaintained, not a vulnerability; every rmcp release (through 3.11) requires chrono. Drop when rmcp moves off it.
-ignore = [{ id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; rmcp requires it (D330)" }]
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; rmcp requires it (D330)" },
+  { id = "RUSTSEC-2026-0370", reason = "zvariant 5 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names 4 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive 5 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
+]
 
 [licenses]
 allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-3-Clause", "CC0-1.0", "ISC", "MPL-2.0", "OFL-1.1", "Unicode-3.0", "Zlib"]
@@ -50,6 +55,20 @@ skip = [
   { crate = "windows_x86_64_gnu@0.42", reason = "apollo-compiler (GraphQL schema validation, D367) via ariadne -> concolor-query -> windows-sys 0.45" },
   { crate = "windows_x86_64_gnullvm@0.42", reason = "apollo-compiler (GraphQL schema validation, D367) via ariadne -> concolor-query -> windows-sys 0.45" },
   { crate = "windows_x86_64_msvc@0.42", reason = "apollo-compiler (GraphQL schema validation, D367) via ariadne -> concolor-query -> windows-sys 0.45" },
+  { crate = "base64@0.21", reason = "tauri-utils (vc-desktop, D1615) via swift-rs, its macOS build helper; the workspace is on base64 0.23" },
+  { crate = "hashbrown@0.12", reason = "tauri-plugin and tauri-utils (vc-desktop, D1615) via schemars 0.8 -> indexmap 1" },
+  { crate = "indexmap@1", reason = "tauri-plugin and tauri-utils (vc-desktop, D1615) via schemars 0.8; the workspace is on indexmap 2" },
+  { crate = "schemars@0.8", reason = "tauri-plugin and tauri-utils (vc-desktop, D1615) write their permission schemas with schemars 0.8; rmcp is on schemars 1" },
+  { crate = "schemars_derive@0.8", reason = "tauri-plugin and tauri-utils (vc-desktop, D1615) via schemars 0.8; rmcp is on schemars 1" },
+  { crate = "serde_derive_internals@0.29", reason = "tauri-plugin and tauri-utils (vc-desktop, D1615) via schemars_derive 0.8" },
+  { crate = "libloading@0.8", reason = "rfd (vc-desktop's folder picker, D1615) via wayland-sys -> dlib on Linux; tauri's libappindicator is on libloading 0.9" },
+  { crate = "quick-xml@0.41", reason = "rfd (vc-desktop's folder picker, D1615) via wayland-scanner on Linux; plist is on quick-xml 0.42" },
+  { crate = "system-deps@7", reason = "tauri (vc-desktop, D1615) via webkit2gtk -> soup3-sys on Linux; the other GTK -sys crates are on system-deps 9" },
+  { crate = "miniz_oxide@0.8", reason = "tauri-codegen (vc-desktop, D1615) via ico -> png for the app icons; flate2 is on miniz_oxide 0.9" },
+  { crate = "zbus@5", reason = "tauri-plugin-notification, -opener and -single-instance (vc-desktop, D1615) on Linux; notify-rust is on zbus 6" },
+  { crate = "zbus_macros@5", reason = "tauri-plugin-notification, -opener and -single-instance (vc-desktop, D1615) via zbus 5 on Linux" },
+  { crate = "windows-sys@0.101", reason = "tauri-plugin-notification and -opener (vc-desktop, D1615) via zbus 5 -> async-process -> async-io; the rest is on windows-sys 0.61" },
+  { crate = "windows-link@0.101", reason = "tauri-plugin-notification and -opener (vc-desktop, D1615) via zbus 5 -> async-io -> windows-sys 0.101" },
 ]
 deny = [
   { name = "openssl-sys", reason = "rustls only" },
