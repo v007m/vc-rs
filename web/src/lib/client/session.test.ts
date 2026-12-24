@@ -254,4 +254,25 @@ describe('ClientSession tabs', () => {
       false,
     ]);
   });
+
+  it('keeps its tabs without credential header values and opens them again (D1691)', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    const scratch = session.scratch();
+    scratch.url = 'https://api.test/me';
+    scratch.headers = [
+      { name: 'authorization', value: 'Bearer abc', on: true },
+      { name: 'accept', value: 'text/plain', on: true },
+    ];
+    const kept = session.snapshot();
+    expect(kept.active).toBe(1);
+    expect(JSON.stringify(kept)).not.toContain('Bearer abc');
+    const again = new ClientSession(fakePort());
+    await again.load();
+    await again.restore({ ...kept, tabs: [...kept.tabs, { kind: 'api', api: 'users#gone' }] });
+    expect(again.tabs.map((tab) => tab.title)).toEqual(['List users', 'Untitled request']);
+    expect(again.tab?.kind).toBe('scratch');
+    const back = again.tab?.kind === 'scratch' ? again.tab : undefined;
+    expect(back?.url).toBe('https://api.test/me');
+    expect(back?.headers.map((row) => row.value)).toEqual(['', 'text/plain']);
+  });
 });

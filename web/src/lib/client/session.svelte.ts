@@ -3,6 +3,7 @@ import type { ApiRequest } from './request.svelte.ts';
 import { ScratchTab } from './scratch.svelte.ts';
 import { noSeams, type AdhocPort, type StreamPort } from './seams.ts';
 import { CallTab, message, type CallResult, type VarRow } from './tab.svelte.ts';
+import { safeHeaders, type KeptTab, type KeptTabs } from './tabs.ts';
 
 export type { CallResult, VarRow } from './tab.svelte.ts';
 
@@ -18,6 +19,8 @@ export class ClientSession {
   flows: readonly FlowInfo[] = $state([]);
   tabs: ClientTab[] = $state([]);
   activeId: string | undefined = $state();
+  /** Whether the apis have been read once, so kept tabs can open (D1691). */
+  loaded = $state(false);
   /** How many sends this session made, so a history view knows to read again. */
   sent = $state(0);
   #error: string | undefined = $state();
@@ -83,6 +86,7 @@ export class ClientSession {
     } catch (error) {
       this.#error = message(error);
     }
+    this.loaded = true;
   }
 
   /** Brings the api's tab to the front, opening a tab for it when there is none. */
@@ -108,6 +112,59 @@ export class ClientSession {
     this.tabs.push(tab);
     this.activeId = tab.id;
     return tab;
+  }
+
+  /** The open tabs as they are kept (D1691): credential header values dropped. */
+  snapshot(): KeptTabs {
+    const tabs = this.tabs.map((tab): KeptTab => {
+      if (tab.kind === 'api') return { kind: 'api', api: tab.api.id };
+      const { title, type, method, url, body } = tab;
+      const query = tab.query.map(({ name, value, on }) => ({ name, value, on }));
+      return {
+        kind: 'scratch',
+        title,
+        type,
+        method,
+        url,
+        query,
+        headers: safeHeaders(tab.headers),
+        body,
+      };
+    });
+    return {
+      tabs,
+      active: Math.max(
+        0,
+        this.tabs.findIndex((t) => t.id === this.activeId),
+      ),
+    };
+  }
+
+  /** Opens the kept tabs once the apis are loaded; an api that is gone is left out. */
+  async restore(kept: KeptTabs | undefined): Promise<void> {
+    if (!kept || this.tabs.length > 0) return;
+    for (const saved of kept.tabs) {
+      if (saved.kind === 'scratch') this.#reopen(saved);
+      const api = saved.kind === 'api' ? this.apis.find((a) => a.id === saved.api) : undefined;
+      if (api) this.tabs.push(new CallTab(this.#port, this.#id(), api));
+    }
+    const active = this.tabs[Math.min(kept.active, this.tabs.length - 1)];
+    this.activeId = active?.id;
+    await Promise.all(this.tabs.map((tab) => (tab.kind === 'api' ? tab.load() : undefined)));
+  }
+
+  #reopen(saved: Extract<KeptTab, { kind: 'scratch' }>): void {
+    const tab = new ScratchTab(this.#adhoc, this.#id());
+    [tab.title, tab.type, tab.method, tab.url, tab.body] = [
+      saved.title,
+      saved.type,
+      saved.method,
+      saved.url,
+      saved.body,
+    ];
+    tab.query = saved.query.map((row) => ({ ...row }));
+    tab.headers = saved.headers.map((row) => ({ ...row }));
+    this.tabs.push(tab);
   }
 
   activate(id: string): void {

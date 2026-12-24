@@ -102,6 +102,8 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
 
 ## 4. Client space (R43)
 
+Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this section's layout PR by PR; where they differ, that note and its rows win. Built so far: the sidebar (workspace switcher, Collections, History; D1712), Flows in Tests (D1713) and open tabs kept per workspace (D1691, D1711).
+
 ### Request card
 - The request and response sit side by side, with a draggable divider. Below 1100 px they stack. A toggle sets the orientation, and the choice is remembered.
 - **URL bar:**
@@ -159,7 +161,7 @@ A wizard with six steps: Source (OpenAPI, HAR, Postman, Bruno, .http, cURL paste
 - **Sidebar:**
   - an All / API / Load filter;
   - a filter popover (status, tags, service, changed, saved views), shown as removable chips;
-  - the **Tests** section: one tree of api and load tests, with status dots from the last run, topped by "All tests";
+  - the **Tests** section: one tree of api and load tests, with status dots from the last run, topped by "All tests"; the views are All tests, Flows (`/tests/flows`, D1713) and Editor;
   - the **Changes** section (the git pane, below).
 - **Query syntax** in the table and the popover: `tag:smoke status:failed api:orders`, with OR, `-` to exclude, and saved views.
 - **All tests** opens the table, with bulk actions: Run, Skip until, Tag, Quarantine, each with Undo.
@@ -451,7 +453,7 @@ Each step is one or two PRs, and each RPC gets its own small engine PR first.
 
 **Done so far (batch B, Round 93):**
 
-- **Step 2, Client part.** The Client fills the shell's slots (D537): the tab strip in the top row (D539), and a sidebar with Requests (the api tree, New request, Import HAR), Flows and History (D565). The stage has the request bar over the request and response cards with a divider, and a Layout menu for the orientation (D561). The code sits in `web/src/lib/client/` behind `ClientPort` and `ClientSeams` (D538).
+- **Step 2, Client part.** The Client fills the shell's slots (D537): the tab strip in the top row (D539), and a sidebar with Requests (the api tree, New request, Import HAR), Flows and History (D565). Client v3 (D1692, D1712, D1713) replaced it: a workspace switcher, the filter with a ⊕ menu, Collections and History; flow tests moved to Tests › Flows (`/tests/flows`). The stage has the request bar over the request and response cards with a divider, and a Layout menu for the orientation (D561). The code sits in `web/src/lib/client/` behind `ClientPort` and `ClientSeams` (D538).
 - **Step 3.** The response card has Body as Tree, Raw and Preview with a JSONPath filter (D560), Headers, Cookies, Timing, Checks, Saved and Output, and click-to-check from the tree (D562). Send has its menu, with Copy as cURL (D563).
 - **Step 4.** SSE and WebSocket scratch tabs connect through CallStream; the message card filters, pauses and (WebSocket) sends (D564).
 - **Needs the engine.** Ad hoc calls, streams and history use the RPCs of D540–D542; against an older engine each shows "needs a newer engine".

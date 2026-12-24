@@ -300,6 +300,7 @@ Hard rules check:
   - Desktop: Scratch Pad, the recent projects, Open project…, New project… (through `RequestShell`).
   - `vc ui`: shows the root and a "How to open a project" item.
 - **Sections:** Collections and History. Each folds and is remembered (D515, D528). The Flows section goes.
+- As built (D1712): the browser's switcher has one item, "How to open a project…", and the ⊕ menu has New request and Import HAR… until Save request lands.
 - **The ⊕ menu** offers New request (⌘T), New collection, and Import… (cURL, OpenAPI, Postman, Bruno, `.http`, HAR, and Scratch Pad when in a project).
 - **The top row keeps D503/D514:** tabs, the env picker and search. Search is the palette, which also searches request names and URLs.
 - **The request and response cards** sit side by side when the card container is wider than 1100 px and stack below that. The orientation menu stays (`layout.svelte.ts`).
@@ -465,7 +466,7 @@ All follow D609/D658: icon, Title3, caption, at most one button, centred, no box
 
 ## 4. Decision rows (Round 171)
 
-The rows as logged. D1704–D1710 were added during the build; see the decision log for them.
+The rows as logged. D1704–D1730 were added during the build; see the decision log for them.
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |

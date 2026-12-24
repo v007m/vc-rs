@@ -30,14 +30,15 @@ const solo = test.extend({
 /** Opens the API client on one api of the seed project. */
 async function openApi(page: Page, name: string): Promise<void> {
   await page.goto('/client');
-  await page.getByRole('tree', { name: 'Apis' }).getByRole('treeitem', { name }).click();
+  await page.getByRole('tree', { name: 'Collections' }).getByRole('treeitem', { name }).click();
 }
 
-/** Opens the flow the HAR import recorded from the sidebar; the seed project has no other flow. */
+/** Opens the flow the HAR import recorded in Tests › Flows (D1693); the seed has no other flow. */
 async function openFlow(page: Page): Promise<void> {
+  await page.goto('/tests/flows');
   await page
-    .getByRole('list', { name: 'Flows' })
-    .getByRole('button', { name: /\d+ steps$/ })
+    .getByRole('list', { name: 'Flow tests' })
+    .getByRole('button', { name: /^Edit / })
     .click();
 }
 
@@ -92,7 +93,8 @@ solo('saves a call with a var as a test expecting a body field', async ({ page }
 
 solo('imports a HAR file with a flow test after a preview', async ({ page }) => {
   await page.goto('/client');
-  await page.getByRole('button', { name: 'Import HAR' }).click();
+  await page.getByRole('button', { name: 'New request, collection or import' }).click();
+  await page.getByRole('menuitem', { name: /Import HAR/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a HAR file' });
   await dialog.getByLabel('HAR file').setInputFiles(har);
   await dialog.getByRole('textbox', { name: 'Flow test' }).fill('users.recorded#replaysSession');
@@ -122,7 +124,8 @@ test('reaches every part of the request from the keyboard', async ({ page }) => 
 
 solo('moves a recorded flow stage up and saves the steps in their new order', async ({ page }) => {
   await page.goto('/client');
-  await page.getByRole('button', { name: 'Import HAR' }).click();
+  await page.getByRole('button', { name: 'New request, collection or import' }).click();
+  await page.getByRole('menuitem', { name: /Import HAR/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a HAR file' });
   await dialog.getByLabel('HAR file').setInputFiles(har);
   await dialog.getByRole('textbox', { name: 'Flow test' }).fill('users.reordered#replaysSession');

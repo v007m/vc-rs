@@ -34,3 +34,43 @@ export function shellPort(engine: Pick<Client<typeof EngineService>, 'requestShe
     }
   };
 }
+
+/** What the Client's workspace switcher lists (D1692, D1712). */
+export type WorkspaceItem = Readonly<{
+  id: string;
+  label: string;
+  meta?: string;
+  disabled?: boolean;
+}>;
+
+/**
+ * The switcher's items: in the desktop the Scratch Pad, the recent projects, then Open and New
+ * project (each through `RequestShell`); in a browser, which cannot switch, how to open one.
+ */
+export function workspaceItems(
+  status: Readonly<{
+    scratchpad: boolean;
+    shell: 'browser' | 'desktop';
+    recent: readonly Readonly<{ name: string; path: string }>[];
+  }>,
+): WorkspaceItem[] {
+  if (status.shell === 'browser') return [{ id: 'how', label: 'How to open a project…' }];
+  const recent = status.recent.map((project, at) => ({
+    id: `recent:${at}`,
+    label: project.name,
+    meta: project.path,
+  }));
+  return [
+    { id: 'scratchpad', label: 'Scratch Pad', meta: 'no project', disabled: status.scratchpad },
+    ...recent,
+    { id: 'open-project', label: 'Open project…', meta: '⌘O' },
+    { id: 'new-project', label: 'New project…' },
+  ];
+}
+
+/** The shell request an item picks, or undefined for one the page answers itself. */
+export function workspaceAsk(id: string): ShellAsk | undefined {
+  if (id === 'scratchpad' || id === 'open-project' || id === 'new-project') return id;
+  const recent = /^recent:(\d+)$/.exec(id);
+  return recent ? { recent: Number(recent[1]) } : undefined;
+}

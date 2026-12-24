@@ -126,11 +126,10 @@ function setup(configured = true, reads = true) {
 
 function show(s: ReturnType<typeof setup>): void {
   const layout = new ClientLayout(undefined);
-  const { client, port, session, project, setup: onboarding, toasts } = s;
+  const { client, port, project, setup: onboarding, toasts } = s;
   const args = {
     client,
     port,
-    session,
     layout,
     history: noSeams,
     project,
@@ -150,12 +149,6 @@ async function rendered(configured = true, reads = true) {
 /** What the screen's live status lines say. */
 function said(): string[] {
   return screen.getAllByRole('status').map((line) => line.textContent ?? '');
-}
-
-/** Opens a flow test from the sidebar's Flows section. */
-async function openFlow(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  const flows = screen.getByRole('list', { name: 'Flows' });
-  await user.click(within(flows).getByRole('button', { name: /^Replays/ }));
 }
 
 beforeAll(stubResizeObserver);
@@ -216,7 +209,8 @@ describe('ClientScreen', () => {
 
   it('previews a HAR import, shows a file diff and writes it', async () => {
     const { user, sent } = await rendered();
-    await user.click(screen.getByRole('button', { name: 'Import HAR' }));
+    await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));
+    await user.click(screen.getByRole('menuitem', { name: /Import HAR/ }));
     const dialog = screen.getByRole('dialog', { name: 'Import a HAR file' });
     await user.upload(within(dialog).getByLabelText('HAR file'), new File(['{}'], 's.har'));
     await user.type(
@@ -305,41 +299,11 @@ describe('ClientScreen', () => {
 
   it('asks for the project setup before a HAR import in a folder without one', async () => {
     const { user } = await rendered(false);
-    await user.click(screen.getByRole('button', { name: 'Import HAR' }));
+    await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));
+    await user.click(screen.getByRole('menuitem', { name: /Import HAR/ }));
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     expect(
       within(setup).getByRole<HTMLInputElement>('checkbox', { name: 'Add a sample test' }).checked,
     ).toBe(false);
-  });
-
-  it('lists flow tests in Flow mode and runs one', async () => {
-    const { user, runs } = await rendered();
-    await openFlow(user);
-    const flows = screen.getByRole('list', { name: 'Flow tests' });
-    await user.click(
-      within(flows).getByRole('button', { name: 'Run users.recorded#replaysSession' }),
-    );
-    expect(runs).toEqual([['users.recorded#replaysSession']]);
-  });
-
-  it('edits a flow test below the list, and runs it only as saved', async () => {
-    const s = setup();
-    s.port.readDefinition = () =>
-      Promise.resolve({
-        path: 'services/users/recorded.test.yaml',
-        pointer: '/tests/0',
-        digest: 'd1',
-        node: { id: 'replaysSession', steps: [{ call: 'users#listUsers' }] },
-      });
-    await s.client.load();
-    show(s);
-    await openFlow(s.user);
-    const flows = screen.getByRole('list', { name: 'Flow tests' });
-    const api = await screen.findByRole('combobox', { name: 'Stage 1 api' });
-    await s.user.selectOptions(api, 'users#createUser');
-    const run = within(flows).getByRole('button', { name: 'Run users.recorded#replaysSession' });
-    expect(run).toHaveProperty('disabled', true);
-    await s.user.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(run).toHaveProperty('disabled', false);
   });
 });

@@ -6,13 +6,22 @@
   import { engineSeams } from '#lib/client/seams.ts';
   import { ClientSession } from '#lib/client/session.svelte.ts';
   import { onboardingPort } from '#lib/onboarding/port.ts';
-  import { getRunSession } from '#lib/run/context.ts';
+  import { TabStore, workspaceOf } from '#lib/client/tabs.ts';
+  import { shellPort } from '#lib/scratchpad/shell.ts';
   import { getProjectStatus } from '#lib/shell/project.svelte.ts';
 
   const port = enginePort(engine);
   const seams = engineSeams(engine);
   const client = new ClientSession(port, seams);
   const layout = new ClientLayout();
+  const project = getProjectStatus();
+  const workspace = { project, port: shellPort(engine) };
+  // The project's facts arrive with the shell; keep the tabs once they say which workspace this is.
+  const tabs = $derived(
+    project.name || project.scratchpad
+      ? new TabStore(globalThis.localStorage, workspaceOf(project))
+      : undefined,
+  );
   void client.load();
 </script>
 
@@ -21,9 +30,10 @@
 <ClientScreen
   {client}
   {port}
-  session={getRunSession()}
   {layout}
   history={seams}
-  project={getProjectStatus()}
+  {project}
   setup={onboardingPort(engine)}
+  {workspace}
+  {tabs}
 />

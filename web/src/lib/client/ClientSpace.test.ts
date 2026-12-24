@@ -1,8 +1,6 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { RunSession } from '#lib/run/session.svelte.ts';
-import { fakeEngine } from '#lib/testing/engine.ts';
 import { stubResizeObserver } from '#lib/testing/layout.ts';
 import SlotHost from '#lib/testing/SlotHost.svelte';
 import { fakeStream } from '#lib/testing/stream.ts';
@@ -47,8 +45,7 @@ async function rendered(seams: Partial<ClientSeams> = {}) {
   const client = new ClientSession(port, all);
   await client.load();
   const layout = new ClientLayout(undefined);
-  const session = new RunSession(fakeEngine({}));
-  const args = { client, port, session, layout, history: all, ...configuredProject() };
+  const args = { client, port, layout, history: all, ...configuredProject() };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
   return { client, layout, user: userEvent.setup() };
 }

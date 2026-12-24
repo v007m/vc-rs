@@ -11,6 +11,7 @@ describe('palette', () => {
     const tests = groups[1]?.items ?? [];
     expect(tests.map((i) => [i.label, i.href, i.shortcut])).toEqual([
       ['Tests', '/app/tests', '2'],
+      ['Flows', '/app/tests/flows', undefined],
       ['Editor', '/app/tests/editor', undefined],
     ]);
   });
