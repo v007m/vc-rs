@@ -7,7 +7,7 @@ sidebar: { order: 27 }
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Screenshot from '~/components/Screenshot.astro';
 
-Opens a keyboard-driven terminal app on your project, with five tabs: **Run**, **Explore**, **History**, **Load** and **Import**. It uses the same engine, files and run history as the other commands. The [Terminal UI guide](/vc-rs/guides/tui/) covers each tab and its keys.
+Opens a keyboard-driven terminal app on your project, with six tabs: **Run**, **Explore**, **History**, **Load**, **Import** and **Call**. It uses the same engine, files and run history as the other commands. The [Terminal UI guide](/vc-rs/guides/tui/) covers each tab and its keys.
 
 ```console
 $ vc tui [OPTIONS]
@@ -18,6 +18,8 @@ $ vc tui [OPTIONS]
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
+| `--theme` | `dark` or `light` | the `tui.theme` setting, else `dark` | The palette. See [themes](/vc-rs/guides/tui/#themes) |
+| `--no-mouse` | | off | Leaves the mouse to the terminal, so you can select text. See [mouse](/vc-rs/guides/tui/#mouse) |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -25,6 +27,8 @@ $ vc tui [OPTIONS]
 ```console
 $ vc tui
 $ vc tui --profile staging
+$ vc tui --theme light
+$ vc tui --no-mouse
 $ vc tui --project ./api-tests --profile ci,eu
 ```
 

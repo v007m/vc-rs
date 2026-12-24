@@ -177,7 +177,7 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 ```console
 $ vc run --set defaults.foo=1
 error: --set: `defaults.foo`: not a setting
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost, tui.theme and vars.<name>
 ```
 
 An old key is read as its new name, with a notice: `vc plan --set defaults.retry.attempts=2` prints ``warning: --set `defaults.retry.attempts` is now `defaults.retry.max`; read as that``. A `VIB_*` or unknown `VC_*` name in the environment or `.env` prints `warning[V4018]` or `warning[V4020]` the same way, on every command.

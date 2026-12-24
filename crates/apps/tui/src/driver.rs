@@ -6,20 +6,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc::{self, Receiver, Sender};
-use tokio::sync::watch;
-use tokio::task::{JoinError, JoinHandle};
 use vc_engine::{
-    Changes, Engine, EngineError, ExplainRequest, FileKind, ImportRequest, Interrupter, ListKind, ListRequest,
-    LoadRequest, LoadWatch, RunFeed, RunFilter, RunRequest, RunWatch, SelectRequest, interrupts,
+    CallRequest, Changes, Engine, EngineError, LoadRequest, LoadWatch, RunFeed, RunRequest, RunWatch, interrupts,
 };
 
-use crate::driver_edit::{drafted_edit, opened, saved};
+use crate::driver_call::{apis, called};
+use crate::driver_edit::{drafted_edit, opened, saved, sources};
+use crate::driver_explore::{edited, explain, explore};
+use crate::driver_history::{compare, history, stored};
+use crate::driver_import::{draft, written};
+use crate::driver_load::scenarios;
+use crate::driver_run::{INTERRUPTS, Running, forward, ongoing, watched};
 use crate::screen::{Ask, Flight, Update};
 
 /// Feed items the run may get ahead of the UI by before it drops some (counted as missed).
 const FEED: usize = 4_096;
-/// The stored runs the History tab lists, and the runs its trends cover (G15).
-const RUNS: usize = 30;
 /// Load seconds the run may get ahead of the UI by before it drops some.
 const TICKS: usize = 64;
 /// Why a run or load run was not started.
@@ -31,10 +32,6 @@ const SETTLE: Duration = Duration::from_millis(250);
 const RETRIES: usize = 8;
 /// How long quitting waits on the run in progress after each interrupt.
 const PATIENCE: Duration = Duration::from_secs(5);
-/// The interrupts that end a run outright, as `vc run` counts Ctrl-Cs.
-const INTERRUPTS: usize = 3;
-/// What a tab is told when the work it asked for panicked.
-const PANICKED: &str = "internal error, please report it";
 
 /// The engine side of the UI.
 pub struct Driver {
@@ -46,36 +43,6 @@ pub struct Driver {
     retried: Receiver<Ask>,
     /// The window the Explore tab last asked for, which the read after a skip or an edit keeps.
     explored: Option<Duration>,
-}
-
-/// The run or load run in progress: which it is, how to interrupt it, its task, which `done`
-/// hears the end of, and whether it was asked to stop.
-struct Running {
-    kind: Flight,
-    interrupter: Interrupter,
-    task: JoinHandle<()>,
-    done: watch::Receiver<()>,
-    stopped: bool,
-}
-
-impl Running {
-    /// Whether its task is over, the wait on its work included.
-    fn ended(&self) -> bool {
-        self.done.has_changed().is_err()
-    }
-
-    /// Interrupts the run up to three times, as three Ctrl-Cs do: it is cancelled, then its
-    /// grace period ends, then its cleanups are abandoned. It waits `patience` after each,
-    /// and aborts the task if it has not ended by then.
-    async fn wind_down(mut self, patience: Duration) {
-        for _ in 0..INTERRUPTS {
-            self.interrupter.interrupt();
-            if tokio::time::timeout(patience, &mut self.task).await.is_ok() {
-                return;
-            }
-        }
-        self.task.abort();
-    }
 }
 
 impl Driver {
@@ -94,7 +61,8 @@ impl Driver {
         match ask {
             Ask::Run(request) => self.start(*request),
             Ask::Stop(kind) => self.stop(kind),
-            Ask::History => self.read(Update::HistoryFailed, |engine| vec![history(engine)]),
+            Ask::Stored(run) => self.read(Update::StoredFailed, move |engine| vec![stored(engine, run)]),
+            Ask::History(filter) => self.read(Update::HistoryFailed, move |engine| vec![history(engine, &filter)]),
             Ask::Compare { before, after } => self.read(
                 move |reason| Update::CompareFailed { before, after, reason },
                 move |engine| vec![compare(engine, before, after)],
@@ -117,11 +85,33 @@ impl Driver {
             Ask::Write(changes) => self.read(Update::ImportFailed, move |engine| vec![written(engine, &changes)]),
             Ask::Open(path) => self.read(Update::EditFailed, move |engine| vec![opened(engine, path)]),
             Ask::Edit(request) => self.read(Update::EditFailed, move |engine| vec![drafted_edit(engine, &request)]),
+            Ask::Source(paths) => self.source(paths),
+            Ask::Apis => self.read(Update::ApisFailed, |engine| vec![apis(engine)]),
+            Ask::Call(request) => self.call(*request),
+            Ask::Copy(_) => {}
             Ask::Save(changes) => {
                 let window = self.explored;
                 self.read(Update::EditFailed, move |engine| saved(engine, &changes, window));
             }
         }
+    }
+
+    /// Reads the files at `paths` for the test view's excerpts; each one fails alike when the
+    /// read does.
+    /// Sends `request` on a task of its own; a call may go while a run does.
+    fn call(&self, request: CallRequest) {
+        let (engine, updates) = (Arc::clone(&self.engine), self.updates.clone());
+        let work = tokio::spawn(async move {
+            updates.send(called(&engine, &request).await).await.ok();
+        });
+        drop(watched(work, self.updates.clone(), |reason| Update::CallFailed { reason, help: None }));
+    }
+
+    fn source(&self, paths: Vec<String>) {
+        let asked = paths.clone();
+        let failed =
+            move |reason: String| Update::Sources(asked.into_iter().map(|path| (path, Err(reason.clone()))).collect());
+        self.read(failed, move |engine| vec![sources(engine, paths)]);
     }
 
     /// Reads the project's apis and tests for the Explore tab, in the files changed in the last
@@ -244,154 +234,6 @@ impl Driver {
         let (task, done) = watched(work, self.updates.clone(), Update::LoadFailed);
         self.running = Some(Running { kind: Flight::Load, interrupter, task, done, stopped: false });
     }
-}
-
-/// A task that is aborted when this is dropped, as when the task waiting on it is aborted.
-struct AbortOnDrop(JoinHandle<()>);
-
-impl Drop for AbortOnDrop {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
-/// Waits on `work` and sends `failed` with why should it panic, so the tab that asked for it
-/// is never left waiting; aborting the wait aborts `work`. The receiver hears the wait end.
-fn watched(
-    work: JoinHandle<()>,
-    updates: Sender<Update>,
-    failed: impl FnOnce(String) -> Update + Send + 'static,
-) -> (JoinHandle<()>, watch::Receiver<()>) {
-    let (ended, done) = watch::channel(());
-    let task = tokio::spawn(async move {
-        let _ended = ended;
-        let mut work = AbortOnDrop(work);
-        if let Err(error) = (&mut work.0).await
-            && let Some(reason) = panicked(error)
-        {
-            updates.send(failed(reason)).await.ok();
-        }
-    });
-    (task, done)
-}
-
-/// What a task's panic said, when it panicked rather than being aborted.
-fn panicked(error: JoinError) -> Option<String> {
-    let payload = error.try_into_panic().ok()?;
-    let said = payload.downcast_ref::<&str>().map(|said| (*said).to_owned());
-    let said = said.or_else(|| payload.downcast_ref::<String>().cloned()).unwrap_or_default();
-    Some(format!("{PANICKED}: {said}"))
-}
-
-/// Drafts an import: the spec found as `vc import` finds it, fetched and read, the files it
-/// would make passed through the compile guard, nothing written. It runs on the blocking
-/// thread a read is carried out on.
-fn draft(engine: &Engine, base: &Path, request: ImportRequest) -> Update {
-    let drafted = tokio::runtime::Handle::current().block_on(drafted(engine, base, request));
-    drafted.map_or_else(|error| Update::ImportFailed(told(&error)), Update::Drafted)
-}
-
-/// The draft of `request`, its source a path in the project when it was typed as a path from
-/// `base`.
-async fn drafted(engine: &Engine, base: &Path, mut request: ImportRequest) -> Result<Changes, EngineError> {
-    request.source = engine.spec_location(base, &request.source)?;
-    engine.import(&request).await
-}
-
-/// The newest stored runs and the tests' trends over them.
-fn history(engine: &Engine) -> Update {
-    let read = engine
-        .history(RUNS, &RunFilter::default())
-        .and_then(|report| Ok((report, engine.trends(RUNS, &RunFilter::default())?)));
-    match read {
-        Ok((report, trends)) => Update::History { runs: report.runs().to_vec(), trends },
-        Err(error) => Update::HistoryFailed(error.to_string()),
-    }
-}
-
-/// The tests of the runs numbered `before` and `after`.
-fn compare(engine: &Engine, before: u64, after: u64) -> Update {
-    let tests = |run: u64| engine.stored(&run.to_string()).map(|stored| (run, stored.tests().to_vec()));
-    match tests(before).and_then(|before| Ok((before, tests(after)?))) {
-        Ok((before, after)) => Update::Compared { before, after },
-        Err(error) => Update::CompareFailed { before, after, reason: error.to_string() },
-    }
-}
-
-/// The project's apis, then its tests, from one read of it; only those in the files changed in
-/// the last `changed_since` when one is given.
-pub fn explore(engine: &Engine, changed_since: Option<Duration>) -> Update {
-    let select = SelectRequest { changed_since, ..SelectRequest::default() };
-    match engine.catalog(&select) {
-        Ok(report) => Update::Explored { items: report.items, notices: report.notices },
-        Err(error) => Update::ExploreFailed(error.to_string()),
-    }
-}
-
-/// How a run under `profiles` sees the test or api `id`.
-fn explain(engine: &Engine, id: String, profiles: Vec<String>) -> Update {
-    match engine.explain(&id, &ExplainRequest { profiles, ..ExplainRequest::default() }) {
-        Ok(report) => Update::Explained { id, text: report.text },
-        Err(error) => Update::ExplainFailed { id, reason: error.to_string() },
-    }
-}
-
-/// The test a skip or unskip is of, whether it skips, and the Explore tab's window.
-type Quarantined = (String, bool, Option<Duration>);
-
-/// Writes the skip or unskip `changes` of `target`, then reads the project again, in the files
-/// changed in the last `window` when one is given.
-fn edited(
-    engine: &Engine,
-    changes: Result<Changes, EngineError>,
-    (target, skipped, window): Quarantined,
-) -> Vec<Update> {
-    match changes.and_then(|changes| engine.write(&changes)) {
-        Ok(()) => vec![Update::Quarantined { target, skipped }, explore(engine, window)],
-        Err(error) => vec![Update::SkipFailed(error.to_string())],
-    }
-}
-
-/// The project's load scenarios: the load files `vc list files` lists.
-fn scenarios(engine: &Engine) -> Update {
-    match engine.list(&ListRequest { kind: ListKind::Files, ..ListRequest::default() }) {
-        Ok(report) => {
-            Update::Scenarios(report.items.into_iter().filter(|file| file.kind() == Some(FileKind::Load)).collect())
-        }
-        Err(error) => Update::ScenariosFailed(error.to_string()),
-    }
-}
-
-/// Writes a drafted import.
-fn written(engine: &Engine, changes: &Changes) -> Update {
-    match engine.write(changes) {
-        Ok(()) => Update::Written(changes.titles.clone()),
-        Err(error) => Update::ImportFailed(told(&error)),
-    }
-}
-
-/// `error`'s text, then its help on a line of its own, as the CLI prints them.
-pub fn told(error: &EngineError) -> String {
-    error.help().map_or_else(|| error.to_string(), |help| format!("{error}\nhelp: {help}"))
-}
-
-/// Passes a watched feed on, each item as `wrap` makes it an update (none drops it), until it
-/// ends or the UI stops listening.
-async fn forward<T>(mut feed: Receiver<T>, updates: &Sender<Update>, wrap: fn(T) -> Option<Update>) {
-    while let Some(item) = feed.recv().await {
-        if let Some(update) = wrap(item)
-            && updates.send(update).await.is_err()
-        {
-            break;
-        }
-    }
-}
-
-/// A run's feed item as an update, but for its `Done`: a run is ended once, when
-/// [`Engine::run`] returns, with its report or why it failed, so a run that fails after its
-/// feed ends is never heard ending twice, the second taken for a run started in between.
-fn ongoing(item: RunFeed) -> Option<Update> {
-    (!matches!(item, RunFeed::Done(_))).then_some(Update::Run(item))
 }
 
 #[cfg(test)]

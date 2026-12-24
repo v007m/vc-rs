@@ -43,6 +43,14 @@ impl JudgeTally {
         tally
     }
 
+    /// Counts `score` when it is a model score, its cost summed but not yet rounded, for a tally
+    /// kept score by score (`Tallies`).
+    pub(crate) fn count(&mut self, score: &ScoreView) {
+        if is_model(&score.scorer) {
+            self.add(score);
+        }
+    }
+
     /// The totals of the collector's tests and lifecycle actions.
     pub fn of_collected(collector: &Collector) -> Self {
         Self::of(score_view::collected(collector).iter())

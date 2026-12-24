@@ -32,12 +32,14 @@ fn digits_choose_tabs_and_tab_keys_cycle_them() {
     assert_snapshot!("history", screen(&tui));
     press(&mut tui, &[KeyCode::Char('9'), KeyCode::Char('0')]);
     assert_eq!(tui.tab(), "History");
-    press(&mut tui, &[KeyCode::Tab, KeyCode::Tab]);
-    assert_eq!(tui.tab(), "Import");
+    press(&mut tui, &[KeyCode::Tab, KeyCode::Tab, KeyCode::Tab]);
+    assert_eq!(tui.tab(), "Call");
     press(&mut tui, &[KeyCode::Tab]);
     assert_eq!(tui.tab(), "Run");
     press(&mut tui, &[KeyCode::BackTab]);
-    assert_eq!(tui.tab(), "Import");
+    assert_eq!(tui.tab(), "Call");
+    press(&mut tui, &[KeyCode::Char('6')]);
+    assert_eq!(tui.tab(), "Call");
 }
 
 #[test]
@@ -49,6 +51,21 @@ fn the_help_opens_over_the_tab_and_closes() {
     assert!(!screen(&tui).contains("Help"));
     press(&mut tui, &[KeyCode::Char('?'), KeyCode::Char('?')]);
     assert!(!screen(&tui).contains("Help"));
+}
+
+#[test]
+fn the_help_groups_the_keys_and_scrolls_to_the_global_and_mouse_ones() {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('?')]);
+    let top = screen(&tui);
+    assert!(top.contains("│Tree view") && !top.contains("│Global"), "{top}");
+    press(&mut tui, &[KeyCode::PageDown, KeyCode::PageDown, KeyCode::PageDown]);
+    let bottom = screen(&tui);
+    assert!(bottom.contains("│Global") && bottom.contains("│Mouse") && bottom.contains("wheel"), "{bottom}");
+    press(&mut tui, &[KeyCode::Up]);
+    assert_ne!(screen(&tui), bottom, "one row back up, with no rows scrolled past the end");
+    press(&mut tui, &[KeyCode::Char('?'), KeyCode::Char('?')]);
+    assert_eq!(screen(&tui), top, "the help opens at its top");
 }
 
 #[test]

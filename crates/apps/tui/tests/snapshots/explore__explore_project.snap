@@ -1,9 +1,8 @@
 ---
 source: crates/apps/tui/tests/explore.rs
-assertion_line: 74
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 4 tests and 2 apis · enter explains, t skips or unskips, e edits
 ┌ Project ──────────────────────────────────┐┌ Details ────────────────────────────────────────────┐
 │  services/orders/flow.test.yaml           ││id      orders.flow#listsOrders                      │

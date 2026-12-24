@@ -7,7 +7,7 @@ sidebar: { order: 3 }
 import { Tabs, TabItem, Aside, Steps, Card, CardGrid, LinkCard, Badge } from '@astrojs/starlight/components';
 import Screenshot from '~/components/Screenshot.astro';
 
-`vc tui` opens a full-screen terminal app on your project. It has five tabs: **Run**, **Explore**, **History**, **Load** and **Import**. Everything is driven from the keyboard, and it runs on the same engine as `vc run`, `vc explain`, `vc history`, `vc load` and `vc import`.
+`vc tui` opens a full-screen terminal app on your project. It has six tabs: **Run**, **Explore**, **History**, **Load**, **Import** and **Call**. Everything is driven from the keyboard, and it runs on the same engine as `vc run`, `vc explain`, `vc history`, `vc load`, `vc import` and `vc call`.
 
 ## Start it
 
@@ -38,7 +38,7 @@ Output that plugins write to stderr goes to a log file under `.vibranium/plugin-
 
 The top line shows the project folder name and the active profiles (the default profile, `dev` after `vc init`, when you set none). The tab bar sits on the right.
 
-The bottom line lists the keys for the tab you're on, followed by `? help` and `q quit`. Press `?` for a help panel with the same keys, written out.
+The bottom line lists the keys for the tab you're on, followed by `? help` and `q quit`. Press `?` for a help panel with every key, written out and grouped: the view's (on **Run**), the tab's, then the global keys and the mouse's. When it doesn't fit, `↑` `↓` and `pgup` `pgdn` scroll it.
 
 <Screenshot
   src="tui/help"
@@ -50,10 +50,10 @@ The bottom line lists the keys for the tab you're on, followed by `? help` and `
 
 | Key | Action |
 | --- | --- |
-| `1` to `5` | Go to a tab |
+| `1` to `6` | Go to a tab |
 | `tab` / `shift-tab` | Next / previous tab |
 | `?` | Open or close the help |
-| `esc` | Close the help |
+| `esc` | Close the help, or go back to the view under this one |
 | `q` | Quit (asks first while a run is going) |
 | `ctrl-c` | Quit right away |
 
@@ -67,21 +67,55 @@ A test run and a load run can't overlap. If you start one while the other is goi
 
 Runs tests and shows results as they arrive.
 
+<Screenshot
+  src="tui/run"
+  alt="The Run tab after a run of the shop project: users.crud and orders.flow in the Tests pane with createsUser failed, its checks on the right with expected member, got guest, and the five requests in plan order below."
+  caption="A finished run with the failed test chosen."
+/>
+
 | Key | Action |
 | --- | --- |
 | `↑` `↓` or `j` `k` | Move between tests |
+| `Enter` | Open the chosen test's view |
+| `/` | Filter the tests (see below); `Enter` keeps the filter, `esc` clears it |
+| `esc` | Clear the filter |
+| `space` | Mark the selected test, or unmark it |
+| `s` | Order each file's tests by when they finished, then slowest first, then back to as written |
 | `a` | Run every test |
-| `r` | Rerun the selected test |
+| `r` | Rerun the marked tests, or the selected test when none is marked |
 | `R` | Rerun the last run's failures |
 | `f` | Show only failed and blocked tests (press again to show all) |
 | `x` | Stop the run. Press `x` again to skip cleanups |
-| `Enter` | Show each tool row of a conversation whole (press again to cut them to one line) |
+
+In the chosen test's view:
+
+| Key | Action |
+| --- | --- |
+| `esc` | Back to the tests |
+| `↑` `↓` or `j` `k` | Choose a step |
+| `Enter` | Open the chosen step's exchange |
+| `pgup` / `pgdn` | Scroll the test's view |
+| `d` | Fold the failed checks' diffs (press again to show them) |
+| `t` | Open the chosen step's conversation, or the test's first, as a transcript |
+| `←` `→` | Scroll a summary's matrix cells sideways |
+
+Under each failed check, the test's view shows the line it is written on and the one before, numbered, with the check marked `^` underneath, and, when the check compared two objects or lists, the diff of what it expected (`-`, red) and what came back (`+`, green). The file is read the first time you open a test that needs it, once a run.
+
+The exchange view shows the step's last request and response: the request line, the status and time, then each one's headers and body (pretty-printed when it is JSON, cut at 64 KiB with a note saying so), a bar for each timing phase (`dns`, `connect`, `tls`, `first byte`, `download`; `–` for a phase a reused connection skipped), a stream's messages, and under **Asked** what its asking pipes, such as `paraphrase`, got. Values the run masks are masked here too. `esc` goes back to the test, `pgup` / `pgdn` scroll, and `c` copies the request as a curl command to your clipboard (through the terminal, with OSC 52; the title then says `copied as curl`). The command leaves out the `authorization` header, since vc applies the auth, and a body past 64 KiB, with a `#` comment for each.
+
+The TUI keeps the exchanges of every failed or blocked test and of the newest 200 others, at most 32 MiB in all. An older one says `not kept; vc history show <run> has it`.
+
+A new run goes back to the tests. In a terminal narrower than 100 columns, the test's view and the exchange view take the whole tab.
+
+The filter narrows the list as you type. Every word must match: a plain word matches part of the test's ID, ignoring case (`crud`, `creates`); `#smoke` matches a tag, and `#owasp-*` any tag starting `owasp-`, as `vc run -t` reads them; `@failed`, `@passed`, `@blocked`, `@flaky`, `@skipped`, `@allowed`, `@running` and `@waiting` match how a test stands. The Tests pane's title shows the filter in force (`Tests · 2 files · /crud @failed`). Marked tests show `●`.
+
+When a run ends, the right side shows its **Overview** until you choose a test with `↑` `↓` or open one with `Enter`: how many instances finished, with the counts by status, the requests sent and the seed when the run drew data from it, then the `judges:`, `plugin scores:` and `paraphrases:` lines `vc run` prints under its counts, a table of tags for each namespace the tests' tags are in (tag, title, tests, instances, results), and each test's summary. The next run shows its own Overview.
 
 The screen has three panes:
 
-- **Tests**: the files with their counts, and each test with its status mark. A test that took more than one attempt shows `×3` and so on.
-- **Test detail**: the selected test's ID, its `path:line`, why it failed or was skipped, and each check with its line, plus `expected …, got …` for a check that failed. A test with a `summary` (every `matrix` test has one) adds its summary once all its instances have run: each matrix cell in turn, a row per statistic with its gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`), and why it failed. The status line counts failed summaries (`1 summary failed`). A step with a tool [`loop`](/vc-rs/ai/llm-apis/) adds a **Conversation** section: its loop line, the stop word coloured (green for `answered`, `until` and `user`, red for `max` and `error`), and its rows as `vc run` prints them under a failed test, each tool's result cut to one line until you press `Enter`.
-- **Requests**: the latest requests as `METHOD path  status  time  action`. 2xx and 3xx are green; other codes are red.
+- **Tests**: every test of the run from the moment it starts, under its file, in the order the tests are written. A test waiting its turn shows `·`, a test running shows `▸`, and a finished one its status mark and how long it took (`✓ listsUsers  48ms`). A test that took more than one attempt shows `×3` and so on. Each file shows its counts and, while the run goes, how many of its tests are still to come (`· 2`). `s` orders each file's finished tests by when they finished, or slowest first; the waiting then come after them.
+- **Test detail**: the selected test's ID, then its `path:line`, how long it took and, after a retry, how many attempts it took (`services/users/crud.test.yaml:8 · 2.1s · 2 attempts`), and why it failed or was skipped. Then the steps of its last attempt, each with its mark, name, request, status and time (`✓ call users#create  POST /users  201  16ms`), and each check with its line, plus `expected …, got …` for a check that failed. A test with a `summary` (every `matrix` test has one) adds its summary once all its instances have run: a table with a column for each matrix cell, as many as fit (`cells 1–2 of 5 · ←→` says when some are out of view; `←` `→` scroll them), or each cell in turn when the pane is too narrow for one, a row per statistic with its gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`), and why it failed. The status line counts failed summaries (`1 summary failed`). A step with a tool [`loop`](/vc-rs/ai/llm-apis/) adds a **Conversation** section: its loop line, the stop word coloured (green for `answered`, `until` and `user`, red for `max` and `error`), and its rows as `vc run` prints them under a failed test, each tool's result cut to one line. `t` opens the conversation on its own: `↑` `↓` choose a row, `Enter` opens a tool row to show its arguments and result as JSON (or its error), `pgup` / `pgdn` move a page, and `esc` goes back to the test.
+- **Requests**: the latest requests as `METHOD path  status  time  action`. 2xx and 3xx are green; other codes are red. While the run goes they come in the order they were sent; once it ends they're put in plan order (`beforeRun`, then each file's `beforeAll`, tests and `afterAll`, then `afterRun`), so a finished run lists them the same way every time.
 
 | Mark | Meaning |
 | --- | --- |
@@ -140,19 +174,34 @@ Lists the last 30 stored runs, newest first, and compares them.
 | Key | Action |
 | --- | --- |
 | `↑` `↓` | Move between runs |
-| `enter` | Compare the selected run with the one before it |
+| `enter` | Compare the selected run with the marked one, or with the one before it |
+| `o` | Open the selected run on the Run tab |
+| `m` | Mark the selected run to compare others with, or unmark it |
+| `t` | Show only runs of the next kind seen (`run`, `load`, …), then every kind again |
+| `p` | Show only runs under the next profile seen, then every profile again |
+| `b` | Show only runs on the next branch seen, then every branch again |
 | `r` | Reload |
 
 - **Runs**: the run number, start time, `branch@commit`, pass rate, counts (`✓ ✕ ⊘ ↻`) and duration. The pass rate counts flaky tests as passed. A load run shows `load · 40 iterations · 3 errors` in place of the checkout, pass rate and counts, as `vc history` lists it.
 - **Trends**: sparklines for pass rate and duration across the test runs shown.
 - **Flaky and failing**: the tests that flaked or failed most often, worst first, with their mean time.
-- **Compare**: `enter` compares the selected run with the previous run of the same kind. It lists tests that are newly failing, newly blocked, fixed, slower by more than 20%, and still failing. Load runs aren't compared.
+- **Compare**: `enter` compares the selected run with the run you marked with `m` (shown `●#3`), or with the previous run of the same kind, as `vc history compare` does. It lists tests that are newly failing, newly blocked, fixed, slower or faster by more than 20%, and still failing, then the responses whose JSON shape changed (`users.get 200  +/email  ~/id number→string`). Load runs aren't compared.
+
+The status line names the filters in force (`3 stored runs, newest first · kind run · branch main`).
+
+`o` opens a stored run of tests on the Run tab, read-only until the next run: its tests by file with their times and reasons, and each test's checks, a failed one with what it expected and got. The history keeps no source lines or exchanges with a test, so the test view shows neither; `vc history show <run>` has what the run's report kept.
 
 When a run finishes while you're on another tab, History reloads the next time you open it.
 
 ## Load
 
 Runs the load scenarios in your `*.load.yaml` files and shows them second by second.
+
+<Screenshot
+  src="tui/load"
+  alt="The Load tab at second 11 of the shop.peak scenario: the Live pane with 56 users, 1008 requests per second, p50, p95 and p99, 2 errors (0.1%) and p95 breaching, the host's CPU, memory and connections, rps, p95 and errors bars, and the seconds so far newest first."
+  caption="A load run eleven seconds in, its p95 threshold breaching."
+/>
 
 | Key | Action |
 | --- | --- |
@@ -162,7 +211,7 @@ Runs the load scenarios in your `*.load.yaml` files and shows them second by sec
 | `r` | Reload the scenario list |
 
 - **Scenarios**: each scenario's ID and name.
-- **Live**: the latest second, as `vc load` prints it: virtual users, requests per second, p50, p95 and p99 latency, errors, and any threshold being breached. Below it are sparklines for requests per second and p95.
+- **Live**: a dashboard of the latest second: virtual users, requests per second, p50, p95 and p99 latency, errors and the share of that second's iterations that failed. Under it, the thresholds being breached (or `thresholds holding`) and, when the platform tells, what the `vc` process generating the load uses: CPU, memory, open connections and iterations that started late because it could not keep up. Below are sparklines for requests per second, p95 and errors. When the run ends, it shows the whole run's figures and the thresholds it breached, or `thresholds held`.
 - **Seconds**: the recent seconds, newest first. When the run ends, this pane shows the `vc load` summary instead.
 
 The status line ends with the exit code and run number. Exit code 3 means a threshold was breached.
@@ -209,6 +258,46 @@ The form has these fields:
 </Steps>
 
 If the project already has everything the source describes, the draft says `nothing to import: the project has it all`. After a write, the Explore tab reloads so the new items show up there.
+
+## Call
+
+Calls one api, as [`vc call`](/vc-rs/reference/cli/call/) does, and shows what came back.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` or `j` `k` | Move between apis |
+| `/` | Filter the apis by ID or tag; `Enter` keeps the filter, `esc` clears it |
+| `v` | Type the vars to send, as `name=value` with spaces between (`id=7 page=2`); `Enter` keeps them, `esc` drops the change |
+| `Enter` | Call the selected api with the vars |
+| `c` | Copy the call as a curl command |
+| `pgup` / `pgdn` | Scroll the result |
+| `r` | Reload the api list |
+
+The result shows each check with its line, then the exchange as the Run tab's exchange view shows it. The status line gives the api, the response status and how many checks held. A call that can't be made, such as one with a var that isn't `name=value`, shows why and what to do about it. Each call is stored in the history as an `adhoc` run, as `vc call` stores it.
+
+## Mouse
+
+The mouse works alongside the keys:
+
+- Click a tab's name to go to it.
+- Click a row in a list (tests, items, runs, scenarios or apis) to select it. Click the selected row again to open it, as `Enter` does: it opens the test, explains the item, compares the run or calls the api. On **Load**, a click only selects; `Enter` starts the load run.
+- The wheel moves the selection up and down, as `↑` and `↓` do.
+
+While the UI has the mouse, your terminal can't select text with it. Most terminals let you select anyway with `shift` (`option` in iTerm2 and Terminal on macOS) held down. Or start it with `vc tui --no-mouse`.
+
+## Themes
+
+The UI paints in the Strata dark palette. For a light terminal, start it with `vc tui --theme light`, or set it once in your user config:
+
+```yaml
+# ~/.config/vibranium/config.yaml
+tui:
+  theme: light
+```
+
+`VC_TUI_THEME=light` works too. `--theme` wins over both.
+
+With `NO_COLOR` set, the UI uses no colour at all: the marks (`✓` `✕` `⊘`), bold text and a reversed bar on the selected row still show what is what. Without `COLORTERM=truecolor` (or `24bit`), each colour is drawn as the nearest of the terminal's 256.
 
 ## Quitting during a run
 

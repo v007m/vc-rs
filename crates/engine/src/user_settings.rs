@@ -37,6 +37,7 @@ const SHAPES: &[(&str, &str)] = &[
     ("reports.dir", "a folder inside this project, written as plain names"),
     ("reports.formats", "report formats joined with `,`, such as `ctrf,html`"),
     ("reports.html.layout", "`folder` or `single`"),
+    ("tui.theme", "`dark` or `light`"),
 ];
 
 /// The user config as Settings shows it.

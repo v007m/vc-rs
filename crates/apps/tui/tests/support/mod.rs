@@ -6,12 +6,13 @@
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use tokio::sync::mpsc;
-use vc_engine::{Engine, EngineBuilder, RunFeed, RunRequest, RunWatch, interrupts};
+use vc_engine::{Engine, EngineBuilder, Event, RunFeed, RunRequest, RunWatch, Sequenced, interrupts};
 use vc_testkit::{FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryHistory, MemorySources, status};
 use vc_tui::{Ask, Tui, TuiOptions, Update};
 
@@ -137,8 +138,9 @@ pub async fn carry_on(engine: &Engine, tui: &mut Tui, ask: Option<Ask>) -> Outco
     Ok(())
 }
 
-/// The feed of the run `ask` asks for on `engine`, one instance at a time, up to its `Done`.
-/// Its reports go to a temporary folder: the project's root is not one to write into.
+/// The feed of the run `ask` asks for on `engine`, one instance at a time, up to its `Done`, each
+/// test's measured duration taken as zero so the screens stay the same. Its reports go to a
+/// temporary folder: the project's root is not one to write into.
 pub async fn feed_of(engine: &Engine, ask: Option<Ask>) -> Outcome<Vec<RunFeed>> {
     let (sender, mut feed) = mpsc::channel(1_024);
     let reports = tempfile::tempdir()?;
@@ -147,7 +149,10 @@ pub async fn feed_of(engine: &Engine, ask: Option<Ask>) -> Outcome<Vec<RunFeed>>
     engine.run(&request, interrupts().1).await?;
     drop(request);
     let mut items = Vec::new();
-    while let Some(item) = feed.recv().await {
+    while let Some(mut item) = feed.recv().await {
+        if let RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. }) = &mut item {
+            result.duration = Duration::ZERO;
+        }
         let done = matches!(item, RunFeed::Done(_));
         items.push(item);
         if done {

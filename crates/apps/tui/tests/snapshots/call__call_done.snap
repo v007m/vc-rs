@@ -1,0 +1,28 @@
+---
+source: crates/apps/tui/tests/call.rs
+expression: "screen(&tui, SIZE)"
+---
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
+users#list  200 · ✓ 1 check
+┌ Apis · 1 · /list ───────────────┐┌ Vars ─────────────────────────────────────────────────────────┐
+│users#list                       ││id=7  page=2                                                   │
+│                                 │└───────────────────────────────────────────────────────────────┘
+│                                 │┌ users#list ───────────────────────────────────────────────────┐
+│                                 ││✓ status :3                                                    │
+│                                 ││                                                               │
+│                                 ││GET http://x/users  200  0ms                                   │
+│                                 ││                                                               │
+│                                 ││Request                                                        │
+│                                 ││                                                               │
+│                                 ││Response                                                       │
+│                                 ││                                                               │
+│                                 ││Timing                                                         │
+│                                 ││  dns         –                                                │
+│                                 ││  connect     –                                                │
+│                                 ││  tls         –                                                │
+│                                 ││  first byte  █ 0ms                                            │
+│                                 ││  download    █ 0ms                                            │
+│                                 ││                                                               │
+│                                 ││                                                               │
+└─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘
+  ↑↓  move  ⏎  call  v  vars  /  filter  c  copy as curl  pgup/pgdn  scroll  ?  help  q  quit

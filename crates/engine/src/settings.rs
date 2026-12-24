@@ -63,6 +63,8 @@ pub struct Settings {
     pub paraphrase_calls: Option<u32>,
     /// `ai.budget.paraphrase.cost`: the most they may cost, in picodollars.
     pub paraphrase_cost: Option<u64>,
+    /// `tui.theme`: the palette `vc tui` paints in, `dark` or `light` (D1625).
+    pub tui_theme: Option<String>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -85,6 +87,7 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("ai.budget.users.cost", users_cost),
     ("ai.budget.paraphrase.calls", paraphrase_calls),
     ("ai.budget.paraphrase.cost", paraphrase_cost),
+    ("tui.theme", tui_theme),
 ];
 
 /// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
@@ -312,6 +315,14 @@ fn html_layout(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), Strin
         other => return Err(format!("`{other}` is not `folder` or `single`")),
     };
     settings.html_single_file = Some(single);
+    Ok(())
+}
+
+fn tui_theme(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+    match entry.value.trim() {
+        theme @ ("dark" | "light") => settings.tui_theme = Some(theme.to_owned()),
+        other => return Err(format!("`{other}` is not `dark` or `light`")),
+    }
     Ok(())
 }
 

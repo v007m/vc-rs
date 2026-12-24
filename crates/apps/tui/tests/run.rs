@@ -5,7 +5,7 @@ mod support;
 
 use crossterm::event::KeyCode;
 use insta::assert_snapshot;
-use support::{carry, engine, feed_of, press, run_of, screen, tui};
+use support::{Outcome, carry, engine, feed_of, press, run_of, screen, tui};
 use vc_engine::{Event, OwnerKey, RunFeed, SelectRequest, Sequenced, TestStatus};
 use vc_tui::{Ask, Flight, Tui, Update};
 
@@ -206,9 +206,46 @@ fn every_test_ending_as_counts_as_finished(mut tui: Tui, feed: Vec<RunFeed>, sta
 /// and a failed one is counted on the status line.
 #[tokio::test]
 async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line() {
+    let mut tui = summarised(|summary| summary).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
+    let shown = screen(&tui, (120, 30));
+    assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
+    for line in
+        ["✕ summary  1 instance", "grounded  n         4 rows · 4 samples", "passRate  0.50 [0.15, 0.85] ✕ ≥0.9"]
+    {
+        assert!(shown.contains(line), "{line} in\n{shown}");
+    }
+    assert!(shown.contains("expected"), "{shown}");
+}
+
+/// D1589: a matrix summary's cells are columns, as many as fit, and `←→` scroll them.
+#[tokio::test]
+async fn a_matrix_summarys_cells_are_columns_that_scroll_sideways() {
+    let mut tui = summarised(|mut summary| {
+        let cell = summary.cells.remove(0);
+        let labelled = |label: &str| vc_engine::CellSummary { label: label.into(), ..cell.clone() };
+        summary.cells = vec![labelled("model=a"), labelled("model=b"), labelled("model=c")];
+        summary
+    })
+    .await
+    .unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let wide = screen(&tui, (130, 30));
+    assert!(wide.contains("model=a                   model=b") && wide.contains("cells 1–2 of 3 · ←→"), "{wide}");
+    press(&mut tui, &[KeyCode::Right, KeyCode::Right, KeyCode::Right]);
+    let last = screen(&tui, (130, 30));
+    assert!(last.contains("cells 3–3 of 3") && !last.contains("model=b"), "the last cell, not past it:\n{last}");
+    press(&mut tui, &[KeyCode::Left]);
+    assert!(screen(&tui, (130, 30)).contains("cells 2–3 of 3"));
+    let narrow = screen(&tui, (40, 30));
+    assert!(narrow.contains("model=a\n") || narrow.contains("model=a "), "stacked when narrow:\n{narrow}");
+}
+
+/// The Run tab after a run whose failed test has the summary `shaped` makes of [`summary`].
+async fn summarised(shaped: impl Fn(vc_engine::SummaryResult) -> vc_engine::SummaryResult) -> Outcome<Tui> {
     let mut tui = tui();
     let ask = press(&mut tui, &[KeyCode::Char('a')]);
-    let mut feed = feed_of(&engine().unwrap(), ask).await.unwrap();
+    let mut feed = feed_of(&engine()?, ask).await?;
     let failed = feed.iter().find_map(|item| match item {
         RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. })
             if result.status == TestStatus::Failed =>
@@ -218,19 +255,12 @@ async fn a_tests_summary_shows_in_its_detail_and_a_failed_one_on_the_status_line
         _ => None,
     });
     let at = feed.len().saturating_sub(1);
-    let event = Event::SummaryFinished { summary: Box::new(summary(&failed.unwrap())) };
+    let event = Event::SummaryFinished { summary: Box::new(shaped(summary(&failed.ok_or("a test failed")?))) };
     feed.insert(at, RunFeed::Event(Sequenced { seq: 999, event }));
     for item in feed {
         tui.update(&Update::Run(item));
     }
-    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
-    let shown = screen(&tui, (120, 30));
-    assert!(shown.lines().nth(1).unwrap_or_default().contains("1 summary failed"), "{shown}");
-    for line in
-        ["✕ summary  1 instance", "grounded  n  4 rows · 4 samples", "passRate  0.50 [0.15, 0.85] ✕ ≥0.9", "expected"]
-    {
-        assert!(shown.contains(line), "{line} in\n{shown}");
-    }
+    Ok(tui)
 }
 
 /// A failed summary of `failed`'s test: one entry, its pass rate under its gate.
@@ -298,7 +328,7 @@ fn conversed(items: Vec<RunFeed>, transcript: &vc_engine::Transcript) -> Vec<Run
 }
 
 #[tokio::test]
-async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_its_tool_rows() {
+async fn the_chosen_tests_conversation_shows_under_its_checks_and_t_opens_its_transcript() {
     let transcript = serde_json::from_value(serde_json::json!({
         "stopped": "answered", "elapsedMs": 900, "opening": "where is 4411",
         "turns": [{"exchange": 0, "text": "", "finishReason": "tool_calls", "model": null, "elapsedMs": 400,
@@ -313,12 +343,17 @@ async fn the_chosen_tests_conversation_shows_under_its_checks_and_enter_opens_it
     for item in conversed(feed_of(&engine().unwrap(), ask).await.unwrap(), &transcript) {
         tui.update(&Update::Run(item));
     }
-    press(&mut tui, &[KeyCode::Down]);
-    let shown = screen(&tui, SIZE);
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
+    let shown = screen(&tui, (90, 24));
     assert!(shown.contains("Conversation · "), "{shown}");
     assert!(shown.contains("1 turn · 1 tool call (lookup) · answered · 900ms"), "{shown}");
     assert!(shown.contains("tool       lookup ← shipped  result"), "{shown}");
-    assert_eq!(press(&mut tui, &[KeyCode::Enter]), None);
+    assert_eq!(press(&mut tui, &[KeyCode::Char('t')]), None);
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    assert_snapshot!("run_transcript", screen(&tui, (90, 24)));
+    press(&mut tui, &[KeyCode::Enter, KeyCode::Esc]);
+    let back = screen(&tui, (90, 24));
+    assert!(back.contains("Conversation · ") && back.contains("esc  back"), "esc goes back to the test:\n{back}");
 }
 
 #[tokio::test]
@@ -342,4 +377,136 @@ async fn a_requests_paraphrase_notes_show_under_it_in_the_requests_pane() {
         shown.contains("↳ paraphrase rewriters#mini · variant 2 · mini-1 · cached · rewrites 0123456789ab"),
         "{shown}"
     );
+}
+
+/// The feed with its requests sent in another order, as a run of the files side by side sends
+/// them: each owner's requests keep their order, the owners come in reverse.
+fn owners_reversed(items: &[RunFeed]) -> Vec<RunFeed> {
+    let exchanged = |item: &RunFeed| matches!(item, RunFeed::Event(Sequenced { event: Event::Exchanged { .. }, .. }));
+    let mut groups: Vec<(OwnerKey, Vec<RunFeed>)> = Vec::new();
+    for item in items.iter().filter(|item| exchanged(item)) {
+        let RunFeed::Event(Sequenced { event: Event::Exchanged { owner, .. }, .. }) = item else { continue };
+        match groups.iter_mut().find(|(own, _)| own == owner) {
+            Some((_, group)) => group.push(item.clone()),
+            None => groups.push((*owner, vec![item.clone()])),
+        }
+    }
+    let mut reordered = groups.into_iter().rev().flat_map(|(_, group)| group);
+    items
+        .iter()
+        .map(|item| if exchanged(item) { reordered.next().unwrap_or_else(|| item.clone()) } else { item.clone() })
+        .collect()
+}
+
+/// The feed with each request sent to its own path, `/r0`, `/r1`, … in the order sent.
+fn numbered(items: Vec<RunFeed>) -> Vec<RunFeed> {
+    let mut sent = 0;
+    let mut number = |mut item: RunFeed| {
+        if let RunFeed::Event(Sequenced { event: Event::Exchanged { exchange, .. }, .. }) = &mut item {
+            if let Ok(uri) = format!("http://x/r{sent}").parse() {
+                exchange.request.uri = uri;
+            }
+            sent += 1;
+        }
+        item
+    };
+    items.into_iter().map(&mut number).collect()
+}
+
+/// The Requests pane's rows of `shown`.
+fn requests(shown: &str) -> Vec<String> {
+    let rows = shown.lines().skip_while(|row| !row.contains("┌ Requests")).skip(1);
+    rows.map(|row| row.split('│').nth(3).unwrap_or_default().trim().to_owned()).filter(|row| !row.is_empty()).collect()
+}
+
+#[tokio::test]
+async fn a_finished_runs_requests_are_in_plan_order_however_they_arrived() {
+    let ask = press(&mut tui(), &[KeyCode::Char('a')]);
+    let feed = numbered(feed_of(&engine().unwrap(), ask).await.unwrap());
+    let (mut planned, mut arrived) = (tui(), tui());
+    for (shown, items) in [(&mut planned, feed.clone()), (&mut arrived, owners_reversed(&feed))] {
+        press(shown, &[KeyCode::Char('a')]);
+        for item in items.into_iter().filter(|item| !matches!(item, RunFeed::Done(_))) {
+            shown.update(&Update::Run(item));
+        }
+    }
+    let running = (requests(&screen(&planned, SIZE)), requests(&screen(&arrived, SIZE)));
+    assert_eq!(running.0.len(), 3, "{running:?}");
+    assert_eq!(running.0.iter().rev().cloned().collect::<Vec<_>>(), running.1, "arrival order while running");
+    let done = feed.last().cloned().unwrap();
+    planned.update(&Update::Run(done.clone()));
+    arrived.update(&Update::Run(done));
+    let done = (requests(&screen(&planned, SIZE)), requests(&screen(&arrived, SIZE)));
+    assert_eq!(done.0, done.1, "plan order once done");
+    assert_eq!(done.0, running.0, "the plan's order is the order this feed sent them in");
+}
+
+#[tokio::test]
+async fn enter_opens_the_chosen_tests_view_and_esc_goes_back() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down]);
+    let tree = screen(&tui, (90, 24));
+    assert!(tree.lines().last().unwrap_or_default().contains("⏎  open"), "{tree}");
+    press(&mut tui, &[KeyCode::Enter]);
+    assert_snapshot!("run_test_view", screen(&tui, (90, 24)));
+    press(&mut tui, &[KeyCode::Esc]);
+    assert_eq!(screen(&tui, (90, 24)), tree, "esc goes back to the tree as it was");
+    assert!(!tui.quitting());
+}
+
+#[tokio::test]
+async fn esc_closes_the_help_before_it_goes_back() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter, KeyCode::Char('?'), KeyCode::Esc]);
+    let shown = screen(&tui, (90, 24));
+    assert!(!shown.contains("┌ Help") && shown.contains("esc  back"), "the help closed, the Test view stays:\n{shown}");
+    press(&mut tui, &[KeyCode::Esc]);
+    assert!(screen(&tui, (90, 24)).contains("┌ Tests"), "then esc goes back");
+}
+
+#[tokio::test]
+async fn the_test_view_shows_its_duration_attempts_and_steps_of_the_last_attempt() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    for mut item in retried(feed_of(&engine().unwrap(), ask).await.unwrap()) {
+        if let RunFeed::Event(Sequenced { event: Event::TestFinished { result }, .. }) = &mut item {
+            (result.duration, result.attempts) = (std::time::Duration::from_millis(2_160), 2);
+        }
+        tui.update(&Update::Run(item));
+    }
+    press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let shown = screen(&tui, SIZE);
+    assert!(shown.contains("services/users/crud.test.yaml:4 · 2.1s · 2 attempts"), "{shown}");
+    assert_eq!(shown.matches("✕ call users#create  POST /users  200  0ms").count(), 1, "one attempt's steps:\n{shown}");
+}
+
+#[tokio::test]
+async fn a_new_run_goes_back_to_the_tree() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, (90, 24)).contains("┌ Tests"), "the run's tree is shown");
+}
+
+/// D1571: a finished run shows its Overview until a key chooses a test, and the next run shows
+/// its own again.
+#[tokio::test]
+async fn a_finished_run_shows_its_overview_until_a_test_is_chosen() {
+    let mut tui = tui();
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, SIZE).contains("┌ Overview"));
+    press(&mut tui, &[KeyCode::Up]);
+    let chosen = screen(&tui, SIZE);
+    assert!(!chosen.contains("┌ Overview") && chosen.contains("┌ listsOrders"), "↑ chose the first test:\n{chosen}");
+    let ask = press(&mut tui, &[KeyCode::Char('a')]);
+    carry(&mut tui, ask).await.unwrap();
+    assert!(screen(&tui, SIZE).contains("┌ Overview"), "the next run starts unchosen");
 }

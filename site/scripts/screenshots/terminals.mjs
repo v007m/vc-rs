@@ -1,5 +1,9 @@
-// The terminal pictures: `vc run` as it prints, and the TUI's five tabs.
+// The terminal pictures: `vc run` as it prints, and the TUI's tabs.
+import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import xterm from '@xterm/headless';
 import { TERMINAL_THEMES, openTerminal, renderHtml, screenText, sleep, snapshot, trimBottom } from './terminal.mjs';
 import { hash } from './history.mjs';
 import { vcEnv } from './project.mjs';
@@ -83,11 +87,32 @@ async function select(terminal, text, { step = 'j', limit = 40 } = {}) {
 
 const shot = (terminal) => snapshot(terminal.term);
 
+/** The repository, where cargo builds the frames example. */
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/**
+ * A TUI frame the vc-tui `frames` example draws (`run` or `load`, #113): a fixed project over a
+ * canned transport, seed 42, a fixed clock and steady timings, printed as ANSI at 120 by 34, so the
+ * picture is the same on every take. `tests/frames.rs` holds its text.
+ */
+export async function tuiFrame(name) {
+  const ansi = execFileSync('cargo', ['run', '-q', '-p', 'vc-tui', '--example', 'frames', '--', name], {
+    cwd: REPO,
+    encoding: 'utf8',
+    env: { ...process.env, TZ: 'UTC' },
+  });
+  const term = new xterm.Terminal({ cols: 120, rows: 34, allowProposedApi: true, scrollback: 0 });
+  await new Promise((resolve) => term.write(ansi, resolve));
+  const rows = snapshot(term);
+  term.dispose();
+  return rows;
+}
+
 /**
  * Drives the TUI: Run (run 3), Explore (a test explained), Load (the smoke scenario, run 4) and
  * Import (an OpenAPI spec from the demo, drafted). Then `fixHistory` makes the stored times fixed and
- * a second session shows History with a compare, then the help panel over it. Run and Load are not
- * taken: the requests a parallel run lists last and a live load test's figures change every time.
+ * a second session shows History with a compare, then the help panel over it. The Run and Load
+ * pictures come from `tuiFrame`: a live load test's figures change every time.
  */
 export async function tuiSessions({ vcBin, project, fixHistory, specUrl }) {
   const open = () => openTerminal({ argv: [vcBin, 'tui'], cwd: project, env: vcEnv(), cols: 120, rows: 34 });
@@ -137,6 +162,8 @@ export async function tuiSessions({ vcBin, project, fixHistory, specUrl }) {
   } finally {
     await terminal.close();
   }
+  screens.run = await tuiFrame('run');
+  screens.load = await tuiFrame('load');
 
   fixHistory();
   terminal = open();
