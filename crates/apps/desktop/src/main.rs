@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod error;
+mod login_env;
 mod navigation;
 mod serve;
 mod window;
@@ -33,10 +34,13 @@ fn main() -> ExitCode {
 
 /// Serves the project and shows it until the app quits, then stops the server gracefully.
 fn run() -> Result<(), DesktopError> {
+    // The login shell is asked while the folder is picked: it may take up to its limit (D1605).
+    let login = std::thread::spawn(|| login_env::read(login_env::LIMIT));
     let folder = folder().ok_or(DesktopError::NoFolder)?;
+    let login = login.join().ok().flatten();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().map_err(DesktopError::Runtime)?;
     tauri::async_runtime::set(runtime.handle().clone());
-    let serving = serve::start(&runtime, serve::engine(&folder)?, 0)?;
+    let serving = serve::start(&runtime, serve::engine(&folder, login)?, 0)?;
     let app = window::app(&serving)?;
     let mut serving = Some(serving);
     app.run(move |_, event| {

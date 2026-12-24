@@ -15,6 +15,7 @@ use vc_mcp::VcServer;
 use vc_server::{EmbeddedUi, EngineApi, ServerBuilder, ServerError};
 
 use crate::error::DesktopError;
+use crate::login_env::LoginVars;
 
 /// The server, serving until it is stopped. It has no `Debug`: the launch URL holds the token.
 pub struct Serving {
@@ -36,13 +37,18 @@ impl Serving {
 }
 
 /// The engine for the project at or above `folder`, else for `folder` itself, where the
-/// onboarding writes one (D716). Plugins on Linux are confined through this program (D1606).
+/// onboarding writes one (D716), with the login shell's variables `login` over the process's
+/// (D1605). Plugins on Linux are confined through this program (D1606).
 ///
 /// # Errors
 ///
 /// [`EngineError`] when the folder cannot be opened.
-pub fn engine(folder: &Path) -> Result<Engine, EngineError> {
+pub fn engine(folder: &Path, login: Option<LoginVars>) -> Result<Engine, EngineError> {
     let builder = EngineBuilder::for_project(folder).unwrap_or_else(|_| EngineBuilder::new(folder.to_path_buf()));
+    let builder = match login {
+        Some(vars) => builder.login_environment(vars),
+        None => builder,
+    };
     let builder = match std::env::current_exe() {
         Ok(program) => builder.plugin_launcher(program),
         Err(_) => builder,
@@ -88,7 +94,7 @@ mod tests {
     #[test]
     fn a_folder_with_no_project_is_served_as_it_is_for_the_onboarding() {
         let folder = tempfile::tempdir().unwrap();
-        let built = engine(folder.path()).unwrap();
+        let built = engine(folder.path(), None).unwrap();
         assert_eq!(built.root(), folder.path());
     }
 
@@ -97,7 +103,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         fs::write(project.path().join("vibranium.config.yaml"), "syntaxVersion: 2\n").unwrap();
         fs::create_dir_all(project.path().join("services/users")).unwrap();
-        let built = engine(&project.path().join("services/users")).unwrap();
+        let built = engine(&project.path().join("services/users"), None).unwrap();
         assert_eq!(built.root(), project.path().canonicalize().unwrap());
     }
 }

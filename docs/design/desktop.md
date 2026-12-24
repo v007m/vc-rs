@@ -47,7 +47,7 @@ Startup order in `main`:
 1. `vc_engine::launch_plugin(std::env::args_os())` comes first. When `vc-desktop` is started as the Linux plugin launcher, it acts as one and never reaches Tauri (D1606).
 2. Build the runtime.
 3. Read the state file.
-4. Build the engine with `plugin_launcher(current_exe)` and the login environment (D1605).
+4. Build the engine with `plugin_launcher(current_exe)` and the login environment (D1605). The login shell (`$SHELL -i -l -c`, 3 s limit, then killed) is asked while the folder is picked. Its variables are printed with `env -0` between two marks, so whatever the startup files print is skipped. `_`, `PWD`, `OLDPWD` and `SHLVL` are left out. A shell that fails or is late gives none (D1617).
 5. Bind.
 6. Open the window.
 
