@@ -4,21 +4,20 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::KeyEvent;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
-use crate::exchange_model::KeptExchange;
 use crate::filter::Filter;
 use crate::input::{Input, Typed};
 use crate::keymap::{self, Binding, Gesture, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TREE};
-use crate::run_model::{Finished, RunModel, StepLine};
+use crate::run_model::{Finished, RunModel};
 use crate::run_selection::Selection;
 use crate::run_view;
-use crate::screen::{Ask, Flight, Screen, Update, clamp_step, scrolled};
+use crate::screen::{Ask, Flight, Screen, Update};
 
 /// What the Run tab shows (D1561): the tree of tests, the chosen test over it, and the chosen
 /// step's exchange over that.
@@ -81,47 +80,6 @@ impl RunScreen {
         self.scroll
     }
 
-    /// The Test pane was drawn `width` columns wide within its borders, where its lines wrap,
-    /// so `pgdn` can reach its last row.
-    pub fn detail_drawn(&self, width: u16) {
-        self.detail_width.set(width);
-    }
-
-    /// The width the Test pane was last drawn at, within its borders.
-    pub const fn detail_width(&self) -> u16 {
-        self.detail_width.get()
-    }
-
-    /// Whether `d` folded the failed checks' diffs.
-    pub const fn diffs_folded(&self) -> bool {
-        self.diffs_folded
-    }
-
-    /// The files read for this run's excerpts; `None` while one is read or when it could not be.
-    pub const fn sources(&self) -> &HashMap<String, Option<String>> {
-        &self.sources
-    }
-
-    /// Asks once a run for the files the chosen test's failed checks are written in, when its
-    /// view is shown.
-    fn wanted(&mut self) -> Option<Ask> {
-        if self.view() != RunView::Test {
-            return None;
-        }
-        let checks = self.selected().map(|test| test.checks.as_slice()).unwrap_or_default();
-        let mut paths: Vec<String> = checks
-            .iter()
-            .filter(|check| !check.passed)
-            .filter_map(|check| check.at.as_ref())
-            .map(|at| at.path.clone())
-            .collect();
-        paths.sort();
-        paths.dedup();
-        paths.retain(|path| !self.sources.contains_key(path));
-        self.sources.extend(paths.iter().map(|path| (path.clone(), None)));
-        (!paths.is_empty()).then_some(Ask::Source(paths))
-    }
-
     /// The keys of the view shown.
     fn view_keys(&self) -> &'static [Binding<Self>] {
         match self.view() {
@@ -129,38 +87,6 @@ impl RunScreen {
             RunView::Test => &TEST,
             RunView::Exchange => &EXCHANGE,
         }
-    }
-
-    /// The position of the chosen step in the Test view.
-    pub const fn step_cursor(&self) -> usize {
-        self.step
-    }
-
-    /// The chosen test's chosen step, when it has steps.
-    pub fn chosen_step(&self) -> Option<&StepLine> {
-        self.selected()?.steps.get(self.step)
-    }
-
-    /// The chosen step's last exchange, while it is kept.
-    pub fn chosen_exchange(&self) -> Option<&KeptExchange> {
-        self.model.exchange(self.selected()?.key, self.chosen_step()?.exchange?)
-    }
-
-    /// The chosen test's key and step, which name the exchange shown.
-    fn chosen_place(&self) -> Option<(usize, usize)> {
-        Some((self.selected()?.key, self.step))
-    }
-
-    /// Whether `c` copied the exchange shown.
-    pub fn copied(&self) -> bool {
-        self.copied.is_some() && self.copied == self.chosen_place()
-    }
-
-    /// Copies the exchange shown as curl.
-    pub(crate) fn copy(&mut self) -> Option<Ask> {
-        let curl = self.chosen_exchange()?.curl.clone();
-        self.copied = self.chosen_place();
-        Some(Ask::Copy(curl))
     }
 
     /// Shows `view` over the one shown, from its top.
@@ -192,20 +118,6 @@ impl RunScreen {
         None
     }
 
-    /// Moves the Test view's step cursor.
-    pub(crate) fn step_move(&mut self, down: Option<bool>) -> Option<Ask> {
-        let steps = self.selected().map_or(0, |test| test.steps.len());
-        self.step = clamp_step(self.step, steps, down?);
-        None
-    }
-
-    /// Scrolls the Test view a page on or back, as far as its last line.
-    pub(crate) fn page(&mut self, code: KeyCode) -> Option<Ask> {
-        let lines = run_view::detail_lines(self);
-        self.scroll = scrolled(self.scroll, code, lines)?;
-        None
-    }
-
     /// The run as folded so far.
     pub const fn model(&self) -> &RunModel {
         &self.model
@@ -214,11 +126,6 @@ impl RunScreen {
     /// Which tests are listed and which is chosen.
     pub const fn selection(&self) -> &Selection {
         &self.selection
-    }
-
-    /// Whether Enter opened each tool row of a conversation whole (D1384).
-    pub const fn tools_open(&self) -> bool {
-        self.tools_open
     }
 
     /// The filter line as typed, while `/` has it.
@@ -298,11 +205,6 @@ impl RunScreen {
         self.wanted()
     }
 
-    pub(crate) const fn toggle_diffs(&mut self) -> Option<Ask> {
-        self.diffs_folded = !self.diffs_folded;
-        None
-    }
-
     pub(crate) const fn cycle_sort(&mut self) -> Option<Ask> {
         self.selection.cycle_sort();
         None
@@ -310,11 +212,6 @@ impl RunScreen {
 
     pub(crate) const fn toggle_failures(&mut self) -> Option<Ask> {
         self.selection.toggle_failures();
-        None
-    }
-
-    pub(crate) const fn toggle_tools(&mut self) -> Option<Ask> {
-        self.tools_open = !self.tools_open;
         None
     }
 
@@ -397,3 +294,6 @@ impl RunScreen {
 pub const fn failing(status: TestStatus) -> bool {
     matches!(status, TestStatus::Failed | TestStatus::Blocked)
 }
+
+#[path = "run_screen_detail.rs"]
+mod detail;
