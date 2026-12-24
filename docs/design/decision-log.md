@@ -2383,6 +2383,7 @@ Round 170 (24 December 2026; #160, the nightly `request/overhead` budget; per-re
 | D1674 | `request` and `response` built field by field | `request::sent` and `request::received` build their objects field by field, not with `json!`, which passed each interpolated `Value` (the parsed body, the header map) through `serde_json::to_value`, a second deep copy. The objects are the same. | — |
 | D1675 | The refusal channel only with `beforeRequest` hooks | A flight makes the `watch` channel a `beforeRequest` hook reports its refusal through only when the api has such hooks; without one there is nothing to report, and the channel's locks were set up and torn down on every request. | — |
 | D1676 | The bus hands its last copy over | The event bus gives a copy of each event to every subscriber that wants it but the last, which takes the event itself, instead of copying it for each and dropping the original. Order, numbering, filters and missed counts are unchanged; an `Exchanged` event is copied once fewer. | — |
+| D1677 | A policy says whether it may retry | `RetryPolicy::may_retry` (default `true`): `NoRetry` and an `HttpRetryPolicy` with no attempts say `false`, `Jittered` asks the policy it wraps, and the auth retries (`RefreshOn`, `ChallengeRetry`) keep the default. When it says `false`, retry sends the call once, without asking for a delay and without the copy of the call each attempt took. A call with `http.retry` off sends and reports the same. | — |
 
 ## Open
 

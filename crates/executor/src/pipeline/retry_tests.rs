@@ -97,3 +97,13 @@ fn a_status_class_matches_every_code_in_it() {
     assert!(delay(&policy, Method::GET, &Ok(exchange(500)), 0).is_some());
     assert!(delay(&policy, Method::GET, &Ok(exchange(404)), 0).is_none());
 }
+
+#[test]
+fn only_a_policy_with_retries_left_to_make_may_retry() {
+    let random = || Arc::new(vc_testkit::ScriptedRandom::new([0]));
+    assert!(!NoRetry.may_retry());
+    assert!(!on(0).may_retry(), "0 attempts turns retry off");
+    assert!(on(1).may_retry());
+    assert!(!Jittered::new(Arc::new(on(0)), random()).may_retry());
+    assert!(Jittered::new(Arc::new(on(2)), random()).may_retry());
+}
