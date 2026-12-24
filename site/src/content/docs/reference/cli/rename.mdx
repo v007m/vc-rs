@@ -73,7 +73,7 @@ $ vc rename users#listAll billing#listAll
 error: `billing#listAll` is in another file than `users#listAll`
   = help: rename it to `users#listAll`; `vc rename users <file ID>` moves a whole file
 $ vc rename var.nope var.x
-error: there is no var `nope`
+error: unknown var `nope`
   = help: a var is a key under `vars` or `save`, used as `${var.<name>}`
 ```
 

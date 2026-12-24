@@ -223,7 +223,7 @@ async fn reflected_descriptors_that_do_not_fit_are_v5135() {
 async fn an_rpc_or_body_the_reflected_service_does_not_have_is_v5135() {
     let (reports, _) = run(reflected("ListOrders", &json!({})), 1, vec![reflection(&[files(&[&file()])])]).await;
     let (code, why) = failure(&reports[0]).unwrap();
-    assert_eq!((code.as_str(), why.as_str()), ("V5135", "`orders.v1.OrderService` has no rpc `ListOrders`"));
+    assert_eq!((code.as_str(), why.as_str()), ("V5135", "unknown rpc `ListOrders` in `orders.v1.OrderService`"));
     let answers = vec![reflection(&[files(&[&file()])])];
     let (reports, sent) = run(reflected("GetOrder", &json!({ "colour": "red" })), 1, answers).await;
     let (code, why) = failure(&reports[0]).unwrap();

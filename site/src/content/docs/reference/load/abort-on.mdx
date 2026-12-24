@@ -44,17 +44,17 @@ abortOn: [errorRate]
 
 ```console
 $ vc load sample.abort; echo "exit $?"
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    3s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    4s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    5s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    6s  1 user  3 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors  breaching: errorRate
-    6s  0 users  3 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors
-sample.abort aborted after 6 s · 10 iterations (1.7/s) · 1.7 rps · 10 errors
-latency p50 2.9 ms · p90 3.0 ms · p95 3.5 ms · p99 3.5 ms · max 3.5 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    3s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    4s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    5s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    6s  1 user  3 rps  p50 2ms  p95 3ms  p99 3ms  10 errors  breaching: errorRate
+    6s  0 users  3 rps  p50 2ms  p95 3ms  p99 3ms  10 errors
+sample.abort aborted after 6s · 10 iterations (1.7/s) · 1.7 rps · 10 errors
+latency p50 2.9ms · p90 3.0ms · p95 3.5ms · p99 3.5ms · max 3.5ms
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations (1.7/s) · 1.7 rps · 10 errors · p50 2.9 ms · p90 3.0 ms · p95 3.5 ms · p99 3.5 ms · max 3.5 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (1.7/s) · 1.7 rps · 10 errors · p50 2.9ms · p90 3.0ms · p95 3.5ms · p99 3.5ms · max 3.5ms
   errors sample#listUsers 200 V5101 × 10
 exit 3
 ```

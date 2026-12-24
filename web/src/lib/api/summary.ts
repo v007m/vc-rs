@@ -138,14 +138,14 @@ export function statText(stat: Stat | undefined): string {
     : `${value} [${fixed(stat.lo, 2)}, ${fixed(stat.hi, 2)}]`;
 }
 
-/** `0.4120 USD`, `812 ms`, with `(78 of 80 calls)` when some calls had no value. */
+/** `0.4120 USD`, `812ms`, with `(78 of 80 calls)` when some calls had no value. */
 function metricText(metric: MetricSummary): string {
   const value =
     metric.value === undefined
       ? '—'
       : metric.metric === 'cost'
         ? `${fixed(metric.value, 4)} USD`
-        : `${fixed(metric.value, 0)} ms`;
+        : `${fixed(metric.value, 0)}ms`;
   return metric.calls < metric.of ? `${value} (${metric.calls} of ${metric.of} calls)` : value;
 }
 

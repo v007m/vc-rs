@@ -174,7 +174,7 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
     assert_eq!(report.error_kinds, [kind]);
     let text = report.text();
     assert!(text.starts_with("users.peak finished after "), "{text}");
-    assert!(text.contains("\nlatency p50 ") && text.contains(" ms · p90 ") && text.contains(" ms · p95 "), "{text}");
+    assert!(text.contains("\nlatency p50 ") && text.contains("ms · p90 ") && text.contains("ms · p95 "), "{text}");
     assert!(
         text.contains("\nbreached errorRate at 100% ($lt 50%)\n")
             && text.contains("\n  errors users#broken 500 V5101 × "),
@@ -484,7 +484,7 @@ async fn an_unknown_scenario_names_the_known_ones() {
     let (_interrupter, interrupts) = interrupts();
     let error = engine.load(&request, LoadWatch { interrupts, ticks: None }).await.unwrap_err();
     let EngineError::Selection { reason, help } = error else { panic!("{error:?}") };
-    assert_eq!(reason, "no load scenario has the ID `users.missing`");
+    assert_eq!(reason, "unknown load scenario `users.missing`");
     assert_eq!(help.as_deref(), Some("the scenarios are: users.peak"));
 }
 

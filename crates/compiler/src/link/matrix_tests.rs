@@ -110,7 +110,7 @@ fn a_baseline_takes_exactly_one_of_cell_and_test() {
 fn a_baseline_test_exists_is_another_test_and_pairs_by_row() {
     let rows = "    vars: {model: o3}\n    examples: [{q: a}]\n";
     let unknown = said(&format!("{rows}    summary: {{baseline: {{test: missing}}}}\n"));
-    assert_eq!(unknown, [(Code::V2003, "no test `feed.live#missing`".to_owned())]);
+    assert_eq!(unknown, [(Code::V2003, "unknown test `feed.live#missing`".to_owned())]);
     let own = said(&format!("{rows}    summary: {{baseline: {{test: answers}}}}\n"));
     assert_eq!(own, [(Code::V2223, "the baseline test is this test: a test is no baseline of itself".to_owned())]);
     let other = format!(

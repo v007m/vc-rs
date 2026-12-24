@@ -124,7 +124,7 @@ fn named_value(node: &Node, values: &prost_reflect::EnumDescriptor) -> Option<Di
 fn unknown(entry: &Entry, message: &MessageDescriptor) -> Diagnostic {
     let names: Vec<String> = message.fields().map(|field| field.json_name().to_owned()).collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
-    let text = format!("`{}` is not a field of `{}`", entry.key, message.full_name());
+    let text = format!("unknown field `{}` in `{}`", entry.key, message.full_name());
     let diagnostic = Diagnostic::new(Code::V2320, entry.key_span, text).label("no such field");
     let diagnostic = diagnostic.note(format!("its fields: {}", suggest::quoted(&known)));
     suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known })

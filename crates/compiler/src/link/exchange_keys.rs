@@ -111,7 +111,7 @@ fn fields(check: &Node, (protocol, shape): Stream) -> Vec<Diagnostic> {
 
 /// V1004 at a field the stream's messages lack, with the close field's name as its fix.
 fn unknown(entry: &Entry, (protocol, shape): Stream) -> Diagnostic {
-    let message = format!("{} message has no field `{}`", protocol.named(), entry.key);
+    let message = format!("unknown field `{}` in {} message", entry.key, protocol.named());
     let diagnostic = Diagnostic::new(Code::V1004, entry.key_span, message).label("not a message field");
     suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: shape.fields })
 }

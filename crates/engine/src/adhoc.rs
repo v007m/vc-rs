@@ -101,7 +101,7 @@ fn fields(call: &AdhocCall) -> Result<Vec<Field>, EngineError> {
 fn kind(call: &AdhocCall) -> Result<&'static str, EngineError> {
     let given = if call.kind.is_empty() { KINDS[0] } else { call.kind.as_str() };
     let Some(kind) = KINDS.into_iter().find(|kind| *kind == given) else {
-        return Err(invalid(&format!("no call type `{given}`"), "send `http`, `sse` or `websocket`"));
+        return Err(invalid(&format!("unknown call type `{given}`"), "send `http`, `sse` or `websocket`"));
     };
     if kind == "websocket" && (!call.method.is_empty() || call.body.is_some()) {
         return Err(invalid("a `websocket` call opens with a GET and no body", "send it with no method and no body"));

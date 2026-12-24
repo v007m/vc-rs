@@ -100,7 +100,7 @@ impl Check {
     pub fn new(name: &str, argument: &Yaml) -> Result<Self, String> {
         let Some(kind) = KINDS.iter().position(|kind| kind.name == name) else {
             let known: Vec<&str> = KINDS.iter().map(|kind| kind.name).collect();
-            return Err(format!("`{name}` is not a check; the checks are {}", known.join(", ")));
+            return Err(format!("unknown check `{name}`; the checks are {}", known.join(", ")));
         };
         if let Some(why) = KINDS.get(kind).and_then(|found| (found.refuses)(argument)) {
             return Err(format!("`{name}` {why}"));

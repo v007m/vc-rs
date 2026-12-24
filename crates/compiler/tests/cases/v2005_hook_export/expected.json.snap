@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
     {
       "code": "V2005",
       "severity": "error",
-      "message": "../../hooks/types.ts exports no function `Shape`",
+      "message": "unknown function `Shape` in ../../hooks/types.ts",
       "primary": {
         "span": {
           "path": "services/orders/list.test.yaml",
@@ -54,7 +54,7 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
     {
       "code": "V2005",
       "severity": "error",
-      "message": "../../hooks/sign.ts exports no function `sing`",
+      "message": "unknown function `sing` in ../../hooks/sign.ts",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",

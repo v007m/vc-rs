@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/a_near_step_id_suggests_the_step_root/pr
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`made` is not a root or a step ID",
+      "message": "unknown root or step `made`",
       "primary": {
         "span": {
           "path": "services/sample/users.test.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/a_near_step_id_suggests_the_step_root/pr
           "endLine": 5,
           "endColumn": 55
         },
-        "text": "unknown root"
+        "text": "not a root or a step ID"
       },
       "secondary": [],
       "notes": [

@@ -81,11 +81,11 @@ fn idle(scenarios: &[Listed]) -> String {
     }
 }
 
-/// `users.peak finished after 30 s · exit 0 · run #12`.
+/// `users.peak finished after 30s · exit 0 · run #12`.
 fn ended(report: &LoadReport) -> Line<'static> {
     let mut spans = vec![
         Span::styled(format!("{} {}", clean(&report.scenario), report.ending.as_str()), ending(report)),
-        Span::raw(format!(" after {} s · exit {}", report.seconds, report.exit)),
+        Span::raw(format!(" after {}s · exit {}", report.seconds, report.exit)),
     ];
     spans.extend(report.run_id.map(|run| Span::styled(format!(" · run #{run}"), theme::DIM)));
     Line::from(spans)
@@ -149,13 +149,13 @@ fn draw_live(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     draw_bars(frame, errors, ("errors", Sparkline::default().data(series(|tick| tick.errors)).style(theme::FAIL)));
 }
 
-/// `   12s  50 users  412 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors  breaching: p95`.
+/// `   12s  50 users  412 rps  p50 31ms  p95 88ms  p99 140ms  0 errors  breaching: p95`.
 fn tick_line(tick: &Tick) -> Line<'static> {
     let [p50, p95, p99] = tick.latencies;
     let mut spans = vec![
         Span::styled(format!("{:>5}s", tick.second), theme::DIM),
         Span::raw(format!("  {}  {} rps  ", counted(u64::from(tick.users), "user"), tick.rps)),
-        Span::styled(format!("p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  "), theme::INFO),
+        Span::styled(format!("p50 {p50}ms  p95 {p95}ms  p99 {p99}ms  "), theme::INFO),
         Span::styled(counted(tick.errors, "error"), if tick.errors == 0 { theme::DIM } else { theme::FAIL }),
     ];
     if !tick.breaching.is_empty() {

@@ -69,7 +69,7 @@ input_file: crates/compiler/tests/cases/v2302_generator_settings/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "generator `noSuchFake` calls `number.integer`, which is not a generator",
+      "message": "generator `noSuchFake` calls the unknown generator `number.integer`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

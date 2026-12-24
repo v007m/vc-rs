@@ -178,10 +178,7 @@ fn keys_without_what_they_need_are_v2211() {
 #[test]
 fn a_column_the_rows_lack_is_v2103() {
     let found = one(ROWS, "      scores:\n        cites: {groupBy: topik}\n");
-    assert_eq!(
-        (found.code, found.message.as_str()),
-        (Code::V2103, "`groupBy: topik` names no column of this test's examples")
-    );
+    assert_eq!((found.code, found.message.as_str()), (Code::V2103, "unknown column `topik` in this test's examples"));
     assert!(
         fixed(&tests(ROWS, "      scores:\n        cites: {groupBy: topik}\n"), &found).contains("{groupBy: topic}")
     );

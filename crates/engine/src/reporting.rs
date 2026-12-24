@@ -197,8 +197,8 @@ fn check(name: &str, origin: &str, wanted: Role) -> Result<(), EngineError> {
             error(format!("`{name}` is a report file"), Some(format!("pass it to `--report {name}`")))
         }
         (_, Some(_)) => error(format!("`{name}` is a console format"), Some(format!("pass it to `--reporter {name}`"))),
-        (Role::Console, None) => error(format!("no console format `{name}`"), Some(known(Role::Console))),
-        (_, None) => error(format!("no report format `{name}`"), Some(known(Role::File))),
+        (Role::Console, None) => error(format!("unknown console format `{name}`"), Some(known(Role::Console))),
+        (_, None) => error(format!("unknown report format `{name}`"), Some(known(Role::File))),
     }
 }
 

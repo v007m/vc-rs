@@ -37,7 +37,7 @@ pub struct Picked {
 pub fn pick(program: &Program, selectors: &[String]) -> Result<Picked, EngineError> {
     if let Some(unknown) = selectors.iter().find(|selector| !names_something(program, selector)) {
         return Err(EngineError::Selection {
-            reason: format!("no api file or api is called `{unknown}`"),
+            reason: format!("unknown api file or api `{unknown}`"),
             help: Some("`vc mock` takes file IDs such as `users` and api IDs such as `users#getUser`".to_owned()),
         });
     }

@@ -7,12 +7,12 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 ┌ Tests · 2 files ─────────────────────┐┌ createsUser ─────────────────────────────────────────────┐
 │▾ orders.flow  ✓ 1                    ││✕ users.crud#createsUser                                  │
 │  ✓ listsOrders  0ms                  ││services/users/crud.test.yaml:4 · 0ms                     │
-│▾ users.crud  ✓ 1  ✕ 1  – 1           ││expect.status: expected [201], got 200                    │
+│▾ users.crud  ✓ 1  ✕ 1  – 1           ││expect.status: expected 201, got 200                      │
 │  ✓ listsUsers  0ms                   ││                                                          │
 │  ✕ createsUser  0ms                  ││✕ call users#create  POST /users  200  0ms                │
 │  – deletesUser                       ││                                                          │
 │                                      ││✕ status :8                                               │
-│                                      ││    expected [201], got 200                               │
+│                                      ││    expected 201, got 200                                 │
 │                                      ││                                                          │
 │                                      ││                                                          │
 │                                      ││                                                          │

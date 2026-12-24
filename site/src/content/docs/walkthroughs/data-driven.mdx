@@ -495,7 +495,7 @@ You will call the demo service. Two of its endpoints matter here:
 
     ```console
     $ vc check
-    error[V2103]: `${example.nmae}` names no column of this test's examples
+    error[V2103]: unknown column `nmae` in this test's examples
       --> services/people/datasets.test.yaml:11:13
        |
      8 |     examples: ${dataset.cities}
@@ -507,7 +507,7 @@ You will call the demo service. Two of its endpoints matter here:
        = help: did you mean `name`?
        = fix: Write `name`
 
-    error[V2103]: `${example.nmae}` names no column of this test's examples
+    error[V2103]: unknown column `nmae` in this test's examples
       --> services/people/datasets.test.yaml:18:22
        |
      8 |     examples: ${dataset.cities}
@@ -519,7 +519,7 @@ You will call the demo service. Two of its endpoints matter here:
        = help: did you mean `name`?
        = fix: Write `name`
 
-    error[V2002]: `dataset.users.admin` names no dataset
+    error[V2002]: unknown dataset `users.admin`
       --> services/people/datasets.test.yaml:26:18
        |
     26 |         forEach: ${dataset.users.admin}

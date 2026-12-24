@@ -212,7 +212,7 @@ fn missing(source: &Source<'_>, reference: &Reference, ids: &[&str]) -> Option<D
         return None;
     }
     let name = keys.join(".");
-    let message = format!("`dataset.{name}` names no dataset");
+    let message = format!("unknown dataset `{name}`");
     let diagnostic = Diagnostic::new(Code::V2002, reference.span, message).label("no dataset has this ID");
     let diagnostic = uses::did_you_mean(diagnostic, (source, reference, &name), ids);
     let known = if ids.is_empty() {

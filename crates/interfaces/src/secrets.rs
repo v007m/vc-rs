@@ -133,7 +133,7 @@ pub enum SecretError {
         reason: String,
     },
     /// `secrets.provider` names no provider.
-    #[error("no secrets provider is called `{provider}`")]
+    #[error("unknown secrets provider `{provider}`")]
     Unknown {
         /// The name as configured.
         provider: String,
@@ -184,7 +184,7 @@ mod tests {
         let mut helps: Vec<_> = causes.iter().map(SecretError::help).collect();
         helps.dedup();
         assert_eq!(helps.len(), 3);
-        assert_eq!(causes[2].to_string(), "no secrets provider is called `vault`");
+        assert_eq!(causes[2].to_string(), "unknown secrets provider `vault`");
         assert_eq!(SecretQuery::new(["A", "B"]).names, ["A", "B"]);
     }
 }

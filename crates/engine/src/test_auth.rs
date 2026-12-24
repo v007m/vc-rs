@@ -193,7 +193,7 @@ fn named_auth(program: &Program, name: &str) -> Result<AuthId, EngineError> {
     found.map(|def| def.id).ok_or_else(|| {
         let names = program.auth.values().filter_map(|def| program.str(def.id.sym()));
         EngineError::Selection {
-            reason: format!("no auth `{name}`"),
+            reason: format!("unknown auth `{name}`"),
             help: did_you_mean(&vc_planner::closest(name, names)),
         }
     })

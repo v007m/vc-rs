@@ -175,7 +175,7 @@ fn an_unknown_profile_is_refused_before_the_server_starts() {
     let project = Project::new(&[CONFIG, USERS]);
     let refused = project.vc(&["sdk", "serve", "--profile", "nope"]).write_stdin("").output().unwrap();
     assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
-    assert!(said(&refused).contains("error: --profile: no profile `nope`"), "{}", said(&refused));
+    assert!(said(&refused).contains("error: --profile: unknown profile `nope`"), "{}", said(&refused));
     assert!(refused.stdout.is_empty(), "stdout carries only the protocol: {}", said(&refused));
 }
 

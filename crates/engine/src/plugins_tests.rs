@@ -201,7 +201,7 @@ fn a_removed_plugin_leaves_the_config_the_lock_and_its_folder() {
     assert!(read(dir.path(), "vibranium.lock").ends_with("lockVersion: 1\nplugins: []\n"));
     assert!(!dir.path().join(".vibranium/plugins/report").exists());
     let (reason, help) = refusal(&engine.plugin_remove("reprt").unwrap_err());
-    assert_eq!((reason.as_str(), help.as_deref()), ("there is no plugin `reprt`", Some("`vc plugin list` lists them")));
+    assert_eq!((reason.as_str(), help.as_deref()), ("unknown plugin `reprt`", Some("`vc plugin list` lists them")));
 }
 
 #[test]
@@ -209,7 +209,7 @@ fn an_unknown_plugin_is_refused_with_the_close_one() {
     let (_dir, engine) = project();
     added(&engine, "path:plugin");
     let (reason, help) = refusal(&engine.plugin_remove("reprt").unwrap_err());
-    assert_eq!((reason.as_str(), help.as_deref()), ("there is no plugin `reprt`", Some("did you mean `report`?")));
+    assert_eq!((reason.as_str(), help.as_deref()), ("unknown plugin `reprt`", Some("did you mean `report`?")));
 }
 
 /// The hosts a run of the project gets.
@@ -233,7 +233,7 @@ fn a_run_gets_a_host_for_each_usable_plugin_and_why_not_for_the_others() {
     assert_eq!(id("other", PluginKind::Reporter), Err(other.to_owned()));
     assert_eq!(hosts.notices(&[]), [format!("V5120: {other}")]);
     assert_eq!(hosts.notices(&["other".to_owned()]), Vec::<String>::new(), "the reports name a reporter once");
-    assert_eq!(id("nope", PluginKind::Reporter), Err("there is no plugin `nope` in the config".to_owned()));
+    assert_eq!(id("nope", PluginKind::Reporter), Err("unknown plugin `nope`".to_owned()));
     let more = PluginState::AsksForMore(vec!["secret apiKey".to_owned()]);
     assert_eq!(more.to_string(), "asks for more: secret apiKey; `vc plugin add` it again");
 }

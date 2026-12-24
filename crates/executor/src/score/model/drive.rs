@@ -63,7 +63,7 @@ impl Pending {
         let read = entry.read.as_ref().map_err(Clone::clone)?;
         let scoring = self.nested.scoring().ok_or("model scorers are not set up")?;
         let name = entry.spec.scorer.key();
-        let scorer = scoring.scorers().get(name).ok_or_else(|| format!("no model scorer is registered as `{name}`"))?;
+        let scorer = scoring.scorers().get(name).ok_or_else(|| format!("unknown model scorer `{name}`"))?;
         let model = entry.spec.model.as_ref().ok_or("the score names no api")?;
         let rubric = model.rubric.as_ref().and_then(|id| self.nested.program().rubrics.get(id));
         let input = ModelInput::new(&read.of, &read.config, rubric);
