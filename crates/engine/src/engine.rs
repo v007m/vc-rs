@@ -46,6 +46,8 @@ pub struct Engine {
     pub(crate) host: Arc<dyn HostProbe>,
     /// Opens `vc mock`'s port (D995).
     pub(crate) listener: Arc<dyn HttpListen>,
+    /// Capture mode, when on (#187).
+    pub(crate) capture: Option<crate::Capture>,
 }
 
 impl Engine {

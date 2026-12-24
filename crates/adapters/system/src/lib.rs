@@ -1,6 +1,7 @@
 //! System adapter: discovery and files, clock, environment, commands, git and config sources.
 //!
-//! Without the default `host` feature only [`SystemClock`] is built: the docs playground
+//! Without the default `host` feature only [`SystemClock`] and [`SteppingClock`] (capture mode's
+//! clock, #187) are built: the docs playground
 //! (`vc-browser`, D293) uses it in WebAssembly, where the rest has no host to run on.
 #![cfg_attr(
     feature = "host",
@@ -28,8 +29,10 @@ macro_rules! host {
 }
 
 mod clock;
+mod stepping_clock;
 
 pub use clock::SystemClock;
+pub use stepping_clock::SteppingClock;
 
 host! {
     mod background;

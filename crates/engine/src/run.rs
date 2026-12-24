@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::broadcast;
 use vc_executor::{
-    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, HostLimits, MaskRules,
+    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, Executor, HostLimits, MaskRules,
     ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
@@ -129,7 +129,7 @@ impl Engine {
         let inputs = self.inputs(&prepared, (random, run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(started_ms);
         let (executor, sweep) = self.executor(&prepared, (inputs, plugins, &secured), request).await;
-        let bus = EventBus::spawn();
+        let bus = self.event_bus();
         let watching = request.watch.as_ref().map(|watch| watch.follow(&bus, &prepared));
         let mut fanout = Fanout::new(bus.subscribe(FEED), reporters);
         let started = self.clock.now_ms();
@@ -200,7 +200,7 @@ impl Engine {
         let sweep = if request.no_cache { Sweep::off(cx, Vec::new()) } else { self.cached(cx, prepared).await };
         let sweep = sweep.noted(noted);
         let options = RunOptions { concurrency: widen(concurrency), bail: request.bail, ..RunOptions::default() };
-        (Executor::new(sweep.cx(), options), sweep)
+        (Executor::new(sweep.cx(), self.captured(options)), sweep)
     }
 
     /// What the actions of `prepared` share with `inputs`: the action executors and the auth
