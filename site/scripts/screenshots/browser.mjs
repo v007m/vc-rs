@@ -5,8 +5,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { agentCalls } from './agents.mjs';
-import { storedRuns } from './history.mjs';
-import { DEMO_PORT, FIRST_RUN_AT, edit, stopChild, vc, vcEnv } from './project.mjs';
+import { DEMO_PORT, NOW, edit, stopChild, storedRuns, vc, vcEnv } from './project.mjs';
 
 const THEMES = ['light', 'dark'];
 const VIEWPORT = { width: 1280, height: 800 };
@@ -17,8 +16,6 @@ const WEB = { width: 1440, height: 900 };
  * unscrolled, and wide enough that the detail pane keeps the error excerpt's underline on one line.
  */
 const REPORT_FAILURE = { width: 1520, height: 1060 };
-/** "Now" for relative dates: the morning the stored runs happened. */
-const NOW = FIRST_RUN_AT + 4 * 3_600_000;
 
 async function newPage(browser) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce' });
@@ -39,12 +36,12 @@ async function bothThemes(page, save, area, name, prepare = async () => {}, clip
 }
 
 /** The single-file report of the last test run: its summary, then a failing test opened. */
-export async function captureReport({ browser, save }, { vcBin, project, root }) {
+export async function captureReport({ browser, save }, { vcBin, project, root, at }) {
   const out = join(root, 'report');
-  // Runs 1 to 3 are test runs and 4 is the load run; anything else means a step went missing.
+  // Runs 1 to 3 are test runs; anything else means a step went missing.
   const runs = storedRuns(project).map(({ id, kind }) => `${id}:${kind}`).join(' ');
-  if (runs !== '1:run 2:run 3:run 4:load') throw new Error(`expected runs 1:run 2:run 3:run 4:load, found ${runs}`);
-  vc(vcBin, project, ['report', '3', '--single-file', '--out', out]);
+  if (runs !== '1:run 2:run 3:run') throw new Error(`expected runs 1:run 2:run 3:run, found ${runs}`);
+  vc(vcBin, project, ['report', '3', '--single-file', '--out', out], at);
   const page = await newPage(browser);
   try {
     await page.goto(pathToFileURL(join(out, 'report.html')).href);
@@ -70,7 +67,7 @@ export async function captureReport({ browser, save }, { vcBin, project, root })
 
 /** Starts `vc ui` in `cwd` and resolves to its one-time sign-in link and a stop function. */
 function startUi(vcBin, cwd) {
-  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd, env: vcEnv(), stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd, env: vcEnv(NOW), stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise((resolve) => child.on('exit', resolve));
   const stop = () => stopChild(child, exited, () => child.kill('SIGTERM'));
   return new Promise((resolve, reject) => {
@@ -123,11 +120,7 @@ async function foldHistory(page) {
   if ((await history.getAttribute('aria-expanded')) === 'true') await history.click();
 }
 
-/**
- * Sends the request in the Client's open tab and waits for the demo's user list. The response
- * headline shows the measured round trip in ms, so the client pictures differ by that from one
- * capture to the next; nothing else in them moves.
- */
+/** Sends the request in the Client's open tab and waits for the demo's user list. */
 async function send(page) {
   await page.getByRole('button', { name: /^Send/ }).first().click();
   await settle(page, page.getByText('Grace Hopper'));
@@ -135,7 +128,7 @@ async function send(page) {
 
 /**
  * The project's screens. Every send in the Client is kept as an ad hoc run, so the run screens
- * are taken first, while the history holds only the four fixed runs.
+ * are taken first, while the history holds only the three fixed runs.
  */
 async function projectScreens(page, origin, shoot) {
   await open(page, origin, '/tests', 'getsAdaByName');
@@ -184,12 +177,12 @@ schedules:
   - id: nightlySmoke
     name: Nightly smoke
     cron: "0 2 * * 1-5"
-    selector: users.crud
-    profile: staging
+    selectors: users.crud
+    profiles: staging
   - id: hourlyProfile
     name: Profile every hour
     cron: "30 * * * *"
-    selector: users.profile
+    selectors: users.profile
     enabled: false
   - id: weeklyOnCi
     name: Weekly on CI
@@ -198,11 +191,10 @@ schedules:
 `;
 
 /**
- * The screens that add to the history: a load run started here, its report, then a test run
- * started here once the failing profile test is fixed, and its compare with stored run #3. The
- * load chart and the run's times are measured, so they differ a little from one capture to the next.
+ * A load run started here and its report. The load engine runs on real time (`tokio::time`), which
+ * capture mode does not hold still, so these two pictures differ a little from one take to the next.
  */
-async function liveScreens(page, origin, shoot, { project }) {
+async function loadScreens(page, origin, shoot) {
   await open(page, origin, '/runs/load', page.getByRole('button', { name: 'Start' }));
   await page.getByRole('button', { name: 'Start' }).click();
   await settle(page, page.getByRole('button', { name: 'Stop', exact: true }));
@@ -213,7 +205,15 @@ async function liveScreens(page, origin, shoot, { project }) {
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Report' }).click();
   await page.mouse.move(0, 0);
   await shoot('load-report');
+}
+
+/**
+ * A test run started here, in a session of its own, once the failing profile test is fixed, and its
+ * compare with stored run #3.
+ */
+async function liveScreens(page, origin, shoot, { project }) {
   edit(join(project, 'services/users/profile.test.yaml'), /name: Ada Byron/, 'name: Ada Lovelace');
+  await open(page, origin, '/runs', page.getByRole('button', { name: /^Run…/ }));
   await page.getByRole('button', { name: /^Run…/ }).click();
   await page.getByRole('dialog', { name: 'Run tests' }).getByRole('button', { name: 'Run', exact: true }).click();
   await settle(page, page.getByRole('button', { name: 'Open report' }));
@@ -227,14 +227,12 @@ async function liveScreens(page, origin, shoot, { project }) {
 
 /**
  * Schedules and agents. The server counts schedules' next runs and agents' usage on its own clock,
- * so the browser's clock is held at the real minute here, and these pictures carry the real dates.
+ * which capture mode starts at `NOW`, where the browser's clock is held too.
  */
 async function agentScreens(page, origin, shoot, { vcBin, project }) {
-  const now = Math.floor(Date.now() / 60_000) * 60_000;
-  await page.clock.setFixedTime(now);
   await open(page, origin, '/runs/schedules', 'Nightly smoke');
   await shoot('schedules');
-  await agentCalls(vcBin, project, now);
+  await agentCalls(vcBin, project, NOW);
   await open(page, origin, '/agents', page.getByRole('button', { name: 'run_tests' }));
   await shoot('agent-activity');
   await open(page, origin, '/agents/usage', page.getByRole('table', { name: 'By agent' }));
@@ -256,12 +254,13 @@ async function setupScreen(page, origin, shoot) {
 
 /**
  * The web UI over the scratch project: tests, the editor, a stored run with its failure, all runs,
- * the overview, the command palette, agents, settings, help and the Client; then a load run, a live
- * run and its compare; then, with schedules added, schedules and agents at work; last a folder with no
+ * the overview, the command palette, agents, settings, help and the Client; then a load run; then a
+ * live run and its compare; then, with schedules added, schedules and agents at work; last a folder with no
  * project, where saving a request first sets one up.
  */
 export async function captureWebUi(tools, { vcBin, project, root }) {
   await withUi(tools, vcBin, project, projectScreens);
+  await withUi(tools, vcBin, project, loadScreens);
   await withUi(tools, vcBin, project, (page, origin, shoot) => liveScreens(page, origin, shoot, { project }));
   appendFileSync(join(project, 'vibranium.config.yaml'), SCHEDULES);
   await withUi(tools, vcBin, project, (page, origin, shoot) => agentScreens(page, origin, shoot, { vcBin, project }));
