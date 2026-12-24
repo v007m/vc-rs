@@ -108,7 +108,10 @@ async fn imported_curl_commands_compile_and_write_no_credential() {
 
 #[test]
 fn the_importers_are_listed_by_name() {
-    assert_eq!(Engine::importers(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]);
+    assert_eq!(
+        Engine::importers(),
+        ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman", "vibranium"]
+    );
 }
 
 #[tokio::test]
@@ -117,7 +120,10 @@ async fn an_unknown_kind_names_itself_in_backticks_and_lists_the_importers_once(
         panic!("refused")
     };
     assert_eq!(reason, "unknown import kind `nope`");
-    assert_eq!(help.as_deref(), Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman"));
+    assert_eq!(
+        help.as_deref(),
+        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium")
+    );
 }
 
 #[tokio::test]
@@ -128,7 +134,7 @@ async fn what_cannot_be_imported_is_refused_with_help() {
     let unknown = engine().import(&request("wsdl", "https://specs.test/petstore.json")).await;
     assert_eq!(
         help(unknown).as_deref(),
-        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman")
+        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium")
     );
     let folder = engine().import(&request("bruno", "https://specs.test/shop")).await;
     let export = "give the Bruno collection's folder (the one with its bruno.json) or the collection exported as JSON";

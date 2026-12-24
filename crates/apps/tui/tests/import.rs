@@ -62,10 +62,10 @@ fn the_form_starts_empty_on_the_openapi_importer() {
     assert_snapshot!("import_form", screen(&tui, SIZE));
     assert_eq!(press(&mut tui, &[KeyCode::Char('d')]), None);
     assert_eq!(status(&tui), "error a source is needed: a URL, or a path inside the project");
-    press(&mut tui, &[KeyCode::Right, KeyCode::Right]);
+    press(&mut tui, &[KeyCode::Right, KeyCode::Right, KeyCode::Right]);
     assert_eq!(importer(&tui), "bruno", "→ steps round past the last importer to the first");
     press(&mut tui, &[KeyCode::Left]);
-    assert_eq!(importer(&tui), "postman", "← steps back round to the last importer");
+    assert_eq!(importer(&tui), "vibranium", "← steps back round to the last importer");
 }
 
 #[test]

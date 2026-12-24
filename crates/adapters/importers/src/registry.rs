@@ -6,7 +6,7 @@ use vc_interfaces::{ImportError, Importer, SpecFetcher};
 
 use crate::{
     BrunoImporter, CurlImporter, DatasetImporter, GrpcImporter, HarImporter, HttpImporter, OpenApiImporter,
-    PostmanImporter,
+    PostmanImporter, VibraniumImporter,
 };
 
 /// Builds one importer over the fetcher for the documents a file refers to.
@@ -38,6 +38,7 @@ impl ImporterRegistry {
         registry.register("http", Arc::new(|_| Box::new(HttpImporter)));
         registry.register("openapi", Arc::new(|fetcher| Box::new(OpenApiImporter::new(fetcher))));
         registry.register("postman", Arc::new(|_| Box::new(PostmanImporter)));
+        registry.register("vibranium", Arc::new(|fetcher| Box::new(VibraniumImporter::new(fetcher))));
         registry
     }
 
@@ -116,7 +117,7 @@ mod tests {
         assert_eq!(format!("{:?}", registry()), r#"ImporterRegistry { kinds: ["fake"] }"#);
         assert_eq!(
             ImporterRegistry::builtin().names().collect::<Vec<_>>(),
-            ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]
+            ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman", "vibranium"]
         );
     }
 }

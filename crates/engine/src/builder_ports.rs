@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use vc_adapter_http::HttpTransports;
 use vc_adapter_secrets::OsKeychain;
-use vc_adapter_system::FsSources;
-use vc_interfaces::{Keychain, SourceProvider, SourceWriter, Transport, TransportFactory};
+use vc_adapter_system::{FsSources, SystemEnvironment, UserData};
+use vc_interfaces::{Environment, Keychain, SourceProvider, SourceWriter, Transport, TransportFactory};
 
 use crate::EngineError;
 
@@ -43,4 +43,16 @@ pub fn transports(
 
 pub fn os_keychain() -> Option<Arc<dyn Keychain>> {
     OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
+}
+
+/// The Scratch Pad's sources in the user data folder `environment` names, read by
+/// `scratchpad:` imports (D1690); `None` in the Scratch Pad itself, or when it was never made.
+pub fn scratchpad_sources(scratchpad: bool, environment: Option<&dyn Environment>) -> Option<Arc<dyn SourceProvider>> {
+    if scratchpad {
+        return None;
+    }
+    let data =
+        environment.map_or_else(|| UserData::default_path(&SystemEnvironment::capture()), UserData::default_path)?;
+    let folder = FsSources::new(&data.join(UserData::SCRATCHPAD)).ok()?;
+    Some(Arc::new(folder))
 }

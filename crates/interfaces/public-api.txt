@@ -1244,6 +1244,7 @@ pub struct vc_interfaces::DraftApi
 pub vc_interfaces::DraftApi::body: core::option::Option<serde_json::value::Value>
 pub vc_interfaces::DraftApi::cleanup: core::option::Option<vc_interfaces::DraftCleanup>
 pub vc_interfaces::DraftApi::content_type: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftApi::extra: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 pub vc_interfaces::DraftApi::id: alloc::string::String
 pub vc_interfaces::DraftApi::matches: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftApi::method: vc_model::defs::Method

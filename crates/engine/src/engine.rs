@@ -47,6 +47,8 @@ pub struct Engine {
     /// Opens `vc mock`'s port (D995).
     pub(crate) listener: Arc<dyn HttpListen>,
     pub(crate) scratchpad: bool,
+    /// The Scratch Pad's sources, which `scratchpad:` imports read (D1690); `None` in it.
+    pub(crate) scratch_sources: Option<Arc<dyn SourceProvider>>,
 }
 
 impl Engine {

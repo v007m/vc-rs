@@ -98,6 +98,7 @@ mod import_dataset;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;
+mod import_scratchpad;
 mod import_titles;
 mod import_write;
 mod init;

@@ -184,7 +184,7 @@ Tests, Runs (overview, all runs, load, schedules) and Agents, plus Settings › 
 - **Caption:** "A project is a folder with `vibranium.config.yaml`: your apis, tests and runs, kept in git. The Client works without one."
 - **Buttons:**
   - Desktop: **Open project…** (secondary) and **New project…** (primary).
-  - `vc ui` in the Scratch Pad: the copyable commands `vc ui --project <folder>` and `vc init`, plus "Try the demo" (D717).
+  - `vc ui` in the Scratch Pad: the copyable commands `vc ui --project <folder>` and `vc init`. There is no "Try the demo": the demo stays refused in the Scratch Pad (D1710).
   - `vc ui` in an unconfigured folder: today's Get started (D731), with Set up this folder and Try the demo.
 - **Link:** "Back to the Client (⌘1)".
 
@@ -210,6 +210,7 @@ message RequestShellRequest {
 
 - **From a project session** (desktop or `vc ui`): Import (sidebar ⊕ › Import) gains the source **Scratch Pad**. It is `Import{kind: "vibranium", source: "scratchpad:<fileId>"}`, or `"scratchpad:"` for every collection.
   - The engine resolves the `scratchpad:` prefix itself against `<data>/scratchpad`, by file ID only (`[a-z0-9.-]`, like every file ID). It is the only read outside the root, and it is read-only.
+  - As built (D1709): the importer reads the api file that the engine's fetcher parsed with `vc-parser`, so no crate edge is added. Each api keeps every key as written through `DraftApi.extra`, and takes the file's `auth`, `headers` and `vars`. The engine places the apis with the recorded import, which merges them into the api file whose base URL matches or makes a new one. An `auth` the project lacks is dropped with a note.
   - The wizard's existing steps then run: Filter (pick requests), Map (service and file; the base URL is lifted to `${var.baseUrl}` as D760's `suggestedSetup` does), Secrets (literal values found become `${secret.NAME}` through the importers' `secret.rs`), Also create (tests from a request's `expect`), and Review (a diff of every file, then write with the digest).
 - **From the Scratch Pad session:** the request's **⋯ › Save to project…** works as follows.
   - Desktop: it sends `RequestShell{OPEN_PROJECT or OPEN_RECENT, then_view: "/client?import=scratchpad&only=<fileId>%23<apiId>"}`. After the switch the window opens that view, and the import wizard starts preselected. It only navigates; the user still reviews and writes (D1602's rule).
@@ -418,7 +419,7 @@ All follow D609/D658: icon, Title3, caption, at most one button, centred, no box
 
 | Where | Title | Caption | Action |
 | --- | --- | --- | --- |
-| Client, Scratch Pad, no tabs (welcome) | "Send your first request" | "No project needed. Paste a URL or a cURL command." A large URL field with method sits inline. Below it: Import a collection (OpenAPI, Postman, Bruno, cURL, HAR), Open a project (desktop), and Recent requests (the last 5 from history) | Send |
+| Client, Scratch Pad, no tabs (welcome) | "Send your first request" | "No project needed. Paste a URL or a cURL command." A large URL field with method sits inline. Below it: Import a collection (OpenAPI, Postman, Bruno, cURL, HAR), Open a project (desktop), and Recent requests (the last 5 from history). The mockup's "Try the demo" is left out: the demo is refused in the Scratch Pad (D1710) | Send |
 | Client, project, no tabs | "Pick a request or start a new one" | "⌘T for a new request; your collections are on the left." | New request |
 | Collections, empty | "No saved requests yet" | "Save a request with ⌘S to keep it here." | — |
 | History, empty | "No requests sent yet" | "Every request you send is kept here, values redacted." | — |
@@ -523,7 +524,7 @@ PRs 1–5 are independent of 6–11 once PR 2's proto lands, so two lanes can ru
 
 1. **Scratch Pad: yes to both.** A vc-managed folder laid out like a project, and `vc ui` outside a project opens it. `--project <dir>` keeps the setup flow (D1681, D1685).
 2. **Secrets: the OS keychain**, clearly namespaced and easy to find, replace and clean (D1688, D1704):
-   - Every entry uses one keychain service, `io.github.v007m.vibranium.scratchpad`. The account is the secret name, and the label reads `Vibranium Scratch Pad: <NAME>`.
+   - Every entry uses one keychain service, `io.github.v007m.vibranium.scratchpad`, and the account is the secret name. Entries are found by the service; there is no custom label (D1708).
    - The Scratch Pad settings list every stored secret by name, never by value. Each one can be replaced or deleted, and there is "Remove all Scratch Pad secrets".
    - The same is available on the CLI as `vc secrets list|set|remove --scratchpad`.
    - The files hold only `${secret.NAME}`.
@@ -535,7 +536,7 @@ PRs 1–5 are independent of 6–11 once PR 2's proto lands, so two lanes can ru
 `keyring-core`, the keychain dependency vc already has, cannot enumerate entries on every platform (search is macOS-only, and feature-gated on Windows) and cannot set a macOS item's label. So:
 
 - **Names are declared.** The names are those the Scratch Pad's `.env.schema` declares, which `${secret.NAME}` needs anyway (V2106). `set` stores the value and declares the name; `remove` deletes the value, then the declaration unless a saved request still uses it (the compile guard decides); "Remove all" does that for every declared name. The list says whether the keychain holds each value. In the Scratch Pad the provider is always `keychain`.
-- **Labels.** macOS shows each entry with the service as its label and the secret name as its account, so all entries are found by searching "vibranium" in Keychain Access. The `Vibranium Scratch Pad: <NAME>` label needs `security-framework` as a direct dependency, which this change does not add; it waits for Sarath (see the decision row).
+- **Labels.** Sarath chose "service name is enough" (D1708). Every entry is found by the service `io.github.v007m.vibranium.scratchpad`, with the secret name as its account; macOS shows the service as the label, so searching "vibranium" in Keychain Access lists them all. There is no custom label and no `security-framework` dependency.
 
 ### 6.2 The shell RPC contract (for the desktop lane)
 

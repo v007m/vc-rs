@@ -13,7 +13,7 @@ use vc_interfaces::{
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
-use crate::builder_ports::{os_keychain, source_ports, transports};
+use crate::builder_ports::{os_keychain, scratchpad_sources, source_ports, transports};
 use crate::{Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
@@ -359,6 +359,8 @@ impl EngineBuilder {
             writer,
             compile_cache,
             clock,
+            // Read before `environment` moves out of the builder.
+            scratch_sources: scratchpad_sources(self.scratchpad, self.environment.as_deref()),
             environment: self.environment,
             transports: transports(self.transport_factory, self.transport),
             streams: self.streams,
@@ -383,14 +385,12 @@ impl EngineBuilder {
     }
 }
 
-/// The project's sources, and the writer for them when there is one.
 impl fmt::Debug for EngineBuilder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EngineBuilder").field("root", &self.root).finish_non_exhaustive()
     }
 }
 
-/// The operating system's keychain, when it has one.
 #[cfg(test)]
 #[path = "protocols_tests.rs"]
 mod protocols_tests;

@@ -10,9 +10,6 @@ use vc_interfaces::Environment;
 /// The bundle id the desktop app's data folder is named after (D1607); `vc ui` uses the same.
 pub const BUNDLE_ID: &str = "io.github.v007m.vibranium";
 
-/// The Scratch Pad's folder inside the user data folder.
-const SCRATCHPAD: &str = "scratchpad";
-
 /// The config vc seeds the Scratch Pad with, once.
 const SEED: &str = "\
 # Your Scratch Pad: requests saved without a project. Vibranium manages this folder.
@@ -49,6 +46,9 @@ impl Os {
 pub struct UserData;
 
 impl UserData {
+    /// The Scratch Pad's folder inside the user data folder.
+    pub const SCRATCHPAD: &str = "scratchpad";
+
     /// `<data>` on this OS: `~/Library/Application Support/<bundle>` on macOS,
     /// `%APPDATA%\<bundle>` on Windows, else `$XDG_DATA_HOME/<bundle>` or
     /// `~/.local/share/<bundle>`; `None` when `environment` names no such folder.
@@ -64,7 +64,7 @@ impl UserData {
     ///
     /// The I/O error when the folder cannot be made or the config cannot be written.
     pub fn scratchpad(data: &Path) -> io::Result<PathBuf> {
-        let folder = data.join(SCRATCHPAD);
+        let folder = data.join(Self::SCRATCHPAD);
         private_folder(data)?;
         private_folder(&folder)?;
         seed(&folder.join(vc_model::CONFIG_FILES[0]))?;

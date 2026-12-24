@@ -144,7 +144,18 @@ fn rpc_fields(rpc: &DraftRpc) -> Vec<(&'static str, Value)> {
 /// One api in the house key order (D139): `id`, `name`, `method`, `path`, `vars`, `query`,
 /// `headers`, `body`, `save`, `cleanup`, `operationId`.
 fn api(out: &mut String, api: &DraftApi) {
-    fields_item(out, 2, &api_fields(api));
+    fields_item(out, 2, &all_fields(api));
+}
+
+/// [`api_fields`], then the keys the draft copied as written (D1709), each once.
+pub fn all_fields(api: &DraftApi) -> Vec<(&str, Value)> {
+    let mut fields: Vec<(&str, Value)> = api_fields(api);
+    for (key, value) in &api.extra {
+        if !fields.iter().any(|(known, _)| known == key) {
+            fields.push((key.as_str(), value.clone()));
+        }
+    }
+    fields
 }
 
 /// The fields of `api`, in that order.

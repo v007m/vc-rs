@@ -6,15 +6,16 @@ use std::sync::Arc;
 use vc_adapter_importers::ImporterRegistry;
 use vc_adapter_system::SystemEnvironment;
 use vc_interfaces::{
-    DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter,
-    SpecFetcher, Transport,
+    DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportNote, ImportOptions, ImportSource, Importer,
+    RecordingFilter, SpecFetcher, Transport,
 };
 use vc_model::SourcePath;
 
-use crate::authoring::refused;
+use crate::authoring::{Authoring, refused};
 use crate::fetch::ProjectFetcher;
 use crate::import_homes::Home;
 use crate::import_recorded::{Recording, recorded};
+use crate::import_scratchpad::SCRATCHPAD;
 use crate::import_titles::origin_of;
 use crate::snapshot_guard::SnapshotGuard;
 use crate::spec_headers::SpecHeaders;
@@ -99,6 +100,10 @@ impl Engine {
     /// not compile.
     pub async fn import(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
         let project = self.authoring()?;
+        if let Some(ids) = request.source.strip_prefix(SCRATCHPAD) {
+            let draft = self.scratchpad_draft(ids, request).await?;
+            return self.recorded_import(&project, (draft, request));
+        }
         let given = self.given_headers(request).await?;
         let fetcher =
             if request.text.is_some() { self.pasted_fetcher() } else { Arc::new(self.fetcher().await?.sending(given)) };
@@ -122,10 +127,7 @@ impl Engine {
             return self.dataset_changes(&project, &draft, request);
         }
         if draft.snapshot.is_none() {
-            let schema = self.secrets_schema()?;
-            let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
-            let recording = Recording { project: &project, homes: &homes, schema: schema.as_ref(), file_id };
-            return self.guarded(&project, recorded(&recording, &draft, &request.source)?);
+            return self.recorded_import(&project, (draft, request));
         }
         guard.check(&request.source, &opts.file_id)?;
         matched(&draft, request)?;
@@ -145,7 +147,7 @@ impl Engine {
     ///
     /// [`EngineError::Edit`] when the path is not a file or folder in the project.
     pub fn spec_location(&self, base: &Path, source: &str) -> Result<String, EngineError> {
-        if source.contains("://") {
+        if source.contains("://") || source.starts_with(SCRATCHPAD) {
             return Ok(source.to_owned());
         }
         self.project_path(base, Path::new(source)).ok_or_else(|| {
@@ -162,6 +164,39 @@ impl Engine {
 
     /// The text of the file at `path` as it is now, to diff and write over; none when there is
     /// no file there.
+    /// The changes that place a recorded (or copied) `draft`'s apis in the project's api files.
+    fn recorded_import(
+        &self,
+        project: &Authoring,
+        (mut draft, request): (ImportDraft, &ImportRequest),
+    ) -> Result<Changes, EngineError> {
+        self.known_auth(&mut draft);
+        let homes = self.homes(&request.profiles);
+        let schema = self.secrets_schema()?;
+        let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
+        let recording = Recording { project, homes: &homes, schema: schema.as_ref(), file_id };
+        self.guarded(project, recorded(&recording, &draft, &request.source)?)
+    }
+
+    /// `draft` without each api's `auth` that names no auth of the project, with a note.
+    fn known_auth(&self, draft: &mut ImportDraft) {
+        let auths = self.project_info().map(|info| info.auths).unwrap_or_default();
+        let known = |name: &str| auths.iter().any(|auth| auth == name);
+        for group in &mut draft.groups {
+            for api in &mut group.apis {
+                let Some(name) = api.extra.get("auth").and_then(serde_json::Value::as_str).map(str::to_owned) else {
+                    continue;
+                };
+                if name != "none" && !known(&name) {
+                    api.extra.shift_remove("auth");
+                    let message =
+                        format!("auth `{name}` is not in this project's config: add it, or the file's auth applies");
+                    draft.notes.push(ImportNote { at: format!("{}#{}", group.file_id, api.id), message });
+                }
+            }
+        }
+    }
+
     pub(crate) fn kept_text(&self, path: &str) -> Option<String> {
         let bytes = self.sources.read_bytes(&SourcePath::new(path).ok()?).ok()?;
         Some(String::from_utf8_lossy(&bytes).into_owned())

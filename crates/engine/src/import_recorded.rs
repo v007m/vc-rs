@@ -16,7 +16,7 @@ use crate::create_api::{base_var_in, config};
 use crate::edit::{Changes, FileChange, declaring, internal};
 use crate::import_homes::{Home, path_vars, shape};
 use crate::import_titles::{Placed, Written, origin_of, titles};
-use crate::import_write::{api_fields, api_file, new_file};
+use crate::import_write::{all_fields, api_file, new_file};
 use crate::rename::item_ids;
 use crate::staged::{Edited, Staged};
 use crate::yaml_out::{entry, fields_item};
@@ -191,7 +191,8 @@ fn appended(opened: &Opened<'_>, api: &DraftApi) -> Result<Edited<String>, Engin
     let ids = (1..=taken.len() + 1).map(|n| if n == 1 { api.id.clone() } else { format!("{}{n}", api.id) });
     let id = ids.into_iter().find(|id| !taken.contains(&id.as_str())).unwrap_or_else(|| api.id.clone());
     let mut yaml = String::new();
-    for (key, value) in api_fields(&DraftApi { id: id.clone(), ..api.clone() }) {
+    let named = DraftApi { id: id.clone(), ..api.clone() };
+    for (key, value) in all_fields(&named) {
         entry(&mut yaml, 0, (key, &value));
     }
     let file = FileKind::Api.file_id(opened.file.path.as_str());

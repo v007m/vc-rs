@@ -1,6 +1,6 @@
 ---
 title: "`vc import`"
-description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, or a gRPC service; and dataset files from rows you downloaded."
+description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, a gRPC service, or the Client's Scratch Pad; and dataset files from rows you downloaded."
 sidebar: { order: 19 }
 ---
 
@@ -21,6 +21,7 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `postman` | A Postman collection, v2.1 |
 | `bruno` | A Bruno collection: its folder (the one with `bruno.json`), or the collection exported as one JSON file. Read by the `postman` rules |
 | `dataset` | A `.jsonl`, `.json`, `.csv`, `.tsv` or `.parquet` file in the project, or a Hugging Face dataset folder downloaded into it. Never a URL: see [Import a dataset](#import-a-dataset) |
+| `vibranium` | A vc api file (`services/<service>/<service>.api.yaml`) in the project, or `scratchpad:<fileId>` (`scratchpad:` for every collection) to copy requests saved in the Client's Scratch Pad. See [Copy requests from the Scratch Pad](#copy-requests-from-the-scratch-pad) |
 | `grpc` | A `.proto` in the project, under a [`grpc.protoRoots`](/vc-rs/reference/syntax/grpc/) folder, or a running server as `grpc://host:port` (`grpcs://` for TLS), asked by server reflection |
 
 ## Options
@@ -283,6 +284,16 @@ POST /users: the test script is not imported, apart from the values it saves
 
 A request whose host and path match an existing api is reported as `matched` and left as it is.
 
+### Copy requests from the Scratch Pad
+
+Requests saved in the Client without a project live in the Scratch Pad. In a project, `vibranium` copies them over: `scratchpad:github` names the Scratch Pad's `github` collection by its file ID (never a path), and `--operation` picks requests by ID or full ID. Each request keeps its headers, body, vars, `expect` and `save`. A written credential header becomes a `${secret.…}` reference, and every secret the requests use is declared in `.env.schema`, so give it a value in the project. An `auth` the project does not define is left out with a note.
+
+```console
+$ vc import vibranium scratchpad:github --operation github#listRepos --dry-run
+```
+
+The requests go into the api file whose base URL matches, or into a new `services/github/github.api.yaml` with its base URL as a config var, as a recording's do. The same importer copies a vc api file from a path in the project: `vc import vibranium vendor/services/users/users.api.yaml`.
+
 ### A gRPC service
 
 From the `.proto`: the file must be under a `grpc.protoRoots` folder (`proto` when the config sets none), and the api file names it by its import path. Its base URL is a placeholder until you point it at your server:
@@ -354,8 +365,8 @@ $ vc import openapi nope.yaml
 error: nope.yaml: not a file or folder in the project at /home/ada/shop
   = help: give a URL, or a path inside the project
 $ vc import pdf specs/users.yaml
-error: unknown import kind "pdf"; known: bruno, curl, dataset, grpc, har, http, openapi, postman
-  = help: the importers are bruno, curl, dataset, grpc, har, http, openapi, postman
+error: unknown import kind "pdf"; known: bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium
+  = help: the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium
 $ vc import openapi specs/users.yaml --id admin --operation nope
 error: no operation in specs/users.yaml matches the filter `--operation nope`
   = help: --include takes a tag or a path prefix, --operation an operation ID, as the spec writes them

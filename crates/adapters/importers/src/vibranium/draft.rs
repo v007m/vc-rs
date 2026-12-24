@@ -1,0 +1,155 @@
+//! A parsed vc api file as a draft. The file's own `auth`, `headers` and `vars` move down onto
+//! each api, so an api keeps what it sent; credential header values that are written out become
+//! `${secret.NAME}`, and every `${secret.NAME}` the apis use is declared in the project.
+
+use indexmap::IndexMap;
+use serde_json::{Map, Value, json};
+use vc_interfaces::{DraftApi, DraftGroup, ImportDraft, ImportNote, ImportOptions, SecretFinding};
+use vc_model::{Method, credential};
+
+use crate::naming::camel;
+use crate::secret::{Found, Secrets};
+use crate::url::split_origin;
+
+/// The keys a [`DraftApi`] has a field for; the others are copied as written.
+const OWN: [&str; 8] = ["id", "name", "method", "path", "vars", "query", "body", "save"];
+/// The file's keys each api takes when it has none of its own.
+const INHERITED: [&str; 3] = ["auth", "headers", "vars"];
+
+/// The draft of `doc`, an api file whose config sets `vars`.
+pub fn draft(doc: &Value, vars: &Value, opts: &ImportOptions) -> Result<ImportDraft, String> {
+    let apis = doc.get("apis").and_then(Value::as_array).ok_or("it has no `apis` list")?;
+    let base = Base::of(doc.get("baseUrl").and_then(Value::as_str).unwrap_or_default(), vars, &opts.file_id);
+    let mut found = Found::default();
+    let mut drafted = Vec::new();
+    for item in apis.iter().filter(|item| wanted(item, opts)) {
+        let item = inherited(doc, item);
+        drafted.push(api(&item, &base.prefix, &mut Secrets { file: &opts.file_id, at: at(&item), found: &mut found }));
+        used_secrets(&item, &mut found.secrets);
+    }
+    let group = DraftGroup {
+        file_id: opts.file_id.clone(),
+        name: doc.get("name").and_then(Value::as_str).map(str::to_owned),
+        base_url: Some(base.url),
+        config_vars: base.var.into_iter().collect(),
+        apis: drafted,
+        ..DraftGroup::default()
+    };
+    let notes = found.notes.into_iter().map(|message| ImportNote { at: opts.file_id.clone(), message });
+    Ok(ImportDraft { groups: vec![group], secrets: found.secrets, notes: notes.collect(), ..ImportDraft::default() })
+}
+
+/// Where the apis go: the base URL to write, the var holding its origin when it renders to a
+/// URL, and the path under the origin each api's path moves below.
+struct Base {
+    url: String,
+    var: Option<(String, Value)>,
+    prefix: String,
+}
+
+impl Base {
+    fn of(written: &str, vars: &Value, file_id: &str) -> Self {
+        let rendered = rendered(written, vars);
+        let Some((origin, rest)) = split_origin(&rendered) else {
+            return Self { url: written.to_owned(), var: None, prefix: String::new() };
+        };
+        let name = format!("{}Url", camel(file_id));
+        let url = format!("${{var.{name}}}");
+        let prefix = rest.trim_end_matches('/').to_owned();
+        Self { url, var: Some((name, json!(origin))), prefix }
+    }
+}
+
+/// `written` with a leading `${var.NAME}` replaced by the config's value for it.
+fn rendered(written: &str, vars: &Value) -> String {
+    let Some(rest) = written.strip_prefix("${var.") else { return written.to_owned() };
+    let Some((name, tail)) = rest.split_once('}') else { return written.to_owned() };
+    vars.get(name).and_then(Value::as_str).map_or_else(|| written.to_owned(), |value| format!("{value}{tail}"))
+}
+
+/// Whether `--operation` keeps `item`: every api when it names none, else those it names by ID
+/// or full ID.
+fn wanted(item: &Value, opts: &ImportOptions) -> bool {
+    let id = item.get("id").and_then(Value::as_str).unwrap_or_default();
+    let full = format!("{}#{id}", opts.file_id);
+    opts.only.is_empty() || opts.only.iter().any(|only| *only == id || *only == full)
+}
+
+/// `item` with the file's `auth`, `headers` and `vars` it does not set itself.
+fn inherited(doc: &Value, item: &Value) -> Map<String, Value> {
+    let mut item = item.as_object().cloned().unwrap_or_default();
+    for key in INHERITED {
+        let Some(file) = doc.get(key) else { continue };
+        let own = item.get(key).cloned();
+        let merged = match (file, own) {
+            (Value::Object(file), Some(Value::Object(own))) => {
+                Value::Object(file.clone().into_iter().chain(own).collect())
+            }
+            (_, Some(own)) => own,
+            (file, None) => file.clone(),
+        };
+        item.insert(key.to_owned(), merged);
+    }
+    item
+}
+
+fn at(item: &Map<String, Value>) -> String {
+    let text = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let method = item.get("method").and_then(Value::as_str).unwrap_or("GET").to_ascii_uppercase();
+    format!("{method} {}", text("path"))
+}
+
+fn api(item: &Map<String, Value>, prefix: &str, secrets: &mut Secrets<'_>) -> DraftApi {
+    let text = |key: &str| item.get(key).and_then(Value::as_str).map(str::to_owned);
+    let method = text("method").and_then(|name| Method::named(&name.to_ascii_uppercase())).unwrap_or(Method::Get);
+    let extra = item.iter().filter(|(key, _)| !OWN.contains(&key.as_str()));
+    DraftApi {
+        id: text("id").unwrap_or_default(),
+        name: text("name"),
+        method,
+        path: format!("{prefix}{}", text("path").unwrap_or_default()),
+        vars: object(item.get("vars")).into_iter().collect(),
+        query: object(item.get("query")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
+        body: item.get("body").map(|body| secrets.value("body", body.clone())),
+        save: object(item.get("save")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
+        extra: extra.map(|(key, value)| (key.clone(), scrubbed(key, value, secrets))).collect(),
+        ..DraftApi::default()
+    }
+}
+
+/// `value` of the key `key` with its secrets replaced: a credential header written out, and any
+/// word too random to be anything but a secret.
+fn scrubbed(key: &str, value: &Value, secrets: &mut Secrets<'_>) -> Value {
+    if key != "headers" {
+        return value.clone();
+    }
+    let headers = object(Some(value)).into_iter().map(|(name, value)| {
+        let place = format!("header {name}");
+        let scrubbed = match value {
+            Value::String(text) if credential(&name) && !text.contains("${") => json!(secrets.reference(&place)),
+            Value::String(text) => json!(secrets.text(&place, &text)),
+            other => other,
+        };
+        (name, scrubbed)
+    });
+    Value::Object(headers.collect())
+}
+
+/// Every `${secret.NAME}` `item` uses, as a secret the project must declare.
+fn used_secrets(item: &Map<String, Value>, secrets: &mut Vec<SecretFinding>) {
+    let text = Value::Object(item.clone()).to_string();
+    for part in text.split("${secret.").skip(1) {
+        let name: String = part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        if !name.is_empty() && !secrets.iter().any(|secret| secret.name == name) {
+            secrets.push(SecretFinding { name, found_at: format!("{}: uses it", at(item)) });
+        }
+    }
+}
+
+fn object(value: Option<&Value>) -> IndexMap<String, Value> {
+    value.and_then(Value::as_object).map(|map| map.clone().into_iter().collect()).unwrap_or_default()
+}
+
+fn scalar(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
+}

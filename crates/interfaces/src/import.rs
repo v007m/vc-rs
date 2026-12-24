@@ -202,6 +202,9 @@ pub struct DraftApi {
     pub save: IndexMap<String, String>,
     /// `cleanup`: the api in the same file that undoes a call, and its vars.
     pub cleanup: Option<DraftCleanup>,
+    /// The api's other keys as a vc api file writes them (`headers`, `auth`, `expect`, ...),
+    /// copied as they are; only the `vibranium` importer fills it (D1709).
+    pub extra: IndexMap<String, Value>,
 }
 
 /// The `cleanup` of a [`DraftApi`]: an api in the same file and the vars it is called with.
