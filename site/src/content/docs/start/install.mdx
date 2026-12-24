@@ -107,7 +107,7 @@ error: `vc-demo` is not next to vc (in /home/me/.cargo/bin) or on PATH
 
 ```console
 $ vc --version
-vc 0.2.0
+vc 0.3.0
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin
@@ -126,7 +126,7 @@ Either way, `vibranium` still works when another tool's `vc` comes first on your
 
 ```console
 $ vibranium -V
-vc 0.2.0
+vc 0.3.0
 ```
 
 The Cargo launcher looks for `vc` only in the folder of its real file, after following any link to it, and never on your `PATH`, so it can't run another tool's `vc`. If `vc` isn't in that folder, it exits 2:

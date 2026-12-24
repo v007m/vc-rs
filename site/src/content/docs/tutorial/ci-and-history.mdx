@@ -136,8 +136,8 @@ The browser runner writes no report files and keeps no history. This chapter run
 
          - name: Install vc and the demo service
            run: |
-             rustup toolchain install 1.99 --profile minimal
-             cargo +1.99 install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
+             curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
+             curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.sh | sh
 
          - name: Start the demo
            run: vc demo start --detach
@@ -166,7 +166,7 @@ The browser runner writes no report files and keeps no history. This chapter run
    fetched http://localhost:7421/openapi/users.yaml (6 operations)
    ```
 
-   There is no prebuilt binary yet, so the first step builds `vc` and `vc-demo` from source with `cargo install`. In a real project you would point `vc` at your own staging server and drop the demo steps.
+   The first step installs the prebuilt `vc` and `vc-demo` of the latest release with their installer scripts. In a real project you would point `vc` at your own staging server and drop the demo steps.
 
 </Steps>
 
