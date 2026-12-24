@@ -5,9 +5,11 @@ expression: "frames::text(&first)"
 ◆ vibranium shop  profile dev                                        1 Run   2 Explore   3 History   4 Load   5 Import
 running shop.peak · 11s · x stops it
 ┌ Scenarios ─────────────────┐┌ Live ──────────────────────────────────────────────────────────────────────────────────┐
-│▸ shop.peak                 ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  breaching: p95 │
+│▸ shop.peak                 ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  0.1% errors    │
+│                            ││breaching: p95  host cpu 31% · memory 96 MiB · 8 connections                            │
 │                            ││rps         ▁▁▂▂▃▄▅▆▇█                                                                  │
 │                            ││p95 ms     ▄▅▅▅▆▆▆▇▇▇█                                                                  │
+│                            ││errors        ▄▄▄▄████                                                                  │
 │                            │└────────────────────────────────────────────────────────────────────────────────────────┘
 │                            │┌ Seconds ───────────────────────────────────────────────────────────────────────────────┐
 │                            ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  breaching: p95 │
@@ -21,8 +23,6 @@ running shop.peak · 11s · x stops it
 │                            ││    3s  12 users  216 rps  p50 44 ms  p95 144 ms  p99 223 ms  0 errors                  │
 │                            ││    2s  8 users  144 rps  p50 42 ms  p95 136 ms  p99 212 ms  0 errors                   │
 │                            ││    1s  4 users  72 rps  p50 40 ms  p95 128 ms  p99 201 ms  0 errors                    │
-│                            ││                                                                                        │
-│                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │

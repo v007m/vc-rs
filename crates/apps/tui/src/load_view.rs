@@ -10,11 +10,13 @@ use vc_engine::{Listed, LoadEnding, LoadReport};
 
 use crate::history_screen::ReadState;
 use crate::history_view::draw_bars;
+use crate::load_dashboard::{counted, live_kpis, live_notes, report_kpis, report_notes};
 use crate::load_screen::{LoadPhase, LoadScreen, Tick};
 use crate::theme::{self, clean};
 
-/// The height of the Live pane, borders included: the line, then the rps and p95 bars.
-const LIVE_HEIGHT: u16 = 5;
+/// The height of the Live pane, borders included: the KPI row, the thresholds and host line,
+/// then the rps, p95 and errors bars.
+const LIVE_HEIGHT: u16 = 7;
 
 /// Draws `screen` into `area`.
 pub fn draw(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
@@ -111,27 +113,25 @@ fn draw_scenarios(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(chosen));
 }
 
-/// The newest second as `vc load` prints it, and the rps and p95 of each second kept.
+/// The dashboard (D1591): the KPI row and the thresholds line of the newest second, or of the
+/// whole run once it is over, then the rps, p95 and errors of each second kept.
 fn draw_live(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     let block = theme::pane("Live");
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    let [line, rps, p95] = Layout::vertical([Constraint::Length(1); 3]).areas(inner);
-    let newest = screen
-        .ticks()
-        .back()
-        .map_or_else(|| Line::styled("each second of a run shows here, as vc load prints it", theme::DIM), tick_line);
-    frame.render_widget(Paragraph::new(newest), line);
-    let rates: Vec<u64> = screen.ticks().iter().map(|tick| tick.rps).collect();
-    let slow: Vec<u64> =
-        screen.ticks().iter().map(|tick| u64::try_from(tick.latencies[1]).unwrap_or(u64::MAX)).collect();
-    draw_bars(frame, rps, ("rps", Sparkline::default().data(rates).style(theme::INFO)));
+    let [kpis, notes, rps, p95, errors] = Layout::vertical([Constraint::Length(1); 5]).areas(inner);
+    let (top, under) = match (screen.phase(), screen.ticks().back()) {
+        (LoadPhase::Done(report), _) => (report_kpis(report), report_notes(report)),
+        (_, Some(tick)) => (live_kpis(tick), live_notes(tick)),
+        (_, None) => (Line::styled("a run's figures show here each second", theme::DIM), Line::default()),
+    };
+    frame.render_widget(Paragraph::new(top), kpis);
+    frame.render_widget(Paragraph::new(under), notes);
+    let series = |of: fn(&Tick) -> u64| screen.ticks().iter().map(of).collect::<Vec<u64>>();
+    let slow = series(|tick| u64::try_from(tick.latencies[1]).unwrap_or(u64::MAX));
+    draw_bars(frame, rps, ("rps", Sparkline::default().data(series(|tick| tick.rps)).style(theme::INFO)));
     draw_bars(frame, p95, ("p95 ms", Sparkline::default().data(slow).style(theme::WARN)));
-}
-
-/// `1 user`, `50 users`.
-fn counted(count: u64, noun: &str) -> String {
-    if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
+    draw_bars(frame, errors, ("errors", Sparkline::default().data(series(|tick| tick.errors)).style(theme::FAIL)));
 }
 
 /// `   12s  50 users  412 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors  breaching: p95`.

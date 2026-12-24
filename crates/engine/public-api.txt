@@ -1393,6 +1393,8 @@ pub vc_engine::LoadBreach::metric: alloc::string::String
 pub vc_engine::LoadBreach::shown: alloc::string::String
 pub vc_engine::LoadBreach::test: core::option::Option<alloc::string::String>
 pub vc_engine::LoadBreach::unit: alloc::string::String
+impl vc_engine::LoadBreach
+pub fn vc_engine::LoadBreach::line(&self) -> alloc::string::String
 impl core::clone::Clone for vc_engine::LoadBreach
 pub fn vc_engine::LoadBreach::clone(&self) -> Self
 impl core::cmp::PartialEq for vc_engine::LoadBreach

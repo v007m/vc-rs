@@ -211,7 +211,7 @@ Runs the load scenarios in your `*.load.yaml` files and shows them second by sec
 | `r` | Reload the scenario list |
 
 - **Scenarios**: each scenario's ID and name.
-- **Live**: the latest second, as `vc load` prints it: virtual users, requests per second, p50, p95 and p99 latency, errors, and any threshold being breached. Below it are sparklines for requests per second and p95.
+- **Live**: a dashboard of the latest second: virtual users, requests per second, p50, p95 and p99 latency, errors and the share of that second's iterations that failed. Under it, the thresholds being breached (or `thresholds holding`) and, when the platform tells, what the `vc` process generating the load uses: CPU, memory, open connections and iterations that started late because it could not keep up. Below are sparklines for requests per second, p95 and errors. When the run ends, it shows the whole run's figures and the thresholds it breached, or `thresholds held`.
 - **Seconds**: the recent seconds, newest first. When the run ends, this pane shows the `vc load` summary instead.
 
 The status line ends with the exit code and run number. Exit code 3 means a threshold was breached.

@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use vc_engine::{Event, Listed, LoadReport, LoadRequest};
+use vc_engine::{Event, HostStats, Listed, LoadReport, LoadRequest};
 
 use crate::history_screen::ReadState;
 use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
@@ -58,17 +58,19 @@ pub struct Tick {
     pub errors: u64,
     /// The thresholds breaching.
     pub breaching: Vec<String>,
+    /// What the generating process used as the second closed (D677).
+    pub host: HostStats,
 }
 
 impl Tick {
     /// The tick `event` tells, if it is one.
     fn of(event: &Event) -> Option<Self> {
-        let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, .. } = event else {
+        let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, host, .. } = event else {
             return None;
         };
         let latencies = [p50.as_millis(), p95.as_millis(), p99.as_millis()];
         let breaching = breaching.iter().map(|name| clean(name)).collect();
-        Some(Self { second: *second, users: *users, rps: *rps, latencies, errors: *errors, breaching })
+        Some(Self { second: *second, users: *users, rps: *rps, latencies, errors: *errors, breaching, host: *host })
     }
 }
 

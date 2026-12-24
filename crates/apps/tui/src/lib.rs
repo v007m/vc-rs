@@ -62,6 +62,7 @@ mod import_screen;
 mod import_view;
 mod input;
 mod keymap;
+mod load_dashboard;
 mod load_screen;
 mod load_view;
 mod nav;

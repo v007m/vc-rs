@@ -225,6 +225,8 @@ fn choose(tui: &mut Tui, label: &str) -> Result<(), Box<dyn Error + Send + Sync>
 fn tick(second: u64) -> Update {
     let users = if second <= 5 { 4 * second } else { 20 + 6 * (second - 5) };
     let ms = Duration::from_millis;
+    let mut host = vc_engine::HostStats::default();
+    (host.cpu_percent, host.memory_bytes, host.connections) = (Some(31), Some(96 * 1024 * 1024), Some(8));
     Update::Load(Event::LoadTick {
         second,
         users: u32::try_from(users).unwrap_or(u32::MAX),
@@ -235,7 +237,7 @@ fn tick(second: u64) -> Update {
         p99: ms(190 + second * 11),
         errors: second / 4,
         breaching: if second >= 10 { vec!["p95".to_owned()] } else { Vec::new() },
-        host: vc_engine::HostStats::default(),
+        host,
     })
 }
 
