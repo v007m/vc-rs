@@ -162,8 +162,9 @@ No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` 
 
 ### macOS first (D1607, D1612)
 
-- `cargo tauri build` after `pnpm --filter web build`. Product "Vibranium", bundle id `io.github.v007m.vibranium`.
-- A `.app` in a `.dmg`, for arm64 and x64. macOS 12 or later.
+- `mise run desktop:mac` (`scripts/desktop-bundle-mac.sh`) builds the web UI, then the `.app` with `cargo tauri build --bundles app` (tauri-cli is pinned in `mise.toml`), then the `.dmg` with `hdiutil`: the app beside a link to `/Applications`, in `target/release/bundle/dmg/Vibranium_<version>_<arch>.dmg`. Product "Vibranium", bundle id `io.github.v007m.vibranium`.
+- Tauri's own dmg step is not used (D1616): it lays the window out by driving Finder through AppleScript, which a headless or CI session cannot do, and it would pack the app before the app is signed. With `--profile <notary profile>` the script signs, notarises and staples the app first, makes the image from that app, then signs, notarises and staples the image.
+- A `.app` in a `.dmg`, for arm64 and x64. macOS 12 or later. A local build is for the host's architecture; the x64 and universal builds come with the release job.
 - Hardened runtime, no App Sandbox: the engine needs arbitrary project, file and process access.
 - `scripts/desktop-sign-mac.sh` signs, notarises and staples a built bundle. It finds a "Developer ID Application" identity with `security find-identity`, signs with `codesign --options runtime --timestamp`, submits with `xcrun notarytool submit --keychain-profile <profile> --wait`, staples with `xcrun stapler staple` and checks with `spctl -a -vv`. It reads no secret from a file: the certificate is in the login keychain and the notary credentials are a keychain profile. With no Developer ID identity it stops and says what to create.
 
@@ -189,12 +190,15 @@ The Apple Development and Apple Distribution certificates on this Mac are for th
 
    Then move the `.p8` somewhere safe, outside the repository.
 
-4. **Sign a local build.**
+4. **Build and sign locally.**
 
    ```sh
-   scripts/desktop-sign-mac.sh --profile vibranium-notary \
-     target/release/bundle/macos/Vibranium.app
+   mise run desktop:mac -- --profile vibranium-notary
+   spctl -a -vv target/release/bundle/macos/Vibranium.app
+   xcrun stapler validate target/release/bundle/dmg/Vibranium_*_aarch64.dmg
    ```
+
+   `scripts/desktop-sign-mac.sh --profile vibranium-notary <Vibranium.app | Vibranium.dmg>` signs one bundle on its own.
 
 5. **For CI, later.** In Keychain Access › My Certificates, export the Developer ID Application certificate with its key as a `.p12` with a password. Then set the secrets and remove the exported file:
 
@@ -236,7 +240,7 @@ Budgets, checked in that job: binary at most `vc` + 12 MB; dmg at most 40 MB; NS
 3. Web: the watch refresh and the `vc:command` listener.
 4. Engine: `EngineBuilder::login_environment`.
 5. The desktop skeleton: crate, `tauri.conf.json`, bind, window, navigation lock, graceful close, `launch_plugin`. With the arch-tests row and `deny.toml` entries Sarath approved (D1615).
-6. macOS packaging and signing: bundle config, icons, `scripts/desktop-sign-mac.sh`; a signed dmg once the certificate exists.
+6. macOS packaging and signing: bundle config, icons, `scripts/desktop-bundle-mac.sh` and `scripts/desktop-sign-mac.sh`, a signed and notarised dmg (D1616).
 7. Lifecycle, state and projects.
 8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates.
 9. Notifications and deep links.

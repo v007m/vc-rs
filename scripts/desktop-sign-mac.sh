@@ -4,9 +4,9 @@
 #   scripts/desktop-sign-mac.sh --profile <notary profile> [--identity <SHA-1>] <Vibranium.app | Vibranium.dmg>
 #
 # A .app is signed with the hardened runtime and crates/apps/desktop/entitlements.plist, sent to
-# Apple's notary service as a zip, stapled and checked with spctl. A .dmg (built from an app
-# signed the same way, as `cargo tauri build` does with APPLE_SIGNING_IDENTITY set) is signed,
-# notarised, stapled and checked.
+# Apple's notary service as a zip, stapled and checked with spctl. A .dmg (made from an app
+# signed that way, as scripts/desktop-bundle-mac.sh makes it) is signed, notarised, stapled and
+# checked.
 #
 # It reads no secret from a file. The certificate is the "Developer ID Application" identity in
 # the login keychain, and the notary credentials are the keychain profile that

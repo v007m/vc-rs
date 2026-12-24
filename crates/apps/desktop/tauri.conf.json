@@ -12,7 +12,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": ["app"],
     "category": "DeveloperTool",
     "shortDescription": "API tests in plain YAML, with the engine on your machine",
     "copyright": "Apache-2.0",
