@@ -2345,6 +2345,12 @@ Round 166 (24 December 2026; the 0.3.0 release, decided in design):
 | --- | --- | --- | --- |
 | D1621 | Version 0.3.0 | The workspace version moves to 0.3.0 for the release of everything merged since `v0.2.0` (#91, #100, the E1–E10 evaluation track with UI v2, #108, #183–#186 and the RUSTSEC-2026-0709 fix of D1620). Docs examples that print the running version show 0.3.0; CTRF's `specVersion` 0.2.0 and plugin versions are not the CLI's and stay. The SDK packages keep `0.0.0` in source and take their version from the tag (D1133). The GitHub release body is the hand-written notes, with breaking changes listed; as D1130 says, the tap and npm packages are published from the release by hand until the tokens exist. | — |
 
+Round 170 (24 December 2026; #160, the nightly `request/overhead` budget; per-request work cut, decided in design under the standing rule for refinements; numbered from D1671):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1671 | Inert masking passes through | A masking with no `redact.rules`, no hidden field and no hidden value (`Masking::is_inert`) leaves an exchange's URL, both bodies and each text header value as they are, unread: no URL printed and parsed again, no body parsed as JSON, walked, compared and kept. `Masks::value` returns a value whole when the masks hide no field and no value. What comes out is unchanged, header names are still masked whole, and a project with a secret or a `redact` entry masks as before. It was the largest per-request cost of an `Exchanged` event (#160). | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

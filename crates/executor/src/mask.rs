@@ -256,6 +256,13 @@ impl Masks {
         self.headers.contains(name)
     }
 
+    /// Whether these masks hide no field and no value, so a body or a value passes through
+    /// them as it is.
+    #[must_use]
+    pub fn hides_nothing(&self) -> bool {
+        self.fields.is_empty() && self.finder.is_none()
+    }
+
     /// Whether one of the hidden values is among `bytes`.
     #[must_use]
     pub fn finds_value(&self, bytes: &[u8]) -> bool {
@@ -278,6 +285,9 @@ impl Masks {
     /// strings, and no rule applied.
     #[must_use]
     pub fn value(&self, value: Value) -> Value {
+        if self.hides_nothing() {
+            return value;
+        }
         walk(value, &|name, _| self.fields.contains(&name.to_ascii_lowercase()), &|text| self.without_values(text))
     }
 }
@@ -291,6 +301,12 @@ pub struct Masking<'m> {
 }
 
 impl Masking<'_> {
+    /// Whether this masking changes nothing: no rule, and masks that hide no field or value.
+    #[must_use]
+    pub fn is_inert(&self) -> bool {
+        self.rules.is_empty() && self.masks.hides_nothing()
+    }
+
     /// `text` with every secret value masked, then every rule applied, each rule's output
     /// masked again: a `script:` rule's hook may read a secret and return it.
     pub async fn text(&self, text: &str) -> String {

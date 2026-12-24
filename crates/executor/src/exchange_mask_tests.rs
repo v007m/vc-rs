@@ -157,3 +157,20 @@ async fn a_secret_in_a_stream_message_is_masked_in_its_text_and_its_data_and_its
         json!({ "event": "token", "data": { "token": MASKED }, "text": format!(r#"{{"token":"{MASKED}"}}"#) });
     assert_eq!(shown, vec![StreamMessage { fields: expected.as_object().cloned().unwrap(), at }]);
 }
+
+#[tokio::test]
+async fn an_inert_masking_keeps_the_url_and_bodies_and_still_masks_header_names() {
+    let mut headers = header("plain");
+    headers.insert(AUTHORIZATION, HeaderValue::from_static("Bearer t0k3n-value"));
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    let body = b"{ \"note\" : \"kept as written\" }";
+    let exchange_in = sent("https://api.test/users?page=2", headers, body);
+    let masks = Masks::default().with_headers(&["authorization".to_owned()]);
+    let masking = Masking { masks: &masks, rules: &[] };
+    assert!(masking.is_inert());
+    let shown = exchange(&masking, exchange_in.clone()).await;
+    assert_eq!((&shown.request.uri, &shown.request.body), (&exchange_in.request.uri, &exchange_in.request.body));
+    assert_eq!(shown.request.headers[AUTHORIZATION], MASKED);
+    assert_eq!(shown.request.headers["x-api-key"], "plain");
+    assert!(shown.request.headers.values().all(HeaderValue::is_sensitive));
+}
