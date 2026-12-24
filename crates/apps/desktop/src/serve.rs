@@ -3,6 +3,7 @@
 //! launch URL stays in this process: it is handed to the window and never printed or logged
 //! (D1593).
 
+use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -56,6 +57,11 @@ pub fn engine(folder: &Path, login: Option<LoginVars>) -> Result<Engine, EngineE
     builder.build()
 }
 
+/// `preferred` when it is free on loopback, else 0, for any free port (D1595).
+pub fn free(preferred: Option<u16>) -> u16 {
+    preferred.filter(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok()).unwrap_or(0)
+}
+
 /// Serves `engine` on `127.0.0.1:port` (a free port when 0) with tasks on `runtime`.
 ///
 /// # Errors
@@ -88,8 +94,19 @@ pub fn start(runtime: &Runtime, engine: Engine, port: u16) -> Result<Serving, De
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::net::{Ipv4Addr, TcpListener};
 
-    use super::engine;
+    use super::{engine, free};
+
+    #[test]
+    fn the_remembered_port_is_used_only_while_it_is_free() {
+        let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = taken.local_addr().unwrap().port();
+        assert_eq!(free(Some(port)), 0);
+        drop(taken);
+        assert_eq!(free(Some(port)), port);
+        assert_eq!(free(None), 0);
+    }
 
     #[test]
     fn a_folder_with_no_project_is_served_as_it_is_for_the_onboarding() {

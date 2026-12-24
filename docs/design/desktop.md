@@ -68,7 +68,7 @@ Workers carry out the commands. All of it is unit-tested without a webview.
 - File › Open Recent lists up to 10 projects, newest first. Missing folders are greyed and pruned.
 - One window and one engine per running app. Open Project, a deep link, a macOS file-open and a second launch all go to the running instance (`tauri-plugin-single-instance`).
 - Switching projects asks first when runs are in flight ("Stop 2 runs and run their cleanups?"). It then stops the server gracefully, builds a new engine and binds again, with new secrets, on the same port.
-- `<app data dir>/state.json` keeps the recent projects, the last port and the window frame. One task owns it, because locks are banned. It is not part of the user config. A file that does not parse gives the defaults.
+- `<app data dir>/state.json` keeps the recent projects, the last port and the window frame. One task owns it, because locks are banned. It is not part of the user config. A file that does not parse gives the defaults, and so does each field of the wrong shape on its own: a relative path, port 0 or past 65535, a frame with no size (D1618). At start the app loads it, prunes the folders that are gone, puts the project's root first, binds the last port if it is still free (else any free port) and saves it back through a temporary file and a rename.
 
 ### Menus (D1597, D1598)
 

@@ -8,12 +8,13 @@ mod error;
 mod login_env;
 mod navigation;
 mod serve;
+mod state;
 mod window;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tauri::RunEvent;
+use tauri::{Manager as _, RunEvent};
 
 use crate::error::DesktopError;
 
@@ -40,8 +41,17 @@ fn run() -> Result<(), DesktopError> {
     let login = login.join().ok().flatten();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().map_err(DesktopError::Runtime)?;
     tauri::async_runtime::set(runtime.handle().clone());
-    let serving = serve::start(&runtime, serve::engine(&folder, login)?, 0)?;
-    let app = window::app(&serving)?;
+    let app = window::app()?;
+    let data = app.path().app_data_dir()?;
+    let mut remembered = state::load(&data);
+    let engine = serve::engine(&folder, login)?;
+    remembered.opened(engine.root());
+    let serving = serve::start(&runtime, engine, serve::free(remembered.port))?;
+    remembered.port = Some(serving.port);
+    if let Err(error) = state::save(&data, &remembered) {
+        eprintln!("vc-desktop: cannot save the recent projects: {error}");
+    }
+    window::open(&app, &serving)?;
     let mut serving = Some(serving);
     app.run(move |_, event| {
         if matches!(event, RunEvent::Exit)

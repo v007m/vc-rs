@@ -12,28 +12,28 @@ use crate::serve::Serving;
 /// The window's label.
 const MAIN: &str = "main";
 
-/// The app, with its window on `serving`'s launch URL once it starts.
+/// The app, with no window yet: the server binds once the app knows its data folder.
 ///
 /// # Errors
 ///
 /// [`tauri::Error`] when the app cannot be built.
-pub fn app(serving: &Serving) -> tauri::Result<App> {
-    let (launch, port) = (serving.launch.clone(), serving.port);
+pub fn app() -> tauri::Result<App> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| focus(app)))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(move |app| {
-            open(app, launch, port)?;
-            Ok(())
-        })
         .build(tauri::generate_context!())
 }
 
-/// Opens the window on `launch`, locked to the server on `port`.
-fn open(app: &App, launch: Url, port: u16) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(launch))
+/// Opens the window on `serving`'s launch URL, locked to its server.
+///
+/// # Errors
+///
+/// [`tauri::Error`] when the window cannot be made.
+pub fn open(app: &App, serving: &Serving) -> tauri::Result<()> {
+    let port = serving.port;
+    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(serving.launch.clone()))
         .title("Vibranium")
         .inner_size(1280.0, 820.0)
         .min_inner_size(760.0, 520.0)

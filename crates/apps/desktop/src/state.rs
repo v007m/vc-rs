@@ -1,0 +1,111 @@
+//! The desktop's own state (D1595): the recent projects, the last port and the window frame, in
+//! `<app data dir>/state.json`. It is not part of the user config. Reading is tolerant: a file
+//! that does not parse, or a field of the wrong shape, gives that field's default.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+/// The file's name in the app data folder.
+const FILE: &str = "state.json";
+
+/// How many recent projects are kept.
+pub const RECENT: usize = 10;
+
+/// The window's position and size, in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    /// The left edge.
+    pub x: f64,
+    /// The top edge.
+    pub y: f64,
+    /// The width.
+    pub width: f64,
+    /// The height.
+    pub height: f64,
+}
+
+/// What the app remembers between launches.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct State {
+    /// Absolute project folders, newest first, at most [`RECENT`].
+    pub recent: Vec<PathBuf>,
+    /// The port the server last listened on, tried first next time.
+    pub port: Option<u16>,
+    /// The window's last frame.
+    pub frame: Option<Frame>,
+}
+
+impl State {
+    /// The state in `text`; the defaults for whatever is missing or malformed.
+    pub fn parse(text: &str) -> Self {
+        let Ok(value) = serde_json::from_str::<Value>(text) else { return Self::default() };
+        let recent = value["recent"].as_array().map_or_else(Vec::new, |list| recent(list));
+        let port = value["port"].as_u64().and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
+        Self { recent, port, frame: frame(&value["frame"]) }
+    }
+
+    /// The state as `state.json` holds it.
+    pub fn to_json(&self) -> String {
+        let recent: Vec<_> = self.recent.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let frame = self.frame.map(|f| json!({"x": f.x, "y": f.y, "width": f.width, "height": f.height}));
+        let value = json!({"recent": recent, "port": self.port, "frame": frame});
+        serde_json::to_string_pretty(&value).unwrap_or_default()
+    }
+
+    /// `project` first in the recent list, once, keeping at most [`RECENT`].
+    pub fn opened(&mut self, project: &Path) {
+        self.recent.retain(|path| path != project);
+        self.recent.insert(0, project.to_path_buf());
+        self.recent.truncate(RECENT);
+    }
+
+    /// The recent list without the folders `exists` says are gone.
+    pub fn pruned(&mut self, exists: impl Fn(&Path) -> bool) {
+        self.recent.retain(|path| exists(path));
+    }
+}
+
+/// The state saved in `folder`, with the projects that are gone pruned; the defaults when there
+/// is none or it cannot be read.
+pub fn load(folder: &Path) -> State {
+    let mut state =
+        std::fs::read_to_string(folder.join(FILE)).map_or_else(|_| State::default(), |text| State::parse(&text));
+    state.pruned(Path::is_dir);
+    state
+}
+
+/// Saves `state` in `folder`, through a temporary file so a crash never leaves half a file.
+///
+/// # Errors
+///
+/// The [`io::Error`] that stopped the folder or the file being written.
+pub fn save(folder: &Path, state: &State) -> io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let temporary = folder.join(format!("{FILE}.tmp"));
+    std::fs::write(&temporary, state.to_json())?;
+    std::fs::rename(temporary, folder.join(FILE))
+}
+
+/// The absolute paths in `list`, deduplicated, at most [`RECENT`].
+fn recent(list: &[Value]) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for path in list.iter().filter_map(Value::as_str).map(PathBuf::from).filter(|path| path.is_absolute()) {
+        if !paths.contains(&path) && paths.len() < RECENT {
+            paths.push(path);
+        }
+    }
+    paths
+}
+
+/// The frame in `value` when it has four finite numbers and a positive size.
+fn frame(value: &Value) -> Option<Frame> {
+    let number = |key: &str| value[key].as_f64().filter(|n| n.is_finite());
+    let frame = Frame { x: number("x")?, y: number("y")?, width: number("width")?, height: number("height")? };
+    (frame.width > 0.0 && frame.height > 0.0).then_some(frame)
+}
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;
