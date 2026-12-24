@@ -534,7 +534,7 @@ PRs 1–5 are independent of 6–11 once PR 2's proto lands, so two lanes can ru
 
 `keyring-core`, the keychain dependency vc already has, cannot enumerate entries on every platform (search is macOS-only, and feature-gated on Windows) and cannot set a macOS item's label. So:
 
-- **Names are indexed.** The list of stored names is itself kept in the keychain, under the same service with the account `vc.names` (a JSON array of names; never values). Secret names are identifiers, so no name can be `vc.names`. `set` and `remove` keep the index in step; "Remove all" deletes every indexed entry and then the index.
+- **Names are declared.** The names are those the Scratch Pad's `.env.schema` declares, which `${secret.NAME}` needs anyway (V2106). `set` stores the value and declares the name; `remove` deletes the value, then the declaration unless a saved request still uses it (the compile guard decides); "Remove all" does that for every declared name. The list says whether the keychain holds each value. In the Scratch Pad the provider is always `keychain`.
 - **Labels.** macOS shows each entry with the service as its label and the secret name as its account, so all entries are found by searching "vibranium" in Keychain Access. The `Vibranium Scratch Pad: <NAME>` label needs `security-framework` as a direct dependency, which this change does not add; it waits for Sarath (see the decision row).
 
 ### 6.2 The shell RPC contract (for the desktop lane)

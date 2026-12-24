@@ -1,0 +1,99 @@
+//! Scratch Pad secrets (D1688, D1704): values only in the keychain, names in `.env.schema`.
+
+use std::fs;
+use std::sync::Arc;
+
+use vc_interfaces::Keychain as _;
+use vc_testkit::{
+    FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
+};
+
+use super::{ScratchSecret, SecretsRemoved};
+use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
+
+const SERVICE: &str = "io.github.v007m.vibranium.scratchpad";
+
+fn pad(data: &std::path::Path, keychain: &Arc<MemoryKeychain>) -> (Engine, vc_testkit::Recordings) {
+    let (transport, recordings) = RecordingTransport::new(Arc::new(FakeTransport::new(|_, _| Ok(status(200)))));
+    let engine = EngineBuilder::scratchpad_at(data)
+        .unwrap()
+        .compile_cache(Arc::new(MemoryCompileCache::new()))
+        .environment(Arc::new(MemoryEnvironment::new(&[])))
+        .vcs(Arc::new(FakeVcs::default()))
+        .keychain(keychain.clone())
+        .transport(Arc::new(transport))
+        .build()
+        .unwrap();
+    (engine, recordings)
+}
+
+fn secret(name: &str, stored: bool) -> ScratchSecret {
+    ScratchSecret { name: name.to_owned(), stored }
+}
+
+#[test]
+fn a_set_secret_is_in_the_keychain_and_declared_never_written_to_a_file() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    engine.set_scratchpad_secret("GITHUB_TOKEN", "ghp-first".into()).unwrap();
+    engine.set_scratchpad_secret("GITHUB_TOKEN", "ghp-second".into()).unwrap();
+    assert_eq!(keychain.get(SERVICE, "GITHUB_TOKEN").unwrap().unwrap().expose(), "ghp-second");
+    let schema = fs::read_to_string(engine.root().join(".env.schema")).unwrap();
+    assert_eq!(schema, "GITHUB_TOKEN=\n");
+    assert_eq!(engine.scratchpad_secrets().unwrap(), [secret("GITHUB_TOKEN", true)]);
+    for entry in walk(engine.root()) {
+        assert!(!fs::read(&entry).unwrap().windows(10).any(|w| w == b"ghp-second"), "{}", entry.display());
+    }
+}
+
+#[tokio::test]
+async fn a_call_reads_the_secret_from_the_keychain() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, recordings) = pad(data.path(), &keychain);
+    engine.set_scratchpad_secret("API_KEY", "k-31337".into()).unwrap();
+    let headers = vec![("X-Key".to_owned(), "${secret.API_KEY}".to_owned())];
+    let call =
+        AdhocCall { method: "GET".into(), url: "http://127.0.0.1:4010/me".into(), headers, ..AdhocCall::default() };
+    let outcome = engine.call(&CallRequest { adhoc: Some(call), ..CallRequest::default() }).await.unwrap();
+    assert_eq!(outcome.exit, 0, "{outcome:?}");
+    let sent = recordings.take();
+    assert_eq!(sent[0].request.headers.get("x-key").and_then(|value| value.to_str().ok()), Some("k-31337"));
+}
+
+#[test]
+fn removing_deletes_the_value_and_the_name_unless_a_saved_request_uses_it() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    for name in ["USED", "LOOSE"] {
+        engine.set_scratchpad_secret(name, "v-1".into()).unwrap();
+    }
+    fs::create_dir_all(engine.root().join("services/gh")).unwrap();
+    let api = "baseUrl: http://x\napis:\n  - id: me\n    path: /me\n    headers: {X-Key: '${secret.USED}'}\n";
+    fs::write(engine.root().join("services/gh/gh.api.yaml"), api).unwrap();
+    let removed = engine.remove_scratchpad_secrets(&["USED".into(), "LOOSE".into()]).unwrap();
+    assert_eq!(removed, SecretsRemoved { removed: vec!["LOOSE".into()], kept: vec!["USED".into()] });
+    assert!(keychain.get(SERVICE, "USED").unwrap().is_none() && keychain.get(SERVICE, "LOOSE").unwrap().is_none());
+    assert_eq!(engine.scratchpad_secrets().unwrap(), [secret("USED", false)]);
+}
+
+#[test]
+fn bad_names_blank_values_and_projects_are_refused() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    for (name, value) in [("1ABC", "v"), ("A-B", "v"), ("", "v"), ("OK", "  ")] {
+        assert!(matches!(engine.set_scratchpad_secret(name, value.into()), Err(EngineError::Setting { .. })), "{name}");
+    }
+    let project = crate::sample::builder(FakeVcs::default()).keychain(keychain).build().unwrap();
+    let refused = project.set_scratchpad_secret("OK", "v".into()).unwrap_err();
+    assert!(matches!(refused, EngineError::Setting { ref reason, .. } if reason.contains("only the Scratch Pad")));
+    assert!(project.scratchpad_secrets().is_err() && project.remove_scratchpad_secrets(&[]).is_err());
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() { found.extend(walk(&path)) } else { found.push(path) }
+    }
+    found
+}

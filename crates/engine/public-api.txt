@@ -958,6 +958,11 @@ pub fn vc_engine::Engine::spec_location(&self, &std::path::Path, &str) -> core::
 impl vc_engine::Engine
 pub fn vc_engine::Engine::init(&self, bool) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
 impl vc_engine::Engine
+pub const fn vc_engine::Engine::is_scratchpad(&self) -> bool
+pub fn vc_engine::Engine::now_ms(&self) -> u64
+pub fn vc_engine::Engine::project_path(&self, &std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
+pub fn vc_engine::Engine::root(&self) -> &std::path::Path
+impl vc_engine::Engine
 pub async fn vc_engine::Engine::load(&self, &vc_engine::LoadRequest, vc_engine::LoadWatch) -> core::result::Result<vc_engine::LoadReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::migrate_v1(&self, &str) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
@@ -976,10 +981,6 @@ impl vc_engine::Engine
 pub fn vc_engine::Engine::new_safety_suite(&self, &vc_engine::NewSuite) -> core::result::Result<vc_engine::Added, vc_engine::EngineError>
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::newer_release(&self, &str) -> core::result::Result<core::option::Option<alloc::string::String>, vc_engine::EngineError>
-impl vc_engine::Engine
-pub fn vc_engine::Engine::now_ms(&self) -> u64
-pub fn vc_engine::Engine::project_path(&self, &std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
-pub fn vc_engine::Engine::root(&self) -> &std::path::Path
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::plan(&self, &vc_engine::PlanRequest) -> core::result::Result<vc_engine::PlanReport, vc_engine::EngineError>
 pub async fn vc_engine::Engine::plan_compiled(&self, &vc_engine::PlanRequest, &vc_engine::CompiledProgram) -> core::result::Result<vc_engine::PlanReport, vc_engine::EngineError>
@@ -1001,6 +1002,10 @@ impl vc_engine::Engine
 pub fn vc_engine::Engine::project_info(&self) -> core::result::Result<vc_engine::ProjectInfo, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::prune_history(&self, core::option::Option<u32>) -> core::result::Result<usize, vc_engine::EngineError>
+impl vc_engine::Engine
+pub fn vc_engine::Engine::remove_scratchpad_secrets(&self, &[alloc::string::String]) -> core::result::Result<vc_engine::SecretsRemoved, vc_engine::EngineError>
+pub fn vc_engine::Engine::scratchpad_secrets(&self) -> core::result::Result<alloc::vec::Vec<vc_engine::ScratchSecret>, vc_engine::EngineError>
+pub fn vc_engine::Engine::set_scratchpad_secret(&self, &str, alloc::string::String) -> core::result::Result<(), vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::rename(&self, &str, &str) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
 impl vc_engine::Engine
@@ -1065,6 +1070,8 @@ pub fn vc_engine::EngineBuilder::notifiers(self, alloc::rcs::arc::Arc<dyn vc_int
 pub fn vc_engine::EngineBuilder::plugin_launcher(self, std::path::PathBuf) -> Self
 pub const fn vc_engine::EngineBuilder::plugin_stderr(self, vc_interfaces::plugin::PluginStderr) -> Self
 pub fn vc_engine::EngineBuilder::plugins(self, alloc::rcs::arc::Arc<dyn vc_interfaces::plugin_store::PluginStore>) -> Self
+pub fn vc_engine::EngineBuilder::scratchpad() -> core::result::Result<Self, vc_engine::EngineError>
+pub fn vc_engine::EngineBuilder::scratchpad_at(&std::path::Path) -> core::result::Result<Self, vc_engine::EngineError>
 pub fn vc_engine::EngineBuilder::sources(self, alloc::rcs::arc::Arc<dyn vc_interfaces::source::SourceProvider>) -> Self
 pub fn vc_engine::EngineBuilder::stream_transport(self, alloc::rcs::arc::Arc<dyn vc_interfaces::stream::StreamTransport>) -> Self
 pub fn vc_engine::EngineBuilder::transport(self, alloc::rcs::arc::Arc<dyn vc_interfaces::transport::Transport>) -> Self
@@ -1749,6 +1756,7 @@ pub vc_engine::ProjectInfo::configured: bool
 pub vc_engine::ProjectInfo::defaults: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::ProjectInfo::name: alloc::string::String
 pub vc_engine::ProjectInfo::profiles: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::ProjectInfo::scratchpad: bool
 pub vc_engine::ProjectInfo::vc_version: alloc::string::String
 impl core::clone::Clone for vc_engine::ProjectInfo
 pub fn vc_engine::ProjectInfo::clone(&self) -> Self
@@ -1993,6 +2001,17 @@ pub fn vc_engine::SchemaFile::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::SchemaFile
 pub fn vc_engine::SchemaFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::SchemaFile
+#[non_exhaustive] pub struct vc_engine::ScratchSecret
+pub vc_engine::ScratchSecret::name: alloc::string::String
+pub vc_engine::ScratchSecret::stored: bool
+impl core::clone::Clone for vc_engine::ScratchSecret
+pub fn vc_engine::ScratchSecret::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::ScratchSecret
+impl core::cmp::PartialEq for vc_engine::ScratchSecret
+pub fn vc_engine::ScratchSecret::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::ScratchSecret
+pub fn vc_engine::ScratchSecret::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::ScratchSecret
 pub struct vc_engine::SdkGenerateRequest
 pub vc_engine::SdkGenerateRequest::files: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::SdkGenerateRequest::lang: vc_engine::SdkLang
@@ -2032,6 +2051,19 @@ pub fn vc_engine::SecretsChecked::default() -> Self
 impl core::fmt::Debug for vc_engine::SecretsChecked
 pub fn vc_engine::SecretsChecked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::SecretsChecked
+#[non_exhaustive] pub struct vc_engine::SecretsRemoved
+pub vc_engine::SecretsRemoved::kept: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::SecretsRemoved::removed: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for vc_engine::SecretsRemoved
+pub fn vc_engine::SecretsRemoved::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::SecretsRemoved
+impl core::cmp::PartialEq for vc_engine::SecretsRemoved
+pub fn vc_engine::SecretsRemoved::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::SecretsRemoved
+pub fn vc_engine::SecretsRemoved::default() -> Self
+impl core::fmt::Debug for vc_engine::SecretsRemoved
+pub fn vc_engine::SecretsRemoved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::SecretsRemoved
 pub struct vc_engine::SelectRequest
 pub vc_engine::SelectRequest::changed: core::option::Option<alloc::string::String>
 pub vc_engine::SelectRequest::changed_since: core::option::Option<core::time::Duration>
