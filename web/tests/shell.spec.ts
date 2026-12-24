@@ -6,7 +6,7 @@ requiresVcUi();
 const spaces = [
   { label: 'Client', path: '/client', title: 'API client' },
   { label: 'Tests', path: '/tests', title: 'Tests' },
-  { label: 'Runs', path: '/runs', title: 'Runs' },
+  { label: 'Runs', path: '/runs', title: 'All runs' },
   { label: 'Agents', path: '/agents', title: 'AI agents' },
   { label: 'Settings', path: '/settings', title: 'Settings' },
 ];
@@ -53,8 +53,8 @@ test('announces a route change from a live region kept out of sight', async ({ p
     .click();
   const announcer = page.locator('#svelte-announcer');
   await expect(announcer).toHaveAttribute('aria-live', 'assertive');
-  await expect(page).toHaveTitle('Runs · Vibranium');
-  await expect(announcer).toHaveText('Runs · Vibranium');
+  await expect(page).toHaveTitle('All runs · Vibranium');
+  await expect(announcer).toHaveText('All runs · Vibranium');
   // The CSP blocks SvelteKit's own style attribute; shell.css hides it instead.
   expect(await announcer.boundingBox()).toMatchObject({ width: 1, height: 1 });
 });

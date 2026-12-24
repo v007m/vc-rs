@@ -100,28 +100,32 @@ fn taken_path(entries: &[Entry], rename: &Rename) -> bool {
     matches!(locate(entries, parent), Target::Map(map) if map.get(name).is_some())
 }
 
-/// What to write in a JSON file for the YAML `pairs`: `write "limits": {"concurrency": 4}`.
-fn json_help(pairs: &[(String, String)]) -> String {
+/// What to write by hand in a JSON file, which gets no fix, for the YAML `pairs`:
+/// `write "limits": {"concurrency": 4} by hand`.
+pub(super) fn json_help(pairs: &[(String, String)]) -> String {
     let one = |(key, value): &(String, String)| {
         let (node, _) = vc_parser::parse(SourceFileId::new(0), Syntax::Yaml, value);
         node.map_or_else(|| format!("\"{key}\": {value}"), |node| format!("\"{key}\": {}", json_text(&node)))
     };
-    format!("write `{}`", pairs.iter().map(one).collect::<Vec<_>>().join(", "))
+    format!("write `{}` by hand", pairs.iter().map(one).collect::<Vec<_>>().join(", "))
 }
 
 /// `node` as JSON text.
 fn json_text(node: &Node) -> String {
     match &node.value {
-        Value::Scalar(scalar) if scalar.kind == ScalarKind::String => {
-            format!("\"{}\"", scalar.text.replace('\\', "\\\\").replace('"', "\\\""))
-        }
+        Value::Scalar(scalar) if scalar.kind == ScalarKind::String => json_string(&scalar.text),
         Value::Scalar(scalar) => scalar.text.clone(),
         Value::Seq(items) => format!("[{}]", items.iter().map(json_text).collect::<Vec<_>>().join(", ")),
         Value::Map(entries) => {
-            let one = |entry: &Entry| format!("\"{}\": {}", entry.key, json_text(&entry.value));
+            let one = |entry: &Entry| format!("{}: {}", json_string(&entry.key), json_text(&entry.value));
             format!("{{{}}}", entries.iter().map(one).collect::<Vec<_>>().join(", "))
         }
     }
+}
+
+/// `text` as a JSON string, with quotes, backslashes and control characters escaped.
+fn json_string(text: &str) -> String {
+    serde_json::Value::from(text).to_string()
 }
 
 /// Reports each entry the rewrite moves as a V1019 with no fix, and takes it out of the tree: the

@@ -67,7 +67,8 @@ fn not_a_scorer(kind: PluginKind) -> String {
 fn one(item: &Node) -> Result<PluginScorer, String> {
     let name = item.get("name").and_then(Node::as_str).ok_or_else(|| "a `scorers` item has no `name`".to_owned())?;
     taken(name)?;
-    let kinds = format!("none of {}", PluginScorerOf::ALL.map(PluginScorerOf::word).join(", "));
+    let kinds = PluginScorerOf::ALL.map(|of| format!("`{}`", of.word())).join(", ");
+    let kinds = format!("not one of {kinds}");
     Ok(PluginScorer {
         name: name.to_owned(),
         of: read(item, (name, "of", &kinds), of_kind)?.unwrap_or_default(),

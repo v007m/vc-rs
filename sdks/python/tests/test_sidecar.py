@@ -108,19 +108,19 @@ class TestSidecar:
         )
         assert not alive(pid_of(pid_file))
 
-    def test_fails_every_request_when_the_sidecar_sends_an_error_with_a_null_id(self, fake):
+    def test_warns_when_the_sidecar_sends_an_error_with_a_null_id_and_goes_on(self, fake):
         p = fake("nullid")
-        with pytest.raises(
-            ConnectionLost,
+        with pytest.warns(
+            RuntimeWarning,
             match=r"the sidecar refused a message: the message is not JSON \(-32700\)",
         ):
             p.list_runs()
-        with pytest.raises(ConnectionLost):
-            p.get_run()
+        with pytest.warns(RuntimeWarning):
+            p.list_runs()
 
     def test_drops_a_broken_sidecar_stops_it_and_starts_a_new_one(self, fake_env, tmp_path: Path):
         pid_file = tmp_path / "pid"
-        env = fake_env("nullid", FAKE_VC_PID_FILE=str(pid_file))
+        env = fake_env("badframe", FAKE_VC_PID_FILE=str(pid_file))
         with project(tmp_path, env=env) as p:
             with pytest.raises(ConnectionLost):
                 p.list_runs()

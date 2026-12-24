@@ -20,7 +20,8 @@ const SECRET: &str = "s3cret-signing-key";
 struct Tagger;
 
 impl RequestSigner for Tagger {
-    fn sign(&self, mut request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError> {
+    fn sign(&self, mut request: RenderedRequest, at: &vc_interfaces::Signing) -> Result<RenderedRequest, AuthError> {
+        let now_ms = at.now_ms;
         if request.uri.path() == "/refused" {
             return Err(AuthError::Malformed { auth: "svc".into(), missing: "a signable path".into() });
         }

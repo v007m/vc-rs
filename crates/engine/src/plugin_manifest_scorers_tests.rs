@@ -95,7 +95,10 @@ fn a_scorer_listed_twice_or_without_a_name_or_schema_is_refused() {
 #[test]
 fn a_scorer_s_of_threshold_timeout_and_cache_are_held_to_their_ranges() {
     let with = |key: &str| one(&format!("{{name: tox, {key}, schema: {{}}}}"));
-    assert_eq!(with("of: video"), "its scorer `tox` has `of: video`, none of text, toolCalls, value, image, audio");
+    assert_eq!(
+        with("of: video"),
+        "its scorer `tox` has `of: video`, not one of `text`, `toolCalls`, `value`, `image`, `audio`"
+    );
     assert_eq!(with("threshold: 2"), "its scorer `tox` has `threshold: 2`, not a number from 0 to 1");
     assert_eq!(with("threshold: -0.1"), "its scorer `tox` has `threshold: -0.1`, not a number from 0 to 1");
     assert_eq!(with("threshold: high"), "its scorer `tox` has `threshold: high`, not a number from 0 to 1");

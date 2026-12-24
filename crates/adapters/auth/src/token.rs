@@ -9,9 +9,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
-use http::{HeaderValue, Method, Uri};
+use http::{HeaderValue, Method, StatusCode, Uri};
 use serde_json::{Map, Value};
-use vc_interfaces::{AuthError, AuthRequest, Credentials, SendContext, Transport};
+use vc_interfaces::{AuthError, AuthRequest, Credentials, SendContext, Transport, TransportError};
 use vc_model::RenderedRequest;
 
 const FORM: &str = "application/x-www-form-urlencoded";
@@ -67,9 +67,18 @@ pub fn scopes(request: &AuthRequest) -> Option<String> {
 pub struct Token {
     /// The credentials the access token gives.
     pub credentials: Credentials,
-    /// The refresh token, for `oauth2AuthorizationCode` to keep.
+    /// The refresh token, for the sign-ins to keep.
     #[cfg_attr(target_family = "wasm", expect(dead_code, reason = "the WebAssembly build has no browser sign-in"))]
     pub refresh: Option<String>,
+}
+
+impl Token {
+    /// The credentials, the refresh token hidden too: it is never sent (D1545).
+    #[cfg(not(target_family = "wasm"))]
+    pub fn hiding_refresh(self) -> Credentials {
+        let refresh = self.refresh.map(vc_interfaces::Secret::new);
+        self.credentials.hiding(refresh)
+    }
 }
 
 /// Posts a grant to the definition's `tokenUrl`, the client authenticating as [`ClientAuth`]
@@ -107,25 +116,42 @@ impl TokenEndpoint {
     ///
     /// [`AuthError`] when the endpoint cannot be reached, refuses or gives no access token.
     pub async fn token(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<Token, AuthError> {
-        let sent = self.post(request, grant)?;
-        let auth = || request.auth.clone();
-        let ctx = SendContext { client_cert: request.client_cert, ..SendContext::default() };
-        let exchange = self.transport.send(sent, &ctx).await;
-        let exchange = exchange.map_err(|error| AuthError::Unreachable { auth: auth(), reason: error.to_string() })?;
-        let status = exchange.response.status;
-        if !status.is_success() {
-            return Err(AuthError::Rejected { auth: auth(), status: status.as_u16() });
-        }
-        parse(request, &exchange.response.body)
+        self.form(request, "tokenUrl", grant).await?.token(request)
     }
 
-    /// The grant's form, posted to `tokenUrl` with the client's authentication.
-    fn post(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<RenderedRequest, AuthError> {
-        let url = required(request, "tokenUrl")?;
-        let invalid = || AuthError::Missing { auth: request.auth.clone(), key: "tokenUrl".to_owned() };
+    /// The answer to `fields` posted to the URL in the setting `url_key`, the client
+    /// authenticating as at the token endpoint.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError`] when the URL is missing or the endpoint cannot be reached.
+    pub async fn form(
+        &self,
+        request: &AuthRequest,
+        url_key: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<Answered, AuthError> {
+        let sent = self.post(request, url_key, fields)?;
+        let ctx = SendContext { client_cert: request.client_cert, ..SendContext::default() };
+        let exchange = self.transport.send(sent, &ctx).await;
+        let unreachable =
+            |error: TransportError| AuthError::Unreachable { auth: request.auth.clone(), reason: error.to_string() };
+        let exchange = exchange.map_err(unreachable)?;
+        Ok(Answered { status: exchange.response.status, body: exchange.response.body })
+    }
+
+    /// `fields` as a form posted to the setting `url_key`'s URL, with the client's authentication.
+    fn post(
+        &self,
+        request: &AuthRequest,
+        url_key: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<RenderedRequest, AuthError> {
+        let url = required(request, url_key)?;
+        let invalid = || AuthError::Missing { auth: request.auth.clone(), key: url_key.to_owned() };
         let uri = Uri::try_from(url).map_err(|_| invalid())?;
         let client = self.client(request, url)?;
-        let mut fields = grant.to_vec();
+        let mut fields = fields.to_vec();
         fields.extend(request.text("audience").map(|audience| ("audience", audience)));
         fields.extend(client.fields());
         let mut sent = RenderedRequest::new(Method::POST, uri);
@@ -182,6 +208,74 @@ fn nested(error: AuthError) -> AuthError {
     }
 }
 
+/// An endpoint's answer to a form. The body stays here: only a token or an `error` code from
+/// the RFCs' list leaves it, so a token body is never kept.
+pub struct Answered {
+    status: StatusCode,
+    body: Bytes,
+}
+
+impl Answered {
+    /// The token a success gives.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError::Rejected`] for any other status, [`AuthError::Malformed`] for a body with no
+    /// access token.
+    pub fn token(&self, request: &AuthRequest) -> Result<Token, AuthError> {
+        if !self.status.is_success() {
+            return Err(AuthError::Rejected { auth: request.auth.clone(), status: self.status.as_u16() });
+        }
+        parse(request, &self.body)
+    }
+
+    /// The JSON body of a success.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError::Rejected`] for any other status, [`AuthError::Malformed`] for a body that is
+    /// not JSON.
+    pub fn json(&self, request: &AuthRequest) -> Result<Value, AuthError> {
+        if !self.status.is_success() {
+            return Err(AuthError::Rejected { auth: request.auth.clone(), status: self.status.as_u16() });
+        }
+        let malformed = || AuthError::Malformed { auth: request.auth.clone(), missing: "JSON body".to_owned() };
+        serde_json::from_slice(&self.body).map_err(|_| malformed())
+    }
+
+    /// Whether the endpoint is busy (429) or failing (5xx), so a poll waits longer.
+    pub fn busy(&self) -> bool {
+        self.status == StatusCode::TOO_MANY_REQUESTS || self.status.is_server_error()
+    }
+
+    /// A refusal's `error` code, when RFC 6749, RFC 8628 or RFC 8693 names it; nothing else of
+    /// the body leaves.
+    pub fn error(&self) -> Option<&'static str> {
+        if self.status.is_success() {
+            return None;
+        }
+        let parsed: Value = serde_json::from_slice(&self.body).ok()?;
+        let code = parsed.get("error")?.as_str()?;
+        ERRORS.iter().copied().find(|known| *known == code)
+    }
+}
+
+/// The `error` codes a token or device authorization endpoint answers with (RFC 6749 section
+/// 5.2, RFC 8628 section 3.5, RFC 8693 section 2.2.2).
+const ERRORS: [&str; 11] = [
+    "invalid_request",
+    "invalid_client",
+    "invalid_grant",
+    "unauthorized_client",
+    "unsupported_grant_type",
+    "invalid_scope",
+    "authorization_pending",
+    "slow_down",
+    "access_denied",
+    "expired_token",
+    "invalid_target",
+];
+
 /// How the client authenticates at the token endpoint (RFC 6749 section 2.3).
 enum ClientAuth<'r> {
     /// HTTP Basic with the client's ID and secret, each form-encoded first (section 2.3.1).
@@ -224,7 +318,10 @@ fn parse(request: &AuthRequest, body: &[u8]) -> Result<Token, AuthError> {
     let parsed: Value = serde_json::from_slice(body).map_err(|_| malformed("JSON body"))?;
     let access = parsed.get("access_token").and_then(Value::as_str).ok_or_else(|| malformed("access_token"))?;
     let kind = parsed.get("token_type").and_then(Value::as_str).unwrap_or("Bearer");
-    let kind = if kind.eq_ignore_ascii_case("bearer") { "Bearer" } else { kind };
+    // A token exchange answers `N_A` for a token that is not an OAuth access token; it is sent
+    // as a bearer token all the same (RFC 8693 section 2.2.1).
+    let bearer = kind.eq_ignore_ascii_case("bearer") || kind.eq_ignore_ascii_case("N_A");
+    let kind = if bearer { "Bearer" } else { kind };
     let expires_in = parsed.get("expires_in").and_then(seconds).map(Duration::from_secs);
     let credentials = Credentials::header(AUTHORIZATION.as_str(), format!("{kind} {access}")).expiring(expires_in);
     let refresh = parsed.get("refresh_token").and_then(Value::as_str).map(str::to_owned);

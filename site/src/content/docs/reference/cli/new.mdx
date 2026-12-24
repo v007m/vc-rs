@@ -157,7 +157,7 @@ Adds an auth definition to the config's `auth` list. On a terminal it asks for t
 | Flag | Value | Description |
 | --- | --- | --- |
 | `<ID>` | | The auth's ID: `partnerToken` |
-| `--type` | `<TYPE>` | `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2RefreshToken`, `flow`, `mtls`, `plugin`, `awsSigV4`, `jwt` or `oauth2JwtBearer`. Required when it cannot ask |
+| `--type` | `<TYPE>` | `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2RefreshToken`, `flow`, `mtls`, `plugin`, `awsSigV4`, `jwt`, `oauth2JwtBearer`, `digest`, `oauth2DeviceCode` or `oauth2TokenExchange`. Required when it cannot ask |
 | `--field` | `<KEY=VALUE>` | Sets one key of the auth, such as `--field tokenUrl=https://id.example.com/oauth/token`. Repeat it for more keys. A credential key (`password`, `token`, `clientSecret` and the like) is written only as a template: `--field password=${secret.SVC_PASSWORD}` |
 | `--json` | | Prints what was added as JSON, and never asks |
 
@@ -176,7 +176,7 @@ auth:
     token: ${secret.PARTNER_TOKEN_TOKEN}
 ```
 
-When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. `--field` sets the other keys without asking, and a nested key takes a dotted name. A key the type needs that nobody gave is listed in a note, and in the JSON `missing` list, and the auth is still written (a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`, say), so the file can fail `vc check` with V1005 until you add it:
+When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic`, `digest` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. `--field` sets the other keys without asking, and a nested key takes a dotted name. A key the type needs that nobody gave is listed in a note, and in the JSON `missing` list, and the auth is still written (a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`, say), so the file can fail `vc check` with V1005 until you add it:
 
 ```console
 $ vc new auth oauthSvc --type oauth2ClientCredentials --field clientId=abc --json

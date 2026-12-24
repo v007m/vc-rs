@@ -65,6 +65,7 @@ mod compare;
 mod compilation;
 mod complete;
 mod config_explain;
+mod config_tree;
 mod config_values;
 mod coverage;
 mod create;

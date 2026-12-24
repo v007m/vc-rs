@@ -1,0 +1,92 @@
+---
+title: "`oauth2TokenExchange`"
+description: "The oauth2TokenExchange auth type trades one token for another (RFC 8693): a user's token for one a downstream API accepts, with an optional actor."
+sidebar: { order: 7.4 }
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`type: oauth2TokenExchange` trades a token for another one (RFC 8693). A gateway does this when it calls a service on a user's behalf: it sends the user's token (the subject) and, optionally, its own (the actor), and gets back a token for the service. The subject and actor tokens come from vars or from other auth definitions.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: partnerLogin
+    type: oauth2Password
+    tokenUrl: ${var.idUrl}/oauth/token
+    clientId: partner-app
+    username: ${var.username}
+    password: ${secret.PARTNER_PASSWORD}
+  - id: ordersOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: ${var.idUrl}/oauth/token
+    clientId: gateway
+    clientSecret: ${secret.GATEWAY_SECRET}
+    subjectAuth: partnerLogin
+    audience: orders-api
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `oauth2TokenExchange` | — | yes | |
+| `tokenUrl` | URL template | — | yes | |
+| `subjectToken` | text or template | — | one of the two | The token to trade. Use a var or `${secret.X}` |
+| `subjectAuth` | an auth ID, or `{use, vars}` | — | one of the two | Another definition whose token is the subject |
+| `subjectTokenType` | `accessToken`, `refreshToken`, `idToken`, `jwt`, `saml1`, `saml2` or a URI | `accessToken` | no | |
+| `actorToken` | text or template | — | no | The token of the party acting for the subject |
+| `actorAuth` | an auth ID, or `{use, vars}` | — | no | Another definition whose token is the actor |
+| `actorTokenType` | as `subjectTokenType` | `accessToken` | no | Only with an actor |
+| `requestedTokenType` | as `subjectTokenType` | — | no | The kind of token to ask for |
+| `resource` | list of URLs | — | no | Each is sent as its own `resource` |
+| `audience` | text | — | no | |
+| `scopes` | list of text | — | no | |
+| `clientId` | text or template | — | no | Without it, no client is named, as some providers allow |
+| `clientSecret`, `clientAssertion` | | — | no | As for [oauth2ClientCredentials](/vc-rs/reference/auth/oauth2-client-credentials/) |
+| `refreshBefore`, `refreshOn` | | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+
+## How it behaves
+
+- The short type names stand for the RFC's URNs, such as `urn:ietf:params:oauth:token-type:access_token`. A value with a `:` in it is sent as written.
+- With `subjectAuth` or `actorAuth`, vc gets that definition's credentials first, through the same token cache as any call, and sends the token after the scheme word of its `authorization` header. A definition whose credentials have no such header fails the call with [V5114](/vc-rs/reference/diagnostics/v5114/), naming it.
+- The exchanged token goes stale no later than the tokens it was made from, so a refreshed subject gives a fresh exchange. A `refreshOn` response drops only the exchanged token.
+- A response with `token_type: N_A` is sent as `Bearer`.
+- The subject and actor tokens are masked in output, reports and history, and so is the exchanged token. A `subjectToken` or `actorToken` written as text is masked in every excerpt too.
+
+## Examples
+
+The subject from a var, with the gateway's own client credentials as the actor:
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: gatewayService
+    type: oauth2ClientCredentials
+    tokenUrl: ${var.idUrl}/oauth/token
+    clientId: gateway
+    clientSecret: ${secret.GATEWAY_SECRET}
+  - id: ordersAsUser
+    type: oauth2TokenExchange
+    tokenUrl: ${var.idUrl}/oauth/token
+    subjectToken: ${var.userToken}
+    actorAuth: gatewayService
+    requestedTokenType: accessToken
+    resource: [https://orders.internal.example]
+```
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): no `tokenUrl`, or neither `subjectToken` nor `subjectAuth`.
+- [V2214](/vc-rs/reference/diagnostics/v2214/): `subjectToken` with `subjectAuth`, or `actorToken` with `actorAuth`.
+- [V2211](/vc-rs/reference/diagnostics/v2211/): `actorTokenType` with no actor.
+- [V2302](/vc-rs/reference/diagnostics/v2302/): a token type that is neither a short name nor a URI.
+- [V2002](/vc-rs/reference/diagnostics/v2002/): `subjectAuth` or `actorAuth` names no auth.
+- [V2329](/vc-rs/reference/diagnostics/v2329/): `subjectAuth` or `actorAuth` names an auth that gives no token, such as `basic`.
+- [V2330](/vc-rs/reference/diagnostics/v2330/): auths that take tokens from each other in a loop.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="oauth2ClientCredentials" href="/vc-rs/reference/auth/oauth2-client-credentials/" />
+  <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
+  <LinkCard title="Using auth" href="/vc-rs/reference/auth/using-auth/" />
+</CardGrid>

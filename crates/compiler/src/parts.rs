@@ -14,7 +14,7 @@ use vc_model::{
     StringTable, Sym, Template, TemplateValue,
 };
 use vc_parser::{Node, Value};
-use vc_template::{CelCompiler, PipeRegistry, Roots, TemplateError, ValueType};
+use vc_template::{CelCompiler, CelMemo, PipeRegistry, Roots, TemplateError, ValueType};
 
 use crate::link::ProtocolRulesRegistry;
 use crate::shape_check;
@@ -73,6 +73,8 @@ pub struct Cx<'a> {
     pub text: &'a str,
     /// Interned names.
     pub strings: &'a mut StringTable,
+    /// The CEL expressions the compile has parsed, so each text is parsed once (#160).
+    pub cel_seen: &'a mut CelMemo,
     /// The CEL compiler and pipes.
     pub tools: &'a Tools,
     /// The `id` of every action in the file.
@@ -294,7 +296,7 @@ pub fn cel(cx: &mut Cx<'_>, at: At<'_>) -> Option<CelProgram> {
     let text = at.node.as_scalar()?.text.clone();
     let source = CelSource { text, span: at.node.span, style };
     let roots = cx.steps.iter().fold(roots(at.scope), |roots, step| roots.with_step(*step));
-    let checked = cx.tools.cel.check(&source, &roots, cx.strings);
+    let checked = cx.tools.cel.check_seen(&source, &roots, (cx.strings, cx.cel_seen));
     cx.check_template(checked, at.node.span)
 }
 

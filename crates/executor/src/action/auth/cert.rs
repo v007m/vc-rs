@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use vc_diagnostics::Code;
 use vc_interfaces::{CertChoice, CertId};
-use vc_model::{Action, Api, ClientCert, Failure, Program, TlsClientId};
+use vc_model::{Action, Api, AuthDef, ClientCert, Failure, Program, TlsClientId};
 
 use super::chosen;
 
@@ -19,7 +19,16 @@ pub type ClientCerts = BTreeMap<TlsClientId, CertId>;
 ///
 /// V5114 when the call's auth names an identity the active profiles did not load.
 pub fn cert_choice(program: &Program, loaded: &ClientCerts, call: (&Api, &Action)) -> Result<CertChoice, Failure> {
-    match chosen(program, call).and_then(|(def, _)| def.client_cert.as_ref()) {
+    chosen(program, call).map_or(Ok(CertChoice::Host), |(def, _)| def_cert(program, loaded, def))
+}
+
+/// The certificate choice of the definition `def` under the run's `loaded` identities.
+///
+/// # Errors
+///
+/// V5114 when `def` names an identity the active profiles did not load.
+pub fn def_cert(program: &Program, loaded: &ClientCerts, def: &AuthDef) -> Result<CertChoice, Failure> {
+    match def.client_cert.as_ref() {
         None => Ok(CertChoice::Host),
         Some(ClientCert::Off) => Ok(CertChoice::Off),
         Some(ClientCert::Named(id)) => {

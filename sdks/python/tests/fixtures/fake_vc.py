@@ -1,6 +1,6 @@
 """A stand-in for `vc sdk serve`: JSON-RPC over stdio with canned answers, steered by FAKE_VC_* vars.
 
-FAKE_VC_MODE: exit, major, refuse, badinit, nullid, trickle, garbage, callback, norelease, runner.
+FAKE_VC_MODE: exit, major, refuse, badinit, nullid, trickle, garbage, badframe, callback, norelease, runner.
 Run selection IDs steer runs: hang, malformed, empty, fails, rejects, timeout.
 In runner mode, plan and run read the tests of the overlay and of the `*.test.yaml` files on disk;
 a word in a test's ID sets its status: Fails, Blocked, Skips, Flaky, Allowed, Lost (no result),
@@ -642,8 +642,6 @@ def refusal(method: str) -> dict[str, Any] | None:
     """The error a request gets before its handler runs, if any."""
     if not initialized[0]:
         return {"code": -32002, "message": "initialize first"}
-    if MODE == "nullid":
-        return {"code": -32700, "message": "the message is not JSON"}
     if busy_left[0] > 0:
         busy_left[0] -= 1
         return busy_error("told to be")
@@ -660,9 +658,15 @@ def handle(message: dict[str, Any]) -> None:
     if method == "initialize":
         initialize(request_id, params)
         return
+    if MODE == "badframe" and initialized[0]:
+        _out.write(b"Content-Length: nope\r\n\r\n{}")
+        _out.flush()
+        return
+    if MODE == "nullid" and initialized[0]:
+        send({"id": None, "error": {"code": -32700, "message": "the message is not JSON"}})
     error = refusal(method)
     if error is not None:
-        send({"id": None if MODE == "nullid" else request_id, "error": error})
+        send({"id": request_id, "error": error})
         return
     if method == "engine/run":
         start_run(request_id, params)

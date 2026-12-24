@@ -183,6 +183,16 @@ async fn the_files_a_reflected_file_imports_are_asked_by_name() {
 }
 
 #[tokio::test]
+async fn a_server_that_sends_the_whole_closure_again_is_read_once_every_import_is_there() {
+    let (types, service) = split();
+    let again = reflection(&[files(&[&service, &types])]);
+    let answers = vec![reflection(&[files(&[&service])]), again, order("o-1")];
+    let (reports, sent) = run(reflected("GetOrder", &json!({ "orderId": "o-1" })), 1, answers).await;
+    assert_eq!(failure(&reports[0]), None);
+    assert_eq!(paths(&sent), [V1, V1, "/orders.v1.OrderService/GetOrder"]);
+}
+
+#[tokio::test]
 async fn reflected_descriptors_that_do_not_fit_are_v5135() {
     let (_, service) = split();
     let error = ReflectionResponse {

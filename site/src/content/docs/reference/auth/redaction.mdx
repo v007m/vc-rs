@@ -38,7 +38,8 @@ Masked with no setup:
 
 - every `${secret.*}` value of four characters or more, wherever it appears, including inside response bodies;
 - the values of `Authorization`, `Cookie` and `Set-Cookie`;
-- what an auth type adds, such as an API key or the cookies of a `flow`.
+- what an auth type adds, such as an API key or the cookies of a `flow`, and the tokens it only reads, such as the refresh token of an `oauth2DeviceCode` or the subject and actor tokens of an `oauth2TokenExchange`;
+- an auth's `password`, `refreshToken`, `subjectToken`, `actorToken`, `clientSecret`, `secretAccessKey` or `sessionToken` written as text in the config, in every excerpt vc shows of it.
 
 ## Examples
 

@@ -21,7 +21,7 @@ const MATCHES: &str = "matches";
 const INDEX: &str = "_[_]";
 
 /// A root read by the expression: `response.body.items[0]`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Root {
     /// As written; `var` for the renamed root.
     pub name: String,

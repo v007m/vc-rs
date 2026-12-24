@@ -6,6 +6,7 @@ import json
 import threading
 import time
 import traceback
+import warnings
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -232,7 +233,7 @@ class JsonRpcClient:
         if message.get("id", 0) is None and isinstance(message.get("error"), dict):
             error = message["error"]
             text = f"{error.get('message')} ({error.get('code')})"
-            self.fail(ConnectionLost(f"the sidecar refused a message: {text}"))
+            warnings.warn(f"the sidecar refused a message: {text}", RuntimeWarning, stacklevel=1)
             return
         self._answered(message)
 

@@ -35,6 +35,8 @@ pub struct Engine {
     pub(crate) watcher: Arc<dyn FileWatcher>,
     pub(crate) auth: Option<Arc<dyn AuthProvider>>,
     pub(crate) browser: Option<Arc<dyn Browser>>,
+    /// Whether the system browser shows a device sign-in's code (D1541).
+    pub(crate) device_sign_in: bool,
     pub(crate) notifiers: Option<Arc<dyn NotifierFactory>>,
     pub(crate) plugins: Arc<dyn PluginStore>,
     pub(crate) plugin_processes: PluginProcesses,

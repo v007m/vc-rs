@@ -19,11 +19,12 @@ use async_trait::async_trait;
 use http::HeaderValue;
 use http::header::AUTHORIZATION;
 use serde_json::Value;
-use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, RequestSigner, Secret, Signer};
+use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, RequestSigner, Secret, Signer, Signing};
 use vc_model::RenderedRequest;
 
 use self::canonical::Canonical;
 use self::crypto::Moment;
+pub use self::crypto::hex;
 use crate::token::required;
 
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
@@ -176,6 +177,13 @@ impl SigV4 {
 }
 
 impl RequestSigner for SigV4 {
+    /// `request` signed as it leaves `at.now_ms`; AWS Signature Version 4 answers no challenge.
+    fn sign(&self, request: RenderedRequest, at: &Signing) -> Result<RenderedRequest, AuthError> {
+        Self::sign(self, request, at.now_ms)
+    }
+}
+
+impl SigV4 {
     /// `request` signed as at `now_ms` (UTC, milliseconds since the Unix epoch). Each `+` in the
     /// query is sent as `%20` (D453), and for S3, the path is rewritten into AWS's encoding first
     /// (D436, D454).
@@ -184,7 +192,7 @@ impl RequestSigner for SigV4 {
     ///
     /// [`AuthError::Missing`] if a header the signer sets cannot hold its value; the checks in
     /// [`SigV4::from_request`] rule that out.
-    fn sign(&self, request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError> {
+    pub fn sign(&self, request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError> {
         let moment = Moment::at(now_ms);
         let payload = self.payload_hash(&request.body);
         let mut request = self.stamp(request, &moment, &payload)?;

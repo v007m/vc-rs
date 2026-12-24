@@ -67,7 +67,7 @@ pub struct RunArgs {
 /// `vc run [selectors] [flags]`: exit 0 passed, 1 failed or blocked, 2 nothing ran, 130
 /// cancelled (D127).
 pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
-    let located = match project::locate(project)? {
+    let located = match project::locate_signing_in(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),
     };

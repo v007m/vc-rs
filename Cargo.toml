@@ -113,6 +113,7 @@ jsonschema = { version = "0.61.0", default-features = false }
 keyring-core = "1.0.1"
 landlock = "0.4.7"
 linux-keyutils-keyring-store = "1.0.0"
+md5 = { package = "md-5", version = "0.11" }
 # The Hosts panel's resident memory (D676): one call per platform, no unsafe code of ours.
 memory-stats = "1.2.0"
 miette = { version = "7.6.0", default-features = false }
@@ -149,7 +150,7 @@ regex = "1.13.1"
 ring = "0.17.14"
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "transport-io"] }
-rquickjs = { version = "0.14.0", features = ["loader"] }
+rquickjs = { version = "0.15.0", features = ["loader"] }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.5"
 rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }

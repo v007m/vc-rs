@@ -105,6 +105,19 @@ async fn a_written_exp_or_iat_is_kept_and_the_token_is_never_minted_again() {
 }
 
 #[tokio::test]
+async fn an_iat_that_is_not_a_whole_number_is_v5114_unless_exp_is_written_too() {
+    for iat in [json!(1.5), json!(-1), json!("soon")] {
+        let error = minted(&hs256(&json!({"claims": {"iat": iat}}))).await.unwrap_err();
+        let key = "claims.iat: a whole number of seconds";
+        assert_eq!(error, AuthError::Missing { auth: "api".into(), key: key.into() }, "{iat}");
+        assert_eq!(error.code().to_string(), "V5114");
+    }
+    let credentials = minted(&hs256(&json!({"claims": {"iat": "soon", "exp": 5}}))).await.unwrap();
+    let claims = segment(&token(&credentials, "Bearer "), 1);
+    assert_eq!((&claims["iat"], &claims["exp"]), (&json!("soon"), &json!(5)));
+}
+
+#[tokio::test]
 async fn an_rs256_token_names_its_key_id_and_headers_and_verifies_with_the_public_key() {
     let rsa = case("rfc7515-a2-rs256.json").jwk;
     let settings = json!({"alg": "RS256", "key": rsa, "keyId": "k-2027", "headers": {"cty": "app"}});

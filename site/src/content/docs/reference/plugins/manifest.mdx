@@ -226,7 +226,7 @@ reports:
 
 ```console
 $ vc plugin add path:plugins/bad --yes
-error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is none of reporter, auth, importer, executor, scorer, format
+error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is not one of `reporter`, `auth`, `importer`, `executor`, `scorer`, `format`
   = help: a plugin's vibranium.plugin.yaml has id, version, type, entry.command and permissions
 ```
 
@@ -248,7 +248,7 @@ A `scorers` entry is refused the same way, and so is a value out of its range:
 ```console
 error: the vibranium.plugin.yaml of `path:plugins/toxicity`: a scorer plugin lists no `scorers`
 error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `judge` is a built-in scorer
-error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `toxicity` has `of: video`, none of text, toolCalls, value, image, audio
+error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `toxicity` has `of: video`, not one of `text`, `toolCalls`, `value`, `image`, `audio`
 error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `toxicity` has `timeout: 10m`, not a duration from 1s to 5m
 error: the vibranium.plugin.yaml of `path:plugins/kv`: it is an executor plugin and lists `scorers`; only a scorer plugin adds scorers
 error: the vibranium.plugin.yaml of `path:plugins/report`: it is a reporter plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules
