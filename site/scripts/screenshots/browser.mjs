@@ -83,16 +83,21 @@ function startUi(vcBin, cwd) {
 
 /**
  * Runs `step(page, origin, shoot)` signed in to a `vc ui` started in `cwd`, then stops both;
- * `shoot(name)` takes the web picture `name` in both themes.
+ * `shoot(name)` takes the web picture `name` in both themes, once the status line names the git
+ * branch, which comes in after the page (a `cwd` with no repository, `branch: false`, has none).
  */
-async function withUi({ browser, save }, vcBin, cwd, step) {
+async function withUi({ browser, save }, vcBin, cwd, step, { branch = true } = {}) {
   const ui = await startUi(vcBin, cwd);
   const page = await newPage(browser);
   try {
     await page.setViewportSize(WEB);
     await page.goto(ui.link);
     await page.getByRole('button', { name: 'Search or run' }).first().waitFor();
-    await step(page, new URL(ui.link).origin, (name) => bothThemes(page, save, 'web', name));
+    const shoot = async (name) => {
+      if (branch) await page.locator('footer[aria-label="Status"]').getByText(/^branch /).waitFor();
+      await bothThemes(page, save, 'web', name);
+    };
+    await step(page, new URL(ui.link).origin, shoot);
   } finally {
     await page.context().close();
     await ui.stop();
@@ -214,9 +219,17 @@ async function loadScreens(page, origin, shoot) {
 async function liveScreens(page, origin, shoot, { project }) {
   edit(join(project, 'services/users/profile.test.yaml'), /name: Ada Byron/, 'name: Ada Lovelace');
   await open(page, origin, '/runs', page.getByRole('button', { name: /^Run…/ }));
+  // The run's end toasts for 3.2 s of real time (TOAST_MS in toasts.svelte.ts, 6 s for an error):
+  // hold toasts until the next page load, so the dark picture shows it as the light one does,
+  // however long the light one takes.
+  await page.evaluate(() => {
+    const later = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => (ms === 3200 || ms === 6000 ? 0 : later(run, ms, ...rest));
+  });
   await page.getByRole('button', { name: /^Run…/ }).click();
   await page.getByRole('dialog', { name: 'Run tests' }).getByRole('button', { name: 'Run', exact: true }).click();
   await settle(page, page.getByRole('button', { name: 'Open report' }));
+  await settle(page, page.getByText('The run failed'));
   await shoot('live');
   const run = /#(\d+)/.exec(await page.getByRole('heading', { name: /^Run #/ }).textContent())[1];
   await open(page, origin, `/runs/compare/3/${run}`, page.getByRole('tablist', { name: `Changes from #3 to #${run}` }));
@@ -266,5 +279,5 @@ export async function captureWebUi(tools, { vcBin, project, root }) {
   await withUi(tools, vcBin, project, (page, origin, shoot) => agentScreens(page, origin, shoot, { vcBin, project }));
   const empty = join(root, 'my-api');
   mkdirSync(empty);
-  await withUi(tools, vcBin, empty, setupScreen);
+  await withUi(tools, vcBin, empty, setupScreen, { branch: false });
 }

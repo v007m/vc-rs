@@ -1,6 +1,6 @@
 # Capture mode (#187)
 
-The docs pictures (`mise run screenshots`, `site/scripts/screenshots.mjs`) come from live runs against `vc demo`. A live run measures time, so two takes used to differ: when each run started and ended, how long each test and call took, the order files finished in, the TUI's random seed, and the demo's `date` and `x-vc-demo-pid` headers. `site/scripts/screenshots/history.mjs` rewrote the stored history afterwards to hide that. Capture mode makes the engine itself repeat, so the script needs no rewrite. Decisions D1651–D1666 (Round 169).
+The docs pictures (`mise run screenshots`, `site/scripts/screenshots.mjs`) come from live runs against `vc demo`. A live run measures time, so two takes used to differ: when each run started and ended, how long each test and call took, the order files finished in, the TUI's random seed, and the demo's `date` and `x-vc-demo-pid` headers. `site/scripts/screenshots/history.mjs` rewrote the stored history afterwards to hide that. Capture mode makes the engine itself repeat, so the script needs no rewrite. Decisions D1651–D1667 (Round 169).
 
 ## Turning it on
 
@@ -43,7 +43,7 @@ The clock moves on every read rather than holding still so runs in one process s
 
 ## The screenshot script
 
-Every `vc`, `vc tui`, `vc ui`, `vc mcp` and `vc demo` the script starts has `VC_CAPTURE` set (`vcEnv(at)` in `project.mjs`). Each step that stores runs starts its clock at a fixed time, 47 minutes apart from 09:30 (`stepAt(n)`): `vc run` at 09:30, `vc run --failed` at 10:17, the TUI's run at 11:04, the History session and `vc report` at 11:51. The web UI and its browser sit at 13:30 (`NOW`), the agent pictures included, so their dates no longer follow the real day. The web UI's load run has a session of its own, so the live run after it starts at a time no load tick moved. `history.mjs` and `terminals.mjs`'s duration and group rewriting are gone.
+Every `vc`, `vc tui`, `vc ui`, `vc mcp` and `vc demo` the script starts has `VC_CAPTURE` set (`vcEnv(at)` in `project.mjs`). Each step that stores runs starts its clock at a fixed time, 47 minutes apart from 09:30 (`stepAt(n)`): `vc run` at 09:30, `vc run --failed` at 10:17, the TUI's run at 11:04, the History session and `vc report` at 11:51. The web UI and its browser sit at 13:30 (`NOW`), the agent pictures included, so their dates no longer follow the real day. The web UI's load run has a session of its own, so the live run after it starts at a time no load tick moved. `history.mjs` and `terminals.mjs`'s duration and group rewriting are gone. The live picture holds its end-of-run toast, which would leave after 3.2 s of real time, until both themes are taken (D1667).
 
 ## Tests
 
