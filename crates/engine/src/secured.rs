@@ -100,6 +100,7 @@ pub fn cancelled(prepared: Prepared) -> RunReport {
         summaries: Vec::new(),
         by_tag: Vec::new(),
         rollups: Vec::new(),
+        tallies: Vec::new(),
     }
 }
 

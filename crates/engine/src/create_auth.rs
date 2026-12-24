@@ -20,10 +20,13 @@ use crate::edit::{Changes, declaring, internal};
 use crate::{Added, Engine, EngineError};
 
 /// The keys worth asking for that a type does not need, by type.
-const OPTIONAL: [(&str, &[&str]); 3] = [
+const OPTIONAL: [(&str, &[&str]); 6] = [
     ("apiKey", &["in"]),
     ("oauth2ClientCredentials", &["clientSecret", "audience"]),
     ("awsSigV4", &["sessionToken", "payloadSigning"]),
+    ("digest", &["algorithm", "qop"]),
+    ("oauth2DeviceCode", &["clientSecret", "refreshToken"]),
+    ("oauth2TokenExchange", &["subjectAuth", "clientId", "clientSecret", "audience"]),
 ];
 
 /// The key no prompt asks for: a flow's `requests` are a list.
@@ -34,7 +37,7 @@ const NESTED: [(&str, &[&str]); 1] = [("oauth2JwtBearer", &["claims.iss"])];
 
 /// The fields that hold a credential, so are written only as templates. An AWS access key ID is
 /// one, as the other half of its secret key (D444); so is a JWT's signing `key`.
-const SECRET: [&str; 9] = [
+const SECRET: [&str; 11] = [
     "password",
     "token",
     "value",
@@ -44,6 +47,8 @@ const SECRET: [&str; 9] = [
     "secretAccessKey",
     "sessionToken",
     "key",
+    "subjectToken",
+    "actorToken",
 ];
 
 /// What `vc new auth` asks for.
@@ -321,6 +326,17 @@ mod tests {
         let sigv4 = ["region", "service", "accessKeyId", "secretAccessKey", "sessionToken", "payloadSigning"];
         assert_eq!(auth_fields("awsSigV4"), sigv4);
         assert_eq!(auth_fields("nope"), [""; 0]);
+    }
+
+    #[test]
+    fn digest_device_code_and_token_exchange_ask_their_optional_keys_too() {
+        assert_eq!(auth_fields("digest"), ["username", "password", "algorithm", "qop"]);
+        let device = ["deviceAuthorizationUrl", "tokenUrl", "clientId", "clientSecret", "refreshToken"];
+        assert_eq!(auth_fields("oauth2DeviceCode"), device);
+        assert_eq!(
+            auth_fields("oauth2TokenExchange"),
+            ["tokenUrl", "subjectAuth", "clientId", "clientSecret", "audience"]
+        );
     }
 
     #[test]

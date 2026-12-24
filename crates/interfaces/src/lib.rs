@@ -90,6 +90,7 @@ mod random;
 mod reporter;
 mod run_filter;
 mod secrets;
+mod signer;
 mod source;
 mod source_problems;
 mod stream;
@@ -110,8 +111,8 @@ pub use approvals::{
     AgentAction, AgentActionWriter, Approval, ApprovalError, ApprovalId, ApprovalRequest, ApprovalStatus, Approvals,
     Decided, Decision, StandingRule, Verdict,
 };
-pub use auth::{ActionRunner, AuthError, AuthProvider, AuthRequest, Credentials, RequestSigner, Signer};
-pub use browser::{Browser, BrowserError};
+pub use auth::{ActionRunner, AuthError, AuthProvider, AuthRequest, Credentials, DeviceRefusal};
+pub use browser::{Browser, BrowserError, DeviceCode};
 pub use cache::{CompileCacheError, CompileCacheStore};
 pub use clock::{Clock, unix_millis, utc_date};
 pub use command::{CommandError, CommandOutput, CommandRunner, CommandSpec, RunningProcess};
@@ -148,6 +149,7 @@ pub use random::Random;
 pub use reporter::{Artifact, ReportError, Reporter, RunSummary};
 pub use run_filter::RunFilter;
 pub use secrets::{Secret, SecretError, SecretProvider, SecretQuery, Secrets};
+pub use signer::{Challenge, NonceUse, RequestSigner, Signer, Signing};
 pub use source::{Discovery, SourceError, SourceProvider, SourceWriter, content_hash, source_file};
 pub use source_problems::add_problems;
 pub use stream::{MessageStream, Opened, OutgoingFrame, StreamFrame, StreamMode, StreamTransport};

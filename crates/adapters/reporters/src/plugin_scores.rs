@@ -34,6 +34,11 @@ impl PluginTally {
         Self { cost: tally.cost.map(text::exact_usd), ..tally }
     }
 
+    /// Adds `score` when it is a plugin's, its cost summed but not yet rounded.
+    pub(crate) fn count(self, score: &ScoreView) -> Self {
+        if ScorerName::from_key(&score.scorer).is_none() { self.add(score) } else { self }
+    }
+
     /// The totals of the collector's tests and lifecycle actions.
     pub fn of_collected(collector: &Collector) -> Self {
         Self::of(score_view::collected(collector).iter())

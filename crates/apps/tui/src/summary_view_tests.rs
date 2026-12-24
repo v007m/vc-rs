@@ -2,6 +2,7 @@ use ratatui::text::Line;
 use vc_engine::{GridRow, SummaryGrid, SummaryStatus};
 
 use super::summary_lines;
+use crate::grid_view::Fit;
 use crate::run_model::SummaryLine;
 use crate::theme;
 
@@ -33,7 +34,7 @@ fn failed() -> SummaryLine {
 
 #[test]
 fn shows_each_cell_in_turn_with_its_marks_coloured_and_why_it_failed() {
-    let lines = summary_lines(&failed());
+    let lines = summary_lines(&failed(), Fit::default());
     let shown: Vec<String> = lines.iter().map(text).collect();
     assert_eq!(
         shown,
@@ -59,7 +60,7 @@ fn a_summary_without_a_matrix_has_no_cell_heading_and_a_passed_one_no_message() 
     passed.message = None;
     passed.grid.columns = vec![String::new()];
     passed.grid.rows.iter_mut().for_each(|row| row.values.truncate(1));
-    let shown: Vec<String> = summary_lines(&passed).iter().map(text).collect();
+    let shown: Vec<String> = summary_lines(&passed, Fit::default()).iter().map(text).collect();
     assert_eq!(shown.len(), 3, "{shown:?}");
     assert!(shown[0].starts_with("✓ summary"));
 }

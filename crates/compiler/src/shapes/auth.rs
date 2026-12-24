@@ -21,7 +21,13 @@ const AUTH_TYPES: &[&str] = &[
     "awsSigV4",
     "jwt",
     "oauth2JwtBearer",
+    "digest",
+    "oauth2DeviceCode",
+    "oauth2TokenExchange",
 ];
+
+/// The algorithms a `digest` answers with (RFC 7616 section 3.3, D1531).
+const DIGEST_ALGORITHMS: &[&str] = &["MD5", "MD5-sess", "SHA-256", "SHA-256-sess", "SHA-512-256", "SHA-512-256-sess"];
 
 /// The algorithms a `jwt` signs with (D772); `none` is not one.
 const JWT_ALGS: &[&str] =
@@ -33,8 +39,8 @@ shape! {
         types::key("name", Ty::Template).doc("Display name; for `apiKey` and `jwt`, the header or query name"),
         types::key("type", Ty::Enum(AUTH_TYPES)).required().doc("The scheme"),
         types::key("vars", VARS).doc("Values for the auth's templates"),
-        types::key("username", Ty::Template).doc("`basic`, `oauth2Password`"),
-        types::key("password", Ty::Template).doc("`basic`, `oauth2Password`"),
+        types::key("username", Ty::Template).doc("`basic`, `oauth2Password`, `digest`"),
+        types::key("password", Ty::Template).doc("`basic`, `oauth2Password`, `digest`"),
         types::key("token", Ty::Template).doc("`bearer`: a fixed token"),
         types::key("in", Ty::Enum(&["header", "query"])).doc("`apiKey`, `jwt`: where the key or token goes"),
         types::key("value", Ty::Template).doc("`apiKey`: the key"),
@@ -42,9 +48,10 @@ shape! {
         types::key("authorizationUrl", Ty::Template).doc("`oauth2AuthorizationCode`: authorization endpoint"),
         types::key("clientId", Ty::Template).doc("`oauth2*`: client ID"),
         types::key("clientSecret", Ty::Template).doc("`oauth2*`: client secret, where the server wants one (V2318)"),
-        types::key("refreshToken", Ty::Template).doc("`oauth2RefreshToken`: long-lived refresh token"),
+        types::key("refreshToken", Ty::Template)
+            .doc("`oauth2RefreshToken`: long-lived refresh token; `oauth2DeviceCode`: used instead of signing in, when not empty"),
         types::key("scopes", TEXTS).doc("`oauth2*`: scopes requested"),
-        types::key("audience", Ty::Template).doc("`oauth2ClientCredentials`: audience"),
+        types::key("audience", Ty::Template).doc("`oauth2*`: audience"),
         types::key("pkce", Ty::Bool).doc("`oauth2AuthorizationCode`: use PKCE"),
         types::key("redirectPort", Ty::Int).doc("`oauth2AuthorizationCode`: local redirect port"),
         types::key("requests", Ty::List(&Ty::Obj(flow_step))).doc("`flow`: the requests that produce credentials"),
@@ -70,6 +77,18 @@ shape! {
         types::key("prefix", Ty::Template).default("Bearer").doc("`jwt`: written before the token; `none` writes none"),
         types::key("clientAssertion", Ty::Obj(client_assertion))
             .doc("`oauth2*`: sign a JWT to authenticate the client instead of `clientSecret`"),
+        types::key("algorithm", Ty::Enum(DIGEST_ALGORITHMS)).doc("`digest`: answer only challenges of this algorithm"),
+        types::key("qop", Ty::Enum(&["auth", "auth-int"])).doc("`digest`: answer only with this quality of protection"),
+        types::key("deviceAuthorizationUrl", Ty::Template).doc("`oauth2DeviceCode`: device authorization endpoint"),
+        types::key("subjectToken", Ty::Template).doc("`oauth2TokenExchange`: the token to exchange"),
+        types::key("subjectAuth", common::AUTH).doc("`oauth2TokenExchange`: the auth whose token is exchanged"),
+        types::key("subjectTokenType", Ty::Template).default("accessToken")
+            .doc("`oauth2TokenExchange`: `accessToken`, `refreshToken`, `idToken`, `jwt`, `saml1`, `saml2` or a URI"),
+        types::key("actorToken", Ty::Template).doc("`oauth2TokenExchange`: the token of the party acting"),
+        types::key("actorAuth", common::AUTH).doc("`oauth2TokenExchange`: the auth whose token is the actor's"),
+        types::key("actorTokenType", Ty::Template).default("accessToken").doc("`oauth2TokenExchange`: the actor token's type"),
+        types::key("requestedTokenType", Ty::Template).doc("`oauth2TokenExchange`: the type of token wanted back"),
+        types::key("resource", Ty::List(&Ty::Template)).doc("`oauth2TokenExchange`: where the token will be used"),
         types::key("clientCert", Ty::Ref).doc("An `http.tls.clients` ID sent with every request; `none` sends none")
             .example("partnerCert"),
     ])

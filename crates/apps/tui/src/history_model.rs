@@ -2,14 +2,14 @@
 //! tests that keep failing or flaking, and the figures a run's row shows.
 
 use std::cmp::Reverse;
-use vc_engine::{RunRow, SLOWER, TestChange, TestRow, TestTrend, Totals, compare_tests};
+use vc_engine::{RunComparison, RunRow, ShapeChange, TestChange, TestTrend, Totals};
 
 use crate::theme::clean;
 
 /// The kind the engine stores a load run as.
 const LOAD: &str = "load";
 
-/// A test that took longer in the later run.
+/// A test whose time changed by more than a fifth between the runs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Slower {
     /// The test, as `vc history show` names it.
@@ -35,24 +35,28 @@ pub struct Comparison {
     pub fixed: Vec<String>,
     /// Ran more than 20% longer in the later run.
     pub slower: Vec<Slower>,
+    /// Ran more than 20% faster in the later run.
+    pub faster: Vec<Slower>,
     /// Failing in both.
     pub still_failing: Vec<String>,
+    /// The responses whose shape changed: `users.get 200  +email  -name  ~id number→string`.
+    pub shapes: Vec<String>,
 }
 
 impl Comparison {
-    /// `after`'s tests (run `runs.1`) against `before`'s (run `runs.0`), in `after`'s order, as
-    /// the engine compares them ([`compare_tests`]).
-    pub fn new(runs: (u64, u64), before: &[TestRow], after: &[TestRow]) -> Self {
-        let compared = compare_tests(runs, (before, after), SLOWER);
+    /// The engine's comparison of two runs (`Engine::compare_runs`, D672), fit for the screen.
+    pub fn of(compared: RunComparison) -> Self {
         let labels = |changes: Vec<TestChange>| changes.into_iter().map(|change| clean(&change.label)).collect();
         Self {
             before: compared.before,
             after: compared.after,
             slower: compared.slower.into_iter().map(slower).collect(),
+            faster: compared.faster.into_iter().map(slower).collect(),
             newly_failing: labels(compared.newly_failing),
             newly_blocked: labels(compared.newly_blocked),
             fixed: labels(compared.fixed),
             still_failing: labels(compared.still_failing),
+            shapes: compared.shapes.iter().map(shape).collect(),
         }
     }
 
@@ -62,8 +66,24 @@ impl Comparison {
             && self.newly_blocked.is_empty()
             && self.fixed.is_empty()
             && self.slower.is_empty()
+            && self.faster.is_empty()
             && self.still_failing.is_empty()
+            && self.shapes.is_empty()
     }
+}
+
+/// `users.get 200  +/email  -/name  ~/id number→string`.
+fn shape(change: &ShapeChange) -> String {
+    let added = change.added.iter().map(|path| format!("+{path}"));
+    let removed = change.removed.iter().map(|path| format!("-{path}"));
+    let retyped = change.retyped.iter().map(|path| format!("~{} {}→{}", path.path, path.before, path.after));
+    shape_line((&change.api_id, change.status), &added.chain(removed).chain(retyped).collect::<Vec<_>>())
+}
+
+/// `users.get 200` and the changed `paths`, two spaces apart.
+fn shape_line((api, status): (&str, u16), paths: &[String]) -> String {
+    let head = format!("{api} {status}");
+    clean(&std::iter::once(&head).chain(paths).cloned().collect::<Vec<_>>().join("  "))
 }
 
 /// A test the engine found slower, fit for the screen.

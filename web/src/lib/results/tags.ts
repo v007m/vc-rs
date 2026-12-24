@@ -71,3 +71,28 @@ export function tagRollup(wire: WireRollup): TagRollup {
     })),
   };
 }
+
+/** A known namespace's tag as the server sends it (D1520): its registry title and link. */
+export type KnownTag = Readonly<{ tag: string; title?: string | null; link: string }>;
+
+/** A tag as a chip: a known tag carries its registry title and its taxonomy link. */
+export type TagChip = Readonly<{ tag: string; title?: string; link?: string }>;
+
+/** Only an `https:` link is followed: the report's data is untrusted text. */
+function safeLink(link: string): string | undefined {
+  try {
+    return new URL(link).protocol === 'https:' ? link : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `tags` in order as chips, each one `known` lists with its title and link. */
+export function tagChips(tags: readonly string[], known: readonly KnownTag[]): TagChip[] {
+  const byTag = new Map(known.map((entry) => [entry.tag, entry]));
+  return tags.map((tag) => {
+    const entry = byTag.get(tag);
+    if (!entry) return { tag };
+    return { tag, title: entry.title ?? undefined, link: safeLink(entry.link) };
+  });
+}

@@ -16,18 +16,19 @@ use crate::edit_session::{EditSession, Edited};
 use crate::explore_view::{self, explained_rows};
 use crate::history_screen::ReadState;
 use crate::input::{Input, Typed};
-use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound, scrolled};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
+use crate::screen::{Ask, Screen, Update, clamp_step, clicked, cursor_move, refound, scrolled};
 use crate::theme::first_line;
 
 /// The Explore tab's keys.
-const KEYS: [(&str, &str); 7] = [
-    ("↑↓", "move"),
-    ("enter", "explain"),
-    ("pgup/pgdn", "scroll"),
-    ("t", "skip/unskip"),
-    ("e", "edit"),
-    ("r", "reload"),
-    ("c", "recent"),
+pub const KEYMAP: [Binding<ExploreScreen>; 7] = [
+    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "enter", label: "explain", codes: &[KeyCode::Enter], act: |screen, _| screen.explain() },
+    Binding { key: "pgup/pgdn", label: "scroll", codes: PAGE, act: |screen, key| screen.page(key.code) },
+    Binding { key: "t", label: "skip/unskip", codes: &[KeyCode::Char('t')], act: |screen, _| screen.quarantine() },
+    Binding { key: "e", label: "edit", codes: &[KeyCode::Char('e')], act: |screen, _| screen.edit() },
+    Binding { key: "r", label: "reload", codes: &[KeyCode::Char('r')], act: |screen, _| screen.reload() },
+    Binding { key: "c", label: "recent", codes: &[KeyCode::Char('c')], act: |screen, _| screen.toggle_recent() },
 ];
 
 /// How many days back `c` looks for changed files.
@@ -52,6 +53,7 @@ pub struct ExploreScreen {
     items: Vec<Listed>,
     notices: Vec<String>,
     cursor: usize,
+    picked: Option<String>,
     explaining: Option<String>,
     explained: Option<(String, String)>,
     reason: Option<(String, Input)>,
@@ -242,9 +244,31 @@ impl ExploreScreen {
         Some(Ask::Skip(SkipRequest { target, reason, until: None }))
     }
 
-    fn step(&mut self, down: bool) {
-        self.cursor = clamp_step(self.cursor, self.items.len(), down);
+    fn step(&mut self, down: Option<bool>) -> Option<Ask> {
+        self.cursor = clamp_step(self.cursor, self.items.len(), down?);
+        self.picked = self.chosen().map(|item| item.id.clone());
         self.scroll = 0;
+        None
+    }
+
+    /// A click on an item chooses it; on the one chosen before, it explains it, as `enter` does
+    /// (D1626, D1628). Nothing while a file is edited or a skip reason typed.
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        let free = self.editing.is_none() && self.reason.is_none();
+        let position = explore_view::item_at(self, area, at).filter(|_| free)?;
+        let item = self.items.get(position).map(|item| item.id.clone());
+        if clicked(&mut self.picked, &mut self.cursor, (position, item)) {
+            return self.explain();
+        }
+        self.scroll = 0;
+        None
+    }
+
+    /// Scrolls the explanation a page on or back.
+    fn page(&mut self, code: KeyCode) -> Option<Ask> {
+        self.scroll = scrolled(self.scroll, code, self.explained_lines())?;
+        None
     }
 
     /// Takes the listing: each folder's apis, then its tests, each file in project order; the
@@ -284,8 +308,8 @@ impl Screen for ExploreScreen {
         "Explore"
     }
 
-    fn keys(&self) -> &'static [(&'static str, &'static str)] {
-        &KEYS
+    fn bindings(&self) -> Vec<KeyGroup> {
+        vec![("Explore tab", keymap::helps(&KEYMAP))]
     }
 
     fn shown(&mut self) -> Option<Ask> {
@@ -296,7 +320,8 @@ impl Screen for ExploreScreen {
         self.reason.is_some() || self.editing.is_some()
     }
 
-    fn press(&mut self, key: KeyEvent) -> Option<Ask> {
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
         if let Some(session) = self.editing.as_mut() {
             let edited = session.press(key);
             self.note = None;
@@ -305,23 +330,7 @@ impl Screen for ExploreScreen {
         if self.reason.is_some() {
             return self.type_reason(key);
         }
-        if let Some(down) = cursor_move(key.code) {
-            self.step(down);
-            return None;
-        }
-        if let Some(scroll) = scrolled(self.scroll, key.code, self.explained_lines()) {
-            self.scroll = scroll;
-            return None;
-        }
-        match key.code {
-            KeyCode::Enter => return self.explain(),
-            KeyCode::Char('t') => return self.quarantine(),
-            KeyCode::Char('e') => return self.edit(),
-            KeyCode::Char('c') => return self.toggle_recent(),
-            KeyCode::Char('r') => return self.reload(),
-            _ => {}
-        }
-        None
+        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {

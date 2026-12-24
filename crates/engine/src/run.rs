@@ -64,6 +64,9 @@ pub struct RunReport {
     /// The rollups the reports carry: each known namespace the tests' tags are in, then each
     /// one `--by-tag` names (D1498).
     pub rollups: Vec<TagRollup>,
+    /// The `judges:`, `plugin scores:` and `paraphrases:` lines the console prints under its
+    /// counts, those the run had, worded by the reporters (D1588).
+    pub tallies: Vec<String>,
 }
 
 /// What reads a call's answers besides its api type: model scores and format plugins.
@@ -350,7 +353,7 @@ async fn close(
     (ran, run): (Result<vc_executor::RunSummary, EngineError>, RunSummary),
 ) -> Result<RunReport, EngineError> {
     let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard, told } = closing;
-    let (Told { summaries, by_tag, .. }, rollups) = (told, run.by_tag.clone());
+    let (Told { summaries, by_tag, tallies, .. }, rollups) = (told, run.by_tag.clone());
     let Reported { problems, ending, html: html_report } = reporters.finish(run.clone()).await;
     let report = move |exit, notices| RunReport {
         exit,
@@ -362,6 +365,7 @@ async fn close(
         summaries,
         by_tag,
         rollups,
+        tallies,
     };
     notices.extend(problems);
     notices.extend(std::iter::from_fn(|| heard.try_recv().ok()));

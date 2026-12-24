@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
-use vc_model::{Location, RunStatus, TagRollup, TestStatus, Totals};
+use vc_model::{AskedNote, Location, RunStatus, TagRollup, TestStatus, Totals};
 
 use crate::conversation_view::ConversationView;
 use crate::score_view::ScoreView;
@@ -116,6 +116,10 @@ pub struct ExchangeView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<serde_json::Value>,
     pub truncated: bool,
+    /// What the call's asking pipes got (D1468), on its first exchange only, masked; kept with
+    /// the snapshot so the HTML report shows them (D1521).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asked: Vec<AskedNote>,
 }
 
 /// One finished test instance.

@@ -14,15 +14,15 @@ A git-native API testing engine: functional, contract and load tests of HTTP API
 
 ## Install
 
-No tagged release carries this language yet, so every recipe below builds `master`. On macOS and Linux, Homebrew builds it from source with the web UI, and installs `vc`, `vibranium` (the same command) and the `vc-demo` service:
+On macOS and Linux, Homebrew installs the latest release: `vc` with the web UI, `vibranium` (the same command) and the `vc-demo` service:
 
 ```console
-brew install --HEAD v007m/tap/vibranium
+brew install v007m/tap/vc
 ```
 
-There are no prebuilt downloads yet.
+The [releases page](https://github.com/v007m/vc-rs/releases) has prebuilt binaries for macOS, Linux and Windows, with installer scripts, npm packages and a Docker image; the [install guide](https://v007m.github.io/vc-rs/start/install/) lists each command.
 
-Without Homebrew, build with Cargo (Rust 1.99 or later):
+To build `master` instead, use Cargo (Rust 1.99 or later):
 
 ```console
 cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked

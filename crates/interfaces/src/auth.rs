@@ -7,9 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 use vc_diagnostics::Code;
-use vc_model::RenderedRequest;
 
-use crate::{CertChoice, Secret};
+use crate::{CertChoice, Secret, Signer};
 
 /// One `auth` definition with its settings rendered, ready for its type's provider.
 ///
@@ -68,56 +67,6 @@ impl fmt::Debug for AuthRequest {
     }
 }
 
-/// Signs a request as it leaves, when only the whole request can make the credential, as
-/// `awsSigV4` does (D434).
-pub trait RequestSigner: Send + Sync {
-    /// `request` signed as at `now_ms` (UTC, milliseconds since the Unix epoch).
-    ///
-    /// # Errors
-    ///
-    /// [`AuthError`] when the request cannot be signed; it never holds a secret.
-    fn sign(&self, request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError>;
-}
-
-/// A [`RequestSigner`] and the values it holds that the redactor must hide. `Debug` shows
-/// neither; two are equal when they share one signer.
-#[derive(Clone)]
-pub struct Signer {
-    signer: Arc<dyn RequestSigner>,
-    hidden: Vec<Secret>,
-}
-
-impl Signer {
-    /// `signer`, holding the values `hidden`.
-    #[must_use]
-    pub fn new(signer: Arc<dyn RequestSigner>, hidden: Vec<Secret>) -> Self {
-        Self { signer, hidden }
-    }
-
-    /// `request` signed as at `now_ms`.
-    ///
-    /// # Errors
-    ///
-    /// The signer's [`AuthError`].
-    pub fn sign(&self, request: RenderedRequest, now_ms: u64) -> Result<RenderedRequest, AuthError> {
-        self.signer.sign(request, now_ms)
-    }
-}
-
-impl fmt::Debug for Signer {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Signer").finish_non_exhaustive()
-    }
-}
-
-impl PartialEq for Signer {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.signer, &other.signer)
-    }
-}
-
-impl Eq for Signer {}
-
 /// What an auth adds to each request, and how long it holds. Every value is a [`Secret`], so
 /// `Debug` hides them and the redactor masks them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -133,6 +82,9 @@ pub struct Credentials {
     pub expires_in: Option<Duration>,
     /// Signs each attempt as it leaves, after every other stage (D433, D434).
     pub signer: Option<Signer>,
+    /// Values the redactor masks that are never sent, such as the refresh token or the subject
+    /// token they were obtained with (D1545).
+    pub hidden: Vec<Secret>,
 }
 
 impl Credentials {
@@ -154,16 +106,23 @@ impl Credentials {
         Self { signer: Some(signer), ..Self::default() }
     }
 
+    /// These credentials, the redactor also masking `values`, which are never sent.
+    #[must_use]
+    pub fn hiding(mut self, values: impl IntoIterator<Item = Secret>) -> Self {
+        self.hidden.extend(values);
+        self
+    }
+
     /// These credentials, expiring `after` from now.
     #[must_use]
     pub fn expiring(self, after: Option<Duration>) -> Self {
         Self { expires_in: after, ..self }
     }
 
-    /// Every value they hold, the signer's too, for the redactor.
+    /// Every value they hold, the signer's and the hidden ones too, for the redactor.
     pub fn values(&self) -> impl Iterator<Item = &str> {
         let all = self.headers.iter().chain(&self.query).chain(&self.cookies);
-        let signer = self.signer.iter().flat_map(|signer| &signer.hidden);
+        let signer = self.signer.iter().flat_map(Signer::hidden).chain(&self.hidden);
         all.map(|(_, value)| value.expose()).chain(signer.map(Secret::expose))
     }
 }
@@ -265,6 +224,23 @@ pub enum AuthError {
         /// What went wrong.
         reason: String,
     },
+    /// A server's challenge could not be answered, such as a Digest challenge of no algorithm
+    /// the definition answers.
+    #[error("cannot answer the challenge for `{auth}`: {reason}")]
+    Challenge {
+        /// The definition's ID.
+        auth: String,
+        /// What the server offers, never a nonce or a credential.
+        reason: String,
+    },
+    /// A device sign-in did not complete (RFC 8628).
+    #[error("the device sign-in for `{auth}` did not complete: {reason}; {}", reason.help())]
+    Device {
+        /// The definition's ID.
+        auth: String,
+        /// Why.
+        reason: DeviceRefusal,
+    },
     /// A signing key cannot be read or does not fit `alg` (V5133).
     #[error("the `{auth}` signing key cannot sign: {reason}")]
     Key {
@@ -313,8 +289,48 @@ impl AuthError {
             Self::Browser { .. } => "sign in again; the browser must reach the localhost redirect",
             Self::Flow { .. } => "run the flow's steps on their own and check each one's response",
             Self::Plugin { .. } => "check `plugin` names an auth plugin in `plugins:` and run `vc plugin list`",
+            Self::Challenge { .. } => {
+                "pin `algorithm` and `qop` to what the server offers, or check `username`, `password` and the realm"
+            }
+            Self::Device { reason, .. } => reason.help(),
             Self::Key { .. } => {
                 "give `key` as a PKCS#8 PEM, a PKCS#1 RSA PEM or a JWK that fits `alg`, or for HS* a secret that is not blank"
+            }
+        }
+    }
+}
+
+/// Why a device sign-in did not complete.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DeviceRefusal {
+    /// Nobody is at a terminal to show the code to: a CI run, a pipe, the TUI or a server.
+    #[error("no one is at a terminal to enter the code")]
+    NoTerminal,
+    /// The person denied it (`access_denied`).
+    #[error("the sign-in was denied")]
+    Denied,
+    /// The code expired before anyone approved it (`expired_token`, or the deadline passed).
+    #[error("the code expired before the sign-in was approved")]
+    Expired,
+    /// The server's user code is not safe to print: it holds a control character or is longer
+    /// than 64 characters.
+    #[error("the server's user code holds a control character or is longer than 64 characters")]
+    UnsafeCode,
+}
+
+impl DeviceRefusal {
+    /// What the user can do about it.
+    #[must_use]
+    pub const fn help(self) -> &'static str {
+        match self {
+            Self::NoTerminal => {
+                "a device sign-in needs a person at a terminal: run once with `vc call` in a terminal to keep a refresh token in the keychain, or set `refreshToken` from a secret in your CI profile"
+            }
+            Self::Denied => "approve the sign-in when the page asks, or check the account may use this client",
+            Self::Expired => "approve the sign-in before the code expires; the next run shows a new code",
+            Self::UnsafeCode => {
+                "check `deviceAuthorizationUrl` is the identity server's device endpoint: its `user_code` must be printable text of at most 64 characters"
             }
         }
     }

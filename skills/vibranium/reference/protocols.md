@@ -1,6 +1,6 @@
-# GraphQL, gRPC, SSE and WebSocket (for agents)
+# GraphQL, JSON-RPC, gRPC, SSE and WebSocket (for agents)
 
-An api file's `type` sets how its apis talk to the server: `http` (the default), `graphql`, `grpc`, `sse` or `websocket`. A file's `type` is the default for its apis; one api may set its own. Tests call them the same way and use the same `expect`, `save` and lifecycle blocks; each type adds a few keys and rejects keys it does not take (V2213, or V2302 for an unknown type). Every block on this page is checked with `vc check` in Vibranium's own test suite.
+An api file's `type` sets how its apis talk to the server: `http` (the default), `graphql`, `jsonrpc`, `grpc`, `sse` or `websocket`. A file's `type` is the default for its apis; one api may set its own. Tests call them the same way and use the same `expect`, `save` and lifecycle blocks; each type adds a few keys and rejects keys it does not take (V2213, or V2302 for an unknown type). Every block on this page is checked with `vc check` in Vibranium's own test suite.
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -8,7 +8,7 @@ project: shop
 vars:
   accountsUrl: http://localhost:7422
   ordersUrl: http://localhost:50051   # your gRPC server
-  baseUrl: http://localhost:7421      # `vc demo`: SSE at /events, a WebSocket at /ws
+  baseUrl: http://localhost:7421      # `vc demo`: JSON-RPC at /rpc, SSE at /events, a WebSocket at /ws
 profiles:
   - id: dev
     default: true
@@ -75,6 +75,52 @@ tests:
 - An api's `graphql:` block holds `document` (text, or `{$file: getUser.graphql}` next to the api file; literal, no `${}`), `variables` (templates go here) and `operationName`. `body: {query, …}` is the old form (V1019). There is no `method` and no `body` (V2213): the request is always a POST to `graphql.path` (an api's own `path` overrides it). A test changes the operation through `vars`.
 - `graphql.schema: {$file: schema.graphql}` (file level) lets `vc check` check each document and its literal variables against the schema (V2314, V2315). Name every operation (V4010).
 - `expect.errors`: `[]` (none), `{$empty: false}` (at least one), a list of expected errors (`message`, `path` dotted, `code` from `extensions.code`, `extensions`; each pairs with one error, in any order), or a matcher over the whole list such as `{$some: {code: TIMEOUT}}` or `{$length: 2}`. `none` and `any` are the old words (V1019). Unwritten, a response with `errors` fails (V5123), so write `errors: []` only to be explicit; a test's `errors` replaces the api's.
+
+## JSON-RPC
+
+```yaml title="services/rpc/rpc.api.yaml"
+type: jsonrpc
+baseUrl: ${var.baseUrl}
+jsonrpc:
+  path: /rpc                       # every api POSTs here
+apis:
+  - id: getUser
+    name: Get a user
+    vars:
+      userId: "1"
+    jsonrpc:
+      method: users.get            # literal, no `${}`
+      params:
+        id: ${var.userId}
+```
+
+```yaml title="services/rpc/users.test.yaml"
+name: Users over JSON-RPC
+tests:
+  - id: getsSecondUser
+    name: Gets the second user
+    call: rpc#getUser
+    vars:
+      userId: "2"
+    expect:
+      body:
+        match:
+          result.id: "2"           # body.match reads `result`
+
+  - id: reportsMissingUser
+    name: Reports a missing user
+    call: rpc#getUser
+    vars:
+      userId: "0"
+    expect:
+      error:                       # matched as body.match matches a body
+        code: -32001
+        message: {$contains: user}
+```
+
+- An api's `jsonrpc:` block holds `method` (text, required, never a template) and `params` (a map or a list; templates go here). vc writes `jsonrpc: "2.0"` and a run-unique `id`, and always sends a POST to `jsonrpc.path` (an api's own `path` overrides it). There is no `method` or `body` on the api, and no `body` on a test that calls it (V2213): change the call through `vars`.
+- An answer with an `error` fails the call (V5139), since JSON-RPC errors come back as `200`. Write `expect.error` when the error is the point; then an answer with a `result` fails. An error answer runs no `save` and registers no `cleanup`.
+- Batches and notifications are not `jsonrpc` apis: write them as plain `http` with a `body`. tRPC is plain `http` too (`GET /trpc/<procedure>?input=…`, `POST` for a mutation).
 
 ## Server-sent events (SSE)
 

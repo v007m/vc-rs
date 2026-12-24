@@ -5,7 +5,12 @@ use super::JudgeTally;
 use crate::score_view::ScoreView;
 
 pub fn score(scorer: &str, verdict: Verdict, raw: Value) -> ScoreView {
-    ScoreView::of(&Score {
+    ScoreView::of(&score_of(scorer, verdict, raw))
+}
+
+/// A gating score by `scorer`, 1 unless it is `unknown`.
+pub fn score_of(scorer: &str, verdict: Verdict, raw: Value) -> Score {
+    Score {
         scorer: scorer.to_owned(),
         value: (verdict != Verdict::Unknown).then(|| Number::from(1)),
         verdict,
@@ -14,7 +19,7 @@ pub fn score(scorer: &str, verdict: Verdict, raw: Value) -> ScoreView {
         threshold: None,
         weight: Number::from(1),
         gates: true,
-    })
+    }
 }
 
 fn judged(calls: u64, cost: f64, cached: bool) -> ScoreView {

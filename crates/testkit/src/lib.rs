@@ -81,7 +81,7 @@ pub use fake_transport::{FakeTransport, Respond, status};
 pub use fake_vcs::{FakeVcs, VcsAsk, VcsAsks};
 pub use faulty_action_cache::{CacheFault, FaultyCacheStore};
 pub use faulty_transport::{Fault, FaultyTransport};
-pub use fixed_clock::FixedClock;
+pub use fixed_clock::{FixedClock, FixedTime};
 pub use folder::read_folder;
 pub use generator::{GeneratedFile, GeneratedProject, generate_project};
 pub use history_suite::{MakeHistory, history_reader_suite, history_writer_suite};

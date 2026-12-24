@@ -195,3 +195,11 @@ fn set_ai_budget_users_replaces_the_simulated_users_pool_only() {
     assert_eq!(budget.users, vc_model::PoolBudget { cost: Some(1_500_000_000_000), calls: 40 });
     assert_eq!((budget.calls, budget.cost), (1000, None), "the judges' pool is apart");
 }
+
+#[test]
+fn the_tui_theme_is_dark_or_light() {
+    let settings = Settings::resolve(&[&layer("the user config", &[("tui.theme", "light")])], &[]).unwrap();
+    assert_eq!(settings.tui_theme.as_deref(), Some("light"));
+    let error = Settings::resolve(&[&layer("--set", &[("tui.theme", "blue")])], &[]).unwrap_err();
+    assert_eq!(error.to_string(), "--set: `tui.theme`: `blue` is not `dark` or `light`");
+}

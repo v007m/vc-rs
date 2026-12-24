@@ -19,7 +19,7 @@ const summary: Summary = {
 };
 const index: IndexRow[] = [
   ['Creates one', null, 0, 'passed', 12, []],
-  ['Rejects <img src=x onerror=alert(1)>', null, 0, 'failed', 3, []],
+  ['Rejects <img src=x onerror=alert(1)>', null, 0, 'failed', 3, ['smoke', 'owasp-llm01']],
 ];
 const tests = {
   '1': {
@@ -58,6 +58,17 @@ const tests = {
         responseBody: null,
         messages: 'm1',
         truncated: true,
+        asked: [
+          {
+            pipe: 'paraphrase',
+            api: 'rewriters#mini',
+            model: null,
+            variant: 3,
+            cached: false,
+            cost: 0.0015,
+            rewritesHash: '0123456789ab',
+          },
+        ],
       },
     ],
     conversations: [
@@ -154,6 +165,10 @@ describe('Report', () => {
     expect(await within(detail).findByText(/"text": "1"/)).toBeTruthy();
     expect(within(detail).getByText('Messages')).toBeTruthy();
     expect(within(detail).getByText(/Bodies and messages were cut/)).toBeTruthy();
+    const asked = within(detail).getByRole('list', { name: 'Rewrites asked' });
+    expect(asked.textContent).toBe(
+      'paraphrase rewriters#mini · variant 3 · $0.0015 · rewrites 0123456789ab',
+    );
   });
 
   it('shows each summary as a table of its cells, its gate marks and why it failed', async () => {
@@ -235,5 +250,18 @@ describe('Report', () => {
     for (const chip of ['812ms', '210/18 tok', '$0.0004']) expect(within(talk).getByText(chip)).toBeTruthy();
     await user.click(within(talk).getByText('lookupOrder'));
     expect(within(talk).getByText(/"orderId": "4411"/)).toBeTruthy();
+  });
+
+  it('shows a test\'s tags as chips, a known one with its title linking to its taxonomy', async () => {
+    const known = [{ tag: 'owasp-llm01', title: 'Prompt Injection', link: 'https://genai.owasp.org/' }];
+    const { user } = await rendered({ ...summary, knownTags: known });
+    const failed = screen.getAllByRole('option').find((option) => option.textContent?.includes('Rejects'));
+    if (failed === undefined) throw new Error('no failed test listed');
+    await user.click(failed);
+    const detail = await screen.findByRole('region', { name: /^Rejects <img/ });
+    const tags = within(detail).getByRole('list', { name: 'Tags' });
+    const link = within(tags).getByRole('link', { name: /owasp-llm01\s+Prompt Injection/ });
+    expect(link.getAttribute('href')).toBe('https://genai.owasp.org/');
+    expect(within(tags).getByText('smoke').closest('a')).toBeNull();
   });
 });

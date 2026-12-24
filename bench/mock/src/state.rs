@@ -1,11 +1,15 @@
 mod collections;
 mod counters;
+mod devices;
+mod nonces;
 mod recordings;
 mod sessions;
 mod traffic;
 
 pub use collections::Collections;
 pub use counters::Counters;
+pub use devices::{Approval, Devices};
+pub use nonces::{Nonces, Use};
 pub use recordings::Recordings;
 pub use sessions::Sessions;
 pub use traffic::Traffic;
@@ -17,9 +21,12 @@ use crate::stats::Stats;
 pub struct State {
     pub collections: Collections,
     pub sessions: Sessions,
+    pub devices: Devices,
     pub traffic: Traffic,
     pub flaky: Counters,
     pub polls: Counters,
+    /// The nonces `/digest/…` issued.
+    pub nonces: Nonces,
     /// The LLM routes' last requests, for `GET /__requests`.
     pub recorded: Recordings,
     /// Which users spec `/openapi/users.yaml` serves: 0 for v1, 1 for v2.

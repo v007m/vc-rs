@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/shell.rs
 expression: screen(&tui)
 ---
-◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 reading the history…
 ┌ Runs ────────────────────────────────────────────────────────────────────────────────────────────┐
 │run    started           branch@commit                         pass   ✓    ✕    ⊘    ↻    time    │
@@ -17,4 +17,4 @@ reading the history…
 ┌ Flaky and failing ─────────────────────────────┐│                                                │
 │                                                ││                                                │
 └────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
-  ↑↓  move  enter  compare  r  reload  ?  help  q  quit
+  ↑↓  move  enter  compare  o  open  m  mark  t  kind  p  profile  b  branch  ?  help  q  quit

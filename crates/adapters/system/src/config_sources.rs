@@ -25,6 +25,7 @@ const VC_VARS: &[(&str, &str)] = &[
     ("VC_AI_BUDGET_USERS_COST", "ai.budget.users.cost"),
     ("VC_AI_BUDGET_PARAPHRASE_CALLS", "ai.budget.paraphrase.calls"),
     ("VC_AI_BUDGET_PARAPHRASE_COST", "ai.budget.paraphrase.cost"),
+    ("VC_TUI_THEME", "tui.theme"),
 ];
 
 /// The old `VIB_*` names, still read below the `VC_*` ones (D876).

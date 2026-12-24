@@ -39,6 +39,7 @@ pub struct EngineBuilder {
     watcher: Option<Arc<dyn FileWatcher>>,
     auth: Option<Arc<dyn AuthProvider>>,
     browser: Option<Arc<dyn Browser>>,
+    device_sign_in: bool,
     notifiers: Option<Arc<dyn NotifierFactory>>,
     plugins: Option<Arc<dyn PluginStore>>,
     plugin_processes: PluginProcesses,
@@ -84,6 +85,7 @@ impl EngineBuilder {
             watcher: None,
             auth: None,
             browser: None,
+            device_sign_in: false,
             notifiers: None,
             plugins: None,
             plugin_processes: PluginProcesses { stderr: PluginStderr::Inherit, launcher: None },
@@ -250,6 +252,14 @@ impl EngineBuilder {
         self
     }
 
+    /// Lets an `oauth2DeviceCode` sign-in show its code on stderr and wait for the person to
+    /// enter it. Off by default: a host only sets it for a person at a terminal (D1541).
+    #[must_use]
+    pub const fn device_sign_in(mut self, on: bool) -> Self {
+        self.device_sign_in = on;
+        self
+    }
+
     /// Sends the `alerts` notices through `notifiers` instead of the standard channels.
     #[must_use]
     pub fn notifiers(mut self, notifiers: Arc<dyn NotifierFactory>) -> Self {
@@ -334,6 +344,7 @@ impl EngineBuilder {
             watcher,
             auth,
             browser,
+            device_sign_in: self.device_sign_in,
             notifiers: self.notifiers,
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
             listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),

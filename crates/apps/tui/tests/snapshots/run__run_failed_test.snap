@@ -2,17 +2,17 @@
 source: crates/apps/tui/tests/run.rs
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 ┌ Tests · 2 files ─────────────────────┐┌ createsUser ─────────────────────────────────────────────┐
-│▾ users.crud  ✓ 1  ✕ 1  – 1           ││✕ users.crud#createsUser                                  │
-│  – deletesUser                       ││services/users/crud.test.yaml:4                           │
-│  ✓ listsUsers                        ││expect.status: expected [201], got 200                    │
-│  ✕ createsUser                       ││                                                          │
-│▾ orders.flow  ✓ 1                    ││✕ status :8                                               │
-│  ✓ listsOrders                       ││    expected [201], got 200                               │
-│                                      ││                                                          │
-│                                      ││                                                          │
+│▾ orders.flow  ✓ 1                    ││✕ users.crud#createsUser                                  │
+│  ✓ listsOrders  0ms                  ││services/users/crud.test.yaml:4 · 0ms                     │
+│▾ users.crud  ✓ 1  ✕ 1  – 1           ││expect.status: expected [201], got 200                    │
+│  ✓ listsUsers  0ms                   ││                                                          │
+│  ✕ createsUser  0ms                  ││✕ call users#create  POST /users  200  0ms                │
+│  – deletesUser                       ││                                                          │
+│                                      ││✕ status :8                                               │
+│                                      ││    expected [201], got 200                               │
 │                                      ││                                                          │
 │                                      ││                                                          │
 │                                      ││                                                          │
@@ -25,4 +25,4 @@ failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
 │                                      ││                                                          │
 │                                      ││                                                          │
 └──────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
-  ↑↓  move  a  run all  r  rerun test  R  rerun failed  f  failures  x  stop  ?  help  q  quit
+  ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  x  stop  ?  help  q  quit

@@ -2,7 +2,7 @@
 //! chosen item's details and its explanation, or the file being edited in their place.
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
@@ -11,6 +11,7 @@ use vc_engine::Listed;
 use crate::edit_view;
 use crate::explore_screen::{ExploreScreen, Note, RECENT_DAYS, is_api};
 use crate::history_screen::ReadState;
+use crate::hit;
 use crate::input::Input;
 use crate::theme::{self, clean};
 
@@ -19,8 +20,7 @@ const DETAILS_HEIGHT: u16 = 7;
 
 /// Draws `screen` into `area`.
 pub fn draw(screen: &ExploreScreen, frame: &mut Frame<'_>, area: Rect) {
-    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
-    let [project, right] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(body);
+    let [status, project, right] = areas(area);
     let [details, explain] = Layout::vertical([Constraint::Length(DETAILS_HEIGHT), Constraint::Fill(1)]).areas(right);
     frame.render_widget(Paragraph::new(status_line(screen)), status);
     draw_project(screen, frame, project);
@@ -98,22 +98,50 @@ fn summary(screen: &ExploreScreen) -> Line<'static> {
     Line::from_iter(spans.into_iter().chain(theme::notices(screen.notices())))
 }
 
+/// The status line, the Project list and the right-hand side, of the tab drawn in `area`.
+fn areas(area: Rect) -> [Rect; 3] {
+    let [status, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
+    let [project, right] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(body);
+    [status, project, right]
+}
+
+/// The Project list's rows: each item's position, the first of a file's under the file's
+/// path, a row that is `true` here.
+fn project_rows(items: &[Listed]) -> Vec<(usize, bool)> {
+    let mut rows = Vec::with_capacity(items.len());
+    let mut file = None;
+    for (position, item) in items.iter().enumerate() {
+        if file != Some(item.path.as_str()) {
+            file = Some(item.path.as_str());
+            rows.push((position, true));
+        }
+        rows.push((position, false));
+    }
+    rows
+}
+
+/// The row of `rows` the cursor is on.
+fn chosen_row(rows: &[(usize, bool)], cursor: usize) -> Option<usize> {
+    rows.iter().position(|row| *row == (cursor, false))
+}
+
+/// The position of the item at `at`, the tab drawn in `area`; a file's path is none.
+pub fn item_at(screen: &ExploreScreen, area: Rect, at: Position) -> Option<usize> {
+    let [_, project, _] = areas(area);
+    let rows = project_rows(screen.items());
+    let row = hit::list_row(project, at, (chosen_row(&rows, screen.cursor()), 0))?;
+    rows.get(row).filter(|(_, path)| !path).map(|(position, _)| *position)
+}
+
 /// The items under their files' paths, the chosen one highlighted.
 fn draw_project(screen: &ExploreScreen, frame: &mut Frame<'_>, area: Rect) {
-    let mut lines = Vec::new();
-    let mut chosen = None;
-    let mut file = "";
-    for (position, item) in screen.items().iter().enumerate() {
-        if item.path != file {
-            file = &item.path;
-            lines.push(ListItem::new(Line::styled(clean(file), theme::DIM)));
-        }
-        if position == screen.cursor() {
-            chosen = Some(lines.len());
-        }
-        lines.push(ListItem::new(item_line(item)));
-    }
+    let (items, rows) = (screen.items(), project_rows(screen.items()));
+    let lines = rows.iter().filter_map(|(position, path)| {
+        let item = items.get(*position)?;
+        Some(ListItem::new(if *path { Line::styled(clean(&item.path), theme::DIM) } else { item_line(item) }))
+    });
     let list = List::new(lines).block(theme::pane("Project")).highlight_style(theme::SELECTED).highlight_symbol("▸ ");
+    let chosen = chosen_row(&rows, screen.cursor());
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(chosen));
 }
 

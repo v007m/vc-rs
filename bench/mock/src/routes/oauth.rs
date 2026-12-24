@@ -7,6 +7,7 @@ use axum::routing;
 use axum::{Form, Json, Router};
 use serde_json::{Value, json};
 
+use super::{oauth_device, oauth_exchange};
 use crate::error::MockError;
 use crate::store::Store;
 
@@ -21,7 +22,8 @@ const USER: (&str, &str) = ("ada", "lovelace");
 type Fields = BTreeMap<String, String>;
 
 /// An OAuth 2.0 authorization server: `POST /oauth/token` answers the `client_credentials`,
-/// `password`, `refresh_token` and `authorization_code` grants, and `GET /oauth/authorize`
+/// `password`, `refresh_token`, `authorization_code`, device code (`oauth_device`) and token exchange (`oauth_exchange`)
+/// grants, and `GET /oauth/authorize`
 /// signs in at once and redirects to `redirect_uri` with a code and the `state`.
 /// Its access tokens work on `/auth/me` and last an hour, or `?expiresIn=` seconds. A token URL
 /// with `?audience=` refuses a form whose `audience` field is not that value (`invalid_target`).
@@ -38,15 +40,15 @@ async fn token(
     (Query(query), headers): (Query<Fields>, HeaderMap),
     Form(fields): Form<Fields>,
 ) -> Response {
-    if !known_client(&headers, &fields) {
+    if !known_client(&headers, &fields) && !oauth_exchange::asked(&fields) {
         return refused(StatusCode::UNAUTHORIZED, "invalid_client");
     }
     if !audience_holds(&query, &fields) {
         return refused(StatusCode::BAD_REQUEST, "invalid_target");
     }
     match grant(&store, &fields).await {
-        Ok(Some(refresh)) => issue(&store, refresh, lifetime(&query)).await.unwrap_or_else(IntoResponse::into_response),
-        Ok(None) => refused(StatusCode::BAD_REQUEST, "invalid_grant"),
+        Ok(Ok(refresh)) => issue(&store, refresh, lifetime(&query)).await.unwrap_or_else(IntoResponse::into_response),
+        Ok(Err(error)) => refused(StatusCode::BAD_REQUEST, error),
         Err(error) => error.into_response(),
     }
 }
@@ -58,19 +60,38 @@ enum Grant {
     Password,
     Refresh,
     Code,
+    Device,
+    Exchange,
 }
 
-const GRANTS: [(&str, Grant); 4] = [
+const GRANTS: [(&str, Grant); 6] = [
     ("client_credentials", Grant::ClientCredentials),
     ("password", Grant::Password),
     ("refresh_token", Grant::Refresh),
     ("authorization_code", Grant::Code),
+    ("urn:ietf:params:oauth:grant-type:device_code", Grant::Device),
+    (oauth_exchange::GRANT, Grant::Exchange),
 ];
 
-/// Whether the grant in `fields` holds; `Some(true)` when it earns a refresh token.
-async fn grant(store: &Store, fields: &Fields) -> Result<Option<bool>, MockError> {
+/// Whether the grant in `fields` holds: `Ok(true)` when it earns a refresh token, else the
+/// OAuth error code.
+async fn grant(store: &Store, fields: &Fields) -> Result<Result<bool, &'static str>, MockError> {
+    let held = |holds: Option<bool>| holds.ok_or("invalid_grant");
+    Ok(match kind(fields) {
+        Some(Grant::Device) => return oauth_device::grant(store, fields).await,
+        Some(Grant::Exchange) => return oauth_exchange::grant(store, fields).await,
+        kind => held(simple(store, fields, kind).await?),
+    })
+}
+
+fn kind(fields: &Fields) -> Option<Grant> {
+    let grant_type = fields.get("grant_type").map(String::as_str).unwrap_or_default();
+    GRANTS.iter().find(|(name, _)| *name == grant_type).map(|(_, grant)| *grant)
+}
+
+/// The grants that hold or not: `Some(true)` when one earns a refresh token.
+async fn simple(store: &Store, fields: &Fields, kind: Option<Grant>) -> Result<Option<bool>, MockError> {
     let field = |name: &str| fields.get(name).cloned().unwrap_or_default();
-    let kind = GRANTS.iter().find(|(name, _)| *name == field("grant_type")).map(|(_, grant)| *grant);
     match kind {
         Some(Grant::ClientCredentials) => Ok(Some(false)),
         Some(Grant::Password) => Ok((field("username") == USER.0 && field("password") == USER.1).then_some(true)),
@@ -82,7 +103,7 @@ async fn grant(store: &Store, fields: &Fields) -> Result<Option<bool>, MockError
             let code = field("code");
             Ok(store.call(move |state| state.sessions.redeems(&code)).await?.then_some(true))
         }
-        None => Ok(None),
+        Some(Grant::Device | Grant::Exchange) | None => Ok(None),
     }
 }
 
@@ -120,11 +141,11 @@ fn audience_holds(query: &Fields, fields: &Fields) -> bool {
     query.get("audience").is_none_or(|wanted| fields.get("audience") == Some(wanted))
 }
 
-fn known_client(headers: &HeaderMap, fields: &Fields) -> bool {
+pub(super) fn known_client(headers: &HeaderMap, fields: &Fields) -> bool {
     let basic = headers.get(header::AUTHORIZATION).and_then(|value| value.to_str().ok());
     basic == Some(CONFIDENTIAL) || fields.get("client_id").is_some_and(|id| id == PUBLIC)
 }
 
-fn refused(status: StatusCode, error: &str) -> Response {
+pub(super) fn refused(status: StatusCode, error: &str) -> Response {
     (status, Json(json!({ "error": error }))).into_response()
 }

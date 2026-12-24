@@ -10,16 +10,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use crossterm::event::{self, Event};
+use crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event};
 use crossterm::execute;
 use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
+use ratatui::layout::Rect;
 use tokio::sync::mpsc::{self, Receiver};
 use vc_engine::Engine;
 
+use crate::clipboard::osc52;
 use crate::driver::Driver;
-use crate::screen::Update;
+use crate::screen::{Ask, Update};
 use crate::{Tui, TuiError, TuiOptions, view};
 
 /// How long the key reader waits for a key before it checks whether the UI has quit.
@@ -47,13 +49,20 @@ pub enum Quit {
 /// [`TuiError::Input`] when the keyboard cannot be read.
 pub async fn run(engine: Engine, options: TuiOptions) -> Result<Quit, TuiError> {
     let mut raw = Raw::open()?;
+    if options.mouse {
+        raw.capture_mouse()?;
+    }
     let (sender, keys) = mpsc::channel(QUEUE);
     let reader = tokio::task::spawn_blocking(move || read_keys(&sender));
     let (updates_sender, updates) = mpsc::channel(QUEUE);
     let driver = Driver::new(engine, options.base.clone(), updates_sender);
-    let mut session = Session { tui: Tui::new(options), keys, updates, driver };
+    let mut session = Session { tui: Tui::new(options), keys, updates, driver, copy: None, size: Rect::default() };
     let drawn = loop {
-        if let Err(error) = raw.terminal.draw(|frame| session.tui.draw(frame)) {
+        match raw.terminal.draw(|frame| session.tui.draw(frame)) {
+            Ok(frame) => session.size = frame.area,
+            Err(error) => break Err(TuiError::Terminal(error)),
+        }
+        if let Err(error) = session.copy.take().map_or(Ok(()), |text| copy(&mut raw, &text)) {
             break Err(TuiError::Terminal(error));
         }
         if !session.next().await {
@@ -65,6 +74,13 @@ pub async fn run(engine: Engine, options: TuiOptions) -> Result<Quit, TuiError> 
     session.close().await;
     let read = reader.await.map_err(|error| TuiError::Input { reason: error.to_string() })?;
     drawn.and_then(|()| read.map_err(|error| TuiError::Input { reason: error.to_string() })).map(|()| quit)
+}
+
+/// Puts `text` on the terminal's clipboard, after the frame (D1583).
+fn copy(raw: &mut Raw, text: &str) -> io::Result<()> {
+    let out = raw.terminal.backend_mut();
+    out.write_all(osc52(text).as_bytes())?;
+    out.flush()
 }
 
 /// When a run or load run is still in progress, shows that quitting is ending it, as that can
@@ -82,6 +98,10 @@ struct Session {
     keys: Receiver<Event>,
     updates: Receiver<Update>,
     driver: Driver,
+    /// Text a tab asked to copy, written after the next frame.
+    copy: Option<String>,
+    /// The terminal's size at the last draw, which a click is hit-tested against.
+    size: Rect,
 }
 
 impl Session {
@@ -91,9 +111,12 @@ impl Session {
         tokio::select! {
             key = self.keys.recv() => match key {
                 Some(Event::Key(key)) => {
-                    if let Some(ask) = self.tui.press(key) {
-                        self.driver.carry(ask);
-                    }
+                    let ask = self.tui.press(key);
+                    self.ask(ask);
+                }
+                Some(Event::Mouse(mouse)) => {
+                    let ask = self.tui.mouse(mouse, self.size);
+                    self.ask(ask);
                 }
                 Some(_) => {}
                 None => return false,
@@ -106,6 +129,15 @@ impl Session {
     }
 
     /// Stops listening to the keyboard and the engine, then ends the run in progress.
+    /// Carries out what a key or click asked for: a copy here, the rest by the driver.
+    fn ask(&mut self, ask: Option<Ask>) {
+        match ask {
+            Some(Ask::Copy(text)) => self.copy = Some(text),
+            Some(ask) => self.driver.carry(ask),
+            None => {}
+        }
+    }
+
     async fn close(self) {
         drop((self.keys, self.updates));
         self.driver.finish().await;
@@ -137,6 +169,7 @@ fn read_keys(sender: &mpsc::Sender<Event>) -> io::Result<()> {
 /// so does a panic on the UI thread while it is open, before the panic is printed.
 pub struct Raw {
     pub terminal: Terminal<CrosstermBackend<Stdout>>,
+    mouse: bool,
     _hook: PanicRestore,
 }
 
@@ -152,15 +185,22 @@ impl Raw {
 
     /// `terminal` wrapped so that raw mode ends even when it could not be made.
     fn restoring(terminal: io::Result<Terminal<CrosstermBackend<Stdout>>>, hook: PanicRestore) -> io::Result<Self> {
-        terminal.map(|terminal| Self { terminal, _hook: hook }).inspect_err(|_| {
+        terminal.map(|terminal| Self { terminal, mouse: false, _hook: hook }).inspect_err(|_| {
             let _ = disable_raw_mode();
         })
     }
 
     /// Hands the terminal back for a while, as to an editor (`vc guide`, D985): leaves the
     /// alternate screen and raw mode and shows the cursor.
+    /// Takes the mouse's clicks and wheel from the terminal, until the UI ends or is suspended.
+    pub fn capture_mouse(&mut self) -> io::Result<()> {
+        execute!(self.terminal.backend_mut(), EnableMouseCapture)?;
+        self.mouse = true;
+        Ok(())
+    }
+
     pub fn suspend(&mut self) -> io::Result<()> {
-        execute!(self.terminal.backend_mut(), LeaveAlternateScreen, crossterm::cursor::Show)?;
+        execute!(self.terminal.backend_mut(), DisableMouseCapture, LeaveAlternateScreen, crossterm::cursor::Show)?;
         disable_raw_mode()
     }
 
@@ -168,13 +208,16 @@ impl Raw {
     pub fn resume(&mut self) -> io::Result<()> {
         enable_raw_mode()?;
         execute!(self.terminal.backend_mut(), EnterAlternateScreen)?;
+        if self.mouse {
+            execute!(self.terminal.backend_mut(), EnableMouseCapture)?;
+        }
         self.terminal.clear()
     }
 }
 
 impl Drop for Raw {
     fn drop(&mut self) {
-        let _ = execute!(self.terminal.backend_mut(), LeaveAlternateScreen);
+        let _ = execute!(self.terminal.backend_mut(), DisableMouseCapture, LeaveAlternateScreen);
         let _ = disable_raw_mode();
         let _ = self.terminal.show_cursor();
     }
@@ -182,7 +225,7 @@ impl Drop for Raw {
 
 /// Leaves the alternate screen and raw mode, showing the cursor, for a panic's message.
 fn restore() {
-    let _ = execute!(io::stdout(), LeaveAlternateScreen, crossterm::cursor::Show);
+    let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen, crossterm::cursor::Show);
     let _ = disable_raw_mode();
 }
 
