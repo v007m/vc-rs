@@ -8,7 +8,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use crate::app::Tui;
 use crate::keymap::{self, KeyHelp};
-use crate::screen::{Flight, Screen};
+use crate::screen::Flight;
 use crate::{help_view, theme};
 
 /// The keys every tab has, as the footer and the help show them.
@@ -67,8 +67,7 @@ fn paint(tui: &Tui, frame: &mut Frame<'_>) {
     let [header, body, footer] = areas(frame.area());
     frame.render_widget(Block::new().style(theme::BASE), frame.area());
     draw_header(tui, frame, header);
-    let groups = tui.current().map(Screen::bindings).unwrap_or_default();
-    let own = keymap::flat(&groups);
+    let own = keymap::flat(&tui.key_groups());
     if let Some(screen) = tui.current() {
         screen.draw(frame, body);
     }
@@ -79,7 +78,7 @@ fn paint(tui: &Tui, frame: &mut Frame<'_>) {
         frame.render_widget(Paragraph::new(footer_keys(&own, global, footer.width)), footer);
     }
     if tui.help() {
-        help_view::draw_help(tui, &groups, frame, body);
+        help_view::draw_help(tui, frame, body);
     }
 }
 

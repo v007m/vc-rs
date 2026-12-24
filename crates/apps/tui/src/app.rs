@@ -9,7 +9,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::Frame;
 use vc_engine::{Engine, RunFeed};
 
-use crate::keymap::{self, Binding, Gesture};
+use crate::keymap::{self, Binding, Gesture, KeyGroup};
 use crate::palette::Theme;
 use crate::screen::{Ask, Flight, Screen, Update, scrolled};
 use crate::{help_view, tabs, view};
@@ -253,10 +253,14 @@ impl Tui {
         self.help_room.set(rows);
     }
 
+    /// The chosen tab's keys, in their groups.
+    pub(crate) fn key_groups(&self) -> Vec<KeyGroup> {
+        self.current().map(Screen::bindings).unwrap_or_default()
+    }
+
     /// `↑` `↓` `pgup` `pgdn` scroll the help, kept within its rows; any other key is dropped.
     fn scroll_help(&mut self, code: KeyCode) -> Option<Ask> {
-        let groups = self.current().map(Screen::bindings).unwrap_or_default();
-        let rows = help_view::help_lines(&groups, self.options.mouse).len();
+        let rows = help_view::help_lines(&self.key_groups(), self.options.mouse).len();
         let last = u16::try_from(rows.saturating_sub(usize::from(self.help_room.get()))).unwrap_or(u16::MAX);
         let scroll = match code {
             KeyCode::Down => self.help_scroll.saturating_add(1),

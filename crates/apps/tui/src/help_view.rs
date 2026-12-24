@@ -40,9 +40,10 @@ pub fn help_lines(own: &[KeyGroup], mouse: bool) -> Vec<Line<'static>> {
     lines
 }
 
-/// Draws the help over `area`, scrolled as `tui` has it; keeps the rows it had room for.
-pub fn draw_help(tui: &Tui, own: &[KeyGroup], frame: &mut Frame<'_>, area: Rect) {
-    let lines = help_lines(own, tui.options().mouse);
+/// Draws the help for the chosen tab over `area`, scrolled as `tui` has it; keeps the rows it
+/// had room for.
+pub fn draw_help(tui: &Tui, frame: &mut Frame<'_>, area: Rect) {
+    let lines = help_lines(&tui.key_groups(), tui.options().mouse);
     let count = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = count.saturating_add(2).min(area.height);
     let room = height.saturating_sub(2);
