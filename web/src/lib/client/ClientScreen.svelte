@@ -132,7 +132,6 @@
   <ClientTabStrip {client} onpick={() => (mode = 'request')} />
 {/snippet}
 
-<h1 class="vc-sr">API client</h1>
 {#if client.error && !client.current && !dialog}
   <p class="error" role="alert">{client.error}</p>
 {/if}
