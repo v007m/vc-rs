@@ -43,7 +43,7 @@ async function openFlow(page: Page): Promise<void> {
 
 test('calls an api and shows the status and body', async ({ page }) => {
   await openApi(page, 'List users');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^200\b/)).toBeVisible({ timeout: 15_000 });
   await expect(response.getByRole('tab', { name: 'Body', selected: true })).toBeVisible();
@@ -51,7 +51,7 @@ test('calls an api and shows the status and body', async ({ page }) => {
 
 test('shows how long each phase of a call took, its checks and what it saved', async ({ page }) => {
   await openApi(page, 'Create a user');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^201\b/)).toBeVisible({ timeout: 15_000 });
 
@@ -72,7 +72,7 @@ solo('saves a call with a var as a test expecting a body field', async ({ page }
   await openApi(page, 'Create a user');
   await page.getByRole('tab', { name: 'Vars' }).click();
   await page.getByRole('textbox', { name: 'email' }).fill('grace@example.com');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^201\b/)).toBeVisible({ timeout: 15_000 });
 
@@ -117,7 +117,7 @@ test('reaches every part of the request from the keyboard', async ({ page }) => 
   await tabs.getByRole('tab', { name: /^Params\b/, selected: true }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { selected: true })).toHaveAccessibleName(/^Headers\b/);
-  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
 solo('moves a recorded flow stage up and saves the steps in their new order', async ({ page }) => {
@@ -135,6 +135,7 @@ solo('moves a recorded flow stage up and saves the steps in their new order', as
   const stages = page.getByRole('table', { name: 'Stages' });
   const first = await stages.getByRole('combobox', { name: 'Stage 1 api' }).inputValue();
   const second = await stages.getByRole('combobox', { name: 'Stage 2 api' }).inputValue();
+  // Stage 1 lists users and stage 2 creates one, so swapping them keeps stage 3's saved userId.
   await stages.getByRole('button', { name: 'Move up stage 2' }).click();
   await expect(page.getByText('Stage 2 moved up to place 1.')).toBeAttached();
   await expect(stages.getByRole('button', { name: 'Move down stage 1' })).toBeFocused();
