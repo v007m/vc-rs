@@ -53,6 +53,7 @@ mod run_stream;
 mod schedule_rpcs;
 mod scheduler;
 mod sdk_rpcs;
+mod secret_rpcs;
 mod service;
 mod shell_rpcs;
 mod site;

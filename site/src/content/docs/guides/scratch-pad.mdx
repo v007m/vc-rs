@@ -35,6 +35,22 @@ The folder is in your user data folder, readable only by you:
 
 vc writes its config once, the first time it opens. Your edits to it are never overwritten.
 
+## Secrets
+
+Secrets you use in the Scratch Pad are kept in your OS keychain, never in its files: a saved request holds only `${secret.NAME}`. Each one is a keychain entry under the service `io.github.v007m.vibranium.scratchpad`, its account the secret's name, so you can find them all in Keychain Access by searching for "vibranium".
+
+Manage them by name with [`vc secrets`](/vc-rs/reference/cli/secrets/), which never prints a value:
+
+```sh
+vc secrets set GITHUB_TOKEN --scratchpad    # reads the value from stdin, hidden at a terminal
+vc secrets list --scratchpad
+vc secrets remove --all --scratchpad
+```
+
+<Aside type="caution">
+A vc you built yourself is not signed, so macOS asks again for keychain access after each rebuild.
+</Aside>
+
 ## What needs a project
 
 Tests, runs, load runs, schedules and agents need a project. In the Scratch Pad those spaces say "Tests need a project" and show how to open or create one:

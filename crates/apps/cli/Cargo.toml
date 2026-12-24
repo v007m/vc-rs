@@ -34,7 +34,8 @@ vc-tui.workspace = true
 web-ui = ["vc-server/ui", "vc-mcp/http"]
 
 [target.'cfg(unix)'.dependencies]
-rustix.workspace = true
+# `termios`: `vc secrets set` reads a value with the terminal's echo off.
+rustix = { workspace = true, features = ["termios"] }
 
 [dev-dependencies]
 assert_cmd.workspace = true

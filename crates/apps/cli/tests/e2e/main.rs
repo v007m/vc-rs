@@ -94,6 +94,7 @@ mod scores_safety;
 mod scores_text;
 mod scores_tools;
 mod sdk;
+mod secrets;
 mod setup;
 mod sigv4;
 mod spec_headers;

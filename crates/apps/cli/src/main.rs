@@ -2,7 +2,7 @@
 
 use std::panic;
 use std::panic::AssertUnwindSafe;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -44,6 +44,7 @@ mod save_call;
 mod schema;
 mod sdk;
 mod sdk_generate;
+mod secrets;
 mod select;
 mod skip;
 mod stdout;
@@ -86,6 +87,8 @@ enum Command {
     Report(report::ReportArgs),
     /// Lists or clears the cross-run cache of `cache:` actions.
     Cache(cache::CacheArgs),
+    /// Lists, stores or deletes the Scratch Pad's secrets in the OS keychain.
+    Secrets(secrets::SecretsArgs),
     /// Adds an api, test or auth definition, or creates an empty definition file.
     New(new::NewArgs),
     /// Renames an api, test, file, var, auth or dataset ID and every reference to it.
@@ -162,13 +165,12 @@ fn main() -> ExitCode {
         return ExitCode::from(70);
     }
     let cli = Cli::parse();
-    let result = panic::catch_unwind(AssertUnwindSafe(|| run(cli)));
+    let result = panic::catch_unwind(AssertUnwindSafe(|| run(cli.command, cli.project.as_deref())));
     outcome::finish(result.unwrap_or_else(|_| Err(anyhow::anyhow!("vc stopped unexpectedly"))))
 }
 
-fn run(cli: Cli) -> anyhow::Result<Outcome> {
-    let project = cli.project.as_deref();
-    match cli.command {
+fn run(command: Command, project: Option<&Path>) -> anyhow::Result<Outcome> {
+    match command {
         Command::Init(args) => init::run(&args, project),
         Command::Check(args) => check::run(&args, project),
         Command::Plan(args) => plan::run(&args, project),
@@ -178,6 +180,7 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::History(args) => history::run(&args, project),
         Command::Report(args) => report::run(&args, project),
         Command::Cache(args) => cache::run(&args, project),
+        Command::Secrets(args) => secrets::run(&args),
         Command::New(args) => new::run(args, project),
         Command::Rename(args) => rename::run(&args, project),
         Command::Fmt(args) => fmt::run(&args, project),
