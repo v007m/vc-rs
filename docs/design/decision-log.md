@@ -2354,6 +2354,7 @@ Round 170 (24 December 2026; #160, the nightly `request/overhead` budget; per-re
 | D1673 | Roots bound without copies | The `response` root binds the `Arc` the call already holds instead of a deep copy of the response, and the `run` root (`id`, `profiles`, `startedAt`) is built once per run by `RunValues` instead of in every render, with its start time formatted once. The roots read the same. | — |
 | D1674 | `request` and `response` built field by field | `request::sent` and `request::received` build their objects field by field, not with `json!`, which passed each interpolated `Value` (the parsed body, the header map) through `serde_json::to_value`, a second deep copy. The objects are the same. | — |
 | D1675 | The refusal channel only with `beforeRequest` hooks | A flight makes the `watch` channel a `beforeRequest` hook reports its refusal through only when the api has such hooks; without one there is nothing to report, and the channel's locks were set up and torn down on every request. | — |
+| D1676 | The bus hands its last copy over | The event bus gives a copy of each event to every subscriber that wants it but the last, which takes the event itself, instead of copying it for each and dropping the original. Order, numbering, filters and missed counts are unchanged; an `Exchanged` event is copied once fewer. | — |
 
 ## Open
 
