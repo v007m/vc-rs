@@ -1,6 +1,6 @@
 ---
 name: vibranium
-description: Write, run, check, debug and load-test HTTP, GraphQL, gRPC, SSE and WebSocket API tests with Vibranium (the `vc` CLI, its MCP server and its web UI). Use when the task involves `vibranium.config.yaml`, `*.api.yaml`, `*.test.yaml` or `*.load.yaml` files, `vc` commands (init, check, plan, run, explain, call, new, import, sync, load, history, mcp, ui), Vibranium diagnostic codes such as V2003, API auth (bearer, OAuth 2, mTLS, AWS SigV4) in those files, importing OpenAPI, Postman, HAR or curl into API tests, or adding, fixing, triaging or load-testing API tests in a project that has a `vibranium.config.yaml`.
+description: Write, run, check, debug and load-test HTTP, GraphQL, JSON-RPC, gRPC, SSE and WebSocket API tests with Vibranium (the `vc` CLI, its MCP server and its web UI). Also evaluates LLM and agent APIs (the `ai` block, `expect.scores`, judges). Use when the task involves `vibranium.config.yaml`, `*.api.yaml`, `*.test.yaml` or `*.load.yaml` files, `vc` commands (init, check, plan, run, explain, call, new, import, sync, load, history, mcp, ui), Vibranium diagnostic codes such as V2003, API auth (bearer, OAuth 2, mTLS, AWS SigV4) in those files, importing OpenAPI, Postman, HAR or curl into API tests, or adding, fixing, triaging or load-testing API tests in a project that has a `vibranium.config.yaml`.
 ---
 
 # Vibranium (`vc`)
@@ -17,17 +17,19 @@ This file covers the everyday work. The details live next to it, in `reference/`
 | File | Read it when |
 | --- | --- |
 | [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and script checks, `$extend` |
-| [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, gRPC, server-sent events (SSE) or a WebSocket |
+| [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, JSON-RPC, gRPC, server-sent events (SSE) or a WebSocket |
 | [`reference/auth.md`](https://v007m.github.io/vc-rs/skill/reference/auth.md) | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
 | [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VC_*` variables, imports, reports or a CI recipe |
 | [`reference/agents.md`](https://v007m.github.io/vc-rs/skill/reference/agents.md) | You work through MCP, hit a policy refusal or approval, parse `--json` output or the event stream, or triage a failed run |
+
+Evaluating an LLM or agent API (the `ai` block, `expect.scores`, judges, `summary` and `matrix`, `loop` and `tools`, the safety suite) has no file here: read the [Evaluating AI](https://v007m.github.io/vc-rs/ai/) pages, which are also in `/vc-rs/llms-full.txt`.
 
 ## File kinds
 
 | File | Where | Holds |
 | --- | --- | --- |
 | `vibranium.config.yaml` | Project root, one per project | `syntaxVersion: 2`, `project`, `vars`, `profiles` (each may have an `agents` block), `auth`, `secrets`, `defaults`, `limits`, `http`, `generators`, `datasets`, `reports`, `history`, `schedules`, `plugins`, `beforeRun`/`afterRun` |
-| `*.api.yaml` | `services/<service>/<service>.api.yaml` | `type` (`http` by default; also `graphql`, `grpc`, `sse`, `websocket`), `baseUrl`, `auth` and `apis:`, the requests: method, path, query, headers, body (or a `graphql:`/`grpc:` block), vars, `expect`, `save`, `cleanup` |
+| `*.api.yaml` | `services/<service>/<service>.api.yaml` | `type` (`http` by default; also `graphql`, `jsonrpc`, `grpc`, `sse`, `websocket`), `baseUrl`, `auth` and `apis:`, the requests: method, path, query, headers, body (or a `graphql:`/`grpc:` block), vars, `expect`, `save`, `cleanup` |
 | `*.test.yaml` | `services/<service>/<area>.test.yaml` | `tests:` that `call:` apis and add `expect`, `before`, `steps`, `examples`; lifecycle blocks for the file |
 | `*.load.yaml` | `load/<service>/<name>.load.yaml` | A `mix` of existing tests, `stages`, `thresholds` |
 | `.env.schema` / `.env` | Project root | Secret names (committed) and their values (never committed) |
