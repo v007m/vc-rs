@@ -49,7 +49,7 @@ apis:
 
 ```console
 $ vc call sample#echo --var 'payload={"team":"Falcon Team"}'
-200 OK · 3 ms · api expect passed
+200 OK · 3ms · api expect passed
 {
   "body": {
     "team": "Falcon Team"
@@ -143,7 +143,7 @@ generators:
 | [V2302](/vc-rs/reference/diagnostics/v2302/) | The call's arguments do not fit | `` generator `quantity` takes nothing or two whole numbers, min then max `` |
 | [V2305](/vc-rs/reference/diagnostics/v2305/) | The `fake` text is no call, or a read passes arguments | ``generator `x` is not a call: expected a literal, `,` or `)` ``, with the help "write the call without `${fake.` and `}`" when it is written as a template; `` `generator` takes no arguments; only `fake` generators do `` |
 | [V2309](/vc-rs/reference/diagnostics/v2309/) | A `string.fromRegExp` pattern outside the subset | see [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/) |
-| [V2002](/vc-rs/reference/diagnostics/v2002/) | The `fake` call names no Faker generator, or `${generator.<id>}` names no entry | `` generator `x` calls `number.integer`, which is not a generator ``; `` `generator.x` is not a named generator `` |
+| [V2002](/vc-rs/reference/diagnostics/v2002/) | The `fake` call names no Faker generator, or `${generator.<id>}` names no entry | `` generator `x` calls the unknown generator `number.integer` ``; `` unknown generator `generator.x` `` |
 | [V1019](/vc-rs/reference/diagnostics/v1019/) | An old kind key, or `${fake.<id>}` | `` `fake.teamName` is now `generator.teamName` `` |
 
 ## Related

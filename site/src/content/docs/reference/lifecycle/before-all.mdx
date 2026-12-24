@@ -36,7 +36,7 @@ apis:
 
 ```console
 $ vc call sample#createUser --var 'name=File Owner' --var email=owner@example.com
-201 Created · 15 ms · api expect passed
+201 Created · 15ms · api expect passed
 {
   "email": "owner@example.com",
   "id": "13",
@@ -114,11 +114,11 @@ $ vc run demo.blocked
 plan  2 tests in 1 file · lifecycle: beforeAll seed · profile dev
 
 ✕ seed (file demo.blocked) failed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: seed
 ⊘ demo.blocked#needsSeed blocked
   error[V5106]: blocked by seed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: seed
 ✓ demo.blocked#ignoresSeed                                        2ms
 
@@ -137,7 +137,7 @@ $ vc run demo.solo
 plan  1 test in 1 file · lifecycle: beforeAll call demo#status · profile dev
 
 ✕ call demo#status (file demo.solo) failed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: call demo#status
 ✓ demo.solo#ignoresSetup                                          0ms
 

@@ -314,7 +314,7 @@ $ vc new test billingInvoices#x --from billing#getInvoice
 error: `billingInvoices` breaks the file ID convention
   = help: did you mean `billing-invoices#x`? File IDs are dotted lower-case words, item IDs camelCase
 $ vc new test users.crud#x --from users#nope
-error: there is no api `users#nope`
+error: unknown api `users#nope`
   = help: `vc list apis` lists them
 $ vc new auth svc </dev/null
 error: `vc new auth` needs `--type` when it cannot ask

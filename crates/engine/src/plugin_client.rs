@@ -92,7 +92,7 @@ impl Engine {
                 digest,
             })
         });
-        removed.map_err(|error| scrubbed(error, (id, "by that ID")))
+        removed.map_err(|error| scrubbed(error, (id, "with that ID")))
     }
 
     /// `offer`'s changes, and once `write` gives their digest, the plugin installed and written.

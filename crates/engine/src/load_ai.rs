@@ -58,16 +58,16 @@ impl LoadAi {
         (self.priced_calls > 0).then(|| usd(self.cost_pico).as_f64()).flatten()
     }
 
-    /// `ai 40 calls · first token p50 120.0 ms · … (38 calls) · 1200 output tokens (30.0/s, 40
+    /// `ai 40 calls · first token p50 120.0ms · … (38 calls) · 1200 output tokens (30.0/s, 40
     /// calls) · cost 0.0012 USD (40 calls)`, each part only when some call had a value for it.
     pub(crate) fn line(&self) -> String {
         let mut parts = vec![format!("ai {}", counted(self.calls, "call"))];
         if let Some([p50, p95, p99]) = self.first_token_ms {
             let calls = self.first_token_calls;
-            parts.push(format!("first token p50 {p50:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms ({calls} of them)"));
+            parts.push(format!("first token p50 {p50:.1}ms · p95 {p95:.1}ms · p99 {p99:.1}ms ({calls} of them)"));
         }
         if let Some(p95) = self.per_token_p95_ms {
-            parts.push(format!("per token p95 {p95:.1} ms ({} of them)", self.per_token_calls));
+            parts.push(format!("per token p95 {p95:.1}ms ({} of them)", self.per_token_calls));
         }
         if self.output_token_calls > 0 {
             let (tokens, per_second) = (self.output_tokens, self.output_tokens_per_second);

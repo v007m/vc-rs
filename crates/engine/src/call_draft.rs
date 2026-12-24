@@ -92,7 +92,7 @@ fn defined(program: &Program, id: &str) -> Option<(SourceFileId, &'static str)> 
 fn undefined(program: &Program, id: &str) -> EngineError {
     let apis = program.apis.keys().map(|api| api.sym());
     let names = apis.chain(program.tests.keys().map(|test| test.sym())).filter_map(|sym| program.str(sym));
-    let reason = format!("no api or test `{id}`");
+    let reason = format!("unknown api or test `{id}`");
     EngineError::Selection { reason, help: did_you_mean(&vc_planner::closest(id, names)) }
 }
 

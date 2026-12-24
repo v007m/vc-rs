@@ -73,7 +73,7 @@ impl Hosts {
         if let Some(reason) = self.unusable.get(id) {
             return Err(format!("plugin `{id}`: {reason}"));
         }
-        let host = self.ready.get(id).ok_or_else(|| format!("there is no plugin `{id}` in the config"))?;
+        let host = self.ready.get(id).ok_or_else(|| format!("unknown plugin `{id}`"))?;
         let found = host.manifest().kind;
         if found != kind {
             return Err(format!("plugin `{id}` is {} plugin, not `{}`", a_kind(found), kind.name()));
@@ -221,9 +221,7 @@ pub fn literal(config: Option<&TemplateValue>) -> Result<Value, String> {
 
 /// The plugin `kind` with its article: "a `reporter`", "an `auth`".
 pub fn a_kind(kind: PluginKind) -> String {
-    let name = kind.name();
-    let article = if name.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
-    format!("{article} `{name}`")
+    vc_compiler::article(&format!("`{}`", kind.name()))
 }
 
 #[cfg(test)]

@@ -204,7 +204,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
        --> services/jobs/retry.test.yaml:13:15
         |
      13 |       status: 200
-        |               ^^^ expected [200], got 503
+        |               ^^^ expected 200, got 503
    ```
 
    To give every test the same retry, set `defaults.retry` in the config. A test's own `retry` wins.
@@ -234,7 +234,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
        --> services/jobs/retry.test.yaml:21:15
         |
      21 |       status: 200
-        |               ^^^ expected [200], got 503
+        |               ^^^ expected 200, got 503
 
    0 passed · 1 failed                                          2ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/4/ctrf.json
@@ -248,19 +248,19 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
        --> services/jobs/retry.test.yaml:21:15
         |
      21 |       status: 200
-        |               ^^^ expected [200], got 503
+        |               ^^^ expected 200, got 503
    ✕ jobs.retry#readsWarmCache [repeat 3] — Reads from a warm cache    1ms
      error[V5101]: expect.status
        --> services/jobs/retry.test.yaml:21:15
         |
      21 |       status: 200
-        |               ^^^ expected [200], got 503
+        |               ^^^ expected 200, got 503
    ✕ jobs.retry#readsWarmCache [repeat 10] — Reads from a warm cache    2ms
      error[V5101]: expect.status
        --> services/jobs/retry.test.yaml:21:15
         |
      21 |       status: 200
-        |               ^^^ expected [200], got 503
+        |               ^^^ expected 200, got 503
    ✓ jobs.retry#readsWarmCache [repeat 1] — Reads from a warm cache    2ms
    ✓ jobs.retry#readsWarmCache [repeat 2] — Reads from a warm cache    2ms
    ✓ jobs.retry#readsWarmCache [repeat 7] — Reads from a warm cache    2ms

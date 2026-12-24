@@ -154,7 +154,7 @@ fn a_generator_read_is_checked_against_the_named_generators() {
     let config = format!("{CONFIG}{GENERATORS}");
     let found = compile_with(&config, (APIS, &with_var("${generator.teamNam}")));
     let [unknown] = found.as_slice() else { panic!("{found:?}") };
-    assert_eq!((unknown.code, unknown.message.as_str()), (Code::V2002, "`generator.teamNam` is not a named generator"));
+    assert_eq!((unknown.code, unknown.message.as_str()), (Code::V2002, "unknown generator `generator.teamNam`"));
     assert_eq!(unknown.fixes[0].edits[0].new_text, "teamName");
     let none = compile(APIS, &with_var("${generator.teamName}"));
     assert_eq!(codes(&none), [Code::V2002], "a project without generators names none");
@@ -260,7 +260,7 @@ fn the_step_root_checks_clean_and_a_bare_unknown_root_is_still_v2105() {
     assert_eq!(codes(&compile(APIS, &reading("${step.first.body.id}"))), []);
     let found = compile(APIS, &reading("${nope.body.id}"));
     assert_eq!(codes(&found), [Code::V2105]);
-    assert_eq!(found[0].message, "`nope` is not a root or a step ID");
+    assert_eq!(found[0].message, "unknown root or step `nope`");
 }
 
 #[test]
@@ -356,7 +356,7 @@ fn a_bare_var_in_scope_gets_a_var_fix() {
 fn a_wrong_step_id_lists_only_step_ids() {
     let found = compile(APIS, &reading("${step.nope.body.id}"));
     assert_eq!(codes(&found), [Code::V2105]);
-    assert_eq!(found[0].message, "`step.nope` is not the ID of a step");
+    assert_eq!(found[0].message, "unknown step `nope`");
     assert!(found[0].help.iter().all(|help| !help.contains("var, env")), "{:?}", found[0].help);
     assert_eq!(found[0].notes, ["ran earlier here: first"]);
     let bare = compile(APIS, &reading("${nope.body.id}"));

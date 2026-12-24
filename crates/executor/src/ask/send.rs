@@ -20,7 +20,7 @@ use crate::score::{Booking, Budget, ModelScoring, versioned_key};
 /// Why there are none, naming the api: it is not in the program, its request did not render or
 /// send, it answered other than 2xx, or the run's paraphrase budget is spent.
 pub async fn rewrites(nested: &Nested, asked: &Asked) -> Result<Rewrites, String> {
-    let api = api_id(nested.program(), &asked.api).ok_or_else(|| format!("`{}` is not an api", asked.api))?;
+    let api = api_id(nested.program(), &asked.api).ok_or_else(|| format!("unknown api `{}`", asked.api))?;
     let text = nested.redactor().masked_text(&asked.text).await;
     let prepared = nested.prepare(api, paraphrase::prompt(&text))?;
     let key = versioned_key(PARAPHRASE_PROMPT_VERSION, ("paraphrase", &asked.api), std::slice::from_ref(&prepared));

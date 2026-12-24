@@ -9,7 +9,7 @@ use vc_engine::{HostStats, LoadReport};
 use crate::load_screen::Tick;
 use crate::theme::{self, clean};
 
-/// `   11s  110 users  440 rps  p50 41 ms  p95 124 ms  p99 239 ms  1 error  0.2% errors`.
+/// `   11s  110 users  440 rps  p50 41ms  p95 124ms  p99 239ms  1 error  0.2% errors`.
 pub fn live_kpis(tick: &Tick) -> Line<'static> {
     let [p50, p95, p99] = tick.latencies;
     let lead = format!("{:>5}s  {}  {} rps  ", tick.second, counted(u64::from(tick.users), "user"), tick.rps);
@@ -17,10 +17,10 @@ pub fn live_kpis(tick: &Tick) -> Line<'static> {
     kpis(lead, [p50, p95, p99].map(|ms| ms.to_string()), (tick.errors, rate))
 }
 
-/// `30 s  40.0 rps  p50 31 ms  p95 88 ms  p99 140 ms  6 errors  0.5% errors`, the rate over every
+/// `30s  40.0 rps  p50 31ms  p95 88ms  p99 140ms  6 errors  0.5% errors`, the rate over every
 /// iteration (the Summary pane counts them).
 pub fn report_kpis(report: &LoadReport) -> Line<'static> {
-    let lead = format!("{} s  {:.1} rps  ", report.seconds, report.rps);
+    let lead = format!("{}s  {:.1} rps  ", report.seconds, report.rps);
     let rate = error_rate(report.errors, report.iterations);
     let latencies = [report.p50_ms, report.p95_ms, report.p99_ms].map(|ms| format!("{ms:.0}"));
     kpis(lead, latencies, (report.errors, rate))
@@ -31,7 +31,7 @@ fn kpis(lead: String, [p50, p95, p99]: [String; 3], (errors, rate): (u64, String
     let failing = if errors == 0 { theme::DIM } else { theme::FAIL };
     Line::from(vec![
         Span::raw(lead),
-        Span::styled(format!("p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  "), theme::INFO),
+        Span::styled(format!("p50 {p50}ms  p95 {p95}ms  p99 {p99}ms  "), theme::INFO),
         Span::styled(format!("{}  {rate} errors", counted(errors, "error")), failing),
     ])
 }

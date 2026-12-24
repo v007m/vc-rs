@@ -61,7 +61,7 @@ A pipe after a generator: `${fake.person.firstName | upper}`.
 ## Common errors
 
 ```console
-error[V2002]: `fake.person.fullname` is not a generator
+error[V2002]: unknown generator `fake.person.fullname`
  --> services/tpl/sec.test.yaml:9:16
   |
 9 |       payload: ${fake.person.fullname}

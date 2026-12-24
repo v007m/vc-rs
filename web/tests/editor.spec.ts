@@ -36,7 +36,9 @@ test('shows the diff of unsaved edits and reverts them', async ({ page }) => {
   await page.getByRole('button', { name: /^Diff/ }).click();
   const diff = page.getByRole('region', { name: 'Changes since the last save' });
   await expect(diff).toContainText('# draft');
-  await page.getByRole('button', { name: 'Revert' }).click();
+  // At the default 1280 px the bar is narrow enough that Revert folds into its menu (D669).
+  await page.getByRole('button', { name: 'File actions' }).click();
+  await page.getByRole('menuitem', { name: 'Revert' }).click();
   await expect(diff).toContainText('No changes since the last save.');
 });
 

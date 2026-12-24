@@ -94,14 +94,14 @@ async fn print_ticks(mut heard: Receiver<Event>) {
     }
 }
 
-/// `  12s  50 users  412 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors`, then what breaches.
+/// `  12s  50 users  412 rps  p50 31ms  p95 88ms  p99 140ms  0 errors`, then what breaches.
 fn line(event: &Event) -> Option<String> {
     let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, .. } = event else {
         return None;
     };
     let (p50, p95, p99) = (p50.as_millis(), p95.as_millis(), p99.as_millis());
     let (users, errors) = (counted(u64::from(*users), "user"), counted(*errors, "error"));
-    let mut line = format!("{second:>5}s  {users}  {rps} rps  p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  {errors}");
+    let mut line = format!("{second:>5}s  {users}  {rps} rps  p50 {p50}ms  p95 {p95}ms  p99 {p99}ms  {errors}");
     if !breaching.is_empty() {
         line.push_str("  breaching: ");
         line.push_str(&breaching.join(", "));

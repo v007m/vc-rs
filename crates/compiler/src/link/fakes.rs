@@ -147,7 +147,7 @@ fn old_root(source: &Source<'_>, reference: &Reference, name: &str) -> Diagnosti
 
 /// V2002 for a `${generator.…}` that names no named generator, with the close names.
 fn unknown_named(source: &Source<'_>, reference: &Reference, (name, known): (&str, &Known)) -> Diagnostic {
-    let message = format!("`generator.{name}` is not a named generator");
+    let message = format!("unknown generator `generator.{name}`");
     let diagnostic = Diagnostic::new(Code::V2002, reference.span, message).label("no generator has this ID");
     let mut names: Vec<&str> = known.named.keys().map(String::as_str).collect();
     names.sort_unstable();
@@ -161,7 +161,7 @@ fn unknown_named(source: &Source<'_>, reference: &Reference, (name, known): (&st
 
 /// V2002 for a name that is no generator, with the close names and the full list.
 fn unknown(source: &Source<'_>, reference: &Reference, (name, known): (&str, &Known)) -> Diagnostic {
-    let message = format!("`fake.{name}` is not a generator");
+    let message = format!("unknown generator `fake.{name}`");
     let diagnostic = Diagnostic::new(Code::V2002, reference.span, message).label("no generator has this name");
     let names = known.fakes.names();
     let diagnostic = uses::offer(diagnostic, (source, reference, name), &close(name, &names));

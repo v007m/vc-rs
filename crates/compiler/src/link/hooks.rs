@@ -207,7 +207,7 @@ impl<'a> Linker<'a> {
         let message = if at.export.is_empty() {
             format!("the reference to {} names no function after the `#`", at.file)
         } else {
-            format!("{} exports no function `{}`", at.file, at.export)
+            format!("unknown function `{}` in {}", at.export, at.file)
         };
         let diagnostic = Diagnostic::new(Code::V2005, at.node.span, message).label("not exported");
         if known.is_empty() {

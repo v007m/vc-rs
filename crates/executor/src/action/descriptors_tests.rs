@@ -33,8 +33,14 @@ fn a_method_that_cannot_be_found_says_why() {
             call("orders.v1.OrderService", "GetOrder", Some("other.proto")),
             "no descriptors were compiled for other.proto",
         ),
-        (call("orders.v1.Missing", "GetOrder", Some(PROTO)), "orders/v1/orders.proto has no service orders.v1.Missing"),
-        (call("orders.v1.OrderService", "ListOrders", Some(PROTO)), "`orders.v1.OrderService` has no rpc `ListOrders`"),
+        (
+            call("orders.v1.Missing", "GetOrder", Some(PROTO)),
+            "unknown service `orders.v1.Missing` in orders/v1/orders.proto",
+        ),
+        (
+            call("orders.v1.OrderService", "ListOrders", Some(PROTO)),
+            "unknown rpc `ListOrders` in `orders.v1.OrderService`",
+        ),
     ];
     for (named, why) in cases {
         assert_eq!(decoded.method(&named).map(|method| method.full_name().to_owned()), Err(why.to_owned()));

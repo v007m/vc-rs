@@ -143,7 +143,7 @@ fn an_unknown_profile_is_refused_before_the_server_starts() {
     let refused = project.vc(&["mcp", "--profile", "nope"]).write_stdin("").output().unwrap();
     assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
     let stderr = String::from_utf8_lossy(&refused.stderr);
-    assert!(stderr.contains("error: --profile: no profile `nope`"), "{stderr}");
+    assert!(stderr.contains("error: --profile: unknown profile `nope`"), "{stderr}");
     assert!(stderr.contains("  = help: the profiles are dev\n"), "{stderr}");
     assert!(refused.stdout.is_empty(), "stdout carries only the protocol: {}", said(&refused));
 }
@@ -155,7 +155,7 @@ fn an_unknown_profile_from_the_environment_or_the_user_config_is_refused() {
     let project = Project::new(&[CONFIG, USERS, CRUD]);
     let from_env = project.vc(&["mcp"]).env("VIB_PROFILE", "nope").write_stdin("").output().unwrap();
     assert_eq!(from_env.status.code(), Some(2), "{}", said(&from_env));
-    assert!(said(&from_env).contains("error: VIB_PROFILE: no profile `nope`"), "{}", said(&from_env));
+    assert!(said(&from_env).contains("error: VIB_PROFILE: unknown profile `nope`"), "{}", said(&from_env));
     assert!(from_env.stdout.is_empty(), "stdout carries only the protocol: {}", said(&from_env));
     project.write(CONFIG.0, &CONFIG.1.replace("    default: true\n", ""));
     let user = project.home().join("vibranium");
@@ -163,7 +163,7 @@ fn an_unknown_profile_from_the_environment_or_the_user_config_is_refused() {
     std::fs::write(user.join("config.yaml"), "profile: nope\n").unwrap();
     let from_user = project.vc(&["mcp"]).write_stdin("").output().unwrap();
     assert_eq!(from_user.status.code(), Some(2), "{}", said(&from_user));
-    assert!(said(&from_user).contains("no profile `nope`"), "{}", said(&from_user));
+    assert!(said(&from_user).contains("unknown profile `nope`"), "{}", said(&from_user));
     assert!(said(&from_user).contains("  = help: the profiles are dev\n"), "{}", said(&from_user));
     assert!(from_user.stdout.is_empty(), "stdout carries only the protocol: {}", said(&from_user));
 }

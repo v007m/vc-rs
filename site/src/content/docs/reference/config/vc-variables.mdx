@@ -86,7 +86,7 @@ A bad value stops the command with exit code 2:
 $ VC_DEFAULTS_TIMEOUT=abc vc run
 error: VC_DEFAULTS_TIMEOUT: `defaults.timeout`: `abc` is not a duration such as `250ms`, `2s` or `1m`
 $ VC_PROFILES=nope vc run
-error: VC_PROFILES: no profile `nope`
+error: VC_PROFILES: unknown profile `nope`
   = help: the profiles are dev, staging, eu
 ```
 

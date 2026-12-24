@@ -241,14 +241,16 @@ fn check_label(result: &CheckResult) -> String {
     }
 }
 
-/// `expect.status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
+/// `expect.status: expected 2xx, got 404`, with the diff or the reason it could not be evaluated.
 fn message(result: &CheckResult) -> String {
     let label = format!("expect.{}", check_label(result));
     if let Some(error) = &result.error {
         return format!("{label}: {error}");
     }
     let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), |actual| shown(result.kind, actual));
-    let message = format!("{label}: expected {}, got {got}", vc_template::preview(&result.expected));
+    let expected =
+        result.kind.expected_readout(&result.expected).unwrap_or_else(|| vc_template::preview(&result.expected));
+    let message = format!("{label}: expected {expected}, got {got}");
     let message = match &result.score {
         Some(score) => format!("{message} ({})", score.reason),
         None => message,

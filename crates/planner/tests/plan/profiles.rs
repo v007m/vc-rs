@@ -33,7 +33,7 @@ fn an_unknown_name_lists_the_known_profiles() {
     let program = compile_files(&[("vibranium.config.yaml", TWO), API]);
     let error = active_profiles(&program, &names(&["prod"])).unwrap_err();
     assert_eq!(error, PlanError::UnknownProfile { name: "prod".into(), known: "dev, staging".into() });
-    assert_eq!(error.to_string(), "no profile `prod`");
+    assert_eq!(error.to_string(), "unknown profile `prod`");
     assert_eq!(error.help().as_deref(), Some("the profiles are dev, staging"));
 }
 

@@ -137,7 +137,7 @@ fn evaluate(ctx: &Ctx<'_>, call: &HookCall, state: Rc<CallState>) -> Result<Pers
 /// The global `secret(name)`, reading the running call's secrets.
 fn install_secret(ctx: &Ctx<'_>, state: Rc<CallState>) -> rquickjs::Result<()> {
     let secret = Function::new(ctx.clone(), move |ctx: Ctx<'_>, name: String| {
-        state.secret(&name).ok_or_else(|| Exception::throw_reference(&ctx, &format!("no secret `{name}`")))
+        state.secret(&name).ok_or_else(|| Exception::throw_reference(&ctx, &format!("unknown secret `{name}`")))
     })?;
     ctx.globals().set("secret", secret)
 }

@@ -39,7 +39,7 @@ apis:
 
 ```console
 $ vc call sample#getUser --var userId=1
-200 OK · 1 ms · api expect passed
+200 OK · 1ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"
@@ -177,11 +177,11 @@ If the shared flow fails, only the tests that read it are blocked, with the flow
 
 ```console
 ✕ shared (file flow.reuse) failed
-  error[V5101]: expect.status: expected [418], got 201
+  error[V5101]: expect.status: expected 418, got 201
      = at: call sample#createUser
 ⊘ flow.reuse#readsSharedMember blocked
   error[V5106]: blocked by call sample#createUser
-  error[V5101]: expect.status: expected [418], got 201
+  error[V5101]: expect.status: expected 418, got 201
      = at: call sample#createUser
 ```
 
@@ -208,7 +208,7 @@ tests:
 - A test can be reused from any file. Reuse is checked at compile time: a cycle (a test that reuses itself, directly or through others) is an error.
 - `timeout` on a `test` action limits all its calls together, not each one.
 
-A reused test with `expect: {status: 418}` fails the caller with `expected [418], got 201`. Put checks you want only on runs on its own in a separate test.
+A reused test with `expect: {status: 418}` fails the caller with `expected 418, got 201`. Put checks you want only on runs on its own in a separate test.
 
 ## Common errors
 

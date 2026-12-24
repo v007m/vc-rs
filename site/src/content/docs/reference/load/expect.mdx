@@ -47,12 +47,12 @@ The test's `expect` is skipped, so nothing fails:
 
 ```console
 $ vc load sample.api
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 user  5 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
-    2s  0 users  5 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
-sample.api finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 0 errors
-latency p50 2.9 ms · p90 3.3 ms · p95 4.2 ms · p99 4.2 ms · max 4.2 ms
-test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 0 errors · p50 2.9 ms · p90 3.3 ms · p95 4.2 ms · p99 4.2 ms · max 4.2 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  1 user  5 rps  p50 2ms  p95 4ms  p99 4ms  0 errors
+    2s  0 users  5 rps  p50 2ms  p95 4ms  p99 4ms  0 errors
+sample.api finished after 2s · 10 iterations (5.0/s) · 5.0 rps · 0 errors
+latency p50 2.9ms · p90 3.3ms · p95 4.2ms · p99 4.2ms · max 4.2ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 0 errors · p50 2.9ms · p90 3.3ms · p95 4.2ms · p99 4.2ms · max 4.2ms
 ```
 
 ### `expect: all`
@@ -75,13 +75,13 @@ Every iteration fails, the `errorRate` threshold is breached and the exit code i
 
 ```console
 $ vc load sample.all
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 user  5 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors  breaching: errorRate
-    2s  0 users  5 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors
-sample.all finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 10 errors
-latency p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  1 user  5 rps  p50 2ms  p95 3ms  p99 3ms  10 errors  breaching: errorRate
+    2s  0 users  5 rps  p50 2ms  p95 3ms  p99 3ms  10 errors
+sample.all finished after 2s · 10 iterations (5.0/s) · 5.0 rps · 10 errors
+latency p50 2.9ms · p90 3.0ms · p95 3.2ms · p99 3.2ms · max 3.2ms
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9ms · p90 3.0ms · p95 3.2ms · p99 3.2ms · max 3.2ms
   errors sample#listUsers 200 V5101 × 10
 ```
 

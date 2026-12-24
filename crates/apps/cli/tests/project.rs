@@ -138,6 +138,6 @@ fn a_yml_test_file_is_a_warning_and_a_yml_selector_says_why() {
     vc(&app, &["run", "services/users/j.test.yml"])
         .assert()
         .code(2)
-        .stderr(str::contains("no test or test file matches `services/users/j.test.yml`"))
+        .stderr(str::contains("unknown test or test file `services/users/j.test.yml`"))
         .stderr(str::contains("a `.yml` file is not read; rename it to `services/users/j.test.yaml`"));
 }

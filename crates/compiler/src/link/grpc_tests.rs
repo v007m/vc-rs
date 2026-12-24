@@ -188,7 +188,7 @@ fn a_send_on_an_rpc_whose_client_does_not_stream_is_v2213_and_a_message_has_data
     let api = "  - id: watch\n    grpc: {rpc: Watch}\n    exchange:\n      - send: {orderId: o-1}\n      - receive: {dta: {id: o-1}}\n";
     let found = codes(&shop(&api_file(BLOCK, api)));
     let refused = (Code::V2213, "`send` does not apply to `Watch`, which takes one request".to_owned());
-    let stray = (Code::V1004, "a `grpc` message has no field `dta`".to_owned());
+    let stray = (Code::V1004, "unknown field `dta` in a `grpc` message".to_owned());
     assert_eq!(found, [stray, refused]);
 }
 

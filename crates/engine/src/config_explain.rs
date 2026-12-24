@@ -147,7 +147,7 @@ pub fn unknown(explainer: &Explainer<'_>, key: &str) -> EngineError {
     known.extend(explainer.config_vars().into_iter().map(|var| format!("{VARS}{}", var.name)));
     let near = vc_planner::closest(key, known.iter().map(String::as_str));
     let help = did_you_mean(&near).or_else(|| Some(format!("the settings are {} and vars.<name>", known.join(", "))));
-    EngineError::Selection { reason: format!("no setting `{key}`"), help }
+    EngineError::Selection { reason: format!("unknown setting `{key}`"), help }
 }
 
 fn default_profiles(program: &Program) -> Option<String> {

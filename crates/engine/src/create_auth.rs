@@ -192,10 +192,7 @@ fn auth_yaml(request: &NewAuth) -> Result<(String, Placeholders), EngineError> {
     let auth_type = request.auth_type.as_str();
     let Some(needs) = auth_needs(auth_type) else {
         let types: Vec<&str> = AUTH_NEEDS.iter().map(|(name, _)| *name).collect();
-        return Err(refused(
-            format!("there is no auth type `{auth_type}`"),
-            &format!("use one of {}", types.join(", ")),
-        ));
+        return Err(refused(format!("unknown auth type `{auth_type}`"), &format!("use one of {}", types.join(", "))));
     };
     let takes = auth_fields(auth_type);
     let mut lines = vec![format!("id: {}", request.id), format!("type: {auth_type}")];

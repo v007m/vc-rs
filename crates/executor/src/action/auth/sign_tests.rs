@@ -168,7 +168,7 @@ async fn a_signer_that_fails_or_a_host_with_no_clock_fails_the_call_with_v5114()
     let report = run(&cx, call).await;
     assert_eq!(code(&report), Some(Code::V5114.to_string()));
     let message = report.outcome.failure().map(|failure| failure.message.clone()).unwrap_or_default();
-    assert!(message.contains("no auth type is called `sig`"), "{message}");
+    assert!(message.contains("unknown auth type `sig`"), "{message}");
     assert_eq!(recordings.take().len(), 0, "nothing is sent");
 }
 

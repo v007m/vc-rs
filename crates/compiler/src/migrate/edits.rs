@@ -48,6 +48,9 @@ pub fn rewrite_in(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, 
     if keeps_entry(entry, pairs) {
         return split(text, (entry, block), pairs);
     }
+    if let Some(renames) = renamed_keys(text, entry, pairs) {
+        return Some(renames);
+    }
     let indent = indent(entry);
     if let [(key, value)] = pairs {
         let span = SourceSpan::new(entry.key_span.file, entry.key_span.start, entry.value.span.end);
@@ -68,6 +71,41 @@ pub fn rewrite_in(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, 
         lines
     });
     Some(vec![TextEdit { file: entry.key_span.file, range, new_text: lines }])
+}
+
+/// A block entry that `pairs` write again as one map with the same values in the same order,
+/// only under other keys (`defaults: {concurrency, perHost}` as `limits: {concurrency,
+/// connectionsPerHost}`), as key renames: the block's lines, comments and blank lines stay.
+fn renamed_keys(text: &str, entry: &Entry, pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
+    let [(new_key, value)] = pairs else { return None };
+    let (node, problems) = vc_parser::parse(entry.key_span.file, vc_parser::Syntax::Yaml, value);
+    let node = node.filter(|_| !problems.has_errors() && block::is_block(entry))?;
+    let (old, new) = (entry.value.entries(), node.entries());
+    let same = old.len() == new.len() && old.iter().zip(new).all(|(old, new)| same_value(&old.value, &new.value));
+    if !same || old.is_empty() {
+        return None;
+    }
+    let renamed = old.iter().zip(new).filter(|(old, new)| old.key != new.key);
+    let mut edits: Vec<TextEdit> = renamed.flat_map(|(old, new)| key(text, old, &new.key)).collect();
+    if entry.key != *new_key {
+        edits.extend(key(text, entry, new_key));
+    }
+    Some(edits)
+}
+
+/// Whether two values are written alike, wherever they are: the same scalars, keys and items.
+fn same_value(old: &Node, new: &Node) -> bool {
+    match (&old.value, &new.value) {
+        (vc_parser::Value::Scalar(old), vc_parser::Value::Scalar(new)) => old.text == new.text && old.kind == new.kind,
+        (vc_parser::Value::Seq(old), vc_parser::Value::Seq(new)) => {
+            old.len() == new.len() && old.iter().zip(new).all(|(old, new)| same_value(old, new))
+        }
+        (vc_parser::Value::Map(old), vc_parser::Value::Map(new)) => {
+            old.len() == new.len()
+                && old.iter().zip(new).all(|(old, new)| old.key == new.key && same_value(&old.value, &new.value))
+        }
+        _ => false,
+    }
 }
 
 /// Whether `pairs` write `entry` again under its own key, first, with what else it holds: the

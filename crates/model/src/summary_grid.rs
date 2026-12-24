@@ -192,11 +192,11 @@ pub fn stat_value(stat: &Stat) -> String {
     }
 }
 
-/// `0.4120 USD`, `812 ms`, with `(78 of 80 calls)` when some calls had no value.
+/// `0.4120 USD`, `812ms`, with `(78 of 80 calls)` when some calls had no value.
 fn metric_value(metric: &MetricSummary) -> String {
     let value = float(metric.value.as_ref()).map_or_else(
         || "—".to_owned(),
-        |value| if metric.metric == SummaryMetric::Cost { format!("{value:.4} USD") } else { format!("{value:.0} ms") },
+        |value| if metric.metric == SummaryMetric::Cost { format!("{value:.4} USD") } else { format!("{value:.0}ms") },
     );
     if metric.calls < metric.of { format!("{value} ({} of {} calls)", metric.calls, metric.of) } else { value }
 }

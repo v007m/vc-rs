@@ -9,7 +9,7 @@ import Playground from '~/components/Playground.svelte';
 Every iteration of a mix test is one sample; the metrics summarize those samples.
 
 ```console
-latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
+latency p50 3.7ms · p90 8.4ms · p95 9.9ms · p99 22.9ms · max 50.9ms
 ```
 
 ## Syntax
@@ -38,18 +38,18 @@ The live line leaves `p90` out; the summary and the JSON have it. The token and 
 One line a second, on stderr. `rps` is the requests per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
 
 ```console
-    4s  3 users  1699 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1699 rps  p50 1ms  p95 3ms  p99 4ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
 ```
 
 ### The summary
 
 ```console
-sample.strict — Too strict on purpose · finished after 5 s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
-latency p50 1.8 ms · p90 2.9 ms · p95 3.5 ms · p99 4.4 ms · max 17.0 ms
+sample.strict — Too strict on purpose · finished after 5s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
+latency p50 1.8ms · p90 2.9ms · p95 3.5ms · p99 4.4ms · max 17.0ms
 breached p99 at 4.359ms ($lt 1ms)
 breached sample.basics#getsCreatedUser: p95 at 4.207ms ($lt 2ms)
-test sample.basics#listsUsers · 3251 iterations (650.2/s) · 650.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.5 ms · p99 2.9 ms · max 17.0 ms
-test sample.basics#getsCreatedUser · 1116 iterations (223.2/s) · 669.6 rps · 0 errors · p50 2.3 ms · p90 3.8 ms · p95 4.2 ms · p99 4.9 ms · max 7.3 ms
+test sample.basics#listsUsers · 3251 iterations (650.2/s) · 650.2 rps · 0 errors · p50 1.5ms · p90 2.2ms · p95 2.5ms · p99 2.9ms · max 17.0ms
+test sample.basics#getsCreatedUser · 1116 iterations (223.2/s) · 669.6 rps · 0 errors · p50 2.3ms · p90 3.8ms · p95 4.2ms · p99 4.9ms · max 7.3ms
 ```
 
 ### The JSON report
@@ -111,7 +111,7 @@ $ vc load sample.smoke --json
 When a mix test calls an api with an `ai` block, each call's answer is measured too. The summary adds an `ai` line for the run and one under each test, and the JSON an `ai` object in both places:
 
 ```console
-ai 35 calls · first token p50 65.7 ms · p95 66.9 ms · p99 67.3 ms (35 of them) · per token p95 22.1 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+ai 35 calls · first token p50 65.7ms · p95 66.9ms · p99 67.3ms (35 of them) · per token p95 22.1ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
 ```
 
 ```json
@@ -162,8 +162,8 @@ expect: all
 ```console
 $ vc load chat.scored
 ...
-test chat.answers#countsToFour · 32 iterations (6.4/s) · 6.4 rps · 0 errors · p50 262.0 ms · p90 274.2 ms · p95 276.2 ms · p99 278.3 ms · max 278.3 ms
-  ai 32 calls · first token p50 65.9 ms · p95 67.5 ms · p99 72.4 ms (32 of them) · per token p95 22.2 ms (32 of them) · 192 output tokens (38.4/s, 32 of them) · cost 0.00112 USD (32 of them)
+test chat.answers#countsToFour · 32 iterations (6.4/s) · 6.4 rps · 0 errors · p50 262.0ms · p90 274.2ms · p95 276.2ms · p99 278.3ms · max 278.3ms
+  ai 32 calls · first token p50 65.9ms · p95 67.5ms · p99 72.4ms (32 of them) · per token p95 22.2ms (32 of them) · 192 output tokens (38.4/s, 32 of them) · cost 0.00112 USD (32 of them)
   score closeToCount · 32 samples · mean 0.73 · p50 0.73 · p95 0.73 · p99 0.73 · pass 0.0%
   score graded · 32 samples · 32 unknown
   score saysThree · 32 samples · mean 1.00 · p50 1.00 · p95 1.00 · p99 1.00 · pass 100.0%

@@ -37,6 +37,15 @@ fn a_defaults_with_only_caps_goes_away_and_limits_is_not_old() {
     assert!(migrated(&new).1.is_empty());
 }
 
+/// A `defaults` whose every key moves is renamed in place, so its comments and blank lines stay.
+#[test]
+fn a_defaults_with_only_caps_keeps_its_comments_and_blank_lines() {
+    let block = "  # the run caps\n  concurrency: 4\n\n  # one host at a time\n  perHost: 2\n";
+    let (text, left) = fixed(&format!("{HEAD}defaults:\n{block}"));
+    assert!(left.is_empty(), "{left:?}\n{text}");
+    assert!(text.ends_with(&format!("limits:\n{}", block.replace("perHost", "connectionsPerHost"))), "{text}");
+}
+
 #[test]
 fn hook_threads_move_alone() {
     let (text, left) = fixed(&format!("{HEAD}hooks:\n  threads: 4\n"));

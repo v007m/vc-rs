@@ -124,7 +124,7 @@ fn the_summary_shows_once_the_run_is_over() {
     press(&mut tui, &[KeyCode::Enter]);
     tui.update(&tick(1, 0, &[]));
     tui.update(&Update::Loaded(Box::new(report())));
-    assert_eq!(status(&tui), "users.peak finished after 30 s · exit 0 · run #7");
+    assert_eq!(status(&tui), "users.peak finished after 30s · exit 0 · run #7");
     assert_snapshot!("load_summary", screen(&tui, SIZE));
     assert_eq!(press(&mut tui, &[KeyCode::Char('x')]), None, "the run is over");
 }

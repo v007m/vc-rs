@@ -32,7 +32,7 @@ The examples call `sample#listUsers` from the `vc init` sample. It sends `GET /u
 
 ```console
 $ vc call sample#listUsers
-200 OK · 53 ms · api expect passed
+200 OK · 53ms · api expect passed
 [
   {
     "id": "1",
@@ -149,7 +149,7 @@ plan  2 tests in 1 file · profile dev
     --> services/sample/status.test.yaml:26:15
      |
   26 |       status: 4xx
-     |               ^^^ expected ["4xx"], got 200
+     |               ^^^ expected 4xx, got 200
 ✕ sample.status#failsOnList — Expects 201 or 204                  2ms
   error[V5101]: expect.status
     --> services/sample/status.test.yaml:31:15

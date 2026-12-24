@@ -159,8 +159,11 @@ impl Engine {
         let options = PlanOptions { today, example_rows, ..PlanOptions::default() };
         let plan = match vc_planner::plan(program, &selection, &options) {
             Ok(plan) => plan,
-            Err(PlanError::NothingSelected { reason }) => {
-                notices.push(reason);
+            Err(PlanError::NothingSelected { reason, suggestion }) => {
+                notices.push(match suggestion {
+                    Some(tag) => format!("{reason}; did you mean the tag `{tag}`?"),
+                    None => reason,
+                });
                 return Ok(Vec::new());
             }
             Err(error @ PlanError::NothingChanged) => {

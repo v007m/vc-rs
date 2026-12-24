@@ -186,15 +186,20 @@ fn unknown(program: &Program, id: &str) -> EngineError {
     let tests = program.tests.keys().map(|test| test.sym());
     let names = tests.chain(program.apis.keys().map(|api| api.sym())).filter_map(|sym| program.str(sym));
     EngineError::Selection {
-        reason: format!("no test or api `{id}`"),
+        reason: format!("unknown test or api `{id}`"),
         help: did_you_mean(&vc_planner::closest(id, names)),
     }
 }
 
-/// `did you mean `a` or `b`?`, when there is anything near.
+/// `did you mean `a`?`, or `did you mean one of `a`, `b`?`, when there is anything near: the
+/// compiler's wording.
 pub fn did_you_mean(near: &[String]) -> Option<String> {
-    let near: Vec<String> = near.iter().map(|name| format!("`{name}`")).collect();
-    (!near.is_empty()).then(|| format!("did you mean {}?", near.join(" or ")))
+    let quoted: Vec<String> = near.iter().map(|name| format!("`{name}`")).collect();
+    match quoted.as_slice() {
+        [] => None,
+        [one] => Some(format!("did you mean {one}?")),
+        several => Some(format!("did you mean one of {}?", several.join(", "))),
+    }
 }
 
 #[cfg(test)]

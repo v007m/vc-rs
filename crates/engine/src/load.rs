@@ -241,14 +241,14 @@ fn scenario(program: &Program, id: &str) -> Option<LoadScenario> {
 }
 
 impl Engine {
-    /// That no scenario has the ID `id`; the help names the `.yml` file it is in, when one is
+    /// That `id` is an unknown scenario; the help names the `.yml` file it is in, when one is
     /// passed by (D956), else the scenarios there are.
     fn no_scenario(&self, program: &Program, id: &str) -> EngineError {
         let help = vc_model::yml_renamed(id).or_else(|| self.unread_load(id)).map_or_else(
             || known_scenarios(program),
             |right| format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ),
         );
-        EngineError::Selection { reason: format!("no load scenario has the ID `{id}`"), help: Some(help) }
+        EngineError::Selection { reason: format!("unknown load scenario `{id}`"), help: Some(help) }
     }
 
     /// The right name of the `.load.yml` file that would have the ID `id`, when there is one.

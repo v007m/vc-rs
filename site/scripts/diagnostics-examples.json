@@ -168,7 +168,7 @@
       }
     ],
     "command": "vc run users.crud#listsUsers",
-    "output": "plan  1 test in 1 file · profile dev\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             7ms\n  error[V5101]: expect.status\n   --> services/users/crud.test.yaml:7:15\n    |\n  7 |       status: 201\n    |               ^^^ expected [201], got 200\n\n0 passed · 1 failed                                          9ms · profile dev\nreports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}\nnext     vc run --failed",
+    "output": "plan  1 test in 1 file · profile dev\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             7ms\n  error[V5101]: expect.status\n   --> services/users/crud.test.yaml:7:15\n    |\n  7 |       status: 201\n    |               ^^^ expected 201, got 200\n\n0 passed · 1 failed                                          9ms · profile dev\nreports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}\nnext     vc run --failed",
     "exit": 1
   },
   "V5102": {

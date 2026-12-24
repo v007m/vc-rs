@@ -36,6 +36,7 @@ mod sigv4_secrets;
 mod skip_reasons;
 mod source_headers;
 mod status_kinds;
+mod step_ids;
 mod tag_ns;
 mod test_cache;
 #[cfg(test)]
@@ -115,6 +116,7 @@ impl LintRegistry {
         let lints: Vec<Box<dyn Lint>> = vec![
             Box::new(item_ids::TestIds),
             Box::new(item_ids::ApiIds),
+            Box::new(step_ids::StepIds),
             Box::new(names::FileNames),
             Box::new(names::Labels),
             Box::new(tag_ns::NamespacedTags),

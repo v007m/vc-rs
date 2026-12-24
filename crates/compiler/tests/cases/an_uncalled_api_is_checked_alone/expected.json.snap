@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`userId` is not a root or a step ID",
+      "message": "unknown root or step `userId`",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
           "endLine": 4,
           "endColumn": 27
         },
-        "text": "unknown root"
+        "text": "not a root or a step ID"
       },
       "secondary": [],
       "notes": [],
@@ -49,7 +49,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`vars` is not a root or a step ID",
+      "message": "unknown root or step `vars`",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",
@@ -58,7 +58,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
           "endLine": 6,
           "endColumn": 32
         },
-        "text": "unknown root"
+        "text": "not a root or a step ID"
       },
       "secondary": [],
       "notes": [],
@@ -86,7 +86,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`first` is not a root or a step ID",
+      "message": "unknown root or step `first`",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",
@@ -95,7 +95,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
           "endLine": 7,
           "endColumn": 32
         },
-        "text": "unknown root"
+        "text": "not a root or a step ID"
       },
       "secondary": [],
       "notes": [],

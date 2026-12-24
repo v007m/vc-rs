@@ -40,7 +40,7 @@ fn an_unknown_field_is_v2320_with_the_close_field_name() {
     let messages: Vec<&str> = found.iter().map(|(message, _)| message.as_str()).collect();
     assert_eq!(
         messages,
-        ["`customerID` is not a field of `shop.v1.PlaceOrderRequest`", "`curency` is not a field of `shop.v1.Money`"]
+        ["unknown field `customerID` in `shop.v1.PlaceOrderRequest`", "unknown field `curency` in `shop.v1.Money`"]
     );
     assert_eq!(found[0].1, ["Write `customerId`"]);
     assert_eq!(found[1].1, ["Write `currency`"]);

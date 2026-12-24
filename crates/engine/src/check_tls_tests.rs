@@ -222,7 +222,7 @@ fn only_suggests_a_name_for_a_quoted_path_or_one_of_several() {
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["good.pem", "gods.pem"]));
     assert!(
         found.fixes.is_empty()
-            && found.help == [vc_compiler::PATH_RULE, "did you mean `certs/gods.pem` or `certs/good.pem`?"],
+            && found.help == [vc_compiler::PATH_RULE, "did you mean one of `certs/gods.pem`, `certs/good.pem`?"],
         "{found:?}"
     );
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["ca.pem"]));

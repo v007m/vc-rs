@@ -55,12 +55,12 @@ thinkTime: 200ms
 
 ```console
 $ vc load sample.lifecycle
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 user  5 rps  p50 3 ms  p95 3 ms  p99 3 ms  0 errors
-    2s  0 users  5 rps  p50 3 ms  p95 3 ms  p99 3 ms  0 errors
-sample.lifecycle finished after 2 s · 5 iterations (2.5/s) · 5.0 rps · 0 errors
-latency p50 3.2 ms · p90 3.3 ms · p95 3.3 ms · p99 3.3 ms · max 3.3 ms
-test sample.life#readsOwner · 5 iterations (2.5/s) · 5.0 rps · 0 errors · p50 3.2 ms · p90 3.3 ms · p95 3.3 ms · p99 3.3 ms · max 3.3 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  1 user  5 rps  p50 3ms  p95 3ms  p99 3ms  0 errors
+    2s  0 users  5 rps  p50 3ms  p95 3ms  p99 3ms  0 errors
+sample.lifecycle finished after 2s · 5 iterations (2.5/s) · 5.0 rps · 0 errors
+latency p50 3.2ms · p90 3.3ms · p95 3.3ms · p99 3.3ms · max 3.3ms
+test sample.life#readsOwner · 5 iterations (2.5/s) · 5.0 rps · 0 errors · p50 3.2ms · p90 3.3ms · p95 3.3ms · p99 3.3ms · max 3.3ms
 ```
 
 The demo hands out user IDs in order. A user created just before this run got ID `2582` and one created just after got `2584`: the five iterations made only one user, so `beforeAll` ran once. The five `beforeEach` calls to `sample#listUsers` are not iterations, so `iterations` stays at 5, but they are requests: `rps` counts them, which is why 2.5 iterations a second read as 5.0 rps.
@@ -93,9 +93,9 @@ stages:
 
 ```console
 $ vc load bad.blocked; echo "exit $?"
-bad.blocked blocked after 0 s · 0 iterations (0.0/s) · 0.0 rps · 0 errors
-latency p50 0.0 ms · p90 0.0 ms · p95 0.0 ms · p99 0.0 ms · max 0.0 ms
-error[V5106]: the shared action `owner` failed: expect.status: expected [418], got 200
+bad.blocked blocked after 0s · 0 iterations (0.0/s) · 0.0 rps · 0 errors
+latency p50 0.0ms · p90 0.0ms · p95 0.0ms · p99 0.0ms · max 0.0ms
+error[V5106]: the shared action `owner` failed: expect.status: expected 418, got 200
 exit 1
 ```
 

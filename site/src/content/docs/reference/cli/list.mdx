@@ -127,7 +127,7 @@ $ vc list apis --json
 
 ```console
 $ vc list tests zzz
-error: no test or test file matches `zzz`
+error: unknown test or test file `zzz`
 ```
 
 A filter that leaves no test is a warning, not an error: `vc list` prints the reason on stderr and exits 0 (with `--json`, stdout is `[]`). `vc run` and `vc plan` refuse the same filter with exit 2. The one exception is `--changed` and `--changed-since`, where a change that touches no test is not a mistake: they print a note and exit 0.

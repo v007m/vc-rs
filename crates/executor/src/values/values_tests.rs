@@ -210,7 +210,7 @@ fn a_named_generator_calls_its_built_in_and_dates_follow_the_run_start() {
     assert!(code.as_str().is_some_and(letters), "the old spelling still draws: {code}");
     let date = run_level(&cx, action, &recent).unwrap();
     assert!(date.as_str().is_some_and(|date| date.starts_with("1970-01-01T")), "{date}");
-    assert!(run_level(&cx, action, &unknown).unwrap_err().message.contains("is not a generator"));
+    assert!(run_level(&cx, action, &unknown).unwrap_err().message.contains("unknown generator"));
 }
 
 #[test]

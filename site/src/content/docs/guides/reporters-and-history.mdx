@@ -78,7 +78,7 @@ A testcase is named by its label, the full test ID. A failure keeps the short me
 
 ```xml title="junit.xml"
 <testcase name="users.openapi#getsUser" classname="users.openapi" time="0.007" file="services/users/openapi.test.yaml" line="23">
-  <failure message="expect.status: expected [200], got 404" type="V5101">  error[V5101]: expect.status
+  <failure message="expect.status: expected 200, got 404" type="V5101">  error[V5101]: expect.status
     --&gt; services/users/openapi.test.yaml:27:15
   ...
 </testcase>
@@ -127,7 +127,7 @@ A test with a [`summary`](/vc-rs/reference/syntax/summary/) adds a test named `<
 {
   "name": "users.openapi#deletesUser",
   "status": "failed",
-  "message": "expect.status: expected [204], got 405",
+  "message": "expect.status: expected 204, got 405",
   "filePath": "services/users/openapi.test.yaml",
   "line": 28,
   "duration": 6,

@@ -491,8 +491,8 @@ Pytest's own options work as usual. `-k` and node IDs pick instances, `--lf` rer
 A failed test shows what failed, each failed check at the builder call or YAML line that wrote it, and the request and response with secrets masked. An inline function that raised shows its traceback:
 
 ```console
-users.more#wantsTeapot: expect.status: expected [418], got 200 [V5101] (in call users#list)
-  ✕ status: expected [418], got 200 [V5101]
+users.more#wantsTeapot: expect.status: expected 418, got 200 [V5101] (in call users#list)
+  ✕ status: expected 418, got 200 [V5101]
     --> services/users/test_more.py:10:51
 
 exchanges (redacted):

@@ -49,7 +49,7 @@ fn apis_and_files_take_selectors() {
     assert_eq!(ids(&select(&["users.*"], ListKind::Files)), ["users.crud"]);
     assert_eq!(ids(&select(&["services/orders"], ListKind::Files)), ["orders.flow"]);
     let error = engine(FakeVcs::default()).list(&select(&["users.crud"], ListKind::Apis)).unwrap_err();
-    assert!(error.to_string().contains("no api or api file matches `users.crud`"), "{error}");
+    assert!(error.to_string().contains("unknown api or api file `users.crud`"), "{error}");
 }
 
 #[test]
@@ -218,4 +218,7 @@ fn a_list_of_a_tag_that_matches_nothing_is_empty_with_the_reason_as_a_note() {
     let report = engine(FakeVcs::default()).list(&ListRequest { select, ..ListRequest::default() }).unwrap();
     assert_eq!(report.items.len(), 0);
     assert_eq!(report.notices, ["no test has the tag `nope`"]);
+    let select = SelectRequest { tags: vec!["Smoke".into()], ..SelectRequest::default() };
+    let report = engine(FakeVcs::default()).list(&ListRequest { select, ..ListRequest::default() }).unwrap();
+    assert_eq!(report.notices, ["no test has the tag `Smoke`; did you mean the tag `smoke`?"]);
 }

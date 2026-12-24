@@ -97,7 +97,7 @@ fn unknown_column(entry: &Entry, known: &[String]) -> Option<Diagnostic> {
     if known.iter().any(|name| name == column) {
         return None;
     }
-    let message = format!("`{}: {column}` names no column of this test's examples", entry.key);
+    let message = format!("unknown column `{column}` in this test's examples");
     let diagnostic = Diagnostic::new(Code::V2103, entry.value.span, message).label(format!("no row has `{column}`"));
     let known: Vec<&str> = known.iter().map(String::as_str).collect();
     let diagnostic = diagnostic.help(format!("the columns are {}", suggest::quoted(&known)));

@@ -765,7 +765,7 @@ pub struct LoadBreach {
     /// The threshold as JSON, in `unit`: `{"$lt":30.0}`.
     #[prost(string, tag="5")]
     pub limit_json: ::prost::alloc::string::String,
-    /// As the summary shows it: `45.5 ms ($lt 30 ms)`.
+    /// As the summary shows it: `45.5ms ($lt 30ms)`.
     #[prost(string, tag="6")]
     pub shown: ::prost::alloc::string::String,
 }

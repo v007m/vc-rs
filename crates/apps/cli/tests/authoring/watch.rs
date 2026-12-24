@@ -160,6 +160,6 @@ fn a_flag_the_run_refuses_ends_the_watch_with_exit_2() {
     let project = Project::new(&[CONFIG, USERS, CRUD]);
     let output = project.vc(&["watch", "--profile", "nope"]).timeout(Duration::from_secs(20)).output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));
-    assert!(said(&output).contains("error: --profile: no profile `nope`"), "{}", said(&output));
+    assert!(said(&output).contains("error: --profile: unknown profile `nope`"), "{}", said(&output));
     assert!(!said(&output).contains("watching for saves"), "{}", said(&output));
 }

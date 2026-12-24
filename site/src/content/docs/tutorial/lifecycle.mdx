@@ -184,11 +184,11 @@ $ vc run users.profile
 plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 
 ✕ shared (file users.profile) failed
-  error[V5101]: expect.status: expected [201], got 400
+  error[V5101]: expect.status: expected 201, got 400
      = at: shared
 ⊘ users.profile#getsSharedUser — Reads the user made once for the file blocked
   error[V5106]: blocked by shared
-  error[V5101]: expect.status: expected [201], got 400
+  error[V5101]: expect.status: expected 201, got 400
      = at: shared
 ✓ users.profile#replacesOwnUser — Replaces a user made just for this test    1ms
 

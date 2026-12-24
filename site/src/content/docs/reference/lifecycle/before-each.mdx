@@ -36,7 +36,7 @@ apis:
 
 ```console
 $ vc call sample#createUser
-201 Created · 3 ms · api expect passed
+201 Created · 3ms · api expect passed
 {
   "email": "alta@example.net",
   "id": "11",
@@ -107,7 +107,7 @@ $ vc run demo.setup#failsInBefore
   25 |   - id: status
      |     ^^^^^^^^^^
   26 |     path: /status/${var.code}
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 500
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^ expected 2xx, got 500
      = note: expected by api demo#status
 ```
 

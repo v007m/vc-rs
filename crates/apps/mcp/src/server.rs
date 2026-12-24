@@ -70,12 +70,10 @@ impl VcServer {
     ///
     /// # Errors
     ///
-    /// An [`ErrorData`] when no tool is called `name`.
+    /// An [`ErrorData`] when no tool has the name `name`.
     pub async fn answer(&self, name: &str, agent: &str, args: Args) -> Result<CallToolResult, ErrorData> {
-        let tool = self
-            .tools
-            .get(name)
-            .ok_or_else(|| ErrorData::invalid_params(format!("no tool is called `{name}`"), None))?;
+        let tool =
+            self.tools.get(name).ok_or_else(|| ErrorData::invalid_params(format!("unknown tool `{name}`"), None))?;
         let cx = Cx {
             engine: self.engine.clone(),
             agent: agent.to_owned(),
@@ -83,14 +81,19 @@ impl VcServer {
             sets: self.layers.1.clone(),
             started_ms: self.engine.now_ms(),
         };
-        let mut outcome = match known(&tool.schema(), &args) {
+        let schema = tool.schema();
+        let takes_vars = schema["properties"].get("vars").is_some();
+        let mut outcome = match known(&schema, &args) {
             Ok(()) => tool.call(&cx, &args).await,
             Err(error) => Err(error),
         };
         if tool.reads() {
             outcome = cx.logged(tool.name(), args, outcome).await;
         }
-        Ok(outcome.map_or_else(|error| CallToolResult::structured_error(error.refusal()), CallToolResult::structured))
+        Ok(outcome.map_or_else(
+            |error| CallToolResult::structured_error(error.refusal(takes_vars)),
+            CallToolResult::structured,
+        ))
     }
 }
 

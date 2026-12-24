@@ -17,7 +17,7 @@ fn explains_a_code_with_a_wrong_and_a_right_example_outside_any_project() {
 fn explains_a_v4_code_too() {
     let output = Project::empty().vc(&["explain", "V4001"]).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Test ID breaks the convention"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Test or step ID breaks the convention"));
 }
 
 #[test]

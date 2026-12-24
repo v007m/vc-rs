@@ -272,10 +272,7 @@ fn every_response_part_reads_cleanly() {
 fn an_unknown_response_part_is_v2105_with_the_close_part() {
     let roots = Roots::new().with_call();
     let diagnostic = *check(&roots, "${response.bdy.id}").unwrap_err();
-    assert_eq!(
-        (diagnostic.code, diagnostic.message.as_str()),
-        (Code::V2105, "`response.bdy` is not a part of a response")
-    );
+    assert_eq!((diagnostic.code, diagnostic.message.as_str()), (Code::V2105, "unknown part `response.bdy`"));
     assert_eq!(diagnostic.primary.span.byte_range(), 11..14);
     assert_eq!(diagnostic.primary.span.start.column, 12, "the key's column counts from the reference's");
     assert!(diagnostic.help.iter().any(|help| help.contains("did you mean `body`?")), "{:?}", diagnostic.help);
@@ -310,7 +307,7 @@ fn response_under_a_step_gets_a_drop_fix() {
     assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (12..21, ""));
     let bad = reference("${step.first.bdy}", &mut strings);
     let diagnostic = *roots.check(&bad, &strings).unwrap_err();
-    assert_eq!(diagnostic.message, "`step.first.bdy` is not a part of a response");
+    assert_eq!(diagnostic.message, "unknown part `step.first.bdy`");
     assert_eq!(diagnostic.fixes[0].edits[0].new_text, "body");
     assert!(roots.check(&reference("${step.first.messages[0].data}", &mut strings), &strings).is_ok());
 }
@@ -322,7 +319,7 @@ fn command_reads_its_three_parts_only_after_a_command() {
         assert!(check(&roots, &format!("${{command.{part}}}")).is_ok(), "{part}");
     }
     let unknown = *check(&roots, "${command.stdOut}").unwrap_err();
-    assert_eq!(unknown.message, "`command.stdOut` is not a part of a command's result");
+    assert_eq!(unknown.message, "unknown part `command.stdOut`");
     let outside = *check(&Roots::new().with_call(), "${command.stdout}").unwrap_err();
     assert_eq!(outside.help, ["`command` is available once a command runs: in its expect and save"]);
     assert_eq!(code(&roots, "${response.body}"), Code::V2105);
@@ -346,7 +343,7 @@ fn a_wrong_step_id_lists_only_step_ids() {
     let mut strings = StringTable::new();
     let read = reference("${step.nope.body}", &mut strings);
     let diagnostic = Roots::undeclared(&read, "nope", &["first", "second"]);
-    assert_eq!(diagnostic.message, "`step.nope` is not the ID of a step");
+    assert_eq!(diagnostic.message, "unknown step `nope`");
     assert!(diagnostic.help.iter().all(|help| !help.contains("var, env")), "{:?}", diagnostic.help);
     assert!(diagnostic.help.iter().chain(&diagnostic.notes).any(|text| text.contains("first, second")));
     assert_eq!(diagnostic.help, ["`step.<id>` reads the action that ran earlier with that ID"]);
@@ -414,5 +411,5 @@ fn the_tool_root_is_read_only_inside_a_tools_entry() {
     let mut strings = StringTable::new();
     let wrong = reference("${tool.argz}", &mut strings);
     let unknown = Roots::unknown_part(&wrong, &strings).map(|found| found.code);
-    assert_eq!(unknown, Some(Code::V2105), "`argz` is not a part of `tool`");
+    assert_eq!(unknown, Some(Code::V2105), "unknown part `argz`");
 }

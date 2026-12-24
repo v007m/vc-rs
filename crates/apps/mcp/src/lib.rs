@@ -20,6 +20,7 @@ mod read;
 mod schema;
 mod server;
 mod tools;
+mod wording;
 
 pub use args::Args;
 pub use error::McpError;

@@ -32,7 +32,7 @@ async fn a_named_profile_replaces_the_default_and_later_ones_win() {
 async fn an_unknown_profile_names_the_known_ones() {
     let request = PlanRequest { profiles: vec!["prod".into()], ..PlanRequest::default() };
     let error = engine(FakeVcs::default()).plan(&request).await.unwrap_err();
-    assert_eq!(error.to_string(), "--profile: no profile `prod`");
+    assert_eq!(error.to_string(), "--profile: unknown profile `prod`");
     assert_eq!(error.help().as_deref(), Some("the profiles are dev, staging"));
 }
 
@@ -61,7 +61,7 @@ async fn a_ref_the_vcs_refuses_is_a_selection_error_with_help() {
 async fn a_profile_from_set_cites_set() {
     let request = PlanRequest { sets: vec!["profile=prod".into()], ..PlanRequest::default() };
     let error = engine(FakeVcs::default()).plan(&request).await.unwrap_err();
-    assert_eq!(error.to_string(), "--set: no profile `prod`");
+    assert_eq!(error.to_string(), "--set: unknown profile `prod`");
 }
 
 #[tokio::test]

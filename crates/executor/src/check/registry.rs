@@ -203,7 +203,7 @@ impl<'j> Judge<'j> {
     }
 
     fn call(&self, call: &MatcherCall, actual: Option<&Value>) -> Result<Judged, String> {
-        let entry = self.registry.get(&call.name).ok_or_else(|| format!("no matcher is named `{}`", call.name))?;
+        let entry = self.registry.get(&call.name).ok_or_else(|| format!("unknown matcher `{}`", call.name))?;
         match entry {
             Entry::Plain(matcher) => matcher(self, actual, &call.arg).map(Judged::from),
             Entry::Reporting(matcher) => matcher(self, actual, &call.arg),

@@ -128,8 +128,8 @@ fn baseline(project: &Project<'_>, (source, test): (&Source<'_>, &Node), node: &
     let Some(written) = node.entry("test") else { return Vec::new() };
     let Some(other) = written.value.as_str().map(|id| source.resolve(id)) else { return Vec::new() };
     let Some(item) = project.tests.get(&other) else {
-        let message = format!("no test `{other}`");
-        return vec![Diagnostic::new(Code::V2003, written.value.span, message).label("unknown test")];
+        let message = format!("unknown test `{other}`");
+        return vec![Diagnostic::new(Code::V2003, written.value.span, message).label("no test has this ID")];
     };
     let own = project::text(test, "id").map(|id| source.full(id));
     let problem = if own.as_deref() == Some(other.as_str()) {

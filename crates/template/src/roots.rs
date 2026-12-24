@@ -261,13 +261,10 @@ impl Roots {
     /// `steps` that ran earlier; a `step.<id>` lists only those ids (D943).
     #[must_use]
     pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Diagnostic {
-        let message = if reference.bare {
-            format!("`{name}` is not a root or a step ID")
-        } else {
-            format!("`step.{name}` is not the ID of a step")
-        };
+        let message =
+            if reference.bare { format!("unknown root or step `{name}`") } else { format!("unknown step `{name}`") };
         let help = if reference.bare { roots_help() } else { ids_help(steps) };
-        let label = if reference.bare { "unknown root" } else { "unknown step" };
+        let label = if reference.bare { "not a root or a step ID" } else { "no step has this ID" };
         let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label(label).help(help);
         let diagnostic = match steps {
             [] => diagnostic,

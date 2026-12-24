@@ -49,8 +49,8 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V1004, 7, "an `sse` message has no field `evnt`", None),
-            row(Code::V1004, 14, "a `websocket` message has no field `retry`", None),
+            row(Code::V1004, 7, "unknown field `evnt` in an `sse` message", None),
+            row(Code::V1004, 14, "unknown field `retry` in a `websocket` message", None),
         ]
     );
     let help = &compiled.diagnostics.iter().nth(1).unwrap().help;
@@ -64,12 +64,12 @@ fn expect_messages_checks_each_message_check_under_every_some_and_none_through_n
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V1004, 7, "an `sse` message has no field `type`", None),
-            row(Code::V1004, 10, "an `sse` message has no field `code`", None),
+            row(Code::V1004, 7, "unknown field `type` in an `sse` message", None),
+            row(Code::V1004, 10, "unknown field `code` in an `sse` message", None),
         ]
     );
     let compiled = compile(&apis("", ""), &calling("chat", "    expect:\n      messages: {$some: {event: tick}}\n"));
-    assert_eq!(found(&compiled), [row(Code::V1004, 5, "a `websocket` message has no field `event`", None)]);
+    assert_eq!(found(&compiled), [row(Code::V1004, 5, "unknown field `event` in a `websocket` message", None)]);
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn a_calls_exchange_is_checked_against_the_type_it_reaches() {
         found(&compiled),
         [
             row(Code::V2213, 5, "`send` does not apply to an `sse` api", None),
-            row(Code::V1004, 6, "an `sse` message has no field `type`", None),
+            row(Code::V1004, 6, "unknown field `type` in an `sse` message", None),
         ]
     );
     assert_eq!(found(&compile(&apis("", ""), &calling("chat", keys))), []);
@@ -110,8 +110,8 @@ fn a_default_message_check_is_checked_once_against_each_type_a_step_that_inherit
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V1004, 5, "an `sse` message has no field `kind`", None),
-            row(Code::V1004, 5, "an `sse` message has no field `reason`", None),
+            row(Code::V1004, 5, "unknown field `kind` in an `sse` message", None),
+            row(Code::V1004, 5, "unknown field `reason` in an `sse` message", None),
         ],
         "`kind`, which neither type has, is reported once; `reason` is a websocket field only"
     );

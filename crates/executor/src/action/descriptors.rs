@@ -63,9 +63,9 @@ impl Descriptors {
 /// The rpc `call` names in `pool`, which `from` describes where it came from.
 fn found(pool: &DescriptorPool, call: &GrpcCall, from: &str) -> Result<MethodDescriptor, String> {
     let service = pool.get_service_by_name(&call.service);
-    let service = service.ok_or_else(|| format!("{from} has no service {}", call.service))?;
+    let service = service.ok_or_else(|| format!("unknown service `{}` in {from}", call.service))?;
     let method = service.methods().find(|method| method.name() == call.rpc);
-    method.ok_or_else(|| format!("`{}` has no rpc `{}`", call.service, call.rpc))
+    method.ok_or_else(|| format!("unknown rpc `{}` in `{}`", call.rpc, call.service))
 }
 
 #[cfg(test)]

@@ -124,7 +124,7 @@ fn the_call_fails_on_the_first_gating_entry_and_skips_the_measured_ones() {
 fn a_scorer_no_registry_holds_is_v5146() {
     let result = judged(&MatcherRegistry::default(), &[entry("namesParis", paris(answer("Paris"), Some(1.0), 1))]);
     assert_eq!(result[0].code, Some(Code::V5146.to_string()));
-    assert_eq!(result[0].error.as_deref(), Some("no scorer is registered as `match`"));
+    assert_eq!(result[0].error.as_deref(), Some("unknown scorer `match`"));
 }
 
 /// Gives every answer the same score.

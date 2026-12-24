@@ -39,7 +39,7 @@ apis:
 
 ```console
 $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.com
-201 Created · 0 ms · api expect passed
+201 Created · 0ms · api expect passed
 {
   "email": "ada@example.com",
   "id": "6",
@@ -241,7 +241,7 @@ tests:
    --> services/flow/stop.test.yaml:8:19
     |
   8 |           status: 418
-    |                   ^^^ expected [418], got 200
+    |                   ^^^ expected 418, got 200
 ```
 
 - A value saved by one step is visible to every later step as `${var.<name>}`. An api's own `save` counts too: `sample#createUser` saves `userId`.

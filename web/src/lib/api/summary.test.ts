@@ -71,7 +71,7 @@ describe('summaryGrid', () => {
       ['', 'pass^3', '0.78', '0.78'],
       ['', 'mean · billing', '0.96 [0.80, 0.99]', '0.91 [0.80, 0.99]'],
       ['', 'share · refuse', '0.10', '0.10'],
-      ['p95', '', '812 ms (78 of 80 calls)', '812 ms (78 of 80 calls)'],
+      ['p95', '', '812ms (78 of 80 calls)', '812ms (78 of 80 calls)'],
       ['cost', '', '0.4120 USD', '0.4120 USD'],
     ]);
     expect(grid.message).toContain('V5150');
@@ -209,7 +209,7 @@ describe('summaryGrid', () => {
       planned: 1,
     });
     const rows = summaryGrid(tied).rows.map((row) => row.values[0]);
-    expect(rows).toEqual(['0 rows · 0 samples', '0.62 [0.12, 0.88] ✓ ≥1.0 <2', '2 ms ✓ <800ms']);
+    expect(rows).toEqual(['0 rows · 0 samples', '0.62 [0.12, 0.88] ✓ ≥1.0 <2', '2ms ✓ <800ms']);
   });
 });
 

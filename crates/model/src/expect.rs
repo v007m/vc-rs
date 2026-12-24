@@ -154,6 +154,17 @@ impl CheckKind {
         }
     }
 
+    /// What a check of this kind expects, as it prints: a status check with one code or class
+    /// reads as that one, `500` or `2xx`, without the brackets of a list (D1631); `None` for
+    /// every other value, which prints as JSON.
+    #[must_use]
+    pub fn expected_readout(self, expected: &Value) -> Option<String> {
+        match (self, expected.as_array().map(Vec::as_slice)) {
+            (Self::Status, Some([one])) => Some(one.as_str().map_or_else(|| one.to_string(), str::to_owned)),
+            _ => None,
+        }
+    }
+
     /// The kind written under `key`, as [`CheckKind::key`] gives it; `size`, its key before
     /// D860, still reads.
     #[must_use]
@@ -314,5 +325,16 @@ mod tests {
         }
         assert_eq!(CheckKind::from_key("body"), None);
         assert_eq!(CheckKind::from_key("size"), Some(CheckKind::Size), "the key before D860");
+    }
+
+    /// One status reads bare, a list keeps its brackets, and only a status check drops them (D1631).
+    #[test]
+    fn one_expected_status_reads_bare() {
+        let shown = |kind: CheckKind, expected: serde_json::Value| kind.expected_readout(&expected);
+        assert_eq!(shown(CheckKind::Status, serde_json::json!([500])).as_deref(), Some("500"));
+        assert_eq!(shown(CheckKind::Status, serde_json::json!(["2xx"])).as_deref(), Some("2xx"));
+        assert_eq!(shown(CheckKind::Status, serde_json::json!([201, 204])), None, "a list stays JSON");
+        assert_eq!(shown(CheckKind::Status, serde_json::json!({"$in": [200]})), None);
+        assert_eq!(shown(CheckKind::ExitCode, serde_json::json!([0])), None, "only a status");
     }
 }

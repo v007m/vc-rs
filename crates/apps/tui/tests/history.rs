@@ -296,7 +296,7 @@ async fn o_opens_the_chosen_stored_run_on_the_run_tab_with_its_tests_and_checks(
     assert!(shown.contains(&format!("stored run #{run}")) && shown.contains("✕ createsUser"), "{shown}");
     press(&mut tui, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
     let shown = screen(&tui, (110, 24));
-    assert!(shown.contains("✕ status :8") && shown.contains("expected [201], got 200"), "its checks: {shown}");
+    assert!(shown.contains("✕ status :8") && shown.contains("expected 201, got 200"), "its checks: {shown}");
     press(&mut tui, &[KeyCode::Char('3')]);
     tui.update(&Update::StoredFailed("run 9 is gone".to_owned()));
     assert!(screen(&tui, SIZE).contains("error run 9 is gone"), "{}", screen(&tui, SIZE));

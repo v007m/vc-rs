@@ -360,7 +360,7 @@ fn locked(offer: &PluginOffer) -> Locked {
 fn unknown(id: &str, known: &[String]) -> EngineError {
     let near = vc_planner::closest(id, known.iter().map(String::as_str));
     let help = did_you_mean(&near).unwrap_or_else(|| "`vc plugin list` lists them".to_owned());
-    refused(format!("there is no plugin `{id}`"), &help)
+    refused(format!("unknown plugin `{id}`"), &help)
 }
 
 pub fn store_error(error: &PluginStoreError) -> EngineError {

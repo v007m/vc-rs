@@ -54,7 +54,7 @@ fn ran(judge: &Judge<'_>, spec: &ScoreSpec) -> Result<(Scored, f64), String> {
         .map(|(key, value)| Ok((key.clone(), judge.render(value)?)))
         .collect::<Result<Map<_, _>, String>>()?;
     let name = spec.scorer.key();
-    let scorer = judge.scorers().get(name).ok_or_else(|| format!("no scorer is registered as `{name}`"))?;
+    let scorer = judge.scorers().get(name).ok_or_else(|| format!("unknown scorer `{name}`"))?;
     let written = spec.threshold.as_ref().and_then(Number::as_f64);
     let threshold = written.unwrap_or_else(|| scorer.default_threshold(&config));
     Ok((scorer.score(&ScoreInput::new(&of, &config)), threshold))

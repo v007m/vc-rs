@@ -126,7 +126,7 @@ fn unknown_is_always_a_verdict_and_never_a_label() {
 
 #[test]
 fn rejects_a_key_the_format_does_not_have() {
-    assert_eq!(problems(&changed("steps:", "stepz:")), ["a rubric has no key `stepz`"]);
+    assert_eq!(problems(&changed("steps:", "stepz:")), ["unknown key `stepz` in a rubric"]);
     let found = read(&changed("steps:", "stepz:")).unwrap_err();
     assert!(found[0].help.concat().contains("`steps`"), "{found:?}");
 }
@@ -147,7 +147,10 @@ fn rejects_an_unknown_input_or_output_kind() {
         ["`needs` lists an input rubrics do not have"]
     );
     assert_eq!(problems(&changed("{kind: passFail}", "{kind: yesNo}")), ["the output has no known `kind`"]);
-    assert_eq!(problems(&changed("{kind: passFail}", "{kind: passFail, min: 1}")), ["this output has no key `min`"]);
+    assert_eq!(
+        problems(&changed("{kind: passFail}", "{kind: passFail, min: 1}")),
+        ["unknown key `min` in this output"]
+    );
 }
 
 #[test]

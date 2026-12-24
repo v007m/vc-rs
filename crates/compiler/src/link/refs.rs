@@ -258,7 +258,7 @@ impl<'a> Globals<'a> {
         if !self.known || self.plugins.contains(name) {
             return None;
         }
-        let message = format!("no plugin `{name}` is listed in `plugins`");
+        let message = format!("unknown plugin `{name}`");
         let diagnostic = Diagnostic::new(Code::V2002, node.span, message).label("the config lists no such plugin");
         let mut names: Vec<&str> = self.plugins.iter().copied().collect();
         names.sort_unstable();

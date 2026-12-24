@@ -17,7 +17,7 @@ use crate::shown::Shown;
 pub struct CallReport {
     /// 0 when the api's expect held, 1 when it did not or nothing came back.
     pub exit: u8,
-    /// `200 OK · 148 ms · api expect passed`, the body, and the failure when there is one.
+    /// `200 OK · 148ms · api expect passed`, the body, and the failure when there is one.
     pub text: String,
     /// What the run should still say: settings notices, failed cleanups, an unrecorded history.
     pub notices: Vec<String>,
@@ -170,7 +170,7 @@ async fn shown(cx: &ActionCx, exchange: Option<&Exchange>, outcome: &ActionOutco
     if let Some(exchange) = exchange {
         let verdict = if passed { "api expect passed" } else { "api expect failed" };
         let millis = exchange.timing.total.as_millis();
-        let _ = writeln!(out, "{} · {millis} ms · {verdict}", exchange.response.status);
+        let _ = writeln!(out, "{} · {millis}ms · {verdict}", exchange.response.status);
         out.push_str(&body(&exchange.response.body));
     }
     if let ActionOutcome::Failed(failure) = outcome {

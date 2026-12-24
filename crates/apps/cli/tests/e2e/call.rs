@@ -29,7 +29,7 @@ async fn calls_one_api_and_prints_the_response() {
     let output = project.vc(&["call", "users#list"]).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.starts_with("200 OK · ") && stdout.contains(" ms · api expect passed\n"), "{stdout}");
+    assert!(stdout.starts_with("200 OK · ") && stdout.contains("ms · api expect passed\n"), "{stdout}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

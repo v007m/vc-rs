@@ -40,7 +40,7 @@ The examples call `sample#reflectOrder`. It posts a sample order to the demo's `
 
 ```console
 $ vc call sample#reflectOrder
-200 OK · 1 ms · api expect passed
+200 OK · 1ms · api expect passed
 {
   "items": [
     {
@@ -158,7 +158,7 @@ tests:
 
 ```console
 $ vc check
-error[V2005]: ../../hooks/checks.ts exports no function `isSorted`
+error[V2005]: unknown function `isSorted` in ../../hooks/checks.ts
  --> services/sample/customerrors.test.yaml:7:19
   |
 7 |         - script: ../../hooks/checks.ts#isSorted

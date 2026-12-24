@@ -326,7 +326,7 @@ fn rubric(rubrics: &Rubrics, (source, node, answers): (&Source<'_>, &Node, Optio
 
 /// V2220 at a rubric ID no rubric has, with the close IDs.
 fn unknown(rubrics: &Rubrics, written: &Node, id: &str) -> Diagnostic {
-    let diagnostic = Diagnostic::new(Code::V2220, written.span, format!("no rubric has the ID `{id}`"))
+    let diagnostic = Diagnostic::new(Code::V2220, written.span, format!("unknown rubric `{id}`"))
         .label("not a preset or a file under `rubrics/`");
     let known = rubrics.ids();
     suggest::hint(diagnostic, &Misspelling { word: id, span: written.span, known: &known })

@@ -47,7 +47,7 @@ fn a_broken_lesson_says_which_step_and_why() {
     assert_eq!(parsed("id: a\ntitle: A\ntext: x\n"), "it has no `steps` list");
     let step = |rest: &str| parsed(&format!("id: a\ntitle: A\ntext: x\nsteps:\n  - text: t\n    file: f\n{rest}"));
     assert_eq!(step(""), "step 1: `check` names no check");
-    assert!(step("    check: {passes: true}\n").starts_with("step 1: `passes` is not a check"));
+    assert!(step("    check: {passes: true}\n").starts_with("step 1: unknown check `passes`"));
     assert_eq!(step("    line: two\n    check: {ran: check}\n"), "step 1: `line` is not a number");
     let climbing = step("    files: {../x.yaml: a}\n    check: {ran: check}\n");
     assert_eq!(climbing, "step 1: `../x.yaml` is not a path inside the project");

@@ -147,7 +147,7 @@
     {/if}
     {#if session.running}
       <p class="started" role="status">
-        A run is in progress. <a href={resolve('/runs')}>See it in Runs</a>
+        A run is in progress. <a href={resolve('/runs/live')}>See it in Runs</a>
       </p>
     {/if}
   </section>

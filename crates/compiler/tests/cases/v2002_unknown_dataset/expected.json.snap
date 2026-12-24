@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_dataset/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "`dataset.citys` names no dataset",
+      "message": "unknown dataset `citys`",
       "primary": {
         "span": {
           "path": "services/geo/cities.test.yaml",

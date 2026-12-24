@@ -73,7 +73,7 @@ data: 2
 
    ```console
    $ vc call events#ticks
-   200 OK · 2 ms · api expect passed
+   200 OK · 2ms · api expect passed
    ```
 
 2. **Test it.** `expect.messages` checks the messages that arrived. `$length: 3` wants exactly three, and `$some` wants at least one that matches. `exchange` lists what the call waits for. For `resumesAfterDrop`, the call waits for event 4, which only exists if the reconnect worked.

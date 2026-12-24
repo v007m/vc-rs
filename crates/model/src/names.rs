@@ -260,7 +260,8 @@ pub fn check_label_of(kind: CheckKind, target: Option<&Path>) -> String {
 
 /// What a failed check says, the same on every surface (D945): `expected 201, got 200`.
 ///
-/// A timing reads `expected {"$lt":"1ms"}, got 3.87ms`, a score adds its scorer's reason as
+/// One status reads bare and a list in brackets, `expected [201,204], got 200` (D1631). A
+/// timing reads `expected {"$lt":"1ms"}, got 3.87ms`, a score adds its scorer's reason as
 /// `expected {"$gte":1}, got 0 (<reason>)` (D1227), and a check that hit an error says that.
 #[must_use]
 pub fn check_detail(check: &CheckResult) -> String {
@@ -271,7 +272,8 @@ pub fn check_detail(check: &CheckResult) -> String {
         || "nothing".to_owned(),
         |actual| check.kind.readout(actual).unwrap_or_else(|| actual.to_string()),
     );
-    let detail = format!("expected {}, got {got}", check.expected);
+    let expected = check.kind.expected_readout(&check.expected).unwrap_or_else(|| check.expected.to_string());
+    let detail = format!("expected {expected}, got {got}");
     match check.score.as_ref().filter(|score| !score.reason.is_empty()) {
         Some(score) => format!("{detail} ({})", score.reason),
         None => detail,

@@ -195,7 +195,7 @@ pub enum AuthError {
         key: String,
     },
     /// No provider handles the type.
-    #[error("no auth type is called `{kind}`")]
+    #[error("unknown auth type `{kind}`")]
     Unknown {
         /// The type as written.
         kind: String,
