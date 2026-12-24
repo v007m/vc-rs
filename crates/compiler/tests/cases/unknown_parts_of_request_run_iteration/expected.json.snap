@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`request.nope` is not a part of a request",
+      "message": "unknown part `request.nope`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
           "endLine": 8,
           "endColumn": 40
         },
-        "text": "unknown part"
+        "text": "not a part of a request"
       },
       "secondary": [],
       "notes": [],
@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`run.profile` is not a part of the run",
+      "message": "unknown part `run.profile`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -42,7 +42,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
           "endLine": 8,
           "endColumn": 61
         },
-        "text": "unknown part"
+        "text": "not a part of the run"
       },
       "secondary": [],
       "notes": [],
@@ -70,7 +70,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`iteration.total` is not a part of an iteration",
+      "message": "unknown part `iteration.total`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -79,7 +79,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
           "endLine": 8,
           "endColumn": 86
         },
-        "text": "unknown part"
+        "text": "not a part of an iteration"
       },
       "secondary": [],
       "notes": [],
@@ -91,7 +91,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`run.nope` is not a part of the run",
+      "message": "unknown part `run.nope`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -100,7 +100,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
           "endLine": 9,
           "endColumn": 25
         },
-        "text": "unknown part"
+        "text": "not a part of the run"
       },
       "secondary": [],
       "notes": [],

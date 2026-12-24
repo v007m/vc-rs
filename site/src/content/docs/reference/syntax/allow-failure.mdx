@@ -41,7 +41,7 @@ apis:
 
 ```console
 $ vc call sample#listUsers
-200 OK · 3 ms · api expect passed
+200 OK · 3ms · api expect passed
 [
   {
     "id": "1",
@@ -97,20 +97,20 @@ Allow failure
     --> services/sample/allow.test.yaml:22:15
      |
   22 |       status: 206
-     |               ^^^ expected [206], got 200
+     |               ^^^ expected 206, got 200
 ✕ sample.allow#sortsUsers — Sorts users by name                   3ms
   error[V5101]: expect.status
     --> services/sample/allow.test.yaml:31:15
      |
   31 |       status: 418
-     |               ^^^ expected [418], got 200
+     |               ^^^ expected 418, got 200
 ✓ sample.allow#listsUsers — Lists users                           3ms
 ⚠ sample.allow#searchesUsers — Searches users by name allowed to fail: search is broken upstream, see issue 12    4ms
   error[V5101]: expect.status
     --> services/sample/allow.test.yaml:13:15
      |
   13 |       status: 404
-     |               ^^^ expected [404], got 200
+     |               ^^^ expected 404, got 200
 
 1 passed · 1 failed · 2 allowed to fail                      5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -172,7 +172,7 @@ plan  2 tests in 1 file · profile dev
     --> services/payments/refunds.test.yaml:10:15
      |
   10 |       status: 201
-     |               ^^^ expected [201], got 200
+     |               ^^^ expected 201, got 200
 ✓ payments.refunds#listsRefunds                                   3ms
 
 1 passed · 1 allowed to fail                                 4ms · profile dev
@@ -200,13 +200,13 @@ With `--reporter json`, the test's `status` is `allowedFailure`, `failure` holds
 ```console
 $ vc run payments.refunds --reporter json
 ...
-{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"expect.status: expected [201], got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"reason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
+{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"expect.status: expected 201, got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"reason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":1,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ...
 ```
 
 - **CTRF** gives the test status `other`, with `rawStatus: allowedFailure`. `summary.other` counts these tests, and `extra.totals.allowedFailures` holds the same count.
-- **JUnit** writes the test as a skipped case, with the reason and the failure in its message: `<skipped message="allowed to fail (refunds sandbox is down, see #340): expect.status: expected [201], got 200">`.
+- **JUnit** writes the test as a skipped case, with the reason and the failure in its message: `<skipped message="allowed to fail (refunds sandbox is down, see #340): expect.status: expected 201, got 200">`.
 
 ## Try it
 

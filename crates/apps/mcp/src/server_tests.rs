@@ -71,7 +71,7 @@ async fn a_bad_argument_or_tool_name_is_reported() {
     assert_eq!(content(&answered)["kind"], "arguments");
     assert_eq!(content(&answered)["reason"], "argument `query`: must be a string");
     let unknown = server.answer("run", "claude", args(json!({}))).await.unwrap_err();
-    assert_eq!(unknown.message, "no tool is called `run`");
+    assert_eq!(unknown.message, "unknown tool `run`");
 }
 
 #[tokio::test]

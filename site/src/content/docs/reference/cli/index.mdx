@@ -218,7 +218,7 @@ A selector that matches nothing stops `vc plan`, `vc run` and `vc list` with exi
 
 ```console
 $ vc plan sample.nope
-error: no test or test file matches `sample.nope`
+error: unknown test or test file `sample.nope`
 ```
 
 ## Exit codes
@@ -270,7 +270,7 @@ A `VC_*` variable can also go in `.env` at the project root. An unknown profile 
 
 ```console
 $ VC_PROFILES=nope vc plan
-error: VC_PROFILES: no profile `nope`
+error: VC_PROFILES: unknown profile `nope`
   = help: the profiles are dev
 ```
 

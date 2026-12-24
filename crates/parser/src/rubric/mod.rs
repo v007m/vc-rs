@@ -145,7 +145,7 @@ impl Problems {
     fn keys(&mut self, node: &Node, allowed: &[&str], what: &str) {
         for entry in node.entries().iter().filter(|entry| !allowed.contains(&entry.key.as_str())) {
             let help = format!("its keys are {}", words(allowed));
-            self.at(entry.key_span, format!("{what} has no key `{}`", entry.key), &help);
+            self.at(entry.key_span, format!("unknown key `{}` in {what}", entry.key), &help);
         }
     }
 

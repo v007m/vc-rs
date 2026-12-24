@@ -82,7 +82,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
       --> services/auth/auth.api.yaml:9:15
        |
      9 |       status: 200
-       |               ^^^ expected [200], got 401
+       |               ^^^ expected 200, got 401
        = note: expected by api auth#me
      error[V5101]: expect.body.match.user
       --> services/auth/session.test.yaml:8:17
@@ -208,7 +208,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
        --> services/auth/session.test.yaml:27:19
         |
      27 |           status: 200
-        |                   ^^^ expected [200], got 401
+        |                   ^^^ expected 200, got 401
 
    0 passed · 1 failed                                          6ms · profile dev
    reports  ~/shop/.vibranium/reports/42/{ctrf.json,junit.xml,index.html}

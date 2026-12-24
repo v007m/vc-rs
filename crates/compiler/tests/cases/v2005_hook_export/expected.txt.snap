@@ -9,14 +9,14 @@ error[V2005]: the reference to ../../hooks/sign.ts names no function after the `
   |                   ^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: name one after a `#`: `sign`, `verify`
 
-error[V2005]: ../../hooks/types.ts exports no function `Shape`
+error[V2005]: unknown function `Shape` in ../../hooks/types.ts
  --> services/orders/list.test.yaml:7:19
   |
 7 |         - script: ../../hooks/types.ts#Shape
   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: ../../hooks/types.ts has no value exports; export the function: `export function …`
 
-error[V2005]: ../../hooks/sign.ts exports no function `sing`
+error[V2005]: unknown function `sing` in ../../hooks/sign.ts
  --> services/orders/orders.api.yaml:2:13
   |
 2 |   - script: ../../hooks/sign.ts#sing

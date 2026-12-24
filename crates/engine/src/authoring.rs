@@ -115,7 +115,7 @@ impl Authoring {
                 several.iter().map(|id| format!("`{id}`")).collect::<Vec<_>>().join(", ")
             ),
         };
-        refused(format!("there is no {what} `{wanted}`"), &help)
+        refused(format!("unknown {what} `{wanted}`"), &help)
     }
 }
 

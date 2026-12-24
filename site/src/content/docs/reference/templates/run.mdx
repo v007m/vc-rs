@@ -67,11 +67,11 @@ Inside text, the id becomes part of the string: `user-${run.id}` gives `"user-7"
 ## Common errors
 
 ```console
-error[V2105]: `run.name` is not a part of the run
+error[V2105]: unknown part `run.name`
  --> services/tpl/v.test.yaml:6:18
   |
 6 |         x: ${run.name}
-  |                  ^^^^ unknown part
+  |                  ^^^^ not a part of the run
   = help: the run has `id`, `profiles`, `startedAt`
 ```
 

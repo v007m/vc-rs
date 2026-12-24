@@ -12,8 +12,9 @@ pub enum PlanError {
     /// Problems found in the definitions themselves, with their codes and spans.
     #[error("the definitions have {} problem(s)", .0.len())]
     Diagnostics(Vec<Diagnostic>),
-    /// A positional selector matched nothing and names no file.
-    #[error("no {items} matches `{selector}`")]
+    /// A positional selector matched nothing and names no file: "unknown test or test file
+    /// `users.nope`", or for a glob "no test or test file matches `users.*`".
+    #[error("{}", unmatched(.items, .selector))]
     UnknownSelector {
         /// The selector as given.
         selector: String,
@@ -27,6 +28,8 @@ pub enum PlanError {
     NothingSelected {
         /// What matched nothing: "no test has the tag `nope`", "the project has no tests".
         reason: String,
+        /// The tag closest to a lone `--tag` no test has: `sample` for `Sample` (D1632).
+        suggestion: Option<String>,
     },
     /// `--changed` or `--changed-since` found no test touched by the changes; the engine adds the
     /// ref (D972). Not a failure: nothing ran, and nothing is reported.
@@ -82,7 +85,7 @@ pub enum PlanError {
         test: String,
     },
     /// A profile was named that the project does not define.
-    #[error("no profile `{name}`")]
+    #[error("unknown profile `{name}`")]
     UnknownProfile {
         /// The name as given.
         name: String,
@@ -97,6 +100,15 @@ pub enum PlanError {
     },
 }
 
+/// The message for a selector that matched nothing: a glob matches, a name is unknown.
+fn unmatched(items: &str, selector: &str) -> String {
+    if selector.contains(['*', '?', '[']) {
+        format!("no {items} matches `{selector}`")
+    } else {
+        format!("unknown {items} `{selector}`")
+    }
+}
+
 impl PlanError {
     /// The `help:` line to show under the error, when there is one.
     #[must_use]
@@ -109,6 +121,7 @@ impl PlanError {
             Self::UnknownSelector { suggestions, .. } => suggestions.first().map(|best| {
                 if best.contains('*') { format!("did you mean `'{best}'`?") } else { format!("did you mean `{best}`?") }
             }),
+            Self::NothingSelected { suggestion: Some(tag), .. } => Some(format!("did you mean the tag `{tag}`?")),
             Self::NothingSelected { .. } => Some("`vc list tests` lists the tests and their tags".into()),
             Self::ReuseOnly { test, .. } => {
                 Some(format!("run a test that has a `test: {test}` action, or remove `reuseOnly: true`"))

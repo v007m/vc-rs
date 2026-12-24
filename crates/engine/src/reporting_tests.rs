@@ -106,10 +106,10 @@ fn a_name_on_the_wrong_flag_points_to_the_right_one() {
 #[test]
 fn an_unknown_name_lists_the_known_ones() {
     let (reason, help) = refusal(choose(Some("tap"), &Settings::default(), &program(&[], None)));
-    assert_eq!(reason, "--reporter: no console format `tap`");
+    assert_eq!(reason, "--reporter: unknown console format `tap`");
     assert_eq!(help.as_deref(), Some("the console formats are spec, json"));
     let (reason, help) = refusal(choose(None, &flag(&["xml"]), &program(&[], None)));
-    assert_eq!(reason, "--report: no report format `xml`");
+    assert_eq!(reason, "--report: unknown report format `xml`");
     assert_eq!(help.as_deref(), Some("the report formats are ctrf, junit, html"));
 }
 
@@ -122,5 +122,5 @@ fn a_configured_plugin_id_names_a_reporter_plugin_not_a_report_file() {
     let chosen = choose(None, &flag(&["junit", "acmeReport"]), &configured).unwrap();
     assert_eq!((chosen.files, chosen.plugins), (vec!["junit".to_owned()], vec!["acmeReport".to_owned()]));
     let (reason, _) = refusal(choose(None, &flag(&["acmeReport"]), &program(&[], None)));
-    assert_eq!(reason, "--report: no report format `acmeReport`");
+    assert_eq!(reason, "--report: unknown report format `acmeReport`");
 }

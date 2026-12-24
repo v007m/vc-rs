@@ -100,21 +100,21 @@ Change `${step.created.body.id}` to `${step.creatd.body.id}` in the update step 
 
 ```console
 $ vc check
-error[V2105]: `step.creatd` is not the ID of a step
+error[V2105]: unknown step `creatd`
   --> services/users/crud.test.yaml:46:15
    |
 46 |           id: ${step.creatd.body.id}
-   |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
+   |               ^^^^^^^^^^^^^^^^^^^^^^ no step has this ID
    = note: ran earlier here: created
    = help: `step.<id>` reads the action that ran earlier with that ID
    = help: did you mean `created`?
    = fix: Write `created`
 
-error[V2105]: `step.creatd` is not the ID of a step
+error[V2105]: unknown step `creatd`
   --> services/users/crud.test.yaml:51:15
    |
 51 |           id: ${step.creatd.body.id}
-   |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
+   |               ^^^^^^^^^^^^^^^^^^^^^^ no step has this ID
    = note: ran earlier here: created
    = help: `step.<id>` reads the action that ran earlier with that ID
    = help: did you mean `created`?

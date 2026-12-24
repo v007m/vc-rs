@@ -167,7 +167,7 @@ fn api_file_ids(found: &Discovery, wanted: &[String]) -> Result<Vec<String>, Eng
     let all: Vec<String> = apis.map(|file| FileKind::Api.file_id(file.path.as_str())).collect();
     if let Some(unknown) = wanted.iter().find(|id| !all.contains(id)) {
         let help = Some("`vc list files` lists the api files and their IDs.".to_owned());
-        return Err(EngineError::Selection { reason: format!("no api file has the ID {unknown}"), help });
+        return Err(EngineError::Selection { reason: format!("unknown api file `{unknown}`"), help });
     }
     Ok(if wanted.is_empty() { all } else { wanted.to_vec() })
 }

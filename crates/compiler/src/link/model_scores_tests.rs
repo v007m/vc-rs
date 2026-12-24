@@ -191,7 +191,7 @@ fn logprobs_on_a_format_without_them_is_v2219_and_the_fix_samples_instead() {
 #[test]
 fn an_unknown_rubric_is_v2220_with_the_close_preset_as_the_fix() {
     let found = one(&project(JUDGES, &tests(&judge("answerRelevence", "          question: ${var.question}\n")), &[]));
-    assert_eq!((found.code, found.message.as_str()), (Code::V2220, "no rubric has the ID `answerRelevence`"));
+    assert_eq!((found.code, found.message.as_str()), (Code::V2220, "unknown rubric `answerRelevence`"));
     assert_eq!((found.primary.span.start.line, fixes(&found)), (10, vec!["answerRelevance"]));
 }
 

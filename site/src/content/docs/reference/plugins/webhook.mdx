@@ -54,7 +54,7 @@ In `results.summary`, `passed` counts flaky tests as passed.
 **A failed run.**
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected 418, got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **The URL from the environment.** `${env.X}` and `${secret.X}` are rendered when the run ends.

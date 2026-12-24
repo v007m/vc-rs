@@ -120,7 +120,7 @@ code_table! {
     V3204 = 3204, Warning, "Unquoted value that YAML cut at `  # ` (a comment)";
     V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
-    V4001 = 4001, Warning, "Test ID breaks the convention";
+    V4001 = 4001, Warning, "Test or step ID breaks the convention";
     V4002 = 4002, Warning, "Api ID breaks the convention";
     V4003 = 4003, Warning, "File name breaks the convention";
     V4004 = 4004, Warning, "Tag or profile ID breaks the convention";

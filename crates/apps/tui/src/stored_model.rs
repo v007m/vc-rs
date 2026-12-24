@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use vc_engine::{CheckRow, StoredRun, TestRow, TestStatus, instance_label};
+use vc_engine::{CheckKind, CheckRow, StoredRun, TestRow, TestStatus, instance_label};
 
 use super::{Finished, Phase, RunModel};
 use crate::check_line::CheckLine;
@@ -63,11 +63,19 @@ pub fn check(row: &CheckRow) -> CheckLine {
         line: (row.line > 0).then_some(row.line),
         at: None,
         diff: None,
-        detail: (!row.passed).then(|| clean(&format!("expected {}, got {got}", row.expected))),
+        detail: (!row.passed).then(|| clean(&format!("expected {}, got {got}", expected(row)))),
         score,
         unknown: false,
         critique: None,
     }
+}
+
+/// A stored check's expected value as a live one prints: one status bare, `201` (D1631).
+fn expected(row: &CheckRow) -> String {
+    let value = serde_json::from_str(&row.expected).ok();
+    let shown =
+        CheckKind::from_key(&row.kind).zip(value.as_ref()).and_then(|(kind, value)| kind.expected_readout(value));
+    shown.unwrap_or_else(|| row.expected.clone())
 }
 
 #[cfg(test)]

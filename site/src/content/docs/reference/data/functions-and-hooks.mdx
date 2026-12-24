@@ -104,7 +104,7 @@ The request the hook sees looks like this (from the demo, with a secret header s
 Secret values are masked as `••••` in what the hook sees. If the hook returns the masked header unchanged, the real value is still sent.
 
 <Aside type="note" title="Secrets in hooks">
-A hook reads a secret with the global `secret("NAME")`, for a name that `.env.schema` declares and the run loaded. A name the run did not load throws ``ReferenceError: no secret `NAME` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)). The value the call returns is masked wherever it shows, like `${secret.NAME}`.
+A hook reads a secret with the global `secret("NAME")`, for a name that `.env.schema` declares and the run loaded. A name the run did not load throws ``ReferenceError: unknown secret `NAME` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)). The value the call returns is masked wherever it shows, like `${secret.NAME}`.
 </Aside>
 
 ### Fail on server errors: `afterResponse`
@@ -258,7 +258,7 @@ export const isDocument: CustomCheck = ({ response }) => {
 
   ```console
   ✕ peek.one#readsSecret                                           59ms
-    error[V5115]: `hooks/peek.ts#readSecret`: the hook threw: ReferenceError: no secret `UPLOAD_KEY` (line 2)
+    error[V5115]: `hooks/peek.ts#readSecret`: the hook threw: ReferenceError: unknown secret `UPLOAD_KEY` (line 2)
        = at: call peek#upload
   ```
 - **`saves`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
@@ -286,7 +286,7 @@ error[V2004]: `../../hooks/seeds.ts` is not in the project
    = help: did you mean `../../hooks/seed.ts`?
    = fix: Write `../../hooks/seed.ts`
 
-error[V2005]: ../../hooks/seed.ts exports no function `makeAcount`
+error[V2005]: unknown function `makeAcount` in ../../hooks/seed.ts
   --> services/sample/hookerr.test.yaml:15:17
    |
 15 |       - script: ../../hooks/seed.ts#makeAcount

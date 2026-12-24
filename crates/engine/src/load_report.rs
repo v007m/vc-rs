@@ -86,12 +86,12 @@ pub struct LoadBreach {
     /// The threshold with each number in `unit`: `{"$gt": 1.0}` for `$gt: 1ms`, which `limit`
     /// keeps as written, so a script can compare it with `actual`.
     pub limit_value: Value,
-    /// The measured value and the threshold as the summary shows them: `45.5 ms ($lt 30 ms)`.
+    /// The measured value and the threshold as the summary shows them: `45.5ms ($lt 30ms)`.
     pub shown: String,
 }
 
 impl LoadBreach {
-    /// `breached users.crud#getsUser: p95 at 45.5 ms ($lt 30 ms)`, as the summary prints it.
+    /// `breached users.crud#getsUser: p95 at 45.5ms ($lt 30ms)`, as the summary prints it.
     #[must_use]
     pub fn line(&self) -> String {
         let owner = self.test.as_ref().map_or_else(String::new, |test| format!("{test}: "));
@@ -210,12 +210,12 @@ impl LoadReport {
         let (p50, p90, p95, p99) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms);
         let mut lines = vec![
             format!(
-                "{scenario} {ending} after {seconds} s · {} ({ips:.1}/s) · {rps:.1} rps · {}",
+                "{scenario} {ending} after {seconds}s · {} ({ips:.1}/s) · {rps:.1} rps · {}",
                 counted(iterations, "iteration"),
                 counted(errors, "error"),
             ),
             format!(
-                "latency p50 {p50:.1} ms · p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {:.1} ms",
+                "latency p50 {p50:.1}ms · p90 {p90:.1}ms · p95 {p95:.1}ms · p99 {p99:.1}ms · max {:.1}ms",
                 self.max_ms
             ),
         ];

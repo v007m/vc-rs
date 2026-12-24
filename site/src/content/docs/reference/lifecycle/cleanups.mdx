@@ -157,7 +157,7 @@ A second Ctrl-C ends the grace period, and the cleanups still run. A third stops
 
 ```console
 $ vc call demo#createItem --var label=adhoc
-201 Created · 2 ms · api expect passed
+201 Created · 2ms · api expect passed
 {
   "email": "demo@example.com",
   "id": "11",
@@ -170,7 +170,7 @@ The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#cre
 A cleanup that fails is a warning. The test keeps its result:
 
 ```console
-! error[V5107]: cleanup call demo#status (instance 1) failed: expect.status: expected ["2xx"], got 500
+! error[V5107]: cleanup call demo#status (instance 1) failed: expect.status: expected 2xx, got 500
 ✓ demo.cfail#warnsOnFailedCleanup                                 6ms
 ```
 

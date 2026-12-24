@@ -1331,7 +1331,7 @@ export type LoadBreach = Message<"vibranium.engine.v1.LoadBreach"> & {
   limitJson: string;
 
   /**
-   * As the summary shows it: `45.5 ms ($lt 30 ms)`.
+   * As the summary shows it: `45.5ms ($lt 30ms)`.
    *
    * @generated from field: string shown = 6;
    */
