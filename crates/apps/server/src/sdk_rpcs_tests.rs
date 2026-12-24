@@ -51,6 +51,22 @@ async fn compile_keeps_a_clean_program_under_a_handle_and_gives_none_for_errors(
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_pinned_compile_past_the_limit_still_gives_its_report_with_a_notice() {
+    let (_dir, router) = sdk();
+    let pinned = json!({"overlay": {EXTRA: EXTRA_TEST}, "pin": true});
+    for _ in 0..crate::programs::MOST_PINNED {
+        let (status, kept) = post(&router, "Compile", &pinned).await;
+        assert_eq!(status, StatusCode::OK, "{kept}");
+    }
+    let (status, full) = post(&router, "Compile", &pinned).await;
+    assert_eq!(status, StatusCode::OK, "the diagnostics are still an answer: {full}");
+    assert_eq!(full.get("program"), None, "no handle: {full}");
+    assert!(full["checked"].as_u64().unwrap() >= 3, "{full}");
+    let notices = full["notices"].as_array().unwrap();
+    assert!(notices.iter().any(|notice| notice.as_str().unwrap().contains("pinned programs")), "{full}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn export_gives_the_yaml_and_release_drops_the_handle() {
     let (_dir, router) = sdk();
     let json_text = r#"{"tests": [{"id": "getsExtra", "call": "users#list"}]}"#;

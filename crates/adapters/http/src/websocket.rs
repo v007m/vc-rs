@@ -1,6 +1,6 @@
 //! A WebSocket over HTTP (D460–D464): a `GET` asking to upgrade, sent through the pooled client
 //! that offers only HTTP/1.1, so it shares the connector's timings, proxy, roots and client
-//! certificates. A 101 answer that accepts the key upgrades the connection, and tungstenite
+//! certificates. Through a proxy it goes in a `CONNECT` tunnel, `ws://` as well as `wss://`. A 101 answer that accepts the key upgrades the connection, and tungstenite
 //! reads and writes its frames.
 
 use std::time::Duration;
@@ -23,7 +23,6 @@ use vc_interfaces::{MessageStream, Opened, OutgoingFrame, SendContext, StreamFra
 use vc_model::{RenderedRequest, Size};
 
 use crate::HttpTransport;
-use crate::transport::Upgrading;
 
 /// How long [`MessageStream::close`] waits for the server to answer its close (D463).
 const CLOSE_WAIT: Duration = Duration::from_secs(1);
@@ -42,9 +41,8 @@ pub async fn open(
     ctx: &SendContext,
 ) -> Result<Opened, TransportError> {
     let key = generate_key();
-    let mut wire = transport.wire_request(&over_http(&request)?)?;
+    let mut wire = transport.wire_request(&over_http(&request)?, true)?;
     asks_to_upgrade(wire.headers_mut(), &key)?;
-    wire.extensions_mut().insert(Upgrading);
     let mut answered = transport.answer(wire, ctx).await?;
     if !StreamMode::WebSocket.opens_on().matches(answered.parts.status.as_u16()) {
         return Ok(Opened { head: answered.read(request, ctx.body_limit).await?, stream: None });

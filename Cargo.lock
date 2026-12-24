@@ -3875,6 +3875,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
+name = "md-5"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
+dependencies = [
+ "cfg-if",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6111,18 +6121,18 @@ dependencies = [
 
 [[package]]
 name = "rquickjs"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0a22bf72f515cc4189dd7c63d016f6de92a11eee98ddf7dd64794198f6eb34e"
+checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
 dependencies = [
  "rquickjs-core",
 ]
 
 [[package]]
 name = "rquickjs-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6657979a24d543e5fc66f32cef2f47ca82ce8eb55cec5f7d59a12b7b570bbf24"
+checksum = "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5"
 dependencies = [
  "hashbrown 0.17.1",
  "relative-path",
@@ -6131,9 +6141,9 @@ dependencies = [
 
 [[package]]
 name = "rquickjs-sys"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cee271d0eeba64f0915b846cb7ae02e16faf3dfdffdca91731101d9d30fe3423"
+checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
 dependencies = [
  "cc",
 ]
@@ -8179,13 +8189,14 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-auth"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
  "hmac",
  "http",
+ "md-5",
  "pem",
  "percent-encoding",
  "ring",
@@ -8201,7 +8212,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-hooks"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8217,7 +8228,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-http"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "brotli-decompressor",
@@ -8252,7 +8263,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-importers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8277,7 +8288,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-notifiers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8292,7 +8303,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-plugins"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -8311,7 +8322,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-reporters"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8334,7 +8345,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-secrets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "apple-native-keyring-store",
  "async-trait",
@@ -8350,7 +8361,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-store"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -8370,7 +8381,7 @@ dependencies = [
 
 [[package]]
 name = "vc-adapter-system"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "ignore",
@@ -8388,7 +8399,7 @@ dependencies = [
 
 [[package]]
 name = "vc-arch-tests"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cargo_metadata",
  "proc-macro2",
@@ -8398,7 +8409,7 @@ dependencies = [
 
 [[package]]
 name = "vc-browser"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8425,7 +8436,7 @@ dependencies = [
 
 [[package]]
 name = "vc-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -8452,7 +8463,7 @@ dependencies = [
 
 [[package]]
 name = "vc-compiler"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "indexmap 2.14.2",
@@ -8483,7 +8494,7 @@ dependencies = [
 
 [[package]]
 name = "vc-contracts"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pbjson",
  "prost",
@@ -8495,7 +8506,7 @@ dependencies = [
 
 [[package]]
 name = "vc-demo"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "clap",
@@ -8515,7 +8526,7 @@ dependencies = [
 
 [[package]]
 name = "vc-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rfd",
  "serde_json",
@@ -8535,7 +8546,7 @@ dependencies = [
 
 [[package]]
 name = "vc-diagnostics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "insta",
  "serde",
@@ -8546,7 +8557,7 @@ dependencies = [
 
 [[package]]
 name = "vc-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8586,7 +8597,7 @@ dependencies = [
 
 [[package]]
 name = "vc-executor"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aho-corasick",
  "arc-swap",
@@ -8619,7 +8630,7 @@ dependencies = [
 
 [[package]]
 name = "vc-interfaces"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -8636,7 +8647,7 @@ dependencies = [
 
 [[package]]
 name = "vc-loadtest"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "hdrhistogram",
@@ -8653,7 +8664,7 @@ dependencies = [
 
 [[package]]
 name = "vc-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8672,7 +8683,7 @@ dependencies = [
 
 [[package]]
 name = "vc-mock-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -8682,6 +8693,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "md-5",
  "percent-encoding",
  "prost",
  "prost-reflect",
@@ -8701,7 +8713,7 @@ dependencies = [
 
 [[package]]
 name = "vc-model"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytes",
  "http",
@@ -8713,7 +8725,7 @@ dependencies = [
 
 [[package]]
 name = "vc-parser"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "apollo-compiler",
  "apollo-parser",
@@ -8728,7 +8740,7 @@ dependencies = [
 
 [[package]]
 name = "vc-planner"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "globset",
  "indexmap 2.14.2",
@@ -8745,7 +8757,7 @@ dependencies = [
 
 [[package]]
 name = "vc-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -8767,7 +8779,7 @@ dependencies = [
 
 [[package]]
 name = "vc-template"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "cel",
@@ -8788,7 +8800,7 @@ dependencies = [
 
 [[package]]
 name = "vc-testkit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8805,7 +8817,7 @@ dependencies = [
 
 [[package]]
 name = "vc-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crossterm",
  "insta",

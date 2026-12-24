@@ -7,11 +7,11 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | Job | Commands |
 | --- | --- |
 | Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>`, `vc version` (build info; `--check` asks for a newer release) |
-| Write | `vc new api\|test\|auth`, `vc call`, `vc import openapi\|grpc\|har\|curl\|http\|postman\|bruno`, `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
+| Write | `vc new api\|test\|auth\|file`, `vc new suite safety --target <api>` (a starter safety suite for an LLM api), `vc call`, `vc import openapi\|grpc\|har\|curl\|http\|postman\|bruno`, `vc import dataset <file>` (rows for `examples:`), `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
 | Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
-| Run | `vc run`, `vc watch` (reruns on save), `vc load`, `vc mock` (serves the http apis on :7422 until Ctrl-C; point tests at it with `--set vars.<name>=<url>`) |
+| Run | `vc run` (`--by-tag <ns>` adds a rollup by tag namespace), `vc watch` (reruns on save), `vc load`, `vc mock` (serves the http apis on :7422 until Ctrl-C; point tests at it with `--set vars.<name>=<url>`) |
 | Look back | `vc history`, `vc report`, `vc cache list\|clear` |
-| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc sdk serve` (the SDKs' engine sidecar), `vc approvals` / `vc approve`, `vc plugin` |
+| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc sdk serve` (the SDKs' engine sidecar), `vc sdk generate` (typed code from the api files), `vc build` (writes the TS and Python SDK tests as YAML), `vc approvals` / `vc approve`, `vc plugin` |
 
 ## Exit codes
 
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --git https://github.com/v007m/vc-rs vc-cli --locked
+      - run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
       - uses: actions/cache@v4
         with:
           path: .vibranium

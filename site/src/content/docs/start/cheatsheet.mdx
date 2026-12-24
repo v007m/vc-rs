@@ -31,6 +31,8 @@ import { Aside } from '@astrojs/starlight/components';
 | Past runs and reports | `vc history` · `vc report last --format html` |
 | Import an OpenAPI spec | `vc import openapi openapi/users.yaml` · `vc sync users` |
 | Run a load scenario | `vc load checkout.peak` |
+| Evaluate an LLM api | `vc new suite safety --target assistant#ask` · `vc run -t 'owasp-*' --by-tag owasp` · see [Evaluating AI](/vc-rs/ai/) |
+| Build TypeScript or Python tests | `vc build` · `vc sdk generate` |
 | Terminal UI | `vc tui` |
 | MCP server for AI agents | `vc mcp` |
 | Demo service | `vc demo start --detach` · `vc demo stop` |

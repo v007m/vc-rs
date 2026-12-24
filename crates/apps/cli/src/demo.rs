@@ -7,7 +7,7 @@
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
@@ -69,8 +69,14 @@ enum DemoCommand {
 }
 
 /// `vc demo start [--port] [--detach]` and `vc demo stop [--port]`: exit 0 done, 2 the demo
-/// could not start.
-pub fn run(args: &DemoArgs) -> anyhow::Result<Outcome> {
+/// could not start. The demo serves no project, so a `--project` is named as ignored.
+pub fn run(args: &DemoArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
+    if project.is_some() {
+        eprintln!(
+            "{}",
+            crate::notice::warning("`--project` is ignored: `vc demo` serves the demo service, not a project")
+        );
+    }
     match args.command {
         DemoCommand::Start { port, detach } => start(port, detach),
         DemoCommand::Stop { port } => port.map_or_else(stop_recorded, stop),

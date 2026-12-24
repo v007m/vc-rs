@@ -1,20 +1,31 @@
-//! The colours of the mockups' terminal screens.
+//! The styles the screens draw with, in the Strata dark palette (D1518); `palette.rs` repaints
+//! a drawn frame in the theme chosen (D1625).
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
 use ratatui::widgets::Block;
 use vc_engine::TestStatus;
 
-const BACKGROUND: Color = Color::Rgb(0x0F, 0x11, 0x15);
-const TEXT: Color = Color::Rgb(0xD7, 0xDA, 0xE0);
-const LINE: Color = Color::Rgb(0x2C, 0x31, 0x3C);
-const ACCENT: Color = Color::Rgb(0xA9, 0x9B, 0xFF);
-const MUTED: Color = Color::Rgb(0x8B, 0x92, 0xA0);
-const HIGHLIGHT: Color = Color::Rgb(0x25, 0x2A, 0x36);
-const GREEN: Color = Color::Rgb(0x4F, 0xC2, 0x7A);
-const RED: Color = Color::Rgb(0xF0, 0x6A, 0x5D);
-const AMBER: Color = Color::Rgb(0xE5, 0xA1, 0x3A);
-const BLUE: Color = Color::Rgb(0x6A, 0xA2, 0xF5);
+/// The screen's background.
+pub const BACKGROUND: Color = Color::Rgb(0x0F, 0x11, 0x15);
+/// Text.
+pub const TEXT: Color = Color::Rgb(0xD7, 0xDA, 0xE0);
+/// Borders, and a key's background.
+pub const LINE: Color = Color::Rgb(0x2C, 0x31, 0x3C);
+/// Titles and the product mark.
+pub const ACCENT: Color = Color::Rgb(0xB3, 0xA5, 0xFF);
+/// Secondary text.
+pub const MUTED: Color = Color::Rgb(0x8B, 0x92, 0xA0);
+/// The chosen row's background.
+pub const HIGHLIGHT: Color = Color::Rgb(0x25, 0x26, 0x2B);
+/// Passed.
+pub const GREEN: Color = Color::Rgb(0x4C, 0xC3, 0x8A);
+/// Failed.
+pub const RED: Color = Color::Rgb(0xF0, 0x6A, 0x62);
+/// Warnings.
+pub const AMBER: Color = Color::Rgb(0xE5, 0xA2, 0x3A);
+/// What is under way.
+pub const BLUE: Color = Color::Rgb(0x6F, 0xA8, 0xFF);
 
 /// The screen's background and text.
 pub const BASE: Style = Style::new().fg(TEXT).bg(BACKGROUND);

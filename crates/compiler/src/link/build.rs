@@ -167,6 +167,11 @@ impl<'a> Build<'_, 'a> {
     /// `auth`: an ID, `none`, or an ID with vars.
     fn auth(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<AuthRef>> {
         let Some(auth) = node.get("auth") else { return Ok(None) };
+        self.auth_ref(source, auth)
+    }
+
+    /// An auth named as `auth` names one: an ID, `none`, or `{use, vars}`.
+    fn auth_ref(&mut self, source: &Source<'a>, auth: &Node) -> Built<Option<AuthRef>> {
         let Some(id) = auth.as_scalar().map(|id| id.text.as_str()).or_else(|| project::text(auth, "use")) else {
             return Ok(None);
         };

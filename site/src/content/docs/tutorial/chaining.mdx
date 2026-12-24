@@ -1,6 +1,6 @@
 ---
 title: "Chain calls: create, read, update"
-description: Write a multi-step test with steps, give a step an id, and pass its response to the next step.
+description: Write a multi-step test with steps, give a step an ID, and pass its response to the next step.
 sidebar: { order: 6, label: "6. Chain calls" }
 ---
 
@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 import PlaygroundFull from '~/components/PlaygroundFull.svelte';
 import { tutorial } from '~/components/playground/tutorial';
 
-**A customer changes their email. The shop must store the new one and keep everything else. That takes three calls, and each needs the id from the first.**
+**A customer changes their email. The shop must store the new one and keep everything else. That takes three calls, and each needs the ID from the first.**
 
 You will:
 
@@ -76,7 +76,7 @@ A test with `steps:` runs its calls in order, in one frame. A step with an `id` 
 Step by step:
 
 1. `created` creates a user, using the api's default name and email.
-2. The update step has no `id` of its own. It passes `${step.created.body.id}`, the id from the first response, and a new email.
+2. The update step has no `id` of its own. It passes `${step.created.body.id}`, the ID from the first response, and a new email.
 3. `reread` fetches the user again and checks that the name did not change and the email did.
 
 ```console
@@ -100,23 +100,23 @@ Change `${step.created.body.id}` to `${step.creatd.body.id}` in the update step 
 
 ```console
 $ vc check
-error[V2105]: `step.creatd` is not the id of a step
+error[V2105]: `step.creatd` is not the ID of a step
   --> services/users/crud.test.yaml:46:15
    |
 46 |           id: ${step.creatd.body.id}
    |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
    = note: ran earlier here: created
-   = help: `step.<id>` reads the action that ran earlier with that id
+   = help: `step.<id>` reads the action that ran earlier with that ID
    = help: did you mean `created`?
    = fix: Write `created`
 
-error[V2105]: `step.creatd` is not the id of a step
+error[V2105]: `step.creatd` is not the ID of a step
   --> services/users/crud.test.yaml:51:15
    |
 51 |           id: ${step.creatd.body.id}
    |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
    = note: ran earlier here: created
-   = help: `step.<id>` reads the action that ran earlier with that id
+   = help: `step.<id>` reads the action that ran earlier with that ID
    = help: did you mean `created`?
    = fix: Write `created`
 

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { requiresVcUi } from './support';
+import { requiresVcUi, textOf } from './support';
 import { startVcUi } from './vcui';
 
 requiresVcUi();
@@ -31,6 +31,14 @@ const solo = test.extend({
 async function openApi(page: Page, name: string): Promise<void> {
   await page.goto('/client');
   await page.getByRole('tree', { name: 'Apis' }).getByRole('treeitem', { name }).click();
+}
+
+/** Opens the flow the HAR import recorded from the sidebar; the seed project has no other flow. */
+async function openFlow(page: Page): Promise<void> {
+  await page
+    .getByRole('list', { name: 'Flows' })
+    .getByRole('button', { name: /\d+ steps$/ })
+    .click();
 }
 
 test('calls an api and shows the status and body', async ({ page }) => {
@@ -78,9 +86,8 @@ solo('saves a call with a var as a test expecting a body field', async ({ page }
   ).toContainText('users.crud#createsGrace');
 
   await page.goto('/tests/editor?file=services/users/crud.test.yaml');
-  await expect(page.getByRole('textbox', { name: 'services/users/crud.test.yaml' })).toHaveValue(
-    /id: createsGrace[\s\S]*email: grace@example\.com/,
-  );
+  const file = page.getByRole('textbox', { name: 'services/users/crud.test.yaml' });
+  await expect.poll(() => textOf(file)).toMatch(/id: createsGrace[\s\S]*email: grace@example\.com/);
 });
 
 solo('imports a HAR file with a flow test after a preview', async ({ page }) => {
@@ -97,7 +104,8 @@ solo('imports a HAR file with a flow test after a preview', async ({ page }) => 
   await dialog.getByRole('button', { name: 'Write files' }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Flow' }).click();
+  // The sidebar lists the new flow; opening it shows the flow tests by ID.
+  await openFlow(page);
   await expect(
     page.getByRole('list', { name: 'Flow tests' }).getByText('users.recorded#replaysSession'),
   ).toBeVisible();
@@ -106,9 +114,9 @@ solo('imports a HAR file with a flow test after a preview', async ({ page }) => 
 test('reaches every part of the request from the keyboard', async ({ page }) => {
   await openApi(page, 'List users');
   const tabs = page.getByRole('tablist', { name: 'Request' });
-  await tabs.getByRole('tab', { name: 'Request', selected: true }).focus();
+  await tabs.getByRole('tab', { name: /^Params\b/, selected: true }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(tabs.getByRole('tab', { selected: true })).toHaveAccessibleName('Vars');
+  await expect(tabs.getByRole('tab', { selected: true })).toHaveAccessibleName(/^Headers\b/);
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
 });
 
@@ -122,7 +130,7 @@ solo('moves a recorded flow stage up and saves the steps in their new order', as
   await dialog.getByRole('button', { name: 'Write files' }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Flow' }).click();
+  await openFlow(page);
   await page.getByRole('button', { name: 'Edit users.reordered#replaysSession' }).click();
   const stages = page.getByRole('table', { name: 'Stages' });
   const first = await stages.getByRole('combobox', { name: 'Stage 1 api' }).inputValue();
@@ -139,5 +147,7 @@ solo('moves a recorded flow stage up and saves the steps in their new order', as
 
   await page.goto('/tests/editor?file=services/users/reordered.test.yaml');
   const file = page.getByRole('textbox', { name: 'services/users/reordered.test.yaml' });
-  await expect(file).toHaveValue(new RegExp(`call: ${second}[\\s\\S]*call: ${first}`));
+  await expect
+    .poll(() => textOf(file))
+    .toMatch(new RegExp(`call: ${second}[\\s\\S]*call: ${first}`));
 });

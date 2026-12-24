@@ -167,7 +167,7 @@ class ListDefinitionsRequest(_message.Message):
     def __init__(self, kind: _Optional[_Union[DefinitionKind, str]] = ..., selection: _Optional[_Union[Selection, _Mapping]] = ..., skipped: _Optional[bool] = ...) -> None: ...
 
 class Definition(_message.Message):
-    __slots__ = ("id", "name", "path", "tags", "skipped", "span", "calls", "steps", "vars", "skip_reason", "skip_until", "skip_expired")
+    __slots__ = ("id", "name", "path", "tags", "skipped", "span", "calls", "steps", "vars", "skip_reason", "skip_until", "skip_expired", "known_tags")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
@@ -180,6 +180,7 @@ class Definition(_message.Message):
     SKIP_REASON_FIELD_NUMBER: _ClassVar[int]
     SKIP_UNTIL_FIELD_NUMBER: _ClassVar[int]
     SKIP_EXPIRED_FIELD_NUMBER: _ClassVar[int]
+    KNOWN_TAGS_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     path: str
@@ -192,7 +193,8 @@ class Definition(_message.Message):
     skip_reason: str
     skip_until: str
     skip_expired: bool
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., path: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., skipped: _Optional[bool] = ..., span: _Optional[_Union[_results_pb2.Span, _Mapping]] = ..., calls: _Optional[_Iterable[_Union[ApiCall, _Mapping]]] = ..., steps: _Optional[int] = ..., vars: _Optional[_Iterable[str]] = ..., skip_reason: _Optional[str] = ..., skip_until: _Optional[str] = ..., skip_expired: _Optional[bool] = ...) -> None: ...
+    known_tags: _containers.RepeatedCompositeFieldContainer[_results_pb2.KnownTag]
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., path: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., skipped: _Optional[bool] = ..., span: _Optional[_Union[_results_pb2.Span, _Mapping]] = ..., calls: _Optional[_Iterable[_Union[ApiCall, _Mapping]]] = ..., steps: _Optional[int] = ..., vars: _Optional[_Iterable[str]] = ..., skip_reason: _Optional[str] = ..., skip_until: _Optional[str] = ..., skip_expired: _Optional[bool] = ..., known_tags: _Optional[_Iterable[_Union[_results_pb2.KnownTag, _Mapping]]] = ...) -> None: ...
 
 class ApiCall(_message.Message):
     __slots__ = ("api", "method", "path")

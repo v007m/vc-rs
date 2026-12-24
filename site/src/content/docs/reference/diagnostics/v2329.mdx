@@ -1,0 +1,79 @@
+---
+title: "V2329 — A token source gives no token"
+description: "An oauth2TokenExchange auth exchanges the token another auth gets when subjectAuth or actorAuth names it: the value after the scheme word of that auth's authorization header, such as Bearer."
+sidebar:
+  label: "V2329 A token source gives no token"
+  order: 2329
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2329` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An `oauth2TokenExchange` auth exchanges the token another auth gets when `subjectAuth` or
+`actorAuth` names it: the value after the scheme word of that auth's `authorization` header,
+such as `Bearer`. A `basic`, `digest`, `apiKey`, `mtls` or `awsSigV4` auth has no such token,
+and `none` names no auth at all, so there is nothing to exchange. Name an auth that gets a
+token (a `bearer`, `jwt`, `flow`, `plugin` or `oauth2*` one), or give the token from a var with
+`subjectToken` or `actorToken`.
+
+## Wrong
+
+```yaml wrong V2329 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: adminLogin
+    type: basic
+    username: admin
+    password: ${secret.ADMIN_PASSWORD}
+  - id: ordersOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: https://id.example.com/oauth/token
+    subjectAuth: adminLogin
+```
+
+## Right
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: adminLogin
+    type: oauth2Password
+    tokenUrl: https://id.example.com/oauth/token
+    clientId: orders-tests
+    username: admin
+    password: ${secret.ADMIN_PASSWORD}
+  - id: ordersOnBehalf
+    type: oauth2TokenExchange
+    tokenUrl: https://id.example.com/oauth/token
+    subjectAuth: adminLogin
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2329
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

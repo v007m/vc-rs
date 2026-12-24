@@ -152,12 +152,12 @@ pub(super) async fn files(
         let Some(sent) = told(&sent(pipeline, asking.clone()).await?, service)? else { return Ok(None) };
         let before = files.len();
         files.extend(sent.into_iter().map(|file| (file.name().to_owned(), file)));
+        asks = missing(&files);
+        if asks.is_empty() && !files.is_empty() {
+            return Ok(Some(files.into_values().collect()));
+        }
         if files.len() == before {
             return Err(mismatch(format!("the server's reflection sent none of the files `{service}` needs")));
-        }
-        asks = missing(&files);
-        if asks.is_empty() {
-            return Ok(Some(files.into_values().collect()));
         }
     }
     Err(mismatch(format!("the server had not sent every file `{service}` imports after {ROUNDS} asks")))

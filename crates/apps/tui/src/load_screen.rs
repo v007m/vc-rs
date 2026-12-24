@@ -4,21 +4,26 @@
 
 use std::collections::VecDeque;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use vc_engine::{Event, Listed, LoadReport, LoadRequest};
+use vc_engine::{Event, HostStats, Listed, LoadReport, LoadRequest};
 
 use crate::history_screen::ReadState;
+use crate::keymap::{self, Binding, Gesture, KeyGroup, KeyHelp, MOVE};
 use crate::load_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::{clean, first_line};
 
 /// The Load tab's keys.
-const KEYS: [(&str, &str); 4] = [("↑↓", "move"), ("enter", "run"), ("x", "stop"), ("r", "reload")];
-/// The Load tab's keys once `x` asked the load run to stop.
-const KEYS_STOPPING: [(&str, &str); 4] =
-    [("↑↓", "move"), ("enter", "run"), ("x", "again: skip cleanups"), ("r", "reload")];
+pub const KEYMAP: [Binding<LoadScreen>; 4] = [
+    Binding { key: "↑↓", label: "move", codes: MOVE, act: |screen, key| screen.step(cursor_move(key.code)) },
+    Binding { key: "enter", label: "run", codes: &[KeyCode::Enter], act: |screen, _| screen.start() },
+    Binding { key: "x", label: "stop", codes: &[KeyCode::Char('x')], act: |screen, _| screen.stop() },
+    Binding { key: "r", label: "reload", codes: &[KeyCode::Char('r')], act: |screen, _| screen.reload() },
+];
+/// What the footer's `x` does once it asked the load run to stop.
+const STOPPING: &str = "again: skip cleanups";
 /// The seconds the tab keeps, newest last.
 const KEPT: usize = 120;
 
@@ -53,17 +58,19 @@ pub struct Tick {
     pub errors: u64,
     /// The thresholds breaching.
     pub breaching: Vec<String>,
+    /// What the generating process used as the second closed (D677).
+    pub host: HostStats,
 }
 
 impl Tick {
     /// The tick `event` tells, if it is one.
     fn of(event: &Event) -> Option<Self> {
-        let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, .. } = event else {
+        let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, host, .. } = event else {
             return None;
         };
         let latencies = [p50.as_millis(), p95.as_millis(), p99.as_millis()];
         let breaching = breaching.iter().map(|name| clean(name)).collect();
-        Some(Self { second: *second, users: *users, rps: *rps, latencies, errors: *errors, breaching })
+        Some(Self { second: *second, users: *users, rps: *rps, latencies, errors: *errors, breaching, host: *host })
     }
 }
 
@@ -149,8 +156,16 @@ impl LoadScreen {
         Some(Ask::Load(LoadRequest { scenario, profiles: self.profiles.clone(), ..LoadRequest::default() }))
     }
 
-    fn step(&mut self, down: bool) {
-        self.cursor = clamp_step(self.cursor, self.scenarios.len(), down);
+    fn step(&mut self, down: Option<bool>) -> Option<Ask> {
+        self.cursor = clamp_step(self.cursor, self.scenarios.len(), down?);
+        None
+    }
+
+    /// A click on a scenario chooses it; only `enter` starts a load run (D1626).
+    fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Click { at, area } = *gesture else { return None };
+        self.cursor = load_view::scenario_at(self, area, at)?;
+        None
     }
 
     /// Keeps the closed second `event` tells; the run is under way from the first.
@@ -195,9 +210,12 @@ impl LoadScreen {
 
     /// Stops the load run: the first `x` lets its cleanups run, the next skips them, as the
     /// footer then says.
-    const fn stop(&mut self) -> Ask {
+    const fn stop(&mut self) -> Option<Ask> {
+        if !self.busy() {
+            return None;
+        }
         self.stopping = true;
-        Ask::Stop(Flight::Load)
+        Some(Ask::Stop(Flight::Load))
     }
 
     /// Takes the load files the project lists, the cursor kept on the scenario it was on.
@@ -222,22 +240,15 @@ impl Screen for LoadScreen {
         "Load"
     }
 
-    fn keys(&self) -> &'static [(&'static str, &'static str)] {
-        if self.stopping && self.busy() { &KEYS_STOPPING } else { &KEYS }
+    fn bindings(&self) -> Vec<KeyGroup> {
+        let stopping = self.stopping && self.busy();
+        let relabel = |(key, label): KeyHelp| (key, if stopping && key == "x" { STOPPING } else { label });
+        vec![("Load tab", keymap::helps(&KEYMAP).into_iter().map(relabel).collect())]
     }
 
-    fn press(&mut self, key: KeyEvent) -> Option<Ask> {
-        if let Some(down) = cursor_move(key.code) {
-            self.step(down);
-            return None;
-        }
-        match key.code {
-            KeyCode::Enter => return self.start(),
-            KeyCode::Char('x') if self.busy() => return Some(self.stop()),
-            KeyCode::Char('r') => return self.reload(),
-            _ => {}
-        }
-        None
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
+        keymap::dispatch(&KEYMAP, self, key)
     }
 
     fn take(&mut self, update: &Update) {

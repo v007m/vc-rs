@@ -4,14 +4,15 @@
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_interfaces::PluginKind;
-use vc_model::{Program, SourceFiles};
-use vc_parser::{Node, Syntax};
+use vc_model::Program;
+use vc_parser::Node;
 
+use crate::Engine;
 use crate::authoring::item;
+use crate::config_tree::ConfigTree;
 use crate::plugin_hosts::{a_kind, literal};
 use crate::plugin_lock::Locked;
 use crate::plugins::{self, PluginState};
-use crate::{Engine, check_alerts};
 
 /// What `vc plugin list` and `vc plugin add` do about a plugin a run refuses.
 const LIST_HELP: &str =
@@ -21,15 +22,15 @@ impl Engine {
     /// The V5120 warning for each `plugins` item a run cannot use, by the tests the run makes
     /// before it starts one, and V2302 for each `reports.formats` name that is an installed
     /// plugin other than a reporter.
-    pub(crate) fn plugin_problems(&self, program: &Program, files: &SourceFiles) -> Vec<Diagnostic> {
-        let Some(root) = config_root(files).filter(|_| !program.config.plugins.is_empty()) else {
+    pub(crate) fn plugin_problems(&self, program: &Program, config: &ConfigTree<'_>) -> Vec<Diagnostic> {
+        let Some(root) = config.root().filter(|_| !program.config.plugins.is_empty()) else {
             return Vec::new();
         };
         let locked = self.locked().map(|(_, locked)| locked).map_err(|error| error.to_string());
         let mut found = Vec::new();
         let mut ids = Vec::new();
         for plugin in &program.config.plugins {
-            let Some((id, node)) = program.str(plugin.id).and_then(|id| Some((id, item(&root, "plugins", id)?))) else {
+            let Some((id, node)) = program.str(plugin.id).and_then(|id| Some((id, item(root, "plugins", id)?))) else {
                 continue;
             };
             ids.push(id);
@@ -39,7 +40,7 @@ impl Engine {
             );
             found.extend(problem);
         }
-        found.extend(self.misused_formats(&root, &ids));
+        found.extend(self.misused_formats(root, &ids));
         found
     }
 
@@ -70,12 +71,6 @@ impl Engine {
             .map(|(node, name, kind)| misused(node, name, kind))
             .collect()
     }
-}
-
-/// The config's root, when it parses.
-fn config_root(files: &SourceFiles) -> Option<Node> {
-    let (id, file) = check_alerts::config(files)?;
-    vc_parser::parse(id, Syntax::of(&file.path), &file.text).0
 }
 
 /// V5120 at the plugin's `id`.

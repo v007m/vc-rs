@@ -1,0 +1,20 @@
+---
+source: crates/apps/tui/tests/run_tree.rs
+expression: "screen(&tui, SIZE)"
+---
+◆ vibranium shop  profile sta 1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
+running 0/3  ✓ 0  ✕ 0  ⊘ 0  ↻ 0  – 1  ⚠ 0   1 requests
+┌ Tests · 2 files ─────────────────┐┌ deletesUser ───────────────────────────────────────┐
+│▾ orders.flow   · 1               ││– users.crud#deletesUser                            │
+│  ▸ listsOrders                   ││services/users/crud.test.yaml:6                     │
+│▾ users.crud  – 1   · 2           ││waits for DELETE                                    │
+│  · listsUsers                    │└────────────────────────────────────────────────────┘
+│  · createsUser                   │┌ Requests ──────────────────────────────────────────┐
+│  – deletesUser                   ││GET /users  200  0ms  call users#list               │
+│                                  ││                                                    │
+│                                  ││                                                    │
+│                                  ││                                                    │
+│                                  ││                                                    │
+│                                  ││                                                    │
+└──────────────────────────────────┘└────────────────────────────────────────────────────┘
+  ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  ?  help  q  quit

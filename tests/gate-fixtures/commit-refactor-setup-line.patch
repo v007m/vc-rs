@@ -1,0 +1,54 @@
+# expect: GATE-REFACTOR changes test assertions
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:00 +0000
+Subject: [PATCH 1/2] test(planner): cap the retry limit
+
+Gate fixture setup: a test whose input is set on a line before its assertion.
+---
+ crates/planner/src/gate_fixture_setup_tests.rs | 7 +++++++
+ 1 file changed, 7 insertions(+)
+ create mode 100644 crates/planner/src/gate_fixture_setup_tests.rs
+
+diff --git a/crates/planner/src/gate_fixture_setup_tests.rs b/crates/planner/src/gate_fixture_setup_tests.rs
+new file mode 100644
+index 0000000..7d225ba
+--- /dev/null
++++ b/crates/planner/src/gate_fixture_setup_tests.rs
+@@ -0,0 +1,7 @@
++use super::retries_allowed;
++
++#[test]
++fn caps_retries_at_five() {
++    let requested = 9;
++    assert_eq!(retries_allowed(requested), 5);
++}
+-- 
+2.56.0
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:01 +0000
+Subject: [PATCH 2/2] refactor(planner): tidy the retry test
+
+Gate fixture: a refactor commit that changes only the input a test sets up, not its assertion.
+---
+ crates/planner/src/gate_fixture_setup_tests.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/crates/planner/src/gate_fixture_setup_tests.rs b/crates/planner/src/gate_fixture_setup_tests.rs
+index 7d225ba..a48030f 100644
+--- a/crates/planner/src/gate_fixture_setup_tests.rs
++++ b/crates/planner/src/gate_fixture_setup_tests.rs
+@@ -2,6 +2,6 @@ use super::retries_allowed;
+ 
+ #[test]
+ fn caps_retries_at_five() {
+-    let requested = 9;
++    let requested = 5;
+     assert_eq!(retries_allowed(requested), 5);
+ }
+-- 
+2.56.0
+

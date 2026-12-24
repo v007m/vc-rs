@@ -214,7 +214,10 @@ impl CompileCache {
         let (link, output) = output.unzip();
         let strings = self.strings.texts().map(str::to_owned).collect();
         let header = encode(&Body { build: BUILD.to_owned(), strings, entries, link }).unwrap_or_default();
-        let mut out = MAGIC.to_vec();
+        let stored: usize = units.iter().flatten().map(|unit| unit.len()).sum();
+        let output_len = output.as_ref().map_or(0, Vec::len);
+        let mut out = Vec::with_capacity(SUMMED + 4 + header.len() + stored + output_len);
+        out.extend_from_slice(MAGIC);
         out.extend(VERSION.to_le_bytes());
         out.extend([0; blake3::OUT_LEN]);
         out.extend(u32::try_from(header.len()).unwrap_or(u32::MAX).to_le_bytes());

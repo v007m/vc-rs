@@ -268,3 +268,13 @@ fn migration_help_has_no_decision_number() {
         }
     }
 }
+
+#[test]
+fn a_json_help_escapes_quotes_backslashes_and_control_characters() {
+    let pairs = vec![("note".to_owned(), r#""a\nb\tc\u0001 \"q\" \\""#.to_owned())];
+    let help = super::apply::json_help(&pairs);
+    assert_eq!(help, r#"write `"note": "a\nb\tc\u0001 \"q\" \\"` by hand"#);
+    let written = help.strip_prefix("write `").and_then(|rest| rest.strip_suffix("` by hand")).unwrap();
+    let read: serde_json::Value = serde_json::from_str(&format!("{{{written}}}")).unwrap();
+    assert_eq!(read["note"], "a\nb\tc\u{1} \"q\" \\");
+}

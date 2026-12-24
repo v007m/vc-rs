@@ -1,6 +1,7 @@
 //! Finding the project: from `--project <dir>` when given, else from the working folder; and
 //! the folder relative paths and selectors start from.
 
+use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 
 use vc_engine::{Engine, EngineBuilder};
@@ -46,6 +47,25 @@ pub fn locate_with(
     };
     let base = if project.is_some() { engine.root().to_path_buf() } else { cwd };
     Ok(Ok(Located { engine, base }))
+}
+
+/// As [`locate`], for a command that runs requests (`vc run`, `vc call`, `vc load`): a device
+/// sign-in may show its code when a person is at the terminal.
+///
+/// # Errors
+///
+/// As [`locate`].
+pub fn locate_signing_in(project: Option<&Path>) -> anyhow::Result<Result<Located, Outcome>> {
+    locate_with(project, |builder| {
+        let ci = std::env::var_os("CI");
+        builder.device_sign_in(sign_in_allowed(std::io::stderr().is_terminal(), ci.as_deref()))
+    })
+}
+
+/// Whether a device sign-in may prompt: stderr is a terminal and `CI` is unset or empty, which
+/// catches CI systems that give the job a terminal.
+fn sign_in_allowed(terminal: bool, ci: Option<&std::ffi::OsStr>) -> bool {
+    terminal && ci.is_none_or(std::ffi::OsStr::is_empty)
 }
 
 /// As [`locate`], but with no project found the engine is rooted at the folder the search
@@ -103,5 +123,20 @@ impl Located {
         self.engine.project_path(&self.base, path).ok_or_else(|| {
             format!("{}: not a file or folder in the project at {}", path.display(), self.engine.root().display())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+
+    use super::sign_in_allowed;
+
+    #[test]
+    fn a_device_sign_in_prompts_only_at_a_terminal_outside_ci() {
+        assert!(sign_in_allowed(true, None));
+        assert!(sign_in_allowed(true, Some(OsStr::new(""))));
+        assert!(!sign_in_allowed(true, Some(OsStr::new("true"))));
+        assert!(!sign_in_allowed(false, None));
     }
 }

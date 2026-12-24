@@ -4,7 +4,9 @@
   import RunProgress from '#lib/results/RunProgress.svelte';
   import { summariesFailedLine } from '#lib/results/summary.ts';
   import SummaryTable from '#lib/results/SummaryTable.svelte';
+  import TagChips from '#lib/results/TagChips.svelte';
   import TagRollup from '#lib/results/TagRollup.svelte';
+  import { tagChips } from '#lib/results/tags.ts';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
   import Transcript from '#lib/results/Transcript.svelte';
@@ -109,7 +111,7 @@
         <h2 class="h2" id="{uid}-test">{row.label}</h2>
         <p class="muted mono">{row.key} · {row.status} · {ms(row.ms)} ms</p>
         {#if test.location}<p class="muted mono">{test.location}</p>{/if}
-        {#if row.tags.length}<p class="muted">tags: {row.tags.join(', ')}</p>{/if}
+        <TagChips chips={tagChips(row.tags, report.summary.knownTags ?? [])} />
         {#if test.blockedBy}<p>blocked by {test.blockedBy}</p>{/if}
         {#if test.reason}<p>skipped: {test.reason}</p>{/if}
         {#if test.message}<pre class="message mono">{test.message}</pre>{/if}

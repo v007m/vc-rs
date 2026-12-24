@@ -151,14 +151,15 @@ fn a_missing_file_lists_its_folder_and_an_unreadable_one_does_not() -> std::io::
 }
 
 #[test]
-fn a_missing_files_folder_is_listed_up_to_the_limit() -> std::io::Result<()> {
+fn a_missing_files_folder_is_listed_up_to_the_limit_first_names_first() -> std::io::Result<()> {
     let dir = tempfile::tempdir()?;
-    for index in 0..=NEAR_NAMES {
-        std::fs::write(dir.path().join(format!("{index}.pem")), "")?;
+    for index in (0..=NEAR_NAMES).rev() {
+        std::fs::write(dir.path().join(format!("{index:05}.pem")), "")?;
     }
     let found = inspect(&[TlsProbe::Ca { index: 0, source: file(&dir.path().join("gone.pem")) }]);
     let [TlsFinding::Unreadable { near, .. }] = &found[..] else { panic!("{found:?}") };
-    assert_eq!(near.len(), NEAR_NAMES);
+    let first: Vec<String> = (0..NEAR_NAMES).map(|index| format!("{index:05}.pem")).collect();
+    assert_eq!(near, &first, "the same names whatever order the folder lists them in");
     Ok(())
 }
 

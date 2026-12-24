@@ -3,15 +3,14 @@
 //! one. The compiler cannot see the layers; the engine reads them.
 
 use vc_diagnostics::{Code, Diagnostic};
-use vc_model::{Program, SourceFiles, SourceSpan};
-use vc_parser::Syntax;
+use vc_model::{Program, SourceSpan};
 
 use crate::Engine;
-use crate::check_alerts;
+use crate::config_tree::ConfigTree;
 
 impl Engine {
     /// The V3101 error when a run with no `--profile` would have no active profile.
-    pub(crate) fn no_active_profile(&self, program: &Program, files: &SourceFiles) -> Option<Diagnostic> {
+    pub(crate) fn no_active_profile(&self, program: &Program, config: &ConfigTree<'_>) -> Option<Diagnostic> {
         if program.profiles.is_empty() || program.profiles.values().any(|profile| profile.default) {
             return None;
         }
@@ -21,7 +20,7 @@ impl Engine {
         }
         let profile_names: Vec<&str> = program.profiles.keys().filter_map(|id| program.str(id.sym())).collect();
         let first = profile_names.first().copied().unwrap_or("dev");
-        let span = profiles_key(files)?;
+        let span = profiles_key(config)?;
         let message = "no profile is marked `default: true`, so a run without `--profile` has none active";
         let help = format!(
             "mark one `default: true` (`- id: {first}` then `default: true`), or name one with `--profile` or \
@@ -33,8 +32,6 @@ impl Engine {
 }
 
 /// The span of the config's `profiles` key.
-fn profiles_key(files: &SourceFiles) -> Option<SourceSpan> {
-    let (id, file) = check_alerts::config(files)?;
-    let (root, _) = vc_parser::parse(id, Syntax::of(&file.path), &file.text);
-    root?.entry("profiles").map(|entry| entry.key_span)
+fn profiles_key(config: &ConfigTree<'_>) -> Option<SourceSpan> {
+    config.root()?.entry("profiles").map(|entry| entry.key_span)
 }

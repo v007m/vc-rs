@@ -258,6 +258,21 @@ pub struct TagRollup {
     #[prost(message, repeated, tag="2")]
     pub rows: ::prost::alloc::vec::Vec<TagRow>,
 }
+/// A tag a known namespace knows (D1449), with its registry title and link, as the UIs show it as a
+/// chip.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct KnownTag {
+    /// `owasp-llm01`.
+    #[prost(string, tag="1")]
+    pub tag: ::prost::alloc::string::String,
+    /// Its title when the namespace lists its ids: `Prompt Injection`; absent for a pattern
+    /// namespace's tag, such as `atlas-aml-t0051`.
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    /// The taxonomy's page for it: the namespace's page, or the id's own for a pattern namespace.
+    #[prost(string, tag="3")]
+    pub link: ::prost::alloc::string::String,
+}
 /// One tag's counts.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct TagRow {

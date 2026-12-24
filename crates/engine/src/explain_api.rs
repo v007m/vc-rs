@@ -3,8 +3,6 @@
 //! curl command, all with the request's unsaved draft in place of its file. Every value is masked
 //! as a run's are (D229); the curl leaves the auth out and says so, since only vc applies it.
 
-use std::fmt::Write as _;
-
 use vc_model::{
     Api, AuthRef, BodySpec, ExchangeKind, Namespace, PartSpec, Program, Reference, Segment, Template, TemplateValue,
 };
@@ -262,16 +260,7 @@ fn applied_by_vc(auth: Option<&AuthShown>) -> String {
 /// `curl -X GET 'url'` and a `-H` for each header.
 fn curl(api: &Api, url: &str, headers: &[SentHeader]) -> String {
     let method = format!("{:?}", api.method).to_uppercase();
-    let mut curl = format!("curl -X {method} {}", quoted(url));
-    for header in headers {
-        let _ = write!(curl, " \\\n  -H {}", quoted(&format!("{}: {}", header.name, header.value)));
-    }
-    curl
-}
-
-/// `text` in single quotes, for a POSIX shell.
-fn quoted(text: &str) -> String {
-    format!("'{}'", text.replace('\'', r"'\''"))
+    crate::curl::command(&method, url, headers.iter().map(|header| (header.name.as_str(), header.value.as_str())))
 }
 
 #[cfg(test)]

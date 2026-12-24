@@ -7,7 +7,7 @@ sidebar: { order: 3 }
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-The user config is a file in your home folder that applies to every project. It sets `profiles`, `defaults`, `limits`, `reports` and `vars`, but only where a project leaves them unset.
+The user config is a file in your home folder that applies to every project. It sets `profiles`, `defaults`, `limits`, `reports` and `vars`, but only where a project leaves them unset, and `tui.theme`, the palette of [`vc tui`](/vc-rs/guides/tui/#themes), which only it sets.
 
 ```yaml title="~/.config/vibranium/config.yaml"
 defaults:
@@ -30,6 +30,7 @@ defaults:
 | `defaults` | map | — | no | Same keys as the project's [`defaults`](/vc-rs/reference/config/defaults/). |
 | `limits` | map | — | no | Same keys as the project's [`limits`](/vc-rs/reference/config/limits/). |
 | `reports` | map | — | no | Same keys as the project's [`reports`](/vc-rs/reference/config/reports/). |
+| `tui.theme` | `dark` or `light` | `dark` | no | The palette `vc tui` paints in; `--theme` wins over it. |
 | `vars` | map | — | no | Vars the project does not define. |
 
 Other keys are preferences that commands read, such as `plugins.allowUnconfined: true` (see [V5119](/vc-rs/reference/diagnostics/v5119/)); the rest are ignored. A missing file is fine.

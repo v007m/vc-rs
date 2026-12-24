@@ -1,4 +1,4 @@
-//! The terminal UI (`vc tui`): one screen per tab (Run, Explore, History, Load, Import), drawn
+//! The terminal UI (`vc tui`): one screen per tab (Run, Explore, History, Load, Import, Call), drawn
 //! with `ratatui` over `crossterm`; and the guide (`vc guide`), a tutorial of lessons the
 //! learner works through in their own editor, checked as they go ([`guide`]).
 //!
@@ -20,13 +20,32 @@
 //! ```
 
 mod app;
+mod attempts;
+mod call_screen;
+mod call_view;
+mod check_line;
+mod clipboard;
+mod detail_view;
+mod diff_view;
 mod driver;
+mod driver_call;
 mod driver_edit;
+mod driver_explore;
+mod driver_history;
+mod driver_import;
+mod driver_load;
+mod driver_run;
 mod edit_session;
 mod edit_view;
 mod error;
+mod excerpt;
+mod exchange_model;
+mod exchange_store;
+mod exchange_view;
 mod explore_screen;
 mod explore_view;
+mod filter;
+mod grid_view;
 mod guide_answers;
 mod guide_check;
 mod guide_command;
@@ -38,23 +57,37 @@ mod guide_screen;
 mod guide_terminal;
 mod guide_view;
 mod guide_yaml;
+mod help_view;
+mod history_filter;
 mod history_model;
 mod history_screen;
 mod history_view;
+mod hit;
 mod import_screen;
 mod import_view;
 mod input;
+mod keymap;
+mod load_dashboard;
 mod load_screen;
 mod load_view;
+mod nav;
+mod overview_view;
+mod palette;
+mod request_order;
+mod run_keys;
 mod run_model;
 mod run_screen;
+mod run_selection;
+mod run_tree;
 mod run_view;
 mod screen;
+mod step_line;
 mod summary_view;
 mod tabs;
 mod terminal;
 mod text_area;
 mod theme;
+mod transcript_model;
 mod transcript_view;
 mod view;
 
@@ -64,5 +97,6 @@ pub use guide_answers::{Answer, answers};
 pub use guide_files::{Progress, Start, prepare};
 pub use guide_lesson::{Lesson, find, lessons};
 pub use guide_terminal::guide;
-pub use screen::{Ask, Flight, Update};
+pub use palette::{Depth, Palette, Theme};
+pub use screen::{Ask, Flight, SourceRead, Update};
 pub use terminal::{Quit, run};

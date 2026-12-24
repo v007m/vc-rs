@@ -5,7 +5,17 @@
 use vc_model::{Pos, SourceFileId, SourceSpan};
 
 /// The keys whose values the fallback masks.
-const SECRET_KEYS: [&str; 5] = ["key", "passphrase", "secretAccessKey", "sessionToken", "clientSecret"];
+const SECRET_KEYS: [&str; 9] = [
+    "key",
+    "passphrase",
+    "secretAccessKey",
+    "sessionToken",
+    "clientSecret",
+    "password",
+    "refreshToken",
+    "subjectToken",
+    "actorToken",
+];
 
 /// One line of the text, without its line break.
 struct Line<'t> {
@@ -103,6 +113,9 @@ mod tests {
         assert_eq!(covered("  - key: k1\n  - 'key' : k2\n  - \"passphrase\":p3\n"), ["k1", "k2", "p3"]);
         assert!(covered("keyFile: a\napiKey: b\nid: key\n").is_empty(), "only the secret keys");
         assert_eq!(covered("    secretAccessKey: s1\n    sessionToken: t1\n    accessKeyId: a1\n"), ["s1", "t1"]);
+        let credentials =
+            "    password: p1\n    refreshToken: r1\n    subjectToken: s1\n    actorToken: a1\n    username: u1\n";
+        assert_eq!(covered(credentials), ["p1", "r1", "s1", "a1"], "a password and the tokens too (D1545)");
     }
 
     #[test]

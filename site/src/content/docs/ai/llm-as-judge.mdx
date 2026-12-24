@@ -149,6 +149,7 @@ Each entry names its judge api (`judges#strict`, or a short ID in the same file)
 
 - **`question`**: the question the answer replies to, usually `${var.question}`. A rubric that needs it, such as `answerRelevance`, is [V2220](/vc-rs/reference/diagnostics/v2220/) without it, and the fix inserts `question: ${var.question}`.
 - **`contexts`**: the documents the answer drew on. It defaults to the answer's [`response.ai.contexts`](/vc-rs/ai/llm-apis/#what-responseai-holds), so `grounded` above reads the `sources` the `custom` format pulls out of the body.
+- **`conversation`**: the turns, for a rubric that grades a whole conversation. It defaults to the call's `response.ai.messages`; see [Conversations](#conversations).
 - **`reference`**: a reference answer, for `mode: reference`.
 - **`criteria`**: text added to the rubric's own criteria, such as the role that `roleAdherence` checks. It is a template, so it can read the test's vars.
 - **`of`**: what is graded, by default the answer's text.

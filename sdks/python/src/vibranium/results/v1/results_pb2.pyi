@@ -345,6 +345,16 @@ class TagRollup(_message.Message):
     rows: _containers.RepeatedCompositeFieldContainer[TagRow]
     def __init__(self, namespace: _Optional[str] = ..., rows: _Optional[_Iterable[_Union[TagRow, _Mapping]]] = ...) -> None: ...
 
+class KnownTag(_message.Message):
+    __slots__ = ("tag", "title", "link")
+    TAG_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    LINK_FIELD_NUMBER: _ClassVar[int]
+    tag: str
+    title: str
+    link: str
+    def __init__(self, tag: _Optional[str] = ..., title: _Optional[str] = ..., link: _Optional[str] = ...) -> None: ...
+
 class TagRow(_message.Message):
     __slots__ = ("tag", "title", "tests", "totals")
     TAG_FIELD_NUMBER: _ClassVar[int]

@@ -1,0 +1,113 @@
+# expect: pass
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:00 +0000
+Subject: [PATCH 1/2] test(sdk): check the retry limit in TypeScript and Python
+
+Gate fixture: tests with a wrapped expect, a Python assert and setup lines.
+---
+ sdks/python/tests/test_gate_fixture.py    | 10 ++++++++++
+ sdks/typescript/test/gate-fixture.test.ts | 16 ++++++++++++++++
+ 2 files changed, 26 insertions(+)
+ create mode 100644 sdks/python/tests/test_gate_fixture.py
+ create mode 100644 sdks/typescript/test/gate-fixture.test.ts
+
+diff --git a/sdks/python/tests/test_gate_fixture.py b/sdks/python/tests/test_gate_fixture.py
+new file mode 100644
+index 0000000..4f2d3a2
+--- /dev/null
++++ b/sdks/python/tests/test_gate_fixture.py
+@@ -0,0 +1,10 @@
++from gate_fixture import retries_allowed
++
++
++def test_keeps_small_retry_counts():
++    assert retries_allowed(2) == 2
++
++
++def test_caps_retries_at_five():
++    requested = 9
++    assert retries_allowed(requested) == 5
+diff --git a/sdks/typescript/test/gate-fixture.test.ts b/sdks/typescript/test/gate-fixture.test.ts
+new file mode 100644
+index 0000000..c9a91a2
+--- /dev/null
++++ b/sdks/typescript/test/gate-fixture.test.ts
+@@ -0,0 +1,16 @@
++import { expect, it } from "vitest";
++import { retriesAllowed } from "../src/gate-fixture";
++
++function expectCapped(input: number) {
++  const requested = input + 0;
++  expect(retriesAllowed(requested))
++    .toBe(5);
++}
++
++it("keeps small retry counts", () => {
++  expect(retriesAllowed(2)).toBe(2);
++});
++
++it("caps retries at five", () => {
++  expectCapped(9);
++});
+-- 
+2.56.0
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:01 +0000
+Subject: [PATCH 2/2] refactor(sdk): put the retry cap tests first
+
+Gate fixture: a refactor commit that reorders tests, moving a Python test with its assert and a TypeScript test with its body, and joins a wrapped expect onto one line, changing nothing they check.
+---
+ sdks/python/tests/test_gate_fixture.py    |  8 ++++----
+ sdks/typescript/test/gate-fixture.test.ts | 11 +++++------
+ 2 files changed, 9 insertions(+), 10 deletions(-)
+
+diff --git a/sdks/python/tests/test_gate_fixture.py b/sdks/python/tests/test_gate_fixture.py
+index 4f2d3a2..7829719 100644
+--- a/sdks/python/tests/test_gate_fixture.py
++++ b/sdks/python/tests/test_gate_fixture.py
+@@ -1,10 +1,10 @@
+ from gate_fixture import retries_allowed
+ 
+ 
+-def test_keeps_small_retry_counts():
+-    assert retries_allowed(2) == 2
+-
+-
+ def test_caps_retries_at_five():
+     requested = 9
+     assert retries_allowed(requested) == 5
++
++
++def test_keeps_small_retry_counts():
++    assert retries_allowed(2) == 2
+diff --git a/sdks/typescript/test/gate-fixture.test.ts b/sdks/typescript/test/gate-fixture.test.ts
+index c9a91a2..82a5fff 100644
+--- a/sdks/typescript/test/gate-fixture.test.ts
++++ b/sdks/typescript/test/gate-fixture.test.ts
+@@ -3,14 +3,13 @@ import { retriesAllowed } from "../src/gate-fixture";
+ 
+ function expectCapped(input: number) {
+   const requested = input + 0;
+-  expect(retriesAllowed(requested))
+-    .toBe(5);
++  expect(retriesAllowed(requested)).toBe(5);
+ }
+ 
+-it("keeps small retry counts", () => {
+-  expect(retriesAllowed(2)).toBe(2);
+-});
+-
+ it("caps retries at five", () => {
+   expectCapped(9);
+ });
++
++it("keeps small retry counts", () => {
++  expect(retriesAllowed(2)).toBe(2);
++});
+-- 
+2.56.0
+

@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::transcript_text::{picodollars_usd, usd_text};
+
 /// One answer an asking pipe got for a call.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,3 +32,25 @@ pub struct AskedNote {
     /// rewrites show the same hash.
     pub rewrites_hash: String,
 }
+
+impl AskedNote {
+    /// `paraphrase rewriters#mini · variant 2 · mini-1 · <$0.0001 · rewrites 0123456789ab`, as
+    /// the TUI, the web UI and the HTML report word a note (D1521): the model when one is named,
+    /// then `cached`, or the cost when the call was priced.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let mut parts = vec![format!("{} {}", self.pipe, self.api), format!("variant {}", self.variant)];
+        parts.extend(self.model.clone());
+        if self.cached {
+            parts.push("cached".to_owned());
+        } else {
+            parts.extend(self.cost.map(|cost| usd_text(picodollars_usd(cost))));
+        }
+        parts.push(format!("rewrites {}", self.rewrites_hash));
+        parts.join(" · ")
+    }
+}
+
+#[cfg(test)]
+#[path = "asked_tests.rs"]
+mod tests;

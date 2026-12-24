@@ -4,13 +4,15 @@
 use std::fmt::Debug;
 use std::time::Duration;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{
-    Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunFeed, RunRequest, RunRow, SaveFile, SkipRequest,
-    TestRow, TestTrend,
+    CallReport, CallRequest, Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunComparison, RunFeed,
+    RunFilter, RunRequest, RunRow, SaveFile, SkipRequest, StoredRun, TestTrend,
 };
+
+use crate::keymap::{Gesture, KeyGroup};
 
 /// Work a key asks for that needs the engine; [`crate::run`] carries it out and sends back
 /// [`Update`]s.
@@ -22,9 +24,12 @@ pub enum Ask {
     /// Interrupt the run or load run in progress, when it is of this kind, as one Ctrl-C does
     /// to `vc run`; asked again, end it outright, its cleanups abandoned.
     Stop(Flight),
-    /// Read the newest stored runs and the tests' trends over them: [`Update::History`].
-    History,
-    /// Read the tests of two stored runs: [`Update::Compared`].
+    /// Read the newest stored runs the filter counts and the tests' trends over them:
+    /// [`Update::History`].
+    History(RunFilter),
+    /// Read a stored run to show on the Run tab: [`Update::Stored`].
+    Stored(u64),
+    /// Compare two stored runs test by test (`Engine::compare_runs`): [`Update::Compared`].
     Compare {
         /// The earlier run's number.
         before: u64,
@@ -63,6 +68,15 @@ pub enum Ask {
     /// Write a drafted edit, then read the project again: [`Update::Saved`], then
     /// [`Update::Explored`].
     Save(Changes),
+    /// Read these project files for the Run tab's excerpts: [`Update::Sources`].
+    Source(Vec<String>),
+    /// Put this text on the terminal's clipboard (OSC 52), after the next frame; the terminal
+    /// does it, not the engine.
+    Copy(String),
+    /// The project's apis, for the Call tab (D1624).
+    Apis,
+    /// One call, through `Engine::call` (D1573).
+    Call(Box<CallRequest>),
 }
 
 /// The work in flight that [`Ask::Stop`] stops and quitting ends: a run or a load run, one at
@@ -75,6 +89,9 @@ pub enum Flight {
     /// A load run, on the Load tab.
     Load,
 }
+
+/// A file an [`Ask::Source`] named: its path, and its text or why it could not be read.
+pub type SourceRead = (String, Result<String, String>);
 
 /// What the engine sent back for an [`Ask`].
 #[derive(Clone, Debug)]
@@ -91,13 +108,12 @@ pub enum Update {
         /// Each test's results over the runs of kind `run`, in test ID order.
         trends: Vec<TestTrend>,
     },
-    /// The tests of the two runs an [`Ask::Compare`] named.
-    Compared {
-        /// The earlier run's number and its tests.
-        before: (u64, Vec<TestRow>),
-        /// The later run's number and its tests.
-        after: (u64, Vec<TestRow>),
-    },
+    /// The run an [`Ask::Stored`] asked for.
+    Stored(Box<StoredRun>),
+    /// The run an [`Ask::Stored`] asked for could not be read; the error's text.
+    StoredFailed(String),
+    /// The comparison an [`Ask::Compare`] asked for.
+    Compared(Box<RunComparison>),
     /// The history could not be read; the error's text.
     HistoryFailed(String),
     /// The runs an [`Ask::Compare`] named could not be read.
@@ -157,6 +173,8 @@ pub enum Update {
     Written(Vec<String>),
     /// The import was refused, or could not be written; the error's text and its help.
     ImportFailed(String),
+    /// Each file an [`Ask::Source`] named, with its text or why it could not be read.
+    Sources(Vec<SourceRead>),
     /// The file an [`Ask::Open`] named, as the editor opens it.
     Opened {
         /// Its path, as asked.
@@ -173,6 +191,19 @@ pub enum Update {
     /// The file could not be opened, the edit was refused, or it could not be written; the
     /// error's text and its help.
     EditFailed(String),
+    /// The project's apis.
+    Apis(Vec<Listed>),
+    /// Why the apis could not be read.
+    ApisFailed(String),
+    /// What a call got.
+    Called(Box<CallReport>),
+    /// Why a call was refused or failed, and its help when it has one.
+    CallFailed {
+        /// The error.
+        reason: String,
+        /// What to do about it.
+        help: Option<String>,
+    },
 }
 
 /// Where a cursor key moves a list's cursor: down for `↓` or `j`, up for `↑` or `k`.
@@ -203,6 +234,17 @@ pub fn clamp_step(cursor: usize, len: usize, down: bool) -> usize {
     if down { (cursor + 1).min(len.saturating_sub(1)) } else { cursor.saturating_sub(1) }
 }
 
+/// Whether a click on the row at `position`, which is `key`, does what `enter` does: only on the
+/// row the user chose before, by a key or a click, known by what it is rather than where, so
+/// the first click never acts (D1626, D1628); a click on another row chooses it.
+pub fn clicked<K: PartialEq>(picked: &mut Option<K>, cursor: &mut usize, (position, key): (usize, Option<K>)) -> bool {
+    if position == *cursor && key.is_some() && *picked == key {
+        return true;
+    }
+    (*picked, *cursor) = (key, position);
+    false
+}
+
 /// The cursor on a list read again: on the row `chosen` finds, wherever the new read put it,
 /// otherwise `cursor` kept on the list.
 pub fn refound<T>(rows: &[T], chosen: impl Fn(&T) -> bool, cursor: usize) -> usize {
@@ -213,8 +255,9 @@ pub fn refound<T>(rows: &[T], chosen: impl Fn(&T) -> bool, cursor: usize) -> usi
 pub trait Screen: Debug + Send {
     /// The title, in the tab bar and on the pane.
     fn title(&self) -> &'static str;
-    /// The tab's own keys, for the footer: a key and what it does.
-    fn keys(&self) -> &'static [(&'static str, &'static str)];
+    /// The tab's own keys, from its keymaps, for the footer and the help: a key and what it
+    /// does, in groups (the view's, then the tab's).
+    fn bindings(&self) -> Vec<KeyGroup>;
     /// The tab was chosen; what it asks of the engine to show, if anything.
     fn shown(&mut self) -> Option<Ask> {
         None
@@ -223,8 +266,9 @@ pub trait Screen: Debug + Send {
     fn typing(&self) -> bool {
         false
     }
-    /// Applies a key the shell did not take; what it asks of the engine, if anything.
-    fn press(&mut self, key: KeyEvent) -> Option<Ask>;
+    /// Applies a gesture the shell did not take, through the tab's keymap; what it asks of the
+    /// engine, if anything.
+    fn input(&mut self, gesture: &Gesture) -> Option<Ask>;
     /// Takes an update meant for this screen and ignores the rest.
     fn take(&mut self, update: &Update);
     /// Draws the screen into `area`.

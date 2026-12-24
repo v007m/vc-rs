@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    ActionId, AgentPolicy, AiBudget, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method,
-    Price, ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId,
-    TlsConfig, VarDefs,
+    ActionId, AgentPolicy, AiBudget, Alert, AuthId, AuthRef, ClientCert, Duration, FileId, HistoryConfig, Matcher,
+    Method, Price, ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue,
+    TestId, TlsConfig, VarDefs,
 };
 
 /// How long before expiry credentials are fetched again when `refreshBefore` is not written.
@@ -168,7 +168,7 @@ pub struct Profile {
 /// See the syntax reference, "Authentication". The compiler's V1005, the credentials `vc new auth`
 /// writes as secrets to declare, and the keys the auth adapters require all come from this one
 /// table; [`AUTH_OWN_NEEDS`] adds the keys a type needs that are not settings.
-pub const AUTH_NEEDS: [(&str, &[&str]); 13] = [
+pub const AUTH_NEEDS: [(&str, &[&str]); 16] = [
     ("basic", &["username", "password"]),
     ("bearer", &["token"]),
     ("apiKey", &["name", "value"]),
@@ -182,6 +182,9 @@ pub const AUTH_NEEDS: [(&str, &[&str]); 13] = [
     ("awsSigV4", &["region", "service", "accessKeyId", "secretAccessKey"]),
     ("jwt", &["alg", "key"]),
     ("oauth2JwtBearer", &["tokenUrl", "alg", "key"]),
+    ("digest", &["username", "password"]),
+    ("oauth2DeviceCode", &["deviceAuthorizationUrl", "tokenUrl", "clientId"]),
+    ("oauth2TokenExchange", &["tokenUrl"]),
 ];
 
 /// The keys a built-in auth type needs outside its `settings`, which its provider never reads.
@@ -232,6 +235,9 @@ pub struct AuthDef {
     pub refresh_on: Vec<StatusPattern>,
     /// `clientCert` (D350): the identity every request under this auth presents.
     pub client_cert: Option<ClientCert>,
+    /// The settings an `oauth2TokenExchange` fills from another auth's token, by the setting
+    /// (`subjectToken`, `actorToken`), with the auth `subjectAuth` or `actorAuth` names (D1544).
+    pub token_from: IndexMap<String, AuthRef>,
 }
 
 impl AuthDef {
@@ -249,6 +255,7 @@ impl AuthDef {
             refresh_before: Duration::new(REFRESH_BEFORE),
             refresh_on: vec![StatusPattern::Code(401)],
             client_cert: None,
+            token_from: IndexMap::new(),
         }
     }
 }

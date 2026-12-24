@@ -38,6 +38,15 @@ describe('exchangeLine', () => {
     expect(await line.requestBody?.()).toBe('{"email":"grace@example.com"}');
   });
 
+  it('words each paraphrase note the call got, and has none when it asked nothing', () => {
+    const asked = [
+      { pipe: 'paraphrase', api: 'rewriters#mini', variant: 2, cached: true, rewritesHash: 'abc' },
+    ];
+    const line = exchangeLine(create(ExchangeSchema, { method: 'GET', url: 'http://x/', asked }));
+    expect(line.asked).toEqual(['paraphrase rewriters#mini · variant 2 · cached · rewrites abc']);
+    expect(exchangeLine(create(ExchangeSchema, { method: 'GET' })).asked).toBeUndefined();
+  });
+
   it('has no status or timing when no response came back', () => {
     const line = exchangeLine(create(ExchangeSchema, { method: 'GET', url: 'http://x/' }));
     expect([line.status, line.ms, line.timing]).toEqual([undefined, undefined, undefined]);

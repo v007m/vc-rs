@@ -1,0 +1,34 @@
+---
+source: crates/apps/tui/tests/run_exchange.rs
+expression: "screen(&tui, SIZE)"
+---
+◆ vibranium shop  profile sta 1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
+failed 3/3  ✓ 2  ✕ 1  ⊘ 0  ↻ 0  – 1  ⚠ 0   3 requests  run #1
+┌ call users#create ─────────────────────────────────────────────────────────────────────┐
+│POST http://x/users  200  0ms                                                           │
+│                                                                                        │
+│Request                                                                                 │
+│  content-type: application/json                                                        │
+│                                                                                        │
+│  {                                                                                     │
+│    "name": "Ada"                                                                       │
+│  }                                                                                     │
+│                                                                                        │
+│Response                                                                                │
+│                                                                                        │
+│  {                                                                                     │
+│    "id": 7,                                                                            │
+│    "role": "guest"                                                                     │
+│  }                                                                                     │
+│                                                                                        │
+│Timing                                                                                  │
+│  dns         –                                                                         │
+│  connect     –                                                                         │
+│  tls         –                                                                         │
+│  first byte  █ 0ms                                                                     │
+│  download    █ 0ms                                                                     │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+  esc  back  c  copy as curl  pgup/pgdn  scroll  x  stop  a  run all  ?  help  q  quit

@@ -119,7 +119,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - GraphQL has a query editor, a variables pane, a schema explorer from introspection or a `.graphql` file, and an errors tab.
 - **Auth tab:** pick any auth from the registry.
   - Shipped: basic, bearer, apiKey, oauth2 (client credentials, password, auth code with PKCE), flow, awsSigV4 and mTLS clientCert.
-  - Greyed as coming: JWT, Digest and device code.
+  - Greyed as coming: JWT, Digest, device code and token exchange. The engine runs all three since #108; the tab does not offer them yet, and a device sign-in never prompts from the UI.
   - Test auth runs the token flow and shows the redacted token's claims.
 - **Request-type registry:** http and GraphQL are fully drawn; SSE and WebSocket are live; gRPC and JSON-RPC are greyed as coming.
 

@@ -9,17 +9,18 @@ use vc_adapter_system::SystemEnvironment;
 use vc_diagnostics::{Code, Diagnostic};
 use vc_interfaces::{NotifierFactory, NotifyError, TlsSpec};
 use vc_model::{AlertChannel, FileKind, Program, SourceFile, SourceFileId, SourceFiles, TemplateValue};
-use vc_parser::{Entry, Node, Syntax};
+use vc_parser::{Entry, Node};
 use vc_template::{PipeRegistry, Renderer};
 
 use crate::Engine;
+use crate::config_tree::ConfigTree;
 use crate::explain::did_you_mean;
 use crate::restricted::Restricted;
 
 /// A warning at each `alerts[].notify[]` and `schedules[].notify[]` key of the config that is
 /// none of `known`.
-pub fn unknown_channels(files: &SourceFiles, known: &[String]) -> Vec<Diagnostic> {
-    let entries = channel_entries(files).into_iter().filter(|entry| !known.contains(&entry.key));
+pub fn unknown_channels(config: &ConfigTree<'_>, known: &[String]) -> Vec<Diagnostic> {
+    let entries = channel_entries(config).into_iter().filter(|entry| !known.contains(&entry.key));
     entries.map(|entry| unknown(&entry, known)).collect()
 }
 
@@ -28,7 +29,7 @@ pub fn unknown_channels(files: &SourceFiles, known: &[String]) -> Vec<Diagnostic
 /// [`NotifierFactory::stand_in`] gives, and is checked when the run ends (D975). The entries and
 /// the program's channels pair up in order: a program exists only for a config without errors, and
 /// the compiler leaves out an alert, schedule or channel only with an error.
-pub fn bad_settings(files: &SourceFiles, program: &Program, factory: &dyn NotifierFactory) -> Vec<Diagnostic> {
+pub fn bad_settings(config: &ConfigTree<'_>, program: &Program, factory: &dyn NotifierFactory) -> Vec<Diagnostic> {
     let alerts = program.config.alerts.iter().flat_map(|alert| &alert.notify);
     let channels = alerts.chain(program.config.schedules.iter().flat_map(|schedule| &schedule.notify));
     let check = |(entry, channel): (Entry, &AlertChannel)| {
@@ -38,15 +39,13 @@ pub fn bad_settings(files: &SourceFiles, program: &Program, factory: &dyn Notifi
             _ => None,
         }
     };
-    channel_entries(files).into_iter().zip(channels).filter_map(check).collect()
+    channel_entries(config).into_iter().zip(channels).filter_map(check).collect()
 }
 
 /// The `alerts[].notify[]` entries of the config, then the `schedules[].notify[]` ones, each in
 /// written order: one per channel, as the program lists them.
-fn channel_entries(files: &SourceFiles) -> Vec<Entry> {
-    let Some((id, file)) = config(files) else { return Vec::new() };
-    let (root, _) = vc_parser::parse(id, Syntax::of(&file.path), &file.text);
-    let Some(root) = root else { return Vec::new() };
+fn channel_entries(config: &ConfigTree<'_>) -> Vec<Entry> {
+    let Some(root) = config.root() else { return Vec::new() };
     let lists = ["alerts", "schedules"].map(|key| root.get(key).map(Node::items).unwrap_or_default());
     let notify = lists.into_iter().flatten().flat_map(|item| item.get("notify").map(Node::items).unwrap_or_default());
     notify.flat_map(Node::entries).cloned().collect()
@@ -75,7 +74,7 @@ impl Engine {
     /// [`bad_settings`] with the engine's notifiers; none when the HTTP client they post
     /// through cannot be built, which a run reports. [`Engine::check`] is a blocking call (the
     /// server runs it on a blocking thread), so the client is built on its caller's thread.
-    pub(crate) fn channel_settings(&self, program: &Program, files: &SourceFiles) -> Vec<Diagnostic> {
+    pub(crate) fn channel_settings(&self, program: &Program, config: &ConfigTree<'_>) -> Vec<Diagnostic> {
         if program.config.alerts.is_empty()
             && program.config.schedules.iter().all(|schedule| schedule.notify.is_empty())
         {
@@ -83,7 +82,7 @@ impl Engine {
         }
         let environment = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
         let Ok(ports) = self.transports.build(&TlsSpec::default(), environment.as_ref()) else { return Vec::new() };
-        bad_settings(files, program, self.notifiers(ports.transport).as_ref())
+        bad_settings(config, program, self.notifiers(ports.transport).as_ref())
     }
 }
 
@@ -102,16 +101,11 @@ fn unknown(entry: &Entry, known: &[String]) -> Diagnostic {
 
 #[cfg(test)]
 mod tests {
-    use vc_model::{ContentHash, SourceFile, SourceFiles, SourcePath};
+    use vc_model::SourceFiles;
 
     use super::unknown_channels;
-
-    fn files(config: &str) -> SourceFiles {
-        let mut files = SourceFiles::new();
-        let path = SourcePath::new("vibranium.config.yaml").unwrap();
-        files.push(SourceFile { path, text: config.to_owned(), hash: ContentHash::new([0; 32]) }).unwrap();
-        files
-    }
+    use crate::config_tree::ConfigTree;
+    use crate::config_tree::tests::files;
 
     #[test]
     fn warns_at_each_unknown_channel_with_the_close_ones() {
@@ -120,7 +114,7 @@ mod tests {
             "alerts:\n  - notify:\n      - slak: {channel: '#qa'}\n      - webhook: {url: x}\n",
             "  - notify:\n      - email: {to: qa}\n",
         );
-        let warnings = unknown_channels(&files(config), &known);
+        let warnings = unknown_channels(&ConfigTree::new(&files(config)), &known);
         let shown =
             warnings.iter().map(|warning| (warning.message.as_str(), warning.help.join(""))).collect::<Vec<_>>();
         assert_eq!(
@@ -144,7 +138,7 @@ mod tests {
             "alerts:\n  - notify:\n      - slack: {channel: '#qa'}\n",
             "schedules:\n  - id: nightly\n    cron: 0 2 * * *\n    notify:\n      - slak: {channel: '#qa'}\n",
         );
-        let warnings = unknown_channels(&files(config), &known);
+        let warnings = unknown_channels(&ConfigTree::new(&files(config)), &known);
         assert_eq!(warnings.len(), 1);
         assert_eq!(warnings[0].message, "no alert channel `slak`; a run cannot send to it");
         assert_eq!(warnings[0].primary.span.start.line, 8);
@@ -152,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_config_without_alerts_has_nothing_to_warn_about() {
-        assert_eq!(unknown_channels(&files("syntaxVersion: 2\n"), &["webhook".to_owned()]), []);
-        assert_eq!(unknown_channels(&SourceFiles::new(), &[]), []);
+        assert_eq!(unknown_channels(&ConfigTree::new(&files("syntaxVersion: 2\n")), &["webhook".to_owned()]), []);
+        assert_eq!(unknown_channels(&ConfigTree::new(&SourceFiles::new()), &[]), []);
     }
 }

@@ -1,4 +1,5 @@
 import type { Definition } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { tagChips, type TagChip } from '#lib/results/tags.ts';
 
 /** One test as the Tests screen lists it. */
 export type TestRow = Readonly<{
@@ -12,6 +13,8 @@ export type TestRow = Readonly<{
   service: string;
   path: string;
   tags: readonly string[];
+  /** The tags as chips, a known namespace's with its registry title and link (D1520). */
+  chips: readonly TagChip[];
   skipped: boolean;
   /** The line its definition starts on, when the engine gives one. */
   line?: number;
@@ -38,6 +41,7 @@ export function toRow(definition: Definition): TestRow {
     service: fileId.split('.')[0] ?? fileId,
     path: definition.path,
     tags: definition.tags,
+    chips: tagChips(definition.tags, definition.knownTags),
     skipped: definition.skipped,
     line: definition.span?.startLine || undefined,
     calls: definition.calls.map(({ api, method, path }) => ({ api, method, path })),

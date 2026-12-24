@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/import.rs
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                                    1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging                           1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 choose the importer and the source, then d drafts the import
 ┌ Import ──────────────────────────────────────┐┌ Draft ───────────────────────────────────────────────────────────────┐
 │▸ importer  ‹ openapi ›                       ││d drafts the api and test files `vc import` would create or change,   │
