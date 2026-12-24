@@ -81,14 +81,19 @@ impl VcServer {
             sets: self.layers.1.clone(),
             started_ms: self.engine.now_ms(),
         };
-        let mut outcome = match known(&tool.schema(), &args) {
+        let schema = tool.schema();
+        let takes_vars = schema["properties"].get("vars").is_some();
+        let mut outcome = match known(&schema, &args) {
             Ok(()) => tool.call(&cx, &args).await,
             Err(error) => Err(error),
         };
         if tool.reads() {
             outcome = cx.logged(tool.name(), args, outcome).await;
         }
-        Ok(outcome.map_or_else(|error| CallToolResult::structured_error(error.refusal()), CallToolResult::structured))
+        Ok(outcome.map_or_else(
+            |error| CallToolResult::structured_error(error.refusal(takes_vars)),
+            CallToolResult::structured,
+        ))
     }
 }
 

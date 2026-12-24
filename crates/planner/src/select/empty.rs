@@ -14,16 +14,21 @@ pub fn nothing_selected(program: &Program, selection: &Selection, touched: bool)
     PlanError::NothingSelected { reason, suggestion: near_tag(program, selection) }
 }
 
-/// The tag closest to a lone plain `--tag` that no test has, ignoring case: `sample` for
-/// `Sample` (D1632).
+/// The tag closest to a lone plain `--tag` that no test or test file has, ignoring case: `sample`
+/// for `Sample` (D1632). None when the tag itself is there: the selection is empty for another
+/// reason, and naming the tag back would be no help (D1644).
 fn near_tag(program: &Program, selection: &Selection) -> Option<String> {
     let [wanted] = selection.tags.as_slice() else { return None };
     if wanted.contains([',', '&', '!', '*']) {
         return None;
     }
     let file_tags = program.test_files.values().flat_map(|file| &file.tags);
-    let tags = file_tags.chain(program.tests.values().flat_map(|test| &test.tags)).map(|tag| tag.0.as_str());
-    super::closest(wanted, tags).into_iter().next()
+    let tags: Vec<&str> =
+        file_tags.chain(program.tests.values().flat_map(|test| &test.tags)).map(|tag| tag.0.as_str()).collect();
+    if tags.contains(&wanted.as_str()) {
+        return None;
+    }
+    super::closest(wanted, tags.into_iter()).into_iter().next()
 }
 
 /// "no test has the tag `nope`", "no test matches the tags `a` and `b`" (each `--tag` in its own

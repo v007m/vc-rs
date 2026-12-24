@@ -50,16 +50,17 @@ pub enum McpError {
 impl McpError {
     /// The error as a tool result an agent can act on: `kind` is `refused` when the agent
     /// policy or a person said no, `arguments` for a bad argument and `error` otherwise; the
-    /// help names tools and arguments, not CLI flags (D1633).
+    /// help names tools and arguments, not CLI flags (D1633), and gives a var through `vars`
+    /// only when the tool `takes_vars` (D1645).
     #[must_use]
-    pub fn refusal(&self) -> Value {
+    pub fn refusal(&self, takes_vars: bool) -> Value {
         let (kind, help) = match self {
             Self::Engine(error @ EngineError::Refused { .. }) => ("refused", error.help()),
             Self::Engine(error) => ("error", error.help()),
             Self::Argument { .. } | Self::UnknownArgument { .. } => ("arguments", None),
             Self::Internal { .. } | Self::Handshake { .. } | Self::Serve { .. } => ("error", None),
         };
-        let help = help.as_deref().map(crate::wording::for_agent);
+        let help = help.as_deref().and_then(|text| crate::wording::refusal_help(text, takes_vars));
         json!({ "kind": kind, "reason": self.to_string(), "help": help })
     }
 }

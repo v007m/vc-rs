@@ -50,11 +50,13 @@ fn word_finding(program: &Program, word: &Node) -> Option<Diagnostic> {
 }
 
 /// The finding on the alert tag `tag`, when no test has it; a fix to the closest tag when the
-/// tag is written plainly, certain when only the case differs (D952, D1632).
+/// tag is written plainly, certain when only the case differs (D952, D1632), and never one that
+/// writes the tag back as it is (D1644).
 fn tag_finding(program: &Program, tag: &Node) -> Option<Diagnostic> {
     let written = tag.as_str()?;
     let selection = Selection { tags: vec![written.to_owned()], ..Selection::default() };
     let PlanError::NothingSelected { reason, suggestion } = refusal(program, &selection)? else { return None };
+    let suggestion = suggestion.filter(|near| near != written);
     let found = unmatched(tag, &reason, suggestion.as_deref());
     match suggestion {
         Some(near) if tag.span.byte_range().len() == written.len() => {

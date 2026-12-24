@@ -81,6 +81,16 @@ async fn write_definition_writes_a_file_that_compiles() {
 async fn a_refusal_names_the_tool_not_the_cli_command() {
     let (_dir, engine) = project();
     let error = RunTests.call(&cx(&engine, "dev"), &args(json!({"tags": ["zzz-none"]}))).await.unwrap_err();
-    let refusal = error.refusal();
+    let refusal = error.refusal(false);
     assert_eq!(refusal["help"], "`list_definitions` lists the tests and their tags", "{refusal}");
+}
+
+/// A `--var` hint becomes the `vars` argument only for a tool that takes `vars`; any other
+/// tool's refusal drops it, since no argument of that tool can follow it.
+#[test]
+fn a_var_hint_names_vars_only_for_a_tool_that_takes_them() {
+    let help = Some("write it as `--var userId=7`".to_owned());
+    let error = McpError::Engine(EngineError::Setting { origin: "--var".into(), reason: "bad".into(), help });
+    assert_eq!(error.refusal(true)["help"], "write it as `vars: {\"userId\": …}`");
+    assert_eq!(error.refusal(false)["help"], serde_json::Value::Null);
 }

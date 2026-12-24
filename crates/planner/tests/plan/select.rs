@@ -116,6 +116,18 @@ fn a_tag_close_to_a_known_one_suggests_it() {
     assert_eq!(error.help().as_deref(), Some("did you mean the tag `smoke`?"));
 }
 
+/// A tag some test has is never offered back: `-t smoke --grep nomatch` is empty because of the
+/// grep, so the help is the general one, not "did you mean the tag `smoke`?".
+#[test]
+fn a_tag_a_test_has_is_not_suggested_when_another_filter_empties_the_selection() {
+    let program = common::project();
+    let selection = Selection { tags: vec!["smoke".into()], grep: Some("nomatch".into()), ..Selection::default() };
+    let error = common::try_plan(&program, &selection).unwrap_err();
+    let reason = "no test has the tag `smoke` and matches `--grep nomatch`";
+    assert_eq!(error, PlanError::NothingSelected { reason: reason.into(), suggestion: None });
+    assert_eq!(error.help().as_deref(), Some("`vc list tests` lists the tests and their tags"));
+}
+
 #[test]
 fn every_filter_names_itself_in_the_reason_of_an_empty_selection() {
     let program = common::project();

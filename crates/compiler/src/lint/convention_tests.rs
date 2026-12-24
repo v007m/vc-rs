@@ -93,6 +93,33 @@ fn a_step_id_that_is_not_camel_case_is_renamed_with_what_reads_it() {
     );
 }
 
+/// A bare `${Response.body.id}` is V1019, an error, so no program is built and no lint offers a
+/// rename that would turn it into the root `response`. Once it reads `step.Response`, the rename
+/// to `response` writes `step.response`, which still reads the step.
+#[test]
+fn a_step_named_like_a_template_root_is_renamed_only_once_it_is_read_under_step() {
+    let steps = |read: &str| {
+        let step = "      - id: Response\n        call: users#get\n";
+        let second =
+            format!("      - id: second\n        call: users#get\n        headers: {{x-id: '${{{read}.body.id}}'}}\n");
+        format!("tests:\n  - id: makesUser\n    steps:\n{step}{second}")
+    };
+    let bare = steps("Response");
+    let files = [CONFIG, USERS, ("services/users/crud.test.yaml", bare.as_str())];
+    let compiled = crate::compile(CompileInput {
+        files: files.iter().map(|(path, text)| file(path, text)).collect(),
+        ..CompileInput::default()
+    });
+    let codes: Vec<Code> = compiled.diagnostics.iter().map(|found| found.code).collect();
+    assert_eq!((compiled.program.is_some(), codes), (false, vec![Code::V1019]), "{:?}", compiled.diagnostics);
+    let under = steps("step.Response");
+    let found = found(&[CONFIG, USERS, ("services/users/crud.test.yaml", under.as_str())]);
+    let steps: Vec<_> = found.into_iter().filter(|(_, message, _)| message.starts_with("step ID")).collect();
+    let rename = renamed("Response", "response");
+    let message = "step ID `Response` is not camelCase".to_owned();
+    assert_eq!(steps, [(Code::V4001, message, vec![rename.clone(), rename])]);
+}
+
 #[test]
 fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_and_a_guess_gets_no_fix() {
     let tests = concat!(

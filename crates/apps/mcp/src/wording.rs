@@ -33,6 +33,13 @@ pub fn for_agent(text: &str) -> String {
     out
 }
 
+/// An engine help for a tool's refusal, in an agent's words: `None` when it gives a var with
+/// `--var` and the tool takes no `vars`, since no argument of that tool can do it (D1645).
+#[must_use]
+pub fn refusal_help(text: &str, takes_vars: bool) -> Option<String> {
+    (takes_vars || !text.contains(VAR_FLAG)).then(|| for_agent(text))
+}
+
 /// Each line of `lines` in an agent's words.
 #[must_use]
 pub fn lines(lines: &[String]) -> Vec<String> {
@@ -50,7 +57,7 @@ pub fn call_text(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{call_text, for_agent};
+    use super::{call_text, for_agent, refusal_help};
 
     #[test]
     fn names_the_tool_and_the_argument_an_agent_uses() {
@@ -65,6 +72,15 @@ mod tests {
         );
         assert_eq!(for_agent("a `--var` flag"), "a `--var` flag", "no name: left as it is");
         assert_eq!(for_agent("no hint here"), "no hint here");
+    }
+
+    #[test]
+    fn a_refusal_without_vars_drops_a_var_hint_and_keeps_the_rest() {
+        let var = "give it with `--var userId=…`";
+        assert_eq!(refusal_help(var, true).as_deref(), Some("give it with `vars: {\"userId\": …}`"));
+        assert_eq!(refusal_help(var, false), None);
+        let list = "`vc list tests` lists the tests and their tags";
+        assert_eq!(refusal_help(list, false).as_deref(), Some("`list_definitions` lists the tests and their tags"));
     }
 
     #[test]

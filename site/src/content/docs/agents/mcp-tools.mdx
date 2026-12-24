@@ -33,7 +33,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
   | `arguments` | A bad argument | ``argument `query`: is required`` |
   | `error` | Anything else | ``unknown test or test file `nope.none` `` |
 
-  `help` is a hint for the next step, or `null`. It names the tool or argument to use, not a `vc` flag: ``"`list_definitions` lists the tests and their tags"`` where the CLI says `vc list tests`, and ``"give it with `vars: {\"userId\": …}`"`` where it says `--var userId=…`.
+  `help` is a hint for the next step, or `null`. It names the tool or argument to use, not a `vc` flag: ``"`list_definitions` lists the tests and their tags"`` where the CLI says `vc list tests`, and ``"give it with `vars: {\"userId\": …}`"`` where it says `--var userId=…`. Only `call_api` takes `vars`, so another tool's refusal leaves such a hint out and `help` is `null`.
 - **An unknown tool name** is a JSON-RPC error (`-32602`) with the message "unknown tool `nope`".
 - **Logging.** Every call is logged to the agent action log in `.vibranium/history.db`, with secrets redacted. Read tools log `ok` or `failed: <reason>`. Act tools log when they end, with who approved them. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/).
 - **Profiles.** Every tool works under the profiles `vc mcp` was started with. No tool takes a profile argument.
