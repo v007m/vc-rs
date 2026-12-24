@@ -7,12 +7,12 @@ use std::path::Path;
 
 use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
 use vc_interfaces::{MaterialSource, Secret, TlsFinding, TlsPart, TlsProbe};
-use vc_model::{ClientMaterial, Date, Program, SourceFiles, Template, TlsClient, inline_pem};
-use vc_parser::{Node, ScalarStyle, Syntax};
+use vc_model::{ClientMaterial, Date, Program, Template, TlsClient, inline_pem};
+use vc_parser::{Node, ScalarStyle};
 
 use crate::Engine;
-use crate::check_alerts;
 use crate::client_certs::file_at;
+use crate::config_tree::ConfigTree;
 use crate::explain::did_you_mean;
 
 /// Seconds in a UTC day: a certificate's dates are judged by the day they fall on (D410).
@@ -39,15 +39,15 @@ impl Engine {
     /// The problems with the `http.tls` material `program` writes as text: files that cannot be
     /// read (V2011) or do not load (V2012), client certificates that expire soon (V3107) or are
     /// not valid today (V3108), and key files others can read (V4012).
-    pub(crate) fn tls_problems(&self, program: &Program, files: &SourceFiles) -> Vec<Diagnostic> {
+    pub(crate) fn tls_problems(&self, program: &Program, config: &ConfigTree<'_>) -> Vec<Diagnostic> {
         let probes = probes(program, self.root());
         if probes.is_empty() {
             return Vec::new();
         }
-        let Some(tls) = tls_node(files) else { return Vec::new() };
+        let Some(tls) = config.root().and_then(|root| root.get("http")?.get("tls")) else { return Vec::new() };
         let today = self.clock.today();
         let findings = self.transports.inspect(&probes);
-        findings.iter().filter_map(|finding| diagnostic(&tls, finding, today)).collect()
+        findings.iter().filter_map(|finding| diagnostic(tls, finding, today)).collect()
     }
 }
 
@@ -82,13 +82,6 @@ fn client_probe(program: &Program, client: &TlsClient, root: &Path) -> Option<Tl
 fn source(template: &Template, root: &Path) -> Option<MaterialSource> {
     let text = template.as_literal()?;
     Some(if inline_pem(text) { MaterialSource::Inline(Secret::new(text)) } else { file_at(root, text, Some(text)) })
-}
-
-/// The config's `http.tls` node.
-fn tls_node(files: &SourceFiles) -> Option<Node> {
-    let (id, file) = check_alerts::config(files)?;
-    let (root, _) = vc_parser::parse(id, Syntax::of(&file.path), &file.text);
-    root?.get("http")?.get("tls").cloned()
 }
 
 /// The value `part` is about in `tls`: a `ca` entry, or a client's key (the entry without one);

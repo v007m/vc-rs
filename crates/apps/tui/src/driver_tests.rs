@@ -9,7 +9,8 @@ use tokio::time::Instant;
 use vc_engine::{EngineBuilder, ImportRequest, LoadRequest, RunFeed, interrupts};
 use vc_testkit::{FakeVcs, MemoryCompileCache, MemoryEnvironment, MemorySources};
 
-use super::{BUSY, Driver, PANICKED, PATIENCE, Running, SETTLE, ongoing, watched};
+use super::{BUSY, Driver, PATIENCE, SETTLE};
+use crate::driver_run::{PANICKED, Running, ongoing, watched};
 use crate::screen::{Ask, Flight, Update};
 
 /// A driver over an empty project, and where its updates come out.

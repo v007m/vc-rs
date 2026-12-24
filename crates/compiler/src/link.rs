@@ -60,6 +60,8 @@ mod summary_labels;
 mod summary_needs;
 mod template_reads;
 mod tls;
+mod token_exchange;
+mod token_sources;
 mod tool_reach;
 mod tools;
 mod uses;
@@ -188,7 +190,7 @@ fn follow(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics)
 /// The ID, reference, asset, data, key and profile checks, which run whether or not a file has
 /// an error of its own.
 /// Whether every unit's only errors are V1019. The unit's tree is already migrated in memory
-/// (`stage::unit`), so such a unit links as if its old spellings were fixed, and its link-stage
+/// (`stage::unit_seen`), so such a unit links as if its old spellings were fixed, and its link-stage
 /// V1019s show beside the key-level ones in one pass.
 #[must_use]
 pub fn migrating_only(entries: &[CacheEntry]) -> bool {
@@ -218,6 +220,8 @@ fn always(
     diagnostics.extend(fakes::check(project));
     diagnostics.extend(auth_keys::check(project));
     diagnostics.extend(jwt::check(project));
+    diagnostics.extend(token_exchange::check(project));
+    diagnostics.extend(token_sources::check(project));
     diagnostics.extend(tls::check(project));
     diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));

@@ -135,6 +135,21 @@ fn a_client_that_stopped_reading_stdout_and_keeps_stdin_open_still_sees_the_serv
     assert_eq!(sdk.exit_within(Duration::from_secs(25)), Some(2), "a write to the full stdout never returns");
 }
 
+/// Under the 10 s the close may wait for a run's cleanups: a session with no run left exits at
+/// once, though stdin stays open (#166).
+const NO_LINGER: Duration = Duration::from_secs(6);
+
+#[test]
+fn a_refused_or_broken_session_with_no_run_exits_at_once_while_stdin_stays_open() {
+    let project = Project::new(&[CONFIG, USERS]);
+    let mut refused = Sdk::start(&project);
+    refused.ask(1, "initialize", &json!({"contractVersion": "2.1.0"}));
+    assert_eq!(refused.exit_within(NO_LINGER), Some(2), "a refused session waits for no stdin read");
+    let mut broken = Sdk::start(&project);
+    broken.send_raw(b"Content-Length: 99999999999999999999\r\n\r\n");
+    assert_eq!(broken.exit_within(NO_LINGER), Some(2), "a broken session waits for no stdin read");
+}
+
 #[test]
 fn a_frame_that_is_not_one_ends_the_server_with_exit_2() {
     let project = Project::new(&[CONFIG, USERS]);

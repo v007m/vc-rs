@@ -1,0 +1,50 @@
+# expect: GATE-REFACTOR changes test assertions
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:00 +0000
+Subject: [PATCH 1/2] test(sdk): cap the retry limit in Python
+
+Gate fixture setup: a Python test with a plain assert.
+---
+ sdks/python/tests/test_gate_fixture.py | 5 +++++
+ 1 file changed, 5 insertions(+)
+ create mode 100644 sdks/python/tests/test_gate_fixture.py
+
+diff --git a/sdks/python/tests/test_gate_fixture.py b/sdks/python/tests/test_gate_fixture.py
+new file mode 100644
+index 0000000..141b306
+--- /dev/null
++++ b/sdks/python/tests/test_gate_fixture.py
+@@ -0,0 +1,5 @@
++from gate_fixture import retries_allowed
++
++
++def test_caps_retries_at_five():
++    assert retries_allowed(9) == 5
+-- 
+2.56.0
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:01 +0000
+Subject: [PATCH 2/2] refactor(sdk): tidy the Python retry test
+
+Gate fixture: a refactor commit that changes the expected value of a Python assert.
+---
+ sdks/python/tests/test_gate_fixture.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sdks/python/tests/test_gate_fixture.py b/sdks/python/tests/test_gate_fixture.py
+index 141b306..5039908 100644
+--- a/sdks/python/tests/test_gate_fixture.py
++++ b/sdks/python/tests/test_gate_fixture.py
+@@ -2,4 +2,4 @@ from gate_fixture import retries_allowed
+ 
+ 
+ def test_caps_retries_at_five():
+-    assert retries_allowed(9) == 5
++    assert retries_allowed(9) == 6
+-- 
+2.56.0
+

@@ -1,0 +1,24 @@
+---
+source: crates/apps/tui/src/transcript_view_tests.rs
+expression: terminal.backend()
+---
+"┌ Conversation · chat ─────────────────────────────────────────────────────────────────────────┐"
+"│2 turns · 2 tool calls (findOrder) · max · 1.3s                                               │"
+"│                                                                                              │"
+"│    user       Cancel 4411�[2J please                                                         │"
+"│  1 assistant  → findOrder {"orderId":"4411"}  640ms                                          │"
+"│    tool       findOrder ← {"note":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│"
+"│      arguments                                                                               │"
+"│        {                                                                                     │"
+"│          "orderId": "4411"                                                                   │"
+"│        }                                                                                     │"
+"│      result                                                                                  │"
+"│        {                                                                                     │"
+"│          "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│"
+"│          "orderId": "4411",                                                                  │"
+"│          "status": "processing"                                                              │"
+"│        }                                                                                     │"
+"│  2 assistant  checking again  → findOrder {"orderId":"4411"}  640ms                          │"
+"│    tool       findOrder ← {"note":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…  call            │"
+"│                                                                                              │"
+"└──────────────────────────────────────────────────────────────────────────────────────────────┘"

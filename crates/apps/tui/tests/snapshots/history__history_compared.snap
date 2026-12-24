@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/history.rs
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 3 stored runs, newest first
 ┌ Runs ────────────────────────────────────────────────────────────────────────────────────────────┐
 │  run    started           branch@commit                       pass   ✓    ✕    ⊘    ↻    time    │
@@ -31,4 +31,4 @@ expression: "screen(&tui, SIZE)"
 │                                                ││                                                │
 │                                                ││                                                │
 └────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
-  ↑↓  move  enter  compare  r  reload  ?  help  q  quit
+  ↑↓  move  enter  compare  o  open  m  mark  t  kind  p  profile  b  branch  ?  help  q  quit

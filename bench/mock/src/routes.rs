@@ -2,6 +2,7 @@ mod admin;
 mod auth;
 mod aws;
 mod crud;
+mod digest;
 mod echo;
 mod events;
 mod graphql;
@@ -20,6 +21,8 @@ mod llm_paraphrase;
 mod llm_tools;
 mod llm_user;
 mod oauth;
+mod oauth_device;
+mod oauth_exchange;
 mod openapi;
 mod owned;
 mod record;
@@ -55,6 +58,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(owned::routes(store))
         .merge(auth::routes(store))
         .merge(aws::routes())
+        .merge(digest::routes(store))
         .merge(echo::routes())
         .merge(events::routes())
         .merge(graphql::routes())
@@ -65,6 +69,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(jwt_token::routes())
         .merge(recorded)
         .merge(oauth::routes(store))
+        .merge(oauth_device::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))
         .merge(ws::routes())

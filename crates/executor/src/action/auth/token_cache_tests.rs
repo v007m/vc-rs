@@ -37,6 +37,34 @@ fn keys_depend_on_every_part_and_on_the_run_key_and_never_show_bytes() {
     assert!(!format!("{cache:?}").contains("svc"));
 }
 
+#[test]
+fn a_joined_key_changes_with_its_source() {
+    let cache = TokenCache::new([1; 32]);
+    let key = cache.key("orders", &json!({}), &json!({}));
+    let (other, source) = (cache.key("svc", &json!({}), &json!({})), cache.key("user", &json!({}), &json!({})));
+    assert_eq!(cache.joined(key, source), cache.joined(key, source));
+    assert_ne!(cache.joined(key, source), cache.joined(key, other), "a different source is another key");
+    assert_ne!(cache.joined(key, source), key);
+}
+
+#[tokio::test(start_paused = true)]
+async fn stale_in_counts_down_to_the_held_credentials_going_stale() {
+    let cache = TokenCache::new([0; 32]);
+    let key = cache.key("svc", &json!({}), &json!({}));
+    assert_eq!(cache.stale_in(key), None, "nothing is held");
+    let calls = Arc::new(AtomicUsize::new(0));
+    cache
+        .get(&Lease::new(key), Duration::from_secs(10), counting(&calls, Some(Duration::from_secs(70))))
+        .await
+        .unwrap();
+    assert_eq!(cache.stale_in(key), Some(Duration::from_secs(60)));
+    tokio::time::advance(Duration::from_secs(15)).await;
+    assert_eq!(cache.stale_in(key), Some(Duration::from_secs(45)));
+    let forever = cache.key("forever", &json!({}), &json!({}));
+    cache.get(&Lease::new(forever), Duration::ZERO, counting(&calls, None)).await.unwrap();
+    assert_eq!(cache.stale_in(forever), None, "credentials that never expire never go stale");
+}
+
 #[tokio::test]
 async fn concurrent_requests_share_one_fetch() {
     let cache = Arc::new(TokenCache::new([0; 32]));

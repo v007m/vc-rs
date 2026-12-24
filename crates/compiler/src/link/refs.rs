@@ -11,6 +11,7 @@ use vc_parser::Node;
 use super::build::NO_CLIENT_CERT;
 use super::project;
 use super::project::{Item, Project, Source};
+use super::token_sources::SOURCE_KEYS;
 use crate::suggest;
 
 /// The report files `reports.formats` names besides a reporter plugin's ID.
@@ -90,6 +91,8 @@ fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> =
         project::list(root, "auth").iter().filter_map(|auth| globals.client_cert(auth)).collect();
     diagnostics.extend(project::list(root, "auth").iter().filter_map(|auth| globals.auth_plugin(auth)));
+    let sources = project::list(root, "auth").iter().flat_map(|auth| SOURCE_KEYS.map(|key| (auth, key)));
+    diagnostics.extend(sources.filter_map(|(auth, key)| globals.auth_at(auth, key)));
     let clients = project::tls_clients(root).iter().flat_map(|client| project::one_or_more(client, "profiles"));
     let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profiles"));
     let alerts = project::list(root, "alerts").iter().flat_map(|alert| project::one_or_more(alert, "profiles"));
@@ -267,7 +270,12 @@ impl<'a> Globals<'a> {
 
     /// V2002 for an `auth` naming no auth; `none` turns auth off.
     fn auth(&self, node: &Node) -> Option<Diagnostic> {
-        let auth = node.get("auth")?;
+        self.auth_at(node, "auth")
+    }
+
+    /// V2002 for the auth `key` names, written as `auth` is, naming no auth (D1544).
+    fn auth_at(&self, node: &Node, key: &str) -> Option<Diagnostic> {
+        let auth = node.get(key)?;
         let id = auth.get("use").unwrap_or(auth);
         let name = id.as_scalar()?.text.as_str();
         (name != "none").then_some(())?;

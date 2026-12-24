@@ -3,6 +3,7 @@
 //! certificate's validity (V3107, V3108) and key files others may read (V4012). The checks are
 //! the transport factory's, so a check refuses what a run would.
 
+use std::collections::BinaryHeap;
 use std::io;
 use std::path::Path;
 
@@ -148,15 +149,20 @@ fn reason(error: HttpAdapterError) -> String {
     }
 }
 
-/// The names in the folder of `path`, a file that does not exist, sorted; at most
-/// [`NEAR_NAMES`], and none when the folder cannot be listed.
+/// The names in the folder of `path`, a file that does not exist, sorted; the first
+/// [`NEAR_NAMES`] in that order when there are more, so the same folder always gives the same
+/// names whatever order the OS lists it in, and none when the folder cannot be listed.
 fn near(path: &Path) -> Vec<String> {
     let Some(entries) = path.parent().and_then(|folder| std::fs::read_dir(folder).ok()) else { return Vec::new() };
     let files = entries.filter_map(Result::ok).filter(|entry| entry.file_type().is_ok_and(|kind| !kind.is_dir()));
-    let names = files.map(|entry| entry.file_name().to_string_lossy().into_owned());
-    let mut names: Vec<_> = names.take(NEAR_NAMES).collect();
-    names.sort_unstable();
-    names
+    let mut first = BinaryHeap::with_capacity(NEAR_NAMES + 1);
+    for name in files.map(|entry| entry.file_name().to_string_lossy().into_owned()) {
+        first.push(name);
+        if first.len() > NEAR_NAMES {
+            first.pop();
+        }
+    }
+    first.into_sorted_vec()
 }
 
 /// The permission bits of the file at `path` when its group or others have any (Unix only).

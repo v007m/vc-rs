@@ -18,7 +18,7 @@ vc run
 
 | Variable | Notes |
 | --- | --- |
-| `HTTP_PROXY` | Proxy for `http://` requests. |
+| `HTTP_PROXY` | Proxy for `http://` requests. A `ws://` WebSocket goes through a `CONNECT` tunnel, as browsers send it, since many proxies drop an upgrade. |
 | `HTTPS_PROXY` | Proxy for `https://` requests, through a `CONNECT` tunnel. |
 | `NO_PROXY` | Hosts that skip the proxy. |
 

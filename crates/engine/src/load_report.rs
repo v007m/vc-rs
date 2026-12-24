@@ -92,7 +92,8 @@ pub struct LoadBreach {
 
 impl LoadBreach {
     /// `breached users.crud#getsUser: p95 at 45.5 ms ($lt 30 ms)`, as the summary prints it.
-    pub(crate) fn line(&self) -> String {
+    #[must_use]
+    pub fn line(&self) -> String {
         let owner = self.test.as_ref().map_or_else(String::new, |test| format!("{test}: "));
         format!("breached {owner}{} at {}", self.metric, self.shown)
     }

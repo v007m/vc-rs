@@ -36,7 +36,8 @@ pub fn register(rpcs: Rpcs, (runtime, callbacks): (&Handle, Callbacks)) -> Rpcs 
 }
 
 /// `Compile`: the overlay compiled as `Check` compiles it, its program kept when the compile
-/// found no error, in place of every unpinned one (D1046).
+/// found no error, in place of every unpinned one (D1046). A pin past [`crate::programs::MOST_PINNED`]
+/// gives no handle and a notice, with the diagnostics.
 async fn compile(
     api: Arc<EngineApi>,
     request: wire::CompileRequest,
@@ -44,13 +45,25 @@ async fn compile(
 ) -> Result<wire::CompileResponse, ConnectError> {
     let overlay = request.overlay.into_iter().collect();
     let compiled = api.blocking(move |engine| engine.compile(&overlay)).await?;
+    let mut report = compiled.report;
     let program = match compiled.program {
-        Some(program) => programs.keep(program, request.pin).await?,
+        Some(program) => handle_or_notice(programs.keep(program, request.pin).await, &mut report.notices)?,
         None => String::new(),
     };
-    let report = compiled.report;
     let checked = u32::try_from(report.checked).unwrap_or(u32::MAX);
     Ok(wire::CompileResponse { program, diagnostics: diagnostics(&report), checked, notices: report.notices })
+}
+
+/// The handle `kept` gives; when every pin is taken, none, its reason added to `notices`, so the
+/// compile's diagnostics still reach the SDK (#166).
+fn handle_or_notice(kept: Result<String, ConnectError>, notices: &mut Vec<String>) -> Result<String, ConnectError> {
+    match kept {
+        Err(full) if full.code == Code::ResourceExhausted => {
+            notices.push(full.message);
+            Ok(String::new())
+        }
+        other => other,
+    }
 }
 
 /// `Export`: each overlay file of the handle's program in the house style, less what only the

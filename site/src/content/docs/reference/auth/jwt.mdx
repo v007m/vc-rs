@@ -81,6 +81,7 @@ auth:
 
 - vc sets `iat` (now), `exp` (`iat` plus `expiresIn`) and `jti` (a fresh UUID) unless `claims` names them.
 - The token is minted again, with a fresh signature and `jti`, `refreshBefore` ahead of `exp`. An `exp` or `iat` written in `claims` turns that off: the token is used as written for the whole run.
+- A written `iat` must be a whole number of seconds, since `exp` counts from it; any other value is [V5114](/vc-rs/reference/diagnostics/v5114/), unless `claims` names `exp` too.
 - The header is `{"typ":"JWT","alg":…}`, plus `kid` from `keyId` and anything in `headers`.
 - The key and every token are masked in output, reports and history.
 

@@ -505,20 +505,17 @@ class TestClient:
         with pytest.raises(ConnectionLost, match="closed its output"):
             pending.result(5)
 
-    def test_fails_every_request_on_an_error_with_a_null_id(self, wired):
+    def test_warns_of_an_error_with_a_null_id_and_keeps_the_connection(self, wired):
         def reply(m, send):
             if m["method"] == "bad":
                 send({"id": None, "error": {"code": -32700, "message": "not JSON"}})
+            send({"id": m["id"], "result": m["method"]})
 
         made = wired(reply)
-        waiting = in_background(lambda: made.client.request("slow", {}))
-        wait_for(lambda: len(made.seen) == 1)
-        with pytest.raises(ConnectionLost, match=r"refused a message: not JSON \(-32700\)"):
-            made.client.request("bad", {})
-        with pytest.raises(ConnectionLost):
-            waiting.result(5)
-        with pytest.raises(ConnectionLost):
-            made.client.request("later", {})
+        with pytest.warns(RuntimeWarning, match=r"refused a message: not JSON \(-32700\)"):
+            assert made.client.request("bad", {}) == "bad"
+        assert made.client.request("later", {}) == "later"
+        assert not made.client.closed
 
     def test_fails_on_a_body_that_is_not_json(self, wired):
         made = wired()

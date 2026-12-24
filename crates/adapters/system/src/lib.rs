@@ -49,7 +49,7 @@ host! {
     mod watcher;
 
     pub use bin::Bin;
-    pub use browser::SystemBrowser;
+    pub use browser::{CodeSink, SystemBrowser};
     pub use command::ProcessRunner;
     pub use compile_cache::FsCompileCache;
     pub use config_sources::{DOT_ENV, DotEnv, EnvVars, SetFlags, old_names, read_vc_names, successor, unread_vc_names};

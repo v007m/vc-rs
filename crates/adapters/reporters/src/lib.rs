@@ -51,6 +51,7 @@ mod summary_block;
 #[cfg(test)]
 mod summary_testing;
 mod summary_view;
+mod tallies;
 mod teardown;
 #[cfg(test)]
 mod testing;
@@ -71,5 +72,6 @@ pub use registry::{ReporterFactory, ReporterRegistry};
 #[doc(hidden)]
 pub use sample::sample_snapshot;
 pub use summary_view::SummaryView;
+pub use tallies::Tallies;
 pub use text::millis;
 pub use view::{FailureView, OwnerView, RunFacts, RunSnapshot};

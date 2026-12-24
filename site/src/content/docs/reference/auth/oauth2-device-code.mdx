@@ -1,0 +1,89 @@
+---
+title: "`oauth2DeviceCode`"
+description: "The oauth2DeviceCode auth type signs in with the OAuth 2.0 device authorization grant: a code to enter in a browser, then a refresh token kept in the keychain."
+sidebar: { order: 6.5 }
+---
+
+import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+
+`type: oauth2DeviceCode` signs in the way a TV or a CLI does (RFC 8628). vc shows a code and a page; you open the page on any device, enter the code and approve. vc keeps the refresh token in the OS keychain, so later runs sign in without you. In CI, give it a refresh token from your secret store instead.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+vars:
+  tvRefreshToken: ""
+auth:
+  - id: tvLogin
+    type: oauth2DeviceCode
+    deviceAuthorizationUrl: ${var.idUrl}/oauth/device/code
+    tokenUrl: ${var.idUrl}/oauth/token
+    clientId: tv-app
+    scopes: [orders.read, offline_access]
+    refreshToken: ${var.tvRefreshToken}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `oauth2DeviceCode` | — | yes | |
+| `deviceAuthorizationUrl` | URL template | — | yes | Where the sign-in starts |
+| `tokenUrl` | URL template | — | yes | |
+| `clientId` | text or template | — | yes | |
+| `clientSecret` | text or template | — | no | Without it, the client is public |
+| `clientAssertion` | map | — | no | Sign a JWT instead of sending `clientSecret`; see [oauth2ClientCredentials](/vc-rs/reference/auth/oauth2-client-credentials/) |
+| `scopes` | list of text | — | no | Ask for `offline_access` too if your provider gives refresh tokens only then |
+| `audience` | text | — | no | |
+| `refreshToken` | text or template | — | no | When it renders to text, vc uses it alone and never prompts. Empty means none |
+| `refreshBefore`, `refreshOn` | duration, a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+
+## How it behaves
+
+vc gets a token the first way that works:
+
+1. A `refreshToken` that renders to text: vc trades it for a token and keeps nothing.
+2. The refresh token kept in the keychain under the service `vibranium` and the account `<authId>@<clientId>`. When the server refuses it, vc forgets it.
+3. A sign-in, when a person is at a terminal. vc prints the page and the code on stderr and opens the page in your browser. Here it is against a local test server:
+
+   ```console
+   Sign in for tvLogin: open http://127.0.0.1:18466/oauth/device/verify and enter MOCK-0001 (expires in 10 min)
+   ```
+
+   vc then asks the token endpoint every few seconds, as the server says, until you approve. It waits longer when the server says `slow_down` or is busy, and gives up when the code expires (at most 15 minutes).
+4. Otherwise the call fails with [V5114](/vc-rs/reference/diagnostics/v5114/) and the help line "a device sign-in needs a person at a terminal: run once with `vc call` in a terminal to keep a refresh token in the keychain, or set `refreshToken` from a secret in your CI profile".
+
+- Only `vc run`, `vc call` and `vc load` show a code, and only when stderr is a terminal and `CI` is unset or empty. The TUI, `vc ui`, the MCP server and the SDKs never prompt.
+- A run signs in at most once per definition. A denied or expired sign-in fails the calls that use it for the rest of the run, without asking again.
+- The code and the device code never reach events, reports or history. The access and refresh tokens are masked.
+- Press Ctrl-C to stop waiting.
+
+## Examples
+
+Sign in once on your machine, and use a refresh token from a secret in CI:
+
+```yaml title="vibranium.config.yaml (excerpt)"
+profiles:
+  - id: dev
+    default: true
+  - id: ci
+    vars:
+      tvRefreshToken: ${secret.TV_REFRESH_TOKEN}
+vars:
+  tvRefreshToken: ""
+```
+
+<Aside type="caution">
+A sign-in waits for a person. In unattended runs, set `refreshToken` from a secret.
+</Aside>
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): a definition leaves out `deviceAuthorizationUrl`, `tokenUrl` or `clientId`.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): no person at a terminal, a denied or expired sign-in, or a token endpoint that refused the refresh token.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="oauth2AuthorizationCode" href="/vc-rs/reference/auth/oauth2-authorization-code/" />
+  <LinkCard title="oauth2RefreshToken" href="/vc-rs/reference/auth/oauth2-refresh-token/" />
+  <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
+</CardGrid>

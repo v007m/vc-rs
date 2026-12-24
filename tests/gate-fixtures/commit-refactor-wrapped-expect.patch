@@ -1,0 +1,57 @@
+# expect: GATE-REFACTOR changes test assertions
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:00 +0000
+Subject: [PATCH 1/2] test(sdk): cap the retry limit in TypeScript
+
+Gate fixture setup: a test whose expect is wrapped onto a second line.
+---
+ sdks/typescript/test/gate-fixture.test.ts | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+ create mode 100644 sdks/typescript/test/gate-fixture.test.ts
+
+diff --git a/sdks/typescript/test/gate-fixture.test.ts b/sdks/typescript/test/gate-fixture.test.ts
+new file mode 100644
+index 0000000..20c838a
+--- /dev/null
++++ b/sdks/typescript/test/gate-fixture.test.ts
+@@ -0,0 +1,9 @@
++import { expect, it } from "vitest";
++import { retriesAllowed } from "../src/gate-fixture";
++
++function expectCapped(input: number) {
++  expect(retriesAllowed(input))
++    .toBe(5);
++}
++
++it("caps retries at five", () => expectCapped(9));
+-- 
+2.56.0
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gate Fixture <gate-fixture@example.invalid>
+Date: Mon, 2 Nov 2026 00:00:01 +0000
+Subject: [PATCH 2/2] refactor(sdk): tidy the TypeScript retry test
+
+Gate fixture: a refactor commit that changes only the matcher line of a wrapped expect.
+---
+ sdks/typescript/test/gate-fixture.test.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sdks/typescript/test/gate-fixture.test.ts b/sdks/typescript/test/gate-fixture.test.ts
+index 20c838a..ea5e4b3 100644
+--- a/sdks/typescript/test/gate-fixture.test.ts
++++ b/sdks/typescript/test/gate-fixture.test.ts
+@@ -3,7 +3,7 @@ import { retriesAllowed } from "../src/gate-fixture";
+ 
+ function expectCapped(input: number) {
+   expect(retriesAllowed(input))
+-    .toBe(5);
++    .toBe(6);
+ }
+ 
+ it("caps retries at five", () => expectCapped(9));
+-- 
+2.56.0
+

@@ -41,6 +41,7 @@ const SETTINGS: &[Setting] = &[
     ("ai.budget.users.cost", None, users_cost),
     ("ai.budget.paraphrase.calls", Some("1000"), paraphrase_calls),
     ("ai.budget.paraphrase.cost", None, paraphrase_cost),
+    ("tui.theme", Some("dark"), unwritten),
 ];
 
 /// One value a key was set to, and where.
@@ -223,6 +224,11 @@ fn paraphrase_calls(program: &Program) -> Option<String> {
 /// The config's `ai.budget.paraphrase.cost`, in USD.
 fn paraphrase_cost(program: &Program) -> Option<String> {
     program.config.ai_budget.paraphrase.cost.map(vc_executor::usd_text)
+}
+
+/// Nothing: `vibranium.config.yaml` has no key for it, only the user config and the flags do.
+const fn unwritten(_program: &Program) -> Option<String> {
+    None
 }
 
 /// `20s`, or `250ms` when it is not whole seconds.

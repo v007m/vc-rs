@@ -22,7 +22,7 @@ Lowest to highest:
 | # | Layer | Where | Sets |
 | --- | --- | --- | --- |
 | 1 | built-in | inside `vc` | defaults such as `timeout: 30s` |
-| 2 | [user config](/vc-rs/reference/config/user-config/) | `~/.config/vibranium/config.yaml` | `profiles`, `limits`, `defaults`, `reports`, `vars`, only where the project leaves them unset |
+| 2 | [user config](/vc-rs/reference/config/user-config/) | `~/.config/vibranium/config.yaml` | `profiles`, `limits`, `defaults`, `reports`, `tui`, `vars`, only where the project leaves them unset |
 | 3 | project | `vibranium.config.yaml` | everything |
 | 4 | [profiles](/vc-rs/reference/config/profiles/) | `profiles[].vars` | vars, in the order the profiles are given |
 | 5 | [`.env`](/vc-rs/reference/config/dotenv/) | `.env` at the project root | `VC_*` lines |
@@ -51,6 +51,7 @@ Layers 5 to 7 reach only these keys:
 | `ai.budget.users.cost` | `--set ai.budget.users.cost=2` | `VC_AI_BUDGET_USERS_COST` |
 | `ai.budget.paraphrase.calls` | `--set ai.budget.paraphrase.calls=200` | `VC_AI_BUDGET_PARAPHRASE_CALLS` |
 | `ai.budget.paraphrase.cost` | `--set ai.budget.paraphrase.cost=1` | `VC_AI_BUDGET_PARAPHRASE_COST` |
+| `tui.theme` | `--set tui.theme=light` | `VC_TUI_THEME` |
 | `vars.<name>` | `--set vars.userId=7` | `VC_VAR_<name>` |
 
 Everything else (`history`, `redact`, `http`, `auth`, ...) is set only in `vibranium.config.yaml`.
@@ -82,7 +83,7 @@ A `--set` on a key that is not settable:
 ```console
 $ vc run --set history.keepRuns=3
 error: --set: `history.keepRuns`: not a setting
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, ai.budget.paraphrase.calls, ai.budget.paraphrase.cost, tui.theme and vars.<name>
 ```
 
 A bad value is refused before anything runs (exit 2):
