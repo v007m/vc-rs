@@ -152,8 +152,9 @@ fn not_a_part(at: &Written<'_>, step: Option<&str>) -> Diagnostic {
         Some(name) => format!("step.{name}.{part}"),
     };
     let span = at.key().unwrap_or(at.reference.span);
-    let message = format!("`{shown}` is not a part of {}", root.phrase);
-    let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).label("unknown part");
+    let message = format!("unknown part `{shown}`");
+    let diagnostic =
+        Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).label(format!("not a part of {}", root.phrase));
     let list = root.list.iter().map(|part| format!("`{part}`")).collect::<Vec<_>>().join(", ");
     let diagnostic = diagnostic.help(format!("{} has {list}", root.phrase));
     let limit = (part.chars().count() / 3).max(1);

@@ -360,10 +360,10 @@ fn finished(test: TestId, instance: Option<u32>, status: TestStatus, failure: Op
 
 /// One call by `owner`, with its checks; it fails when one does.
 fn call(action: ActionId, owner: OwnerKey, checks: Vec<CheckResult>) -> Vec<Event> {
-    let failed = checks.iter().find(|c| !c.passed).map(|c| {
-        let actual = c.actual.clone().unwrap_or_default();
-        Failure::new(format!("expected {}, got {actual}", c.expected)).with_code("V5101").at(action)
-    });
+    let failed = checks
+        .iter()
+        .find(|c| !c.passed)
+        .map(|c| Failure::new(vc_model::check_detail(c)).with_code("V5101").at(action));
     let outcome = failed.map_or(ActionOutcome::Passed, ActionOutcome::Failed);
     let mut events = vec![Event::ActionStarted { action, owner }];
     events.extend(checks.into_iter().map(|check| Event::CheckEvaluated { action, owner, check: Box::new(check) }));

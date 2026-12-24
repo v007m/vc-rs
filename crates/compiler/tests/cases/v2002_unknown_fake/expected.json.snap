@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "`fake.person.fulName` is not a generator",
+      "message": "unknown generator `fake.person.fulName`",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -50,7 +50,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "`fake.internet.emial` is not a generator",
+      "message": "unknown generator `fake.internet.emial`",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -88,7 +88,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "`fake.person.fullname` is not a generator",
+      "message": "unknown generator `fake.person.fullname`",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -126,7 +126,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
     {
       "code": "V2002",
       "severity": "error",
-      "message": "`fake.lorem.wordz` is not a generator",
+      "message": "unknown generator `fake.lorem.wordz`",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",

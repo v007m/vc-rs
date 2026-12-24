@@ -38,7 +38,7 @@ The query string does not go in `path`. Put it in [`query`](/vc-rs/reference/syn
 
 ```console
 $ vc call sample#getUser --var userId=1
-200 OK · 27 ms · api expect passed
+200 OK · 27ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"
@@ -69,7 +69,7 @@ apis:
 
 ```console
 $ vc call req#getUser
-200 OK · 12 ms · api expect passed
+200 OK · 12ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"
@@ -80,8 +80,8 @@ With `userId: a b/c` the same api sends `/users/a%20b%2Fc`, one path segment. Th
 
 ```console
 $ vc call req#getUser --var "userId=a b/c"
-404 Not Found · 2 ms · api expect failed
-✕ expect.status: expected ["2xx"], got 404
+404 Not Found · 2ms · api expect failed
+✕ expect.status: expected 2xx, got 404
 ```
 
 Don't add the [`urlEncode`](/vc-rs/reference/pipes/url-encode/) pipe. A value whose last pipe is `urlEncode` is sent as
@@ -100,7 +100,7 @@ apis:
 
 ```console
 $ vc call nobase#full
-200 OK · 8 ms · api expect passed
+200 OK · 8ms · api expect passed
 {
   "body": null,
   "headers": {

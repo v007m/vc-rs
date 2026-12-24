@@ -121,10 +121,10 @@ $ vc sync services/users/users.api.yaml
 error: `services/users/users.api.yaml` is a path; `vc sync` names an api file by its file ID
   = help: did you mean `vc sync users`?
 $ vc sync nosuch
-error: there is no api file `nosuch`
+error: unknown api file `nosuch`
   = help: `vc list files` lists them
 $ vc sync users --resolved users#nope
-error: there is no api `users#nope`
+error: unknown api `users#nope`
   = help: `vc list apis` lists them
 ```
 

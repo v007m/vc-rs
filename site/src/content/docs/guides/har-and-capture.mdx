@@ -36,7 +36,7 @@ apis:
 
 ```console
 $ vc call sample#listUsers
-200 OK · 3 ms · api expect passed
+200 OK · 3ms · api expect passed
 [
   {
     "id": "1",
@@ -160,7 +160,7 @@ When the api exists, call it and keep the result as a test:
 
 ```console
 $ vc call sample#getUser --var userId=1 --save-as-test sample.calls#getsAda --expect-field body.name --expect-field body.id
-200 OK · 1 ms · api expect passed
+200 OK · 1ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"

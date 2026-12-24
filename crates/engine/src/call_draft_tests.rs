@@ -168,7 +168,7 @@ async fn an_id_that_names_no_api_or_test_is_refused_with_the_closest_one() {
     for id in ["users", "users.flow", "vibranium.config", "users.flow#listsThenGet"] {
         let refused = engine.written_definition(id).await.unwrap_err();
         assert!(
-            matches!(&refused, EngineError::Selection { reason, .. } if reason.contains("no api or test")),
+            matches!(&refused, EngineError::Selection { reason, .. } if reason.contains("unknown api or test")),
             "{id}: {refused:?}"
         );
     }

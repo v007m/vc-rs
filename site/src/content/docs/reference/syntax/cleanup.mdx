@@ -161,7 +161,7 @@ plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
     --> services/prec/fails.test.yaml:14:19
      |
   14 |           status: 500
-     |                   ^^^ expected [500], got 200
+     |                   ^^^ expected 500, got 200
 ! error[V5107]: cleanup call prec.clean#undo (file prec.fails) failed: expect.body.match.query.label: expected "never", got "from-before-all"
 
 0 passed · 1 failed                                          7ms · profile dev

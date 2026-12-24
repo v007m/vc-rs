@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
     {
       "code": "V2320",
       "severity": "error",
-      "message": "`customerID` is not a field of `shop.v1.PlaceOrderRequest`",
+      "message": "unknown field `customerID` in `shop.v1.PlaceOrderRequest`",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",

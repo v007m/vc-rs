@@ -101,7 +101,7 @@ vc masks credentials in its output:
 
 ```console
 $ vc call authlab#apiOverride
-200 OK · 2 ms · api expect passed
+200 OK · 2ms · api expect passed
 {
   "body": null,
   "headers": {
@@ -117,7 +117,7 @@ $ vc call authlab#apiOverride
 }
 
 $ vc call authlab#noAuth
-200 OK · 2 ms · api expect passed
+200 OK · 2ms · api expect passed
 {
   "body": null,
   "headers": {
@@ -136,7 +136,7 @@ An `apiKey` with `in: query` adds a query parameter instead of a header:
 
 ```console
 $ vc call authlab#inQuery
-200 OK · 1 ms · api expect passed
+200 OK · 1ms · api expect passed
 {
   "body": null,
   "headers": {

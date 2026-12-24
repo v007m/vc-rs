@@ -108,7 +108,7 @@ async fn an_unknown_key_is_refused_with_the_closest_ones() {
     let engine = project(&[]);
     let error = engine.config_explain("defaults.timout", &ExplainRequest::default()).await.unwrap_err();
     let help = Some("did you mean `defaults.timeout`?".to_owned());
-    assert_eq!(error, EngineError::Selection { reason: "no setting `defaults.timout`".into(), help });
+    assert_eq!(error, EngineError::Selection { reason: "unknown setting `defaults.timout`".into(), help });
     let error = engine.config_explain("vars.baseUlr", &ExplainRequest::default()).await.unwrap_err();
     assert_eq!(error.help().as_deref(), Some("did you mean `vars.baseUrl`?"));
     let error = engine.config_explain("zzz", &ExplainRequest::default()).await.unwrap_err();

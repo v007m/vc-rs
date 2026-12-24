@@ -18,7 +18,7 @@ fn tick(errors: u64, breaching: &[&str]) -> Tick {
 fn the_live_kpis_are_the_newest_seconds_with_its_error_rate() {
     assert_eq!(
         text(&live_kpis(&tick(3, &[]))),
-        "   11s  110 users  440 rps  p50 41 ms  p95 124 ms  p99 239 ms  3 errors  0.6% errors"
+        "   11s  110 users  440 rps  p50 41ms  p95 124ms  p99 239ms  3 errors  0.6% errors"
     );
     assert_eq!(live_kpis(&tick(3, &[])).spans[2].style, theme::FAIL);
     assert_eq!(live_kpis(&tick(0, &[])).spans[2].style, theme::DIM);
@@ -42,13 +42,13 @@ fn once_over_the_kpis_and_thresholds_are_the_whole_runs() {
     let mut report = LoadReport::default();
     (report.seconds, report.iterations, report.errors, report.rps) = (30, 1_200, 6, 40.0);
     (report.p50_ms, report.p95_ms, report.p99_ms) = (31.0, 88.4, 140.0);
-    assert_eq!(text(&report_kpis(&report)), "30 s  40.0 rps  p50 31 ms  p95 88 ms  p99 140 ms  6 errors  0.5% errors");
+    assert_eq!(text(&report_kpis(&report)), "30s  40.0 rps  p50 31ms  p95 88ms  p99 140ms  6 errors  0.5% errors");
     assert_eq!(text(&report_notes(&report)), "thresholds held");
     let mut breach = LoadBreach::default();
     (breach.metric, breach.test, breach.shown) =
-        ("p95".into(), Some("users.crud#getsUser".into()), "45.5 ms ($lt 30 ms)".into());
+        ("p95".into(), Some("users.crud#getsUser".into()), "45.5ms ($lt 30ms)".into());
     report.breaches = vec![breach];
     let notes = report_notes(&report);
-    assert_eq!(text(&notes), "breached users.crud#getsUser: p95 at 45.5 ms ($lt 30 ms)");
+    assert_eq!(text(&notes), "breached users.crud#getsUser: p95 at 45.5ms ($lt 30ms)");
     assert_eq!(notes.style, theme::FAIL);
 }

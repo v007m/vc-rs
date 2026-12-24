@@ -379,10 +379,7 @@ fn one_fix_mends_every_bare_response_part_of_an_expression() {
 fn cel_unknown_response_part_is_v2105() {
     let roots = Roots::new().with_call();
     let diagnostic = *check_in(&roots, "response.bdy.id == 1").unwrap_err();
-    assert_eq!(
-        (diagnostic.code, diagnostic.message.as_str()),
-        (Code::V2105, "`response.bdy` is not a part of a response")
-    );
+    assert_eq!((diagnostic.code, diagnostic.message.as_str()), (Code::V2105, "unknown part `response.bdy`"));
     let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
     assert!(!fix.certain, "a near part is a suggestion (D952)");
     assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (9..12, "body"));

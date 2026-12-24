@@ -2,7 +2,7 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2320_body_field/project
 ---
-error[V2320]: `customerID` is not a field of `shop.v1.PlaceOrderRequest`
+error[V2320]: unknown field `customerID` in `shop.v1.PlaceOrderRequest`
   --> services/orders/orders.api.yaml:10:7
    |
 10 |       customerID: c-1

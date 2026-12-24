@@ -161,7 +161,7 @@ pub enum HookError {
         line: Option<u32>,
     },
     /// Its file or export is not among the modules.
-    #[error("no hook `{hook}`")]
+    #[error("unknown hook `{hook}`")]
     NotFound {
         /// The hook, as `file#export`.
         hook: String,

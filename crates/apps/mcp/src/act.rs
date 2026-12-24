@@ -11,6 +11,7 @@ use crate::McpError;
 use crate::args::{Args, flag, optional_text, pairs, text, texts};
 use crate::schema::{object, strings};
 use crate::tools::{Cx, Tool, Tools};
+use crate::wording;
 
 /// Adds the acting tools to `tools`.
 pub fn register(tools: &mut Tools) {
@@ -106,7 +107,8 @@ impl Tool for CallApi {
             adhoc: None,
         };
         let report = cx.engine.call(&request).await?;
-        Ok(json!({ "exit": report.exit, "response": report.response, "text": report.text, "notices": report.notices }))
+        let (text, notices) = (wording::call_text(&report.text), wording::lines(&report.notices));
+        Ok(json!({ "exit": report.exit, "response": report.response, "text": text, "notices": notices }))
     }
 }
 

@@ -200,7 +200,7 @@ impl FakeRegistry {
     ///
     /// The generator's reason when it fails, or a message when no generator has that name.
     pub fn generate(&self, name: &str, args: &[Value], cx: &FakeCx<'_>) -> Result<Value, String> {
-        let def = self.get(name).ok_or_else(|| format!("`fake.{name}` is not a generator"))?;
+        let def = self.get(name).ok_or_else(|| format!("unknown generator `fake.{name}`"))?;
         (def.generate)(args, cx)
     }
 
@@ -217,7 +217,7 @@ impl FakeRegistry {
         match self.check(&name, &args) {
             Some(Ok(_)) => Ok(FakeCall { name, args }),
             Some(Err(error)) => Err(error),
-            None => Err(FakeError::new(Code::V2002, &format!("calls `{name}`, which is not a generator"))),
+            None => Err(FakeError::new(Code::V2002, &format!("calls the unknown generator `{name}`"))),
         }
     }
 }

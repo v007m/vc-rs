@@ -243,5 +243,5 @@ fn a_removal_of_no_plugin_or_not_an_id_echoes_nothing() {
         assert!(!text.contains("sekrit"), "{id}: {text}");
     }
     let error = engine.client_plugin_remove("sekritPlugin", None).unwrap_err();
-    assert_eq!(error.to_string(), "there is no plugin by that ID");
+    assert_eq!(error.to_string(), "unknown plugin with that ID");
 }

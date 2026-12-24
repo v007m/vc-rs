@@ -83,7 +83,7 @@ fn the_registry_lists_names_and_modules_and_takes_more() {
     let answer = |_: &[Value], _: &FakeCx<'_>| Ok(json!(42));
     let fakes = fakes.with("acme.answer", FakeDef::new(|_| Ok(()), ValueType::Number, answer));
     assert_eq!(draw_from(&fakes, "acme.answer"), Ok(json!(42)));
-    assert_eq!(draw_from(&fakes, "acme.none"), Err("`fake.acme.none` is not a generator".to_owned()));
+    assert_eq!(draw_from(&fakes, "acme.none"), Err("unknown generator `fake.acme.none`".to_owned()));
     assert!(format!("{:?}", FakeCx::new(&scripted(&[]), 5)).contains("started_ms: 5"));
 }
 

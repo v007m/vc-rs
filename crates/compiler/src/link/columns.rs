@@ -84,7 +84,7 @@ fn column(source: &Source<'_>, reference: &Reference, rows: &Rows<'_>) -> Option
     if rows.columns.contains(name.as_str()) {
         return None;
     }
-    let message = format!("`${{example.{name}}}` names no column of this test's examples");
+    let message = format!("unknown column `{name}` in this test's examples");
     let diagnostic = Diagnostic::new(Code::V2103, reference.span, message)
         .label(format!("no row has `{name}`"))
         .secondary(rows.span, "the rows");
