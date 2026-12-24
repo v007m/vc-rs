@@ -2295,6 +2295,12 @@ Round 165 (23 December 2026; the RUSTSEC-2026-0709 dependency fix for the 0.3.0 
 | --- | --- | --- | --- |
 | D1620 | `rquickjs` 0.15 for RUSTSEC-2026-0709 | The hooks adapter moves from `rquickjs` 0.14.0 to 0.15.0 (`rquickjs-core` and `rquickjs-sys` with it), because the quickjs-ng snapshot `rquickjs-sys` 0.14.0 vendors has use-after-free bugs reported as exploited; 0.15.0 vendors the fixed engine. No new crate joins the tree. The adapter uses none of the 0.15 breaking APIs (`execute_pending_job`, `JobException`, `CString`, the async runtime), so its code is unchanged. One behaviour moves with the crate: a promise job that fails while a hook's promise is awaited now reports that job's exception, where 0.14 dropped it and the hook could end as "its promise never settled"; a promise that never settles still reports that. Hook results, faults and the hooks and script tests are otherwise unchanged | refines D46 (version only) |
 
+Round 166 (24 December 2026; the 0.3.0 release, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1621 | Version 0.3.0 | The workspace version moves to 0.3.0 for the release of everything merged since `v0.2.0` (#91, #100, the E1–E10 evaluation track with UI v2, #108, #183–#186 and the RUSTSEC-2026-0709 fix of D1620). Docs examples that print the running version show 0.3.0; CTRF's `specVersion` 0.2.0 and plugin versions are not the CLI's and stay. The SDK packages keep `0.0.0` in source and take their version from the tag (D1133). The GitHub release body is the hand-written notes, with breaking changes listed; as D1130 says, the tap and npm packages are published from the release by hand until the tokens exist. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

@@ -100,7 +100,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install vc
-        run: cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.sh | sh
       - uses: actions/cache@v4
         with:
           path: .vibranium
@@ -173,7 +175,7 @@ pipeline {
   }
 }
 ```
-Install `vc` on the agent once, with the `cargo install` line above. A Jenkins workspace persists between builds, so `.vibranium/` is kept without extra setup.
+Install `vc` on the agent once, with the installer scripts under [Install vc](#install-vc). A Jenkins workspace persists between builds, so `.vibranium/` is kept without extra setup.
   </TabItem>
 </Tabs>
 

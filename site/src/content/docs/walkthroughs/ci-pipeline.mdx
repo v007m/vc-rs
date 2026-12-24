@@ -16,8 +16,8 @@ You first run each command locally, so you know what the job will print and whic
 - `vc` and `vc-demo` on your `PATH` (see [Install](/vc-rs/start/install/)).
 - A project in a git repo with a GitHub remote. This page uses the sample project from `vc init`, because it runs anywhere: its test file starts the demo service in `beforeAll` and stops it in `afterAll`. A project that tests your own service works the same way, with a profile that points at it.
 
-<Aside type="caution" title="No prebuilt binary or setup action yet">
-There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The workflow below builds `master` from the repo with `cargo install`, which needs Rust 1.99 or later. GitHub's hosted runners come with `rustup`.
+<Aside title="No setup action yet">
+There is no GitHub setup action for `vc` yet. The workflow below installs the latest release with its installer scripts. To test `master` instead, build it with `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (Rust 1.99 or later).
 </Aside>
 
 ## Build the pipeline
@@ -240,8 +240,8 @@ jobs:
 
       - name: Install vc and vc-demo
         run: |
-          rustup toolchain install 1.99 --profile minimal
-          cargo +1.99 install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.sh | sh
 
       - name: Check the definitions
         run: vc check
@@ -268,7 +268,7 @@ jobs:
 
 Notes:
 
-- `cargo install` builds from source and takes a few minutes. Cache `~/.cargo/bin` between runs if that matters to you.
+- The installer scripts download the prebuilt binaries of the latest release, so the step takes seconds. To pin a release, write `releases/download/<tag>/` (such as `v0.3.0`) in place of `releases/latest/download/`.
 - Each step fails the job on a non-zero exit code. Check failures (`2`) and spec drift (`4`) stop the job before any request is sent.
 - `if: always()` uploads the reports even when tests fail, which is when you need them most. Feed `junit.xml` to any JUnit test-summary action, or open `index.html` from the artifact.
 - To test a deployed service instead of the demo, point the `ci` profile at it. Pass secrets through the environment: they reach `${secret.NAME}` through the default `env` provider.
@@ -309,7 +309,7 @@ Every `vc` command uses the same codes, so a CI step can branch on them.
 
 ## What you learned
 
-- Install `vc` in CI with `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked`. No prebuilt binary or setup action exists yet.
+- Install `vc` in CI with the release's installer scripts (`vc-cli-installer.sh` and `vc-demo-installer.sh`). There is no setup action yet.
 - Order the steps from cheap to expensive: `vc check`, then `vc sync --check`, then `vc run`.
 - `--report junit,ctrf,html --out reports` writes the report files to one folder to upload. `--single-file` makes the HTML one file.
 - `--reporter json` streams NDJSON events on stdout.
