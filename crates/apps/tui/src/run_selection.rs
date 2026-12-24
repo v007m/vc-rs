@@ -9,12 +9,15 @@ use crate::filter::{Filter, State, Subject};
 use crate::run_model::{FileGroup, Finished, RunModel};
 use crate::run_screen::failing;
 use crate::run_tree::{Sort, Waiting};
-use crate::screen::clamp_step;
+use crate::screen::{clamp_step, refound};
 
 /// The tests listed and the chosen one.
 #[derive(Debug, Default)]
 pub struct Selection {
     cursor: usize,
+    /// The key of the test under the cursor, which keeps a chosen test chosen as others finish
+    /// around it (D1629).
+    held: Option<usize>,
     /// Whether a key chose a test since the run started; until then a finished run shows its
     /// Overview (D1571).
     chosen: bool,
@@ -108,9 +111,23 @@ impl Selection {
         self.chosen = true;
     }
 
+    /// Holds the test under the cursor, by its key, once the cursor has moved.
+    pub const fn hold(&mut self, key: Option<usize>) {
+        self.held = key;
+    }
+
+    /// Puts the cursor back on the test held, wherever the tests `listed` now put it, once a
+    /// test is chosen; until then it stays on its row (D1629).
+    pub fn refind(&mut self, listed: &[&Finished]) {
+        if self.chosen {
+            self.cursor = refound(listed, |test| Some(test.key) == self.held, self.cursor);
+        }
+        self.held = listed.get(self.cursor).map(|test| test.key);
+    }
+
     /// Goes back to the first test listed, none chosen yet.
     pub const fn first(&mut self) {
-        (self.cursor, self.chosen) = (0, false);
+        (self.cursor, self.held, self.chosen) = (0, None, false);
     }
 
     /// Lists only the failed and blocked tests, or every test again.

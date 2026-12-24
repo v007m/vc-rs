@@ -37,7 +37,8 @@ impl ParaphraseTally {
         tally
     }
 
-    fn add(&mut self, note: &AskedNote) {
+    /// Counts what one asking pipe got.
+    pub(crate) fn add(&mut self, note: &AskedNote) {
         if note.cached {
             self.cached += 1;
             return;
@@ -89,7 +90,12 @@ pub fn asked_json(notes: &[AskedNote]) -> Value {
 
 /// Whether `step` failed for want of a rewrite.
 fn unmade(step: &StepRecord) -> bool {
-    matches!(&step.outcome, ActionOutcome::Failed(failure) if failure.code.as_deref() == Some(UNMADE))
+    unmade_outcome(&step.outcome)
+}
+
+/// Whether an action that ended as `outcome` failed for want of a rewrite.
+pub fn unmade_outcome(outcome: &ActionOutcome) -> bool {
+    matches!(outcome, ActionOutcome::Failed(failure) if failure.code.as_deref() == Some(UNMADE))
 }
 
 #[cfg(test)]

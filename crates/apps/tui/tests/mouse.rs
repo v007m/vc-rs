@@ -1,13 +1,14 @@
 //! The mouse (D1626): a click on a tab chooses it, a click on a row chooses it and a second
-//! click opens it as `enter` does, and the wheel moves as `↑` and `↓` do; hit-tested against
-//! the layout the views draw with.
+//! click opens it as `enter` does, never the first, even on the row the cursor starts on
+//! (D1628), and the wheel moves as `↑` and `↓` do; hit-tested against the layout the views
+//! draw with.
 
 mod support;
 
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use support::{Outcome, carry, engine, press, screen, tui};
-use vc_engine::{ListKind, ListRequest};
+use vc_engine::{ListKind, ListRequest, RunId, RunRow, RunStart, SelectRequest, Totals};
 use vc_tui::{Ask, Tui, Update};
 
 const SIZE: (u16, u16) = (100, 24);
@@ -92,4 +93,53 @@ fn a_second_click_on_an_api_calls_it() {
     let Some(Ask::Call(request)) = click(&mut tui, "users#create").unwrap() else { panic!("the second click calls") };
     assert_eq!(request.api, "users#create");
     assert_eq!(click(&mut tui, "┌ Vars").unwrap(), None, "a border is no row");
+}
+
+/// The UI on the Call tab, the apis read: `users#list` first.
+fn on_call() -> Outcome<Tui> {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('6')]);
+    let listed = engine()?.list(&ListRequest { kind: ListKind::Apis, ..ListRequest::default() })?;
+    tui.update(&Update::Apis(listed.items));
+    Ok(tui)
+}
+
+#[test]
+fn the_first_click_on_the_first_api_only_chooses_it() {
+    let mut tui = on_call().unwrap();
+    assert_eq!(click(&mut tui, "users#list").unwrap(), None, "the cursor starts on it, yet nothing is called");
+    let Some(Ask::Call(request)) = click(&mut tui, "users#list").unwrap() else { panic!("the second click calls") };
+    assert_eq!(request.api, "users#list");
+    let mut keyed = on_call().unwrap();
+    press(&mut keyed, &[KeyCode::Down, KeyCode::Up]);
+    assert!(matches!(click(&mut keyed, "users#list").unwrap(), Some(Ask::Call(_))), "a key chose it before");
+}
+
+#[test]
+fn the_first_click_on_the_first_explore_item_only_chooses_it() {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('2')]);
+    let report = engine().unwrap().catalog(&SelectRequest::default()).unwrap();
+    tui.update(&Update::Explored { items: report.items, notices: report.notices });
+    let row = "   listsOrders";
+    assert_eq!(click(&mut tui, row).unwrap(), None, "the cursor starts on it, yet nothing is explained");
+    let Some(Ask::Explain { id, .. }) = click(&mut tui, row).unwrap() else { panic!("the second click explains") };
+    assert_eq!(id, "orders.flow#listsOrders");
+}
+
+#[test]
+fn the_first_click_on_the_newest_run_only_chooses_it() {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('3')]);
+    let run = |id: u64| RunRow {
+        id: RunId::new(id),
+        start: RunStart { kind: "run".to_owned(), started_ms: 1_762_335_000_000 + id, ..RunStart::default() },
+        finished_ms: None,
+        status: None,
+        totals: Totals::default(),
+        call: None,
+    };
+    tui.update(&Update::History { runs: vec![run(42), run(41)], trends: Vec::new() });
+    assert_eq!(click(&mut tui, "#42").unwrap(), None);
+    assert_eq!(click(&mut tui, "#42").unwrap(), Some(Ask::Compare { before: 41, after: 42 }));
 }

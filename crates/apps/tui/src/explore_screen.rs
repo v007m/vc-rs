@@ -17,7 +17,7 @@ use crate::explore_view::{self, explained_rows};
 use crate::history_screen::ReadState;
 use crate::input::{Input, Typed};
 use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
-use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound, scrolled};
+use crate::screen::{Ask, Screen, Update, clamp_step, clicked, cursor_move, refound, scrolled};
 use crate::theme::first_line;
 
 /// The Explore tab's keys.
@@ -53,6 +53,7 @@ pub struct ExploreScreen {
     items: Vec<Listed>,
     notices: Vec<String>,
     cursor: usize,
+    picked: Option<String>,
     explaining: Option<String>,
     explained: Option<(String, String)>,
     reason: Option<(String, Input)>,
@@ -245,20 +246,22 @@ impl ExploreScreen {
 
     fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.cursor = clamp_step(self.cursor, self.items.len(), down?);
+        self.picked = self.chosen().map(|item| item.id.clone());
         self.scroll = 0;
         None
     }
 
-    /// A click on an item chooses it; on the chosen one, it explains it, as `enter` does
-    /// (D1626). Nothing while a file is edited or a skip reason typed.
+    /// A click on an item chooses it; on the one chosen before, it explains it, as `enter` does
+    /// (D1626, D1628). Nothing while a file is edited or a skip reason typed.
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let free = self.editing.is_none() && self.reason.is_none();
         let position = explore_view::item_at(self, area, at).filter(|_| free)?;
-        if position == self.cursor {
+        let item = self.items.get(position).map(|item| item.id.clone());
+        if clicked(&mut self.picked, &mut self.cursor, (position, item)) {
             return self.explain();
         }
-        (self.cursor, self.scroll) = (position, 0);
+        self.scroll = 0;
         None
     }
 

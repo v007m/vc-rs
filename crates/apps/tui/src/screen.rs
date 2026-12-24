@@ -234,6 +234,17 @@ pub fn clamp_step(cursor: usize, len: usize, down: bool) -> usize {
     if down { (cursor + 1).min(len.saturating_sub(1)) } else { cursor.saturating_sub(1) }
 }
 
+/// Whether a click on the row at `position`, which is `key`, does what `enter` does: only on the
+/// row the user chose before, by a key or a click, known by what it is rather than where, so
+/// the first click never acts (D1626, D1628); a click on another row chooses it.
+pub fn clicked<K: PartialEq>(picked: &mut Option<K>, cursor: &mut usize, (position, key): (usize, Option<K>)) -> bool {
+    if position == *cursor && key.is_some() && *picked == key {
+        return true;
+    }
+    (*picked, *cursor) = (key, position);
+    false
+}
+
 /// The cursor on a list read again: on the row `chosen` finds, wherever the new read put it,
 /// otherwise `cursor` kept on the list.
 pub fn refound<T>(rows: &[T], chosen: impl Fn(&T) -> bool, cursor: usize) -> usize {

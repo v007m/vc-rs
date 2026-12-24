@@ -12,7 +12,7 @@ use crate::history_filter::{self, Seen};
 use crate::history_model::{self, Comparison};
 use crate::history_view;
 use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE};
-use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound};
+use crate::screen::{Ask, Screen, Update, clamp_step, clicked, cursor_move, refound};
 use crate::theme::first_line;
 
 /// The History tab's keys.
@@ -51,6 +51,7 @@ pub struct HistoryScreen {
     runs: Vec<RunRow>,
     trends: Vec<TestTrend>,
     cursor: usize,
+    picked: Option<u64>,
     marked: Option<u64>,
     filter: RunFilter,
     values: Seen,
@@ -177,18 +178,17 @@ impl HistoryScreen {
 
     fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.cursor = clamp_step(self.cursor, self.runs.len(), down?);
+        self.picked = self.runs.get(self.cursor).map(|run| run.id.get());
         None
     }
 
-    /// A click on a run chooses it; on the chosen one, it compares it, as `enter` does (D1626).
+    /// A click on a run chooses it; on the one chosen before, it compares it, as `enter` does
+    /// (D1626, D1628).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let position = history_view::run_at(self, area, at)?;
-        if position == self.cursor {
-            return self.compare();
-        }
-        self.cursor = position;
-        None
+        let run = self.runs.get(position).map(|run| run.id.get());
+        clicked(&mut self.picked, &mut self.cursor, (position, run)).then(|| self.compare()).flatten()
     }
 
     /// Takes the runs read, the cursor kept on the run it was on.

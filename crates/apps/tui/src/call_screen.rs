@@ -14,7 +14,7 @@ use crate::exchange_model::KeptExchange;
 use crate::filter::{Filter, State, Subject};
 use crate::input::{Input, Typed};
 use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
-use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, scrolled};
+use crate::screen::{Ask, Screen, Update, clamp_step, clicked, cursor_move, scrolled};
 use crate::theme::{clean, first_line};
 
 /// What a call got, as the tab shows it.
@@ -84,6 +84,7 @@ pub struct CallScreen {
     apis: Vec<Listed>,
     read: Option<Result<(), String>>,
     cursor: usize,
+    picked: Option<String>,
     filter: Filter,
     vars: String,
     typed: Option<(Field, Input)>,
@@ -152,6 +153,7 @@ impl CallScreen {
 
     fn step(&mut self, down: Option<bool>) -> Option<Ask> {
         self.cursor = clamp_step(self.cursor, self.listed().len(), down?);
+        self.picked = self.chosen().map(|api| api.id.clone());
         None
     }
 
@@ -195,15 +197,13 @@ impl CallScreen {
         None
     }
 
-    /// A click on an api chooses it; on the chosen one, it calls it, as `enter` does (D1626).
+    /// A click on an api chooses it; on the one chosen before, it calls it, as `enter` does
+    /// (D1626, D1628).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let position = call_view::api_at(self, area, at).filter(|_| self.typed.is_none())?;
-        if position == self.cursor {
-            return self.send();
-        }
-        self.cursor = position;
-        None
+        let api = self.listed().get(position).map(|api| api.id.clone());
+        clicked(&mut self.picked, &mut self.cursor, (position, api)).then(|| self.send()).flatten()
     }
 
     fn copy(&mut self) -> Option<Ask> {

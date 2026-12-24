@@ -270,13 +270,11 @@ impl Screen for RunScreen {
         self.typed.is_some()
     }
 
+    /// Hands `gesture` on, then holds the test it left the cursor on (D1629).
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {
-        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
-        if self.typed.is_some() {
-            return self.type_filter(key);
-        }
-        let binding = keymap::find(self.view_keys().1, key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
-        (binding.act)(self, key)
+        let ask = self.gesture(gesture);
+        self.selection.hold(self.selected().map(|test| test.key));
+        ask
     }
 
     fn take(&mut self, update: &Update) {
@@ -286,6 +284,7 @@ impl Screen for RunScreen {
                     self.fresh();
                 }
                 self.model.feed(item);
+                self.selection.refind(&self.selection.listed(&self.model));
             }
             Update::Stored(run) if !self.model.busy() => {
                 self.fresh();
@@ -305,6 +304,16 @@ impl Screen for RunScreen {
 }
 
 impl RunScreen {
+    /// A key to the filter line, else to the view's keymap, then the tab's; a click to the tree.
+    fn gesture(&mut self, gesture: &Gesture) -> Option<Ask> {
+        let Gesture::Key(key) = *gesture else { return self.click(gesture) };
+        if self.typed.is_some() {
+            return self.type_filter(key);
+        }
+        let binding = keymap::find(self.view_keys().1, key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
+        (binding.act)(self, key)
+    }
+
     /// Forgets the views, cursor and sources of the run shown, for another.
     fn fresh(&mut self) {
         self.selection.first();
