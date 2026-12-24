@@ -1,5 +1,5 @@
 import type { MessageShape } from '@bufbuild/protobuf';
-import type * as E from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import * as E from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { click } from '../act.ts';
 import type { Fakes } from '../engine.ts';
 import type { State } from '../states.ts';
@@ -155,6 +155,20 @@ const unconfigured: Fakes = {
   }),
 };
 
+/** `vc ui` outside a project serves the Scratch Pad: test views say they need one (D1686). */
+const scratchpad = (shell: E.Shell): Fakes => ({
+  getProject: () => ({
+    name: 'Scratch Pad',
+    profiles: ['local'],
+    defaultProfile: 'local',
+    vcVersion: '2.0.0-dev',
+    auths: [],
+    configured: true,
+    scratchpad: true,
+    shell,
+  }),
+});
+
 /** The onboarding screens and overlays the audit checks. */
 export const states: State[] = [
   { name: 'onboarding', path: '/tests', fakes: unconfigured },
@@ -181,6 +195,8 @@ export const states: State[] = [
     },
   },
   { name: 'client-unconfigured', path: '/client', fakes: unconfigured },
+  { name: 'needs-project', path: '/tests', fakes: scratchpad(E.Shell.BROWSER) },
+  { name: 'needs-project-desktop', path: '/tests', fakes: scratchpad(E.Shell.DESKTOP) },
   {
     name: 'client-setup',
     path: '/client',

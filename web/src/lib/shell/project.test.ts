@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { Severity } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { Severity, Shell } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
-import { checkLine, needsProject, ProjectStatus } from './project.svelte.ts';
+import { checkLine, needsProject, ProjectStatus, setupView } from './project.svelte.ts';
 
 describe('ProjectStatus', () => {
   it('loads the version, the default profile and what vc check found', async () => {
@@ -47,6 +47,26 @@ describe('ProjectStatus', () => {
     await project.load();
     expect(project.version).toBeUndefined();
     expect(project.error).toBeTruthy();
+  });
+
+  it('knows the Scratch Pad, the shell the page runs in and the recent projects (D1683)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({
+          name: 'Scratch Pad',
+          configured: true,
+          scratchpad: true,
+          shell: Shell.DESKTOP,
+          recent: [{ name: 'shop', path: '~/src/shop' }],
+        }),
+      }),
+    );
+    await project.load();
+    expect(project).toMatchObject({ scratchpad: true, shell: 'desktop' });
+    expect(project.recent).toEqual([{ name: 'shop', path: '~/src/shop' }]);
+    const browser = new ProjectStatus(fakeEngine({ getProject: () => ({ configured: true }) }));
+    await browser.load();
+    expect(browser).toMatchObject({ scratchpad: false, shell: 'browser' });
   });
 
   it('switches to a known profile only', async () => {
@@ -97,5 +117,19 @@ describe('needsProject', () => {
       expect(needsProject(path), path).toBe(false);
     for (const path of ['/', '/tests', '/settings', '/settings/alerts', '/clients'])
       expect(needsProject(path), path).toBe(true);
+  });
+});
+
+describe('setupView', () => {
+  it('shows Get started in an unconfigured folder and Tests need a project in the Scratch Pad (D1686)', () => {
+    const at = (configured: boolean | undefined, scratchpad: boolean, path: string) =>
+      setupView({ configured, scratchpad }, path);
+    expect(at(false, false, '/tests')).toBe('onboarding');
+    expect(at(true, true, '/tests')).toBe('needs-project');
+    expect(at(true, true, '/runs/live')).toBe('needs-project');
+    expect(at(true, true, '/client')).toBeUndefined();
+    expect(at(true, true, '/settings/user')).toBeUndefined();
+    expect(at(true, false, '/tests')).toBeUndefined();
+    expect(at(undefined, false, '/tests')).toBeUndefined();
   });
 });

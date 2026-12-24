@@ -16,4 +16,19 @@ describe('StatusLine', () => {
     render(StatusLine, { project: new ProjectStatus(fakeEngine({})) });
     expect(screen.getByRole('contentinfo').textContent).not.toContain('branch');
   });
+
+  it('names the Scratch Pad in place of a project and vc check (D1686)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ name: 'Scratch Pad', configured: true, scratchpad: true }),
+      }),
+    );
+    await project.load();
+    render(StatusLine, { project });
+    const text = screen.getByRole('contentinfo').textContent ?? '';
+    expect(text).toContain('Scratch Pad');
+    expect(text).toContain('Values in history are redacted');
+    expect(text).not.toContain('vc check');
+    expect(text).not.toContain('project Scratch Pad');
+  });
 });

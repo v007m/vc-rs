@@ -3,6 +3,7 @@ import { createContext } from 'svelte';
 import {
   DefinitionKind,
   Severity,
+  Shell,
   type EngineService,
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 
@@ -29,6 +30,12 @@ export class ProjectStatus {
   check: CheckSummary | undefined = $state();
   /** Whether the folder `vc ui` serves has a `vibranium.config.yaml`; unknown until it loads (D716). */
   configured: boolean | undefined = $state();
+  /** Whether the root is the Scratch Pad (D1681, D1683): the Client works, test views need a project. */
+  scratchpad = $state(false);
+  /** Where the page runs: the desktop app can show its own pickers; a browser tab shows commands. */
+  shell: ShellKind = $state('browser');
+  /** The desktop's recent projects, newest first; `RequestShell` names one by its index. */
+  recent: readonly RecentProject[] = $state.raw([]);
   error: string | undefined = $state();
   /** The project's files, for the palette's Open; read when the palette first asks. */
   files: readonly string[] = $state.raw([]);
@@ -63,6 +70,9 @@ export class ProjectStatus {
       const got = await this.#client.getProject({});
       const { name, vcVersion, defaultProfile, profiles } = got;
       this.configured = got.configured;
+      this.scratchpad = got.scratchpad;
+      this.shell = got.shell === Shell.DESKTOP ? 'desktop' : 'browser';
+      this.recent = got.recent.map(({ name, path }) => ({ name, path }));
       this.name = name;
       this.version = vcVersion;
       this.profile = defaultProfile ?? profiles[0];
@@ -86,6 +96,26 @@ export class ProjectStatus {
       this.error = ConnectError.from(error).rawMessage;
     }
   }
+}
+
+/** Where the page runs (D1683). */
+export type ShellKind = 'browser' | 'desktop';
+
+/** A recent project as the desktop lists it; `path` is for display only. */
+export type RecentProject = Readonly<{ name: string; path: string }>;
+
+/**
+ * What a view shows in place of itself, if anything: Get started in a folder with no config
+ * (D716, D731), or "Tests need a project" in the Scratch Pad (D1686). The Client and this
+ * browser's settings need neither.
+ */
+export function setupView(
+  status: Pick<ProjectStatus, 'configured' | 'scratchpad'>,
+  pathname: string,
+): 'onboarding' | 'needs-project' | undefined {
+  if (!needsProject(pathname)) return undefined;
+  if (status.configured === false) return 'onboarding';
+  return status.scratchpad ? 'needs-project' : undefined;
 }
 
 /** The status line's words for `check`: what vc check found, never colour alone. */

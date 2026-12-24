@@ -13,7 +13,9 @@
   import { onboardingPort } from '#lib/onboarding/port.ts';
   import { setRunSession } from '#lib/run/context.ts';
   import { RunSession } from '#lib/run/session.svelte.ts';
-  import { needsProject, ProjectStatus, setProjectStatus } from '#lib/shell/project.svelte.ts';
+  import NeedsProject from '#lib/scratchpad/NeedsProject.svelte';
+  import { shellPort } from '#lib/scratchpad/shell.ts';
+  import { ProjectStatus, setProjectStatus, setupView } from '#lib/shell/project.svelte.ts';
   import Shell from '#lib/shell/Shell.svelte';
   import { setShellSlots, ShellSlots } from '#lib/shell/slots.svelte.ts';
   import { setShellState, ShellState } from '#lib/shell/state.svelte.ts';
@@ -32,6 +34,7 @@
   setToasts(new Toasts());
   const project = setProjectStatus(new ProjectStatus(engine));
   void project.load();
+  let setup = $derived(setupView(project, page.url.pathname));
   const vcs = setVcsSession(new VcsSession(vcsPort(engine)));
   void vcs.refresh();
   // A pull changed the files on disk, so the project's check is stale.
@@ -55,8 +58,10 @@
   {slots}
   branch={vcs.branch}
 >
-  {#if project.configured === false && needsProject(page.url.pathname)}
+  {#if setup === 'onboarding'}
     <Onboarding {project} port={onboardingPort(engine)} />
+  {:else if setup === 'needs-project'}
+    <NeedsProject shell={project.shell} port={shellPort(engine)} />
   {:else}
     {@render children()}
   {/if}
