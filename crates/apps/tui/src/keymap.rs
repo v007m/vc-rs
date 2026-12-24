@@ -9,7 +9,7 @@ use crate::screen::Ask;
 /// A key and what it does, as the footer and the help list it: `("enter", "explain")`.
 pub type KeyHelp = (&'static str, &'static str);
 
-/// A titled group of keys, as the help lists them: a view's, a tab's (D1595).
+/// A titled group of keys, as the help lists them: a view's, a tab's (D1627).
 pub type KeyGroup = (&'static str, Vec<KeyHelp>);
 
 /// What a binding does to its screen `S` when one of its keys is pressed; what it asks of the
@@ -33,7 +33,7 @@ pub struct Binding<S> {
 pub enum Gesture {
     /// A key pressed.
     Key(KeyEvent),
-    /// A left click at `at`, on the tab drawn in `area` (D1594).
+    /// A left click at `at`, on the tab drawn in `area` (D1626).
     Click {
         /// Where, on the terminal.
         at: Position,

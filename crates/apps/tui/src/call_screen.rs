@@ -1,4 +1,4 @@
-//! The Call tab (D1573, D1592): the project's apis, filtered with `/`; vars typed after `v` as
+//! The Call tab (D1573, D1624): the project's apis, filtered with `/`; vars typed after `v` as
 //! `name=value`, spaces between; `enter` calls the chosen api through `Engine::call`, which
 //! stores it as an adhoc run (D478), and the result shows its checks and exchange, `c` copying
 //! it as curl.
@@ -195,7 +195,7 @@ impl CallScreen {
         None
     }
 
-    /// A click on an api chooses it; on the chosen one, it calls it, as `enter` does (D1594).
+    /// A click on an api chooses it; on the chosen one, it calls it, as `enter` does (D1626).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let position = call_view::api_at(self, area, at).filter(|_| self.typed.is_none())?;

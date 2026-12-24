@@ -77,9 +77,9 @@ pub struct TuiOptions {
     /// Where a path typed into a tab starts from: the working folder, or the project root
     /// with `--project`; the process's working folder when empty.
     pub base: PathBuf,
-    /// The palette and colour depth the screens are painted in (D1593).
+    /// The palette and colour depth the screens are painted in (D1625).
     pub theme: Theme,
-    /// Whether the UI takes the mouse: clicks and the wheel (D1594); `--no-mouse` leaves it to
+    /// Whether the UI takes the mouse: clicks and the wheel (D1626); `--no-mouse` leaves it to
     /// the terminal, to select text.
     pub mouse: bool,
 }

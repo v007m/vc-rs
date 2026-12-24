@@ -1,4 +1,4 @@
-//! A looped call's conversation (D1368, D1570, D1590): in the Test view, its loop line with the
+//! A looped call's conversation (D1368, D1570, D1622): in the Test view, its loop line with the
 //! stop word coloured, then its rows as the console words them, each tool row cut to one line;
 //! and the Transcript view `t` opens over it, where `enter` opens the chosen tool row's arguments
 //! and result as pretty JSON.

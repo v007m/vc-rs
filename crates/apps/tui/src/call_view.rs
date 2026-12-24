@@ -1,4 +1,4 @@
-//! Draws the Call tab (D1592): the status line, the apis on the left, the vars and the last
+//! Draws the Call tab (D1624): the status line, the apis on the left, the vars and the last
 //! call's checks and exchange on the right.
 
 use ratatui::Frame;

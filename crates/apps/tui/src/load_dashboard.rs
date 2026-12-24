@@ -1,4 +1,4 @@
-//! The Load tab's dashboard lines (D1572, D1591): a KPI row (users, rps, p50, p95, p99, errors
+//! The Load tab's dashboard lines (D1572, D1623): a KPI row (users, rps, p50, p95, p99, errors
 //! and the error rate) of the newest second while the run goes and of the whole run once it is
 //! over, and a line of the thresholds breaching, or breached at the end, with the generator's
 //! host figures when told (D677).

@@ -128,7 +128,7 @@ fn draw_scenarios(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     frame.render_stateful_widget(list, area, &mut ListState::default().with_selected(chosen));
 }
 
-/// The dashboard (D1591): the KPI row and the thresholds line of the newest second, or of the
+/// The dashboard (D1623): the KPI row and the thresholds line of the newest second, or of the
 /// whole run once it is over, then the rps, p95 and errors of each second kept.
 fn draw_live(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     let block = theme::pane("Live");

@@ -250,7 +250,7 @@ impl ExploreScreen {
     }
 
     /// A click on an item chooses it; on the chosen one, it explains it, as `enter` does
-    /// (D1594). Nothing while a file is edited or a skip reason typed.
+    /// (D1626). Nothing while a file is edited or a skip reason typed.
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let free = self.editing.is_none() && self.reason.is_none();

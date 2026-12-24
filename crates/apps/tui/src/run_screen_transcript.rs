@@ -1,4 +1,4 @@
-//! The Run tab's Transcript view (D1570, D1590): `t` in the Test view opens the chosen step's
+//! The Run tab's Transcript view (D1570, D1622): `t` in the Test view opens the chosen step's
 //! conversation, else the test's first, over it; `↑↓` choose a row and `enter` opens a tool row.
 
 use super::{RunScreen, RunView};

@@ -73,7 +73,7 @@ pub enum Ask {
     /// Put this text on the terminal's clipboard (OSC 52), after the next frame; the terminal
     /// does it, not the engine.
     Copy(String),
-    /// The project's apis, for the Call tab (D1592).
+    /// The project's apis, for the Call tab (D1624).
     Apis,
     /// One call, through `Engine::call` (D1573).
     Call(Box<CallRequest>),

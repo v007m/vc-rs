@@ -1,4 +1,4 @@
-//! The themes (D1518, D1593): every screen draws in the dark palette of `theme.rs`, and the
+//! The themes (D1518, D1625): every screen draws in the dark palette of `theme.rs`, and the
 //! frame is then repainted in the palette and colour depth chosen, cell by cell. Light swaps
 //! each dark colour for its light one; 256 colours takes the nearest xterm colour; `NO_COLOR`
 //! drops the colours, keeping the marks and modifiers, and shows the chosen row reversed.

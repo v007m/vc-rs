@@ -64,7 +64,7 @@ pub fn test_at(screen: &RunScreen, area: Rect, at: Position) -> Option<usize> {
 }
 
 /// The chosen test, scrolled; a finished run's Overview before one is chosen (D1571); a
-/// conversation with its chosen row in view in the Transcript view (D1590).
+/// conversation with its chosen row in view in the Transcript view (D1622).
 fn draw_detail(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     screen.detail_drawn(area.width.saturating_sub(2));
     let conversation = screen.conversation().filter(|_| screen.view() == RunView::Transcript);

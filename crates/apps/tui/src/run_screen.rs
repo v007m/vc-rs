@@ -215,7 +215,7 @@ impl RunScreen {
     }
 
     /// A click in the Tree view: on a test row it chooses the test; on the chosen one, it opens
-    /// it, as `enter` does (D1594).
+    /// it, as `enter` does (D1626).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let position = run_view::test_at(self, area, at).filter(|_| self.view() == RunView::Tree)?;

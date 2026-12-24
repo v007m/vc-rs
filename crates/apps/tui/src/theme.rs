@@ -1,5 +1,5 @@
 //! The styles the screens draw with, in the Strata dark palette (D1518); `palette.rs` repaints
-//! a drawn frame in the theme chosen (D1593).
+//! a drawn frame in the theme chosen (D1625).
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;

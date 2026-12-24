@@ -63,7 +63,7 @@ pub struct Settings {
     pub paraphrase_calls: Option<u32>,
     /// `ai.budget.paraphrase.cost`: the most they may cost, in picodollars.
     pub paraphrase_cost: Option<u64>,
-    /// `tui.theme`: the palette `vc tui` paints in, `dark` or `light` (D1593).
+    /// `tui.theme`: the palette `vc tui` paints in, `dark` or `light` (D1625).
     pub tui_theme: Option<String>,
 }
 

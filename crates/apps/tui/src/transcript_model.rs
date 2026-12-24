@@ -1,4 +1,4 @@
-//! The Run tab's Transcript view state (D1570, D1590): the conversation shown, its chosen row and
+//! The Run tab's Transcript view state (D1570, D1622): the conversation shown, its chosen row and
 //! the tool rows `enter` opened; and each row of a transcript with the tool call it shows.
 
 use std::collections::BTreeSet;

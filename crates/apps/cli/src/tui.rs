@@ -47,7 +47,7 @@ pub fn run(args: &TuiArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     Ok(Outcome::Done)
 }
 
-/// The theme `vc tui` paints in (D1593): `--theme`, else the `tui.theme` setting, else dark; at
+/// The theme `vc tui` paints in (D1625): `--theme`, else the `tui.theme` setting, else dark; at
 /// the depth `NO_COLOR` and `COLORTERM` give.
 async fn theme(engine: &Engine, flag: Option<&str>) -> Theme {
     let named = match flag {

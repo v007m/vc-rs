@@ -180,7 +180,7 @@ impl HistoryScreen {
         None
     }
 
-    /// A click on a run chooses it; on the chosen one, it compares it, as `enter` does (D1594).
+    /// A click on a run chooses it; on the chosen one, it compares it, as `enter` does (D1626).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         let position = history_view::run_at(self, area, at)?;

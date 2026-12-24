@@ -1,4 +1,4 @@
-//! Themes (D1518, D1593): the light palette, 256 colours and `NO_COLOR` repaint the frame the
+//! Themes (D1518, D1625): the light palette, 256 colours and `NO_COLOR` repaint the frame the
 //! dark palette drew, leaving its text as it was.
 
 mod support;

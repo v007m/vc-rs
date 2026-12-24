@@ -1,4 +1,4 @@
-//! The help (D1595), opened with `?`: the keys in groups, the view's and the tab's first, then
+//! The help (D1627), opened with `?`: the keys in groups, the view's and the tab's first, then
 //! the global ones and the mouse's, centred over the tab and scrolled with `↑` `↓` `pgup`
 //! `pgdn` when they do not fit.
 
@@ -18,7 +18,7 @@ const KEY_WIDTH: usize = 11;
 /// The help's width, borders included.
 const WIDTH: u16 = 48;
 
-/// What the mouse does, when the UI has it (D1594).
+/// What the mouse does, when the UI has it (D1626).
 const MOUSE: [KeyHelp; 3] =
     [("click", "choose a tab or a row"), ("click again", "open the row, as ⏎ does"), ("wheel", "move, as ↑↓ do")];
 

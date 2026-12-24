@@ -1,4 +1,4 @@
-//! The Call tab (D1573, D1592): `6` reads the apis, `enter` calls the chosen one through the
+//! The Call tab (D1573, D1624): `6` reads the apis, `enter` calls the chosen one through the
 //! engine and the tab shows its checks and exchange; a refused call shows its help.
 
 mod support;

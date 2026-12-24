@@ -161,7 +161,7 @@ impl LoadScreen {
         None
     }
 
-    /// A click on a scenario chooses it; only `enter` starts a load run (D1594).
+    /// A click on a scenario chooses it; only `enter` starts a load run (D1626).
     fn click(&mut self, gesture: &Gesture) -> Option<Ask> {
         let Gesture::Click { at, area } = *gesture else { return None };
         self.cursor = load_view::scenario_at(self, area, at)?;

@@ -1,4 +1,4 @@
-//! Mouse hit tests (D1594): which row of a bordered list a click lands on, from the pane's area
+//! Mouse hit tests (D1626): which row of a bordered list a click lands on, from the pane's area
 //! the view draws it in and the row it keeps in view, scrolled as the list scrolls.
 
 use ratatui::layout::{Margin, Position, Rect};

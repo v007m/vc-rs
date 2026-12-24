@@ -1,4 +1,4 @@
-//! The mouse (D1594): a click on a tab chooses it, a click on a row chooses it and a second
+//! The mouse (D1626): a click on a tab chooses it, a click on a row chooses it and a second
 //! click opens it as `enter` does, and the wheel moves as `↑` and `↓` do; hit-tested against
 //! the layout the views draw with.
 

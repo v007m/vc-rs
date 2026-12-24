@@ -1,4 +1,4 @@
-//! The mouse (D1594): the wheel moves as `↑` and `↓` do, a click on a tab chooses it, and a
+//! The mouse (D1626): the wheel moves as `↑` and `↓` do, a click on a tab chooses it, and a
 //! click in the tab goes to its screen with the area the tab is drawn in, which hit-tests it
 //! with the same layout its view draws with.
 
