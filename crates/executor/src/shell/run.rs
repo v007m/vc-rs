@@ -66,6 +66,15 @@ pub async fn run(crew: Crew, plan: Arc<Plan>, frame: RunFrame) -> RunSummary {
     }
 }
 
+/// A file's turn in plan order: the end it hands over through, and the next file's wait.
+type Turn = (Option<oneshot::Sender<()>>, Option<oneshot::Receiver<()>>);
+
+/// A new [`Turn`].
+fn turns() -> Turn {
+    let (done, wait) = oneshot::channel();
+    (Some(done), Some(wait))
+}
+
 struct RunShell {
     crew: Crew,
     plan: Arc<Plan>,
@@ -113,15 +122,25 @@ impl RunShell {
         None
     }
 
+    /// Starts every file at once, or, in plan order, each once the one before it hands over its
+    /// turn; a file that ends without handing over (aborted) lets the next one go.
     fn start_files(&mut self, failed: &FailedActions) {
+        let mut turn: Option<oneshot::Receiver<()>> = None;
         for planned in &self.plan.files {
             let run = Arc::clone(&self.frame.run);
             let job = FileJob { file: planned.clone(), failed: failed.clone(), run, cancel: self.cancel.child() };
             let crew = self.crew.clone();
-            self.tasks.spawn(
-                async move { RunInput::FileDone(file::file(crew, job).await) },
-                RunInput::FileDone(FileEnd::default()),
-            );
+            let (hand_over, next) = if crew.in_plan_order { turns() } else { (None, None) };
+            let wait = std::mem::replace(&mut turn, next);
+            let work = async move {
+                if let Some(wait) = wait {
+                    wait.await.ok();
+                }
+                let end = file::file(crew, job).await;
+                hand_over.map(|done| done.send(()));
+                RunInput::FileDone(end)
+            };
+            self.tasks.spawn(work, RunInput::FileDone(FileEnd::default()));
         }
     }
 

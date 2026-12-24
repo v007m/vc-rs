@@ -33,11 +33,14 @@ pub struct RunOptions {
     pub grace: Duration,
     /// Stop starting tests after the first failure (`--bail`).
     pub bail: bool,
+    /// Run the files one after another in plan order, each starting once the one before it is
+    /// done, so a run publishes its events in one order: capture mode's (#187).
+    pub in_plan_order: bool,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { concurrency: 16, grace: Duration::from_secs(5), bail: false }
+        Self { concurrency: 16, grace: Duration::from_secs(5), bail: false, in_plan_order: false }
     }
 }
 
@@ -80,6 +83,7 @@ impl Executor {
             scripts: Arc::new(scripts),
             limit: Arc::new(Semaphore::new(concurrency)),
             window: concurrency,
+            in_plan_order: self.options.in_plan_order,
             run: inbox.clone(),
         };
         let frame = RunFrame { inbox: inputs, cancel: CancelTree::new(self.options.grace), bail: self.options.bail };
@@ -158,3 +162,7 @@ mod redaction;
 #[cfg(test)]
 #[path = "summary_tests.rs"]
 mod summary_tests;
+
+#[cfg(test)]
+#[path = "order_tests.rs"]
+mod order_tests;
