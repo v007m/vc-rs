@@ -32,10 +32,14 @@ Notes:
 | `mise run gates:selftest` | Checks that each gate still rejects its bad patch in `tests/gate-fixtures/`. It builds in `target/gates-selftest/` (or `GATES_SELFTEST_TARGET_DIR`), apart from your own builds |
 | `mise run public-api` | Regenerates the public API snapshots of `vc-model`, `vc-interfaces` and `vc-engine`; run it after changing a public type (needs rustup's nightly) |
 | `mise run mock` | Runs the mock HTTP server (`bench/mock`) the end-to-end tests use |
-| `mise run screenshots` | Retakes the docs site's pictures of the web UI, TUI, HTML report and `vc run` (`site/src/assets/screenshots/`); run it after changing any of them. `mise run screenshots report` retakes one area |
+| `mise run screenshots` | Retakes the docs site's pictures of the web UI, TUI, HTML report and `vc run` (`site/src/assets/screenshots/`); run it after changing any of them. `mise run screenshots report` retakes one area. Every `vc` it starts runs in capture mode (`VC_CAPTURE`, below), so a second take gives the same bytes; only the web UI's two Load pictures, from a live load run, differ |
 | `mise tasks` | Lists every task, benches included |
 
 Each gate prints its ID (`GATE-FMT`, `GATE-CLIPPY`, `GATE-ARCH`, `GATE-DENY`, `GATE-JSLICENSE`, `GATE-PROTO`, `GATE-MACHETE`, `GATE-DUP`, `GATE-TEST`, `GATE-MUTANTS`, `GATE-COMMIT`, `GATE-REFACTOR`) and `FAILED <id>` when it fails. The rules behind them are in the LLD's "Design rules and quality gates". Gate files are owned by the maintainer (`.github/CODEOWNERS`); if a gate looks wrong, ask instead of changing it.
+
+### Capture mode
+
+`VC_CAPTURE` makes `vc` repeat byte for byte, for the docs pictures (#187, [`capture-mode.md`](docs/design/capture-mode.md)). `VC_CAPTURE=1` starts its clock at 2026-11-02 09:30 UTC; a number starts it that many milliseconds after the Unix epoch. While it is on, the clock moves 1 ms per read, every shown duration of a call or test is a stand-in keyed by what it times, tests run one at a time with the files in plan order, a run without `--seed` uses 42, and `vc demo start` starts a demo that answers with a fixed `date` and pid. Checks still judge the measured times. It is not a flag and is not meant for real runs.
 
 ## Branches, commits and PRs
 

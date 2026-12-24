@@ -25,7 +25,7 @@ async fn stream(request: &wire::RunRequest) -> Vec<u8> {
 }
 
 /// The whole stream `Run` answers `request` with, over `api`.
-async fn stream_from(api: Arc<EngineApi>, request: &wire::RunRequest) -> Vec<u8> {
+pub(super) async fn stream_from(api: Arc<EngineApi>, request: &wire::RunRequest) -> Vec<u8> {
     let router = Arc::into_inner(api).unwrap().into_service().into_router();
     let request = Request::builder()
         .method(Method::POST)
@@ -38,7 +38,7 @@ async fn stream_from(api: Arc<EngineApi>, request: &wire::RunRequest) -> Vec<u8>
 }
 
 /// The stream's events, then its end-stream JSON.
-fn parse(mut body: &[u8]) -> (Vec<wire::RunEvent>, Value) {
+pub(super) fn parse(mut body: &[u8]) -> (Vec<wire::RunEvent>, Value) {
     let mut events = Vec::new();
     while let [flags, a, b, c, d, rest @ ..] = body {
         let length = usize::try_from(u32::from_be_bytes([*a, *b, *c, *d])).unwrap();

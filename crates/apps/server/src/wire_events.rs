@@ -11,8 +11,6 @@
 //!
 //! A finished test carries the duration the executor timed it at.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use vc_contracts::engine::v1 as wire;
 use vc_contracts::engine::v1::owner;
 use vc_contracts::engine::v1::run_event::Kind;
@@ -25,17 +23,25 @@ use vc_engine::{
 
 use crate::wire_results;
 
-/// The run feed in wire form: the names that label its events, and the highest number the run
-/// produced so far, sent or missed.
+/// The run feed in wire form: the names that label its events, the highest number the run
+/// produced so far, sent or missed, and when the run started.
 #[derive(Default)]
 pub struct WireFeed {
     /// The run's names, once the feed has started.
     names: Option<Names>,
     /// The sequence number of the last event sent or missed.
     seq: u64,
+    /// When the run started, by the engine's clock, in milliseconds since the Unix epoch.
+    started_ms: u64,
 }
 
 impl WireFeed {
+    /// The feed of a run started at `started_ms`, by the engine's clock (D228), which capture
+    /// mode steps (#187).
+    pub fn starting_at(started_ms: u64) -> Self {
+        Self { started_ms, ..Self::default() }
+    }
+
     /// The events to send for `item`, in order; none for the names that start the feed.
     pub fn events(&mut self, item: RunFeed) -> Vec<wire::RunEvent> {
         match item {
@@ -59,7 +65,7 @@ impl WireFeed {
         self.seq = seq;
         let Some(names) = &self.names else { return Vec::new() };
         let started = matches!(event, Event::RunStarted { .. });
-        let mut events = vec![wire::RunEvent { seq, kind: Some(kind(names, event)) }];
+        let mut events = vec![wire::RunEvent { seq, kind: Some(kind(names, event, self.started_ms)) }];
         if started {
             events.push(at(seq, Kind::RunPlanned(run_planned(names))));
         }
@@ -81,10 +87,10 @@ struct Scope {
     owner: Option<wire::Owner>,
 }
 
-/// One event of the run in wire form.
-fn kind(names: &Names, event: Event) -> Kind {
+/// One event of the run in wire form; a run that starts says it started at `started_ms`.
+fn kind(names: &Names, event: Event, started_ms: u64) -> Kind {
     match event {
-        Event::RunStarted { files, instances } => Kind::RunStarted(run_started(files, instances)),
+        Event::RunStarted { files, instances } => Kind::RunStarted(run_started(files, instances, started_ms)),
         Event::FileStarted { file } => Kind::FileStarted(wire::FileStarted { file: names.file(file).to_owned() }),
         Event::FileFinished { file, totals: sum } => {
             Kind::FileFinished(wire::FileFinished { file: names.file(file).to_owned(), totals: Some(sum.into()) })
@@ -142,10 +148,9 @@ const fn at(seq: u64, kind: Kind) -> wire::RunEvent {
     wire::RunEvent { seq, kind: Some(kind) }
 }
 
-/// The run started, by the server's clock (D228); its number in the history is not known yet.
-fn run_started(files: usize, instances: usize) -> wire::RunStarted {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let started_ms = u64::try_from(since.as_millis()).unwrap_or(u64::MAX);
+/// The run started at `started_ms`, by the engine's clock (D228); its number in the history is
+/// not known yet.
+fn run_started(files: usize, instances: usize, started_ms: u64) -> wire::RunStarted {
     wire::RunStarted { files: count(files), instances: count(instances), run: None, started_ms }
 }
 
