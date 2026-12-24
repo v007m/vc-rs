@@ -1,15 +1,19 @@
 //! The builder's defaults for the ports given together or not at all: the project's sources and
-//! writer, the transport factory and the OS keychain.
+//! writer, the transport factory, the OS keychain and the clocks.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use vc_adapter_http::HttpTransports;
 use vc_adapter_secrets::OsKeychain;
-use vc_adapter_system::FsSources;
-use vc_interfaces::{Keychain, SourceProvider, SourceWriter, Transport, TransportFactory};
+use vc_adapter_system::{FsSources, SteppingClock, SystemClock};
+use vc_interfaces::{Clock, Keychain, SourceProvider, SourceWriter, Transport, TransportFactory};
 
-use crate::EngineError;
+use crate::capture::STEP_MS;
+use crate::{Capture, EngineError};
+
+/// The engine's clock, and the wall clock a load run is timed by.
+type Clocks = (Arc<dyn Clock>, Arc<dyn Clock>);
 
 /// The project's sources, and the writer for them when there is one.
 type SourcePorts = (Arc<dyn SourceProvider>, Option<Arc<dyn SourceWriter>>);
@@ -46,4 +50,16 @@ pub fn transports(
 /// The operating system's keychain, when it has one.
 pub fn os_keychain() -> Option<Arc<dyn Keychain>> {
     OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
+}
+
+/// The engine's clock, and the wall clock a load run is timed by: `given` for both; else under
+/// `capture` a stepping clock and the system clock, so a load run's CPU use and length stay true
+/// (#187); else the system clock for both.
+pub fn clocks(given: Option<Arc<dyn Clock>>, capture: Option<Capture>) -> Clocks {
+    let system: Arc<dyn Clock> = Arc::new(SystemClock);
+    match (given, capture) {
+        (Some(given), _) => (Arc::clone(&given), given),
+        (None, Some(capture)) => (Arc::new(SteppingClock::new(capture.start_ms(), STEP_MS)), system),
+        (None, None) => (Arc::clone(&system), system),
+    }
 }

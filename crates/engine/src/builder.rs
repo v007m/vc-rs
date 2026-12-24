@@ -4,17 +4,14 @@ use std::sync::Arc;
 
 use vc_adapter_http::HttpListener;
 use vc_adapter_plugins::{Confiner, FsPluginStore};
-use vc_adapter_system::{
-    FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SteppingClock, SystemClock, SystemHostProbe,
-};
+use vc_adapter_system::{FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemHostProbe};
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
     FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory,
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
-use crate::builder_ports::{os_keychain, source_ports, transports};
-use crate::capture::STEP_MS;
+use crate::builder_ports::{clocks, os_keychain, source_ports, transports};
 use crate::{Capture, Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
@@ -324,8 +321,7 @@ impl EngineBuilder {
     pub fn build(self) -> Result<Engine, EngineError> {
         let (sources, writer) = source_ports(&self.root, self.sources, self.writer)?;
         let compile_cache = self.compile_cache.unwrap_or_else(|| Arc::new(FsCompileCache::new(&self.root)));
-        let stepping = |capture: Capture| Arc::new(SteppingClock::new(capture.start_ms(), STEP_MS)) as Arc<dyn Clock>;
-        let clock = self.clock.or_else(|| self.capture.map(stepping)).unwrap_or_else(|| Arc::new(SystemClock));
+        let (clock, wall) = clocks(self.clock, self.capture);
         let vcs = self.vcs.unwrap_or_else(|| Arc::new(GitVcs::new(&self.root)));
         let commands = self.commands.unwrap_or_else(|| Arc::new(ProcessRunner::new()));
         let (history, history_reader) = self.history.unzip();
@@ -341,6 +337,7 @@ impl EngineBuilder {
             writer,
             compile_cache,
             clock,
+            wall,
             environment: self.environment,
             transports: transports(self.transport_factory, self.transport),
             streams: self.streams,

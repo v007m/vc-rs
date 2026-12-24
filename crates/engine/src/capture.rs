@@ -49,7 +49,11 @@ impl Capture {
 impl Engine {
     /// A run's event bus: one that steadies every event's timings when capturing (D1655).
     pub(crate) fn event_bus(&self) -> EventBus {
-        if self.capture.is_some() { EventBus::spawn_rewriting(crate::steady::event) } else { EventBus::spawn() }
+        if self.capture.is_none() {
+            return EventBus::spawn();
+        }
+        let mut steady = crate::steady::Steady::default();
+        EventBus::spawn_rewriting(move |event| steady.event(event))
     }
 
     /// `options`, running one test at a time with the files in plan order when capturing (D1657).
@@ -65,10 +69,14 @@ impl Engine {
         seed.or_else(|| self.capture.map(|_| SEED))
     }
 
-    /// `report` with its exchanges' timings steadied when capturing, as a run's are (D1656).
+    /// `report` with its exchanges' timings, and its timing checks against the last of them,
+    /// steadied when capturing, as a run's are (D1656).
     pub(crate) fn steadied(&self, mut report: ActionReport) -> ActionReport {
         if self.capture.is_some() {
             report.exchanges.iter_mut().for_each(crate::steady::steady_exchange);
+            if let Some(total) = report.exchanges.last().map(|exchange| exchange.timing.total) {
+                report.checks.iter_mut().for_each(|check| drop(crate::steady::steady_check(check, total)));
+            }
         }
         report
     }

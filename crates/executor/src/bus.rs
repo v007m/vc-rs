@@ -8,9 +8,6 @@ use vc_model::{Event, Feed, Sequenced};
 /// Which events a subscriber takes.
 type Wanted = fn(&Event) -> bool;
 
-/// What the bus does to each event before it numbers it and hands it on.
-type Rewrite = fn(Event) -> Event;
-
 enum Message {
     Subscribe(Sender<Feed>, Wanted),
     Publish(Event),
@@ -42,10 +39,11 @@ impl EventBus {
     }
 
     /// Starts a bus that passes each event through `rewrite` before it numbers it, so every
-    /// subscriber sees the rewritten event: capture mode's steady timings (#187). Call it from
-    /// within a Tokio runtime.
+    /// subscriber sees the rewritten event: capture mode's steady timings (#187). The fan-out
+    /// task owns `rewrite`, so it may keep what earlier events told it. Call it from within a
+    /// Tokio runtime.
     #[must_use]
-    pub fn spawn_rewriting(rewrite: fn(Event) -> Event) -> Self {
+    pub fn spawn_rewriting(rewrite: impl FnMut(Event) -> Event + Send + 'static) -> Self {
         let (inbox, messages) = mpsc::unbounded_channel();
         tokio::spawn(fan_out(messages, rewrite));
         Self { inbox }
@@ -113,7 +111,7 @@ impl Subscriber {
     }
 }
 
-async fn fan_out(mut messages: UnboundedReceiver<Message>, rewrite: Rewrite) {
+async fn fan_out(mut messages: UnboundedReceiver<Message>, mut rewrite: impl FnMut(Event) -> Event) {
     let mut seq = 0;
     let mut subscribers: Vec<Subscriber> = Vec::new();
     while let Some(message) = messages.recv().await {

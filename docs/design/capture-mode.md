@@ -1,6 +1,6 @@
 # Capture mode (#187)
 
-The docs pictures (`mise run screenshots`, `site/scripts/screenshots.mjs`) come from live runs against `vc demo`. A live run measures time, so two takes used to differ: when each run started and ended, how long each test and call took, the order files finished in, the TUI's random seed, and the demo's `date` and `x-vc-demo-pid` headers. `site/scripts/screenshots/history.mjs` rewrote the stored history afterwards to hide that. Capture mode makes the engine itself repeat, so the script needs no rewrite. Decisions D1651–D1663 (Round 169).
+The docs pictures (`mise run screenshots`, `site/scripts/screenshots.mjs`) come from live runs against `vc demo`. A live run measures time, so two takes used to differ: when each run started and ended, how long each test and call took, the order files finished in, the TUI's random seed, and the demo's `date` and `x-vc-demo-pid` headers. `site/scripts/screenshots/history.mjs` rewrote the stored history afterwards to hide that. Capture mode makes the engine itself repeat, so the script needs no rewrite. Decisions D1651–D1666 (Round 169).
 
 ## Turning it on
 
@@ -23,20 +23,20 @@ It is among the `VC_*` names vc reads (`OTHER_VC` in `config_sources.rs`), so se
 
 | Part | Without capture | With capture | Where |
 | --- | --- | --- | --- |
-| Clock | `SystemClock` | `SteppingClock`: the start, moved on 1 ms by each read of the time; the date does not move it. A clock given to the builder still wins | `vc-adapter-system`, chosen in `EngineBuilder::build` |
-| Timings | measured | the run's `EventBus` rewrites each `Exchanged` exchange's timing and each `TestFinished` duration before it numbers the event, so the console, the history, the reports, the snapshot and every watcher (TUI, web UI) see the same stand-ins. An ad hoc call's report gets the same stand-ins | `EventBus::spawn_rewriting` (vc-executor), `steady.rs` and `Engine::steadied` (vc-engine) |
+| Clock | `SystemClock` | `SteppingClock`: the start, moved on 1 ms by each read of the time; the date does not move it. A clock given to the builder still wins. A load run's CPU use and length are timed by `Engine::wall`, still the system clock (D1664) | `vc-adapter-system`, chosen in `builder_ports::clocks` |
+| Timings | measured | the run's `EventBus` rewrites each `Exchanged` exchange's timing and each `TestFinished` duration before it numbers the event, so the console, the history, the reports, the snapshot and every watcher (TUI, web UI) see the same stand-ins. A timing check reads its phase's share of its call's stand-in, and a failed one's message says so (D1665). An ad hoc call's report gets the same stand-ins (D1666) | `EventBus::spawn_rewriting` (vc-executor), `steady.rs` and `Engine::steadied` (vc-engine) |
 | Scheduling | files start together; `concurrency` instances at once | one test at a time, each file waiting for the one before it in plan order | `RunOptions::in_plan_order`, the run shell's `start_files` |
 | Seed | fresh unless `--seed` | 42 unless `--seed` | `Engine::seed_or_captured` in `prepare` |
 | Live run start | the system time | the web UI's live run names the start the engine's clock gives (`WireFeed::starting_at(engine.now_ms())`, D1663) | `vc-server`'s `run_stream.rs` |
 | Demo | the `date` hyper writes and its own pid | `date: Mon, 02 Nov 2026 09:30:00 GMT` and `x-vc-demo-pid: 4242`; `vc demo start` then expects pid 4242 | `vc-demo --capture` (`capture.rs`), `crates/apps/cli/src/demo.rs` |
 
-The stand-ins depend only on what they time (FNV-1a, as the TUI frames of D1579): a call takes 12 to 71 ms keyed by its method and URL, with `dns`, `connect` and `tls` (when they happened) at 10, 15 and 20% of that, the first byte at 85% and the download at 10%; a test instance takes three times that range, keyed by its test, instance and attempts; an instance that never ran keeps zero. Checks run inside the executor before the bus, so `expect.timing` still judges the measured times.
+The stand-ins depend only on what they time (FNV-1a, as the TUI frames of D1579): a call takes 12 to 71 ms keyed by its method and URL, with `dns`, `connect` and `tls` (when they happened) at 10, 15 and 20% of that, the first byte at 85% and the download at 10%; a test instance takes three times that range, keyed by its test, instance and attempts; an instance that never ran keeps zero. Checks run inside the executor before the bus, so `expect.timing` still judges the measured times; the bus then shows each timing check's reading as its phase's share of its call's stand-in, remembered from the call's `Exchanged` event, and rewrites a failed one's `got …` in its test's failure (D1665). A phase that did not happen reads 0 and stays 0; an `ai` api's token phases have no stand-in and stay measured.
 
 The clock moves on every read rather than holding still so runs in one process start at different times and a run has a length. A step of 1 ms keeps a read that a timer makes (a poll, a load tick) from moving anything shown in seconds or minutes.
 
 ## Out of scope
 
-- **Load runs.** `crates/loadtest` runs on `tokio::time`, so a live load run's counts and percentiles differ from take to take. The TUI's Load picture stays a frame (D1576), and the screenshot script no longer stores a TUI load run, so History has none to show. The web UI's `load` and `load-report` pictures still come from a live load run and are the one part of `mise run screenshots` that does not repeat.
+- **Load runs.** `crates/loadtest` runs on `tokio::time`, so a live load run's counts and percentiles differ from take to take. Its Hosts CPU and its stored length are timed by `Engine::wall`, the system clock, not the stepping one, so they stay true; its start is still the engine's clock (D1664). The TUI's Load picture stays a frame (D1576), and the screenshot script no longer stores a TUI load run, so History has none to show. The web UI's `load` and `load-report` pictures still come from a live load run and are the one part of `mise run screenshots` that does not repeat.
 - **The reporters' stopwatch.** A test's start offset in CTRF and in the run snapshot stays measured; no picture shows it.
 - **The scheduler.** `vc ui`'s scheduler reads the system clock for due times; no picture shows a scheduled run.
 - **Live streams.** A `sse` or `websocket` message's offset (`at_ms`) is measured on the stepping clock but read as often as messages come.

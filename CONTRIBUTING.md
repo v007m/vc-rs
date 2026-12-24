@@ -39,7 +39,7 @@ Each gate prints its ID (`GATE-FMT`, `GATE-CLIPPY`, `GATE-ARCH`, `GATE-DENY`, `G
 
 ### Capture mode
 
-`VC_CAPTURE` makes `vc` repeat byte for byte, for the docs pictures (#187, [`capture-mode.md`](docs/design/capture-mode.md)). `VC_CAPTURE=1` starts its clock at 2026-11-02 09:30 UTC; a number starts it that many milliseconds after the Unix epoch. While it is on, the clock moves 1 ms per read, every shown duration of a call or test is a stand-in keyed by what it times, tests run one at a time with the files in plan order, a run without `--seed` uses 42, and `vc demo start` starts a demo that answers with a fixed `date` and pid. Checks still judge the measured times. It is not a flag and is not meant for real runs.
+`VC_CAPTURE` makes `vc` repeat byte for byte, for the docs pictures (#187, [`capture-mode.md`](docs/design/capture-mode.md)). `VC_CAPTURE=1` starts its clock at 2026-11-02 09:30 UTC; a number starts it that many milliseconds after the Unix epoch. While it is on, the clock moves 1 ms per read, every shown duration of a call or test, and every timing check's reading, is a stand-in keyed by what it times, tests run one at a time with the files in plan order, a run without `--seed` uses 42, and `vc demo start` starts a demo that answers with a fixed `date` and pid. Checks still judge the measured times, and a load run's CPU use and length stay measured. It is not a flag and is not meant for real runs.
 
 ## Branches, commits and PRs
 
