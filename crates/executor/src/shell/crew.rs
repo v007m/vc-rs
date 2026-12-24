@@ -1,7 +1,4 @@
-use std::any::Any;
-use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
-use std::task::Poll;
 use std::time::Duration;
 
 use tokio::sync::Semaphore;
@@ -12,6 +9,7 @@ use vc_model::{ActionId, ActionOutcome, CleanupRecord, Event, Failure, OwnerKey}
 
 use super::run::Inbound;
 use super::script::Scripts;
+use crate::action::unwound;
 use crate::cancel::{CancelTree, Ran};
 use crate::{
     ActionCx, ActionReport, ActionRequest, CANCELLED, CleanupCollector, Frame, PendingCleanup, RedactingSink,
@@ -156,22 +154,4 @@ async fn merged((ran, kept): (Ran<ActionReport>, CleanupCollector)) -> (Ran<Acti
     let Ran::Done(mut report) = ran else { return (ran, kept.settle(Vec::new()).await) };
     report.cleanups = kept.settle(std::mem::take(&mut report.cleanups)).await;
     (Ran::Done(report), Vec::new())
-}
-
-/// `work`'s report, or, when it panics, a failure of `action`: unwinding drops what it ran, so
-/// the cleanups its finished parts registered are handed over, and the worker carries on. Boxed
-/// once, so a caller's future holds no copy of it.
-fn unwound(action: ActionId, work: impl Future<Output = ActionReport>) -> impl Future<Output = ActionReport> {
-    let mut work = Box::pin(work);
-    std::future::poll_fn(move |cx| match panic::catch_unwind(AssertUnwindSafe(|| work.as_mut().poll(cx))) {
-        Ok(polled) => polled,
-        Err(payload) => Poll::Ready(ActionReport::failed(Failure::new(panicked(&*payload)).at(action))),
-    })
-}
-
-/// What a panic with `payload` says.
-fn panicked(payload: &(dyn Any + Send)) -> String {
-    let message =
-        payload.downcast_ref::<&str>().copied().or_else(|| payload.downcast_ref::<String>().map(String::as_str));
-    message.map_or_else(|| "the action panicked".to_owned(), |message| format!("the action panicked: {message}"))
 }

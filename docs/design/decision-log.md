@@ -2350,6 +2350,7 @@ Round 170 (24 December 2026; #160, the nightly `request/overhead` budget; per-re
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
 | D1671 | Inert masking passes through | A masking with no `redact.rules`, no hidden field and no hidden value (`Masking::is_inert`) leaves an exchange's URL, both bodies and each text header value as they are, unread: no URL printed and parsed again, no body parsed as JSON, walked, compared and kept. `Masks::value` returns a value whole when the masks hide no field and no value. What comes out is unchanged, header names are still masked whole, and a project with a secret or a `redact` entry masks as before. It was the largest per-request cost of an `Exchanged` event (#160). | — |
+| D1672 | Loop turns one at a time in the loop's task | A `repeat` or `forEach` with `parallel: 1` (the default, D70) runs its turns one after another in the loop's own task instead of spawning a task for each, which cost a spawn and a wake-up of another worker thread per request. Turn order, saves, cleanups (handed to the frame's sink as each turn ends), stopping after a failed turn and the gathered report are unchanged. A turn that panics fails at the action as the crew's panics do ("the action panicked: …"), where a spawned turn's panic read as tokio's join error ("task N panicked with message …"). The crew's `unwound` moves to `action/unwound.rs`, which both use. `parallel` above 1 keeps the `JoinSet`. | — |
 
 ## Open
 
