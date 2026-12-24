@@ -282,19 +282,27 @@ fn decode(text: &str) -> Result<Bytes, Failure> {
 
 /// The `request` root: the request as sent.
 pub fn sent(request: &RenderedRequest) -> Value {
-    let method = request.method.as_str();
-    json!({ "method": method, "url": request.uri.to_string(), "headers": header_map(&request.headers), "body": body_value(&request.body) })
+    let method = Value::from(request.method.as_str());
+    let (url, headers) = (Value::String(request.uri.to_string()), header_map(&request.headers));
+    object([("method", method), ("url", url), ("headers", headers), ("body", body_value(&request.body))])
 }
 
 /// The `response` root, and an action id's value in later actions.
 pub fn received(exchange: &Exchange) -> Value {
     let response = &exchange.response;
-    json!({
-        "status": response.status.as_u16(),
-        "headers": header_map(&response.headers),
-        "body": body_value(&response.body),
-        "timing": timing(&exchange.timing),
-    })
+    let (status, headers) = (Value::from(response.status.as_u16()), header_map(&response.headers));
+    object([
+        ("status", status),
+        ("headers", headers),
+        ("body", body_value(&response.body)),
+        ("timing", timing(&exchange.timing)),
+    ])
+}
+
+/// An object of `fields`, in order. Built by hand, not with `json!`, which would copy each
+/// value through the serializer.
+fn object<const N: usize>(fields: [(&str, Value); N]) -> Value {
+    Value::Object(fields.into_iter().map(|(name, value)| (name.to_owned(), value)).collect())
 }
 
 /// Headers by lower-case name; repeated ones joined with `, `.
