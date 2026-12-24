@@ -49,7 +49,7 @@ vibranium/
     testkit/                 fakes, fixture builders, one contract suite per interface trait, and `TestPki` (an in-memory CA, server and
                              client certificates from rcgen on ring, D352); dev-dependency only (D112)
     adapters/
-      system/                discovery and file system, clock, environment, command runner, git (`Vcs`), config sources (D133); only the clock without its default `host` feature
+      system/                discovery and file system, clock, environment, command runner, git (`Vcs`), config sources (D133), the user data folder and the Scratch Pad in it (`UserData`, D1681, D1682); only the clock without its default `host` feature
       http/                  hyper + rustls transport with phase timings; the `vc mock` HTTP/1 listener
       auth/                  auth types (`AuthTypes` registry): basic, bearer, apiKey, OAuth 2.0 grants, flow, mtls, awsSigV4, digest; the token cache is in the executor
       secrets/               environment (the default, D163) and Varlock providers (`SecretProviders` registry); they supply values, the redactor is in the executor (D106)

@@ -21,6 +21,8 @@ pub struct ProjectInfo {
     pub vc_version: String,
     /// Whether the root holds `vibranium.config.yaml`; without it the web UI offers onboarding.
     pub configured: bool,
+    /// The root is the Scratch Pad (D1683): the Client's views work, test views need a project.
+    pub scratchpad: bool,
 }
 
 impl Engine {
@@ -38,6 +40,7 @@ impl Engine {
             name: folder,
             vc_version: env!("CARGO_PKG_VERSION").to_owned(),
             configured,
+            scratchpad: self.is_scratchpad(),
             ..ProjectInfo::default()
         };
         if let Some(program) = compiled.program {

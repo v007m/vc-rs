@@ -17,7 +17,8 @@ and ending the whole process group on a timeout; [`SystemHostProbe`] reads the p
 panel (a `HostProbe`, D676). [`SystemBrowser`] opens a sign-in
 URL with `open` or `xdg-open` through it (a `Browser`). [`NotifyWatcher`] reports the
 project files saved, in batches 200 ms apart, for `vc watch` (a `FileWatcher`, D180, D190).
-Nothing here reads or writes outside the project root but the user config: links that lead
+[`UserData`] finds the per-user data folder and makes the Scratch Pad in it (D1681, D1682).
+Nothing here reads or writes outside the project root but the user config and the Scratch Pad: links that lead
 out of it are reported, not followed.
 "
 )]
@@ -46,6 +47,7 @@ host! {
     mod root;
     mod sources;
     mod user_config;
+    mod user_data;
     mod watcher;
 
     pub use bin::Bin;
@@ -59,5 +61,6 @@ host! {
     pub use root::{CONFIG_FILE, find_project_root, has_yml_config, project_path};
     pub use sources::FsSources;
     pub use user_config::UserConfig;
+    pub use user_data::{BUNDLE_ID, UserData};
     pub use watcher::NotifyWatcher;
 }

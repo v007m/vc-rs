@@ -58,7 +58,8 @@ impl Engine {
     /// # Errors
     ///
     /// [`EngineError::Edit`] when a definition file it would write exists (a project is here
-    /// already) or the guard refuses; [`EngineError::Sources`] when the folder cannot be read.
+    /// already) or the guard refuses; [`EngineError::Sources`] when the folder cannot be read;
+    /// [`EngineError::Setting`] in the Scratch Pad.
     pub fn init(&self, sample: bool) -> Result<Changes, EngineError> {
         self.init_from(&Start { sample, ..Start::default() })
     }
@@ -69,6 +70,9 @@ impl Engine {
     ///
     /// As [`Engine::init`].
     pub(crate) fn init_from(&self, start: &Start<'_>) -> Result<Changes, EngineError> {
+        if self.is_scratchpad() {
+            return Err(not_a_project());
+        }
         let mut files = self.definitions(start);
         if let Some(service) = start.service {
             let body = if start.base_url.is_some() { "baseUrl: ${var.baseUrl}\n" } else { "" };
@@ -131,6 +135,15 @@ impl Engine {
 }
 
 /// A new file at `path` holding `text`.
+/// Init and Demo in the Scratch Pad (D1681): it is not a project folder.
+fn not_a_project() -> EngineError {
+    EngineError::Setting {
+        origin: "Scratch Pad".to_owned(),
+        reason: "the Scratch Pad is not a project folder".to_owned(),
+        help: Some("open or create a project folder: `vc ui --project <folder>`, or `vc init` in it".to_owned()),
+    }
+}
+
 pub fn created(path: &str, text: &str) -> FileChange {
     FileChange { path: path.to_owned(), before: None, after: text.to_owned(), moved_from: None }
 }

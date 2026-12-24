@@ -2,11 +2,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vc_adapter_http::{HttpListener, HttpTransports};
+use vc_adapter_http::HttpListener;
 use vc_adapter_plugins::{Confiner, FsPluginStore};
-use vc_adapter_secrets::OsKeychain;
 use vc_adapter_system::{
-    FsCompileCache, FsSources, GitVcs, NotifyWatcher, ProcessRunner, SystemClock, SystemHostProbe,
+    FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemClock, SystemEnvironment, SystemHostProbe, UserData,
 };
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
@@ -14,6 +13,7 @@ use vc_interfaces::{
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
+use crate::builder_ports::{os_keychain, source_ports, transports};
 use crate::{Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
@@ -45,6 +45,7 @@ pub struct EngineBuilder {
     plugin_processes: PluginProcesses,
     host: Option<Arc<dyn HostProbe>>,
     listener: Option<Arc<dyn HttpListen>>,
+    scratchpad: bool,
 }
 
 /// How the engine starts plugin processes: where their stderr goes, and the program that confines
@@ -91,6 +92,7 @@ impl EngineBuilder {
             plugin_processes: PluginProcesses { stderr: PluginStderr::Inherit, launcher: None },
             host: None,
             listener: None,
+            scratchpad: false,
         }
     }
 
@@ -105,6 +107,34 @@ impl EngineBuilder {
             start: start.display().to_string(),
             yml: vc_adapter_system::has_yml_config(start),
         })
+    }
+
+    /// A builder rooted at the Scratch Pad in the user data folder (D1681, D1682), made and seeded
+    /// when missing; the Client's place when no project is open.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Setting`] when no user data folder is known (`HOME`, or `APPDATA` on
+    /// Windows, is unset); [`EngineError::Sources`] when it cannot be made.
+    pub fn scratchpad() -> Result<Self, EngineError> {
+        let data = UserData::default_path(&SystemEnvironment::capture()).ok_or_else(|| EngineError::Setting {
+            origin: "Scratch Pad".to_owned(),
+            reason: "no user data folder: HOME (APPDATA on Windows) is not set".to_owned(),
+            help: Some("set HOME, or open a project with `--project <folder>`".to_owned()),
+        })?;
+        Self::scratchpad_at(&data)
+    }
+
+    /// [`EngineBuilder::scratchpad`] in the data folder `data` (tests and launchers that know it).
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Sources`] when the Scratch Pad cannot be made.
+    pub fn scratchpad_at(data: &Path) -> Result<Self, EngineError> {
+        let folder = UserData::scratchpad(data).map_err(|error| EngineError::Sources {
+            reason: format!("the Scratch Pad in {}: {error}", data.display()),
+        })?;
+        Ok(Self { scratchpad: true, ..Self::new(folder) })
     }
 
     /// Reads definition files from `sources` instead of the project folder.
@@ -348,42 +378,12 @@ impl EngineBuilder {
             notifiers: self.notifiers,
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
             listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),
+            scratchpad: self.scratchpad,
         })
     }
 }
 
 /// The project's sources, and the writer for them when there is one.
-type SourcePorts = (Arc<dyn SourceProvider>, Option<Arc<dyn SourceWriter>>);
-
-/// The project's sources and writer: those given, else the project folder's.
-fn source_ports(
-    root: &Path,
-    sources: Option<Arc<dyn SourceProvider>>,
-    writer: Option<Arc<dyn SourceWriter>>,
-) -> Result<SourcePorts, EngineError> {
-    let folder = FsSources::new(root);
-    let sources: Arc<dyn SourceProvider> = match sources {
-        Some(sources) => sources,
-        None => Arc::new(folder.clone().map_err(|error| EngineError::Sources { reason: error.to_string() })?),
-    };
-    let writer = writer.or_else(|| folder.ok().map(|folder| Arc::new(folder) as Arc<dyn SourceWriter>));
-    Ok((sources, writer))
-}
-
-/// The factory each run's transport comes from: `factory`, else one that checks `http.tls` and
-/// gives `transport`, else the HTTP adapter's.
-fn transports(
-    factory: Option<Arc<dyn TransportFactory>>,
-    transport: Option<Arc<dyn Transport>>,
-) -> Arc<dyn TransportFactory> {
-    factory.unwrap_or_else(|| {
-        transport.map_or_else(
-            || Arc::new(HttpTransports::new()) as Arc<dyn TransportFactory>,
-            |transport| Arc::new(HttpTransports::fixed(transport)),
-        )
-    })
-}
-
 impl fmt::Debug for EngineBuilder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EngineBuilder").field("root", &self.root).finish_non_exhaustive()
@@ -391,10 +391,6 @@ impl fmt::Debug for EngineBuilder {
 }
 
 /// The operating system's keychain, when it has one.
-fn os_keychain() -> Option<Arc<dyn Keychain>> {
-    OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
-}
-
 #[cfg(test)]
 #[path = "protocols_tests.rs"]
 mod protocols_tests;
