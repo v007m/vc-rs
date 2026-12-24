@@ -34,14 +34,18 @@ pub fn run(_args: &UiArgs, _project: Option<&Path>) -> anyhow::Result<Outcome> {
 }
 
 /// `vc ui [--port] [--no-open] [--profile] [--set]`: serves until Ctrl-C, then exit 0; exit 2
-/// when the port cannot be listened on. With no project found it serves the folder it started
-/// in, where the onboarding's Init or Demo writes one (D716).
+/// when the port cannot be listened on. With no project found it serves the Scratch Pad (D1685),
+/// and says so on stderr; with `--project <dir>` naming a folder with no config it serves that
+/// folder, where the onboarding's Init or Demo writes one (D716).
 #[cfg(feature = "web-ui")]
 pub fn run(args: &UiArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match crate::project::locate_or_start(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),
     };
+    if located.engine.is_scratchpad() {
+        eprintln!("{}", scratchpad_notice(located.engine.root()));
+    }
     let layers = args.layers.request();
     let mcp = vc_mcp::VcServer::new(located.engine, layers.profiles, layers.sets);
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
@@ -49,6 +53,12 @@ pub fn run(args: &UiArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     // It serves until Ctrl-C, which ends whatever a tab or an agent still has in flight (D406).
     crate::run::close(runtime, matches!(served, Ok(Outcome::Done)));
     served
+}
+
+/// The stderr line `vc ui` prints when it opens the Scratch Pad (D1685).
+#[cfg(feature = "web-ui")]
+fn scratchpad_notice(root: &Path) -> String {
+    format!("vc ui: no project here; the Client opens on your Scratch Pad ({})", root.display())
 }
 
 #[cfg(feature = "web-ui")]

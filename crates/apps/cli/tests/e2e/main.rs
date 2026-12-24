@@ -194,7 +194,7 @@ impl Project {
 }
 
 fn isolate(vc: &mut Command, home: &Path) {
-    vc.env("HOME", home).env("XDG_CONFIG_HOME", home).env_remove("APPDATA");
+    vc.env("HOME", home).env("XDG_CONFIG_HOME", home).env_remove("APPDATA").env_remove("XDG_DATA_HOME");
     for (name, _) in std::env::vars_os() {
         if name.to_string_lossy().starts_with("VIB_") || name.to_string_lossy().starts_with("VC_") {
             vc.env_remove(name);

@@ -1,0 +1,48 @@
+---
+title: "The Scratch Pad"
+description: "Use the Client without a project: the Scratch Pad keeps your saved requests, environments, auth and history in a folder vc manages."
+sidebar: { order: 4.15, label: "Scratch Pad" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The Scratch Pad is where the [Client](/vc-rs/guides/web-ui-client/) works when no project is open. You don't create it: `vc ui` started outside a project opens it, and so does the desktop app when it has no project to reopen.
+
+```sh
+cd ~
+vc ui
+# vc ui: no project here; the Client opens on your Scratch Pad (~/Library/Application Support/io.github.v007m.vibranium/scratchpad)
+```
+
+## What it keeps
+
+The Scratch Pad is a folder laid out like a project, so everything you do in it is plain YAML you can read:
+
+| What | Where |
+| --- | --- |
+| Saved requests | `services/<collection>/<collection>.api.yaml`: a collection is an api file, a request is an api |
+| Environments | `profiles:` in its `vibranium.config.yaml`; `local` is there from the start |
+| Auth | `auth:` in its `vibranium.config.yaml` |
+| History | `.vibranium/history.db`, values redacted as in a project |
+
+The folder is in your user data folder, readable only by you:
+
+| OS | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/io.github.v007m.vibranium/scratchpad` |
+| Linux | `$XDG_DATA_HOME/io.github.v007m.vibranium/scratchpad`, else `~/.local/share/io.github.v007m.vibranium/scratchpad` |
+| Windows | `%APPDATA%\io.github.v007m.vibranium\scratchpad` |
+
+vc writes its config once, the first time it opens. Your edits to it are never overwritten.
+
+## What needs a project
+
+Tests, runs, load runs, schedules and agents need a project. In the Scratch Pad those spaces say "Tests need a project" and show how to open or create one:
+
+```sh
+vc ui --project ~/src/shop   # a folder without vibranium.config.yaml gets the setup wizard
+```
+
+<Aside>
+`vc init` and **Try the demo** are not offered inside the Scratch Pad: it is not a project folder.
+</Aside>

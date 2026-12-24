@@ -75,9 +75,10 @@ pub fn locate_or_start(project: Option<&Path>) -> anyhow::Result<Result<Located,
     match locate(project)? {
         Err(Outcome::Engine(vc_engine::EngineError::NoProject { .. })) => {
             let cwd = std::env::current_dir()?;
-            let start = project.map_or_else(|| cwd.clone(), |dir| cwd.join(dir));
-            Ok(launcher(EngineBuilder::new(start))
-                .build()
+            let builder = project.map_or_else(EngineBuilder::scratchpad, |dir| Ok(EngineBuilder::new(cwd.join(dir))));
+            Ok(builder
+                .map(launcher)
+                .and_then(EngineBuilder::build)
                 .map(|engine| Located { engine, base: cwd })
                 .map_err(Outcome::Engine))
         }
@@ -85,8 +86,6 @@ pub fn locate_or_start(project: Option<&Path>) -> anyhow::Result<Result<Located,
     }
 }
 
-/// `builder`, confining plugins on Linux through this program as their launcher (D254); as it
-/// is when the program's path cannot be found.
 fn launcher(builder: EngineBuilder) -> EngineBuilder {
     match std::env::current_exe() {
         Ok(vc) => builder.plugin_launcher(vc),

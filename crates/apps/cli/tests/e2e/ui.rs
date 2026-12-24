@@ -124,9 +124,15 @@ mod served {
 
     impl Ui {
         fn start(project: &Project) -> Self {
+            Self::start_with(project, &[])
+        }
+
+        /// `start` with more arguments after `vc ui`'s own.
+        fn start_with(project: &Project, more: &[&str]) -> Self {
             let mut vc = Command::new(cargo_bin!("vc"));
-            vc.current_dir(project.path()).args(["ui", "--no-open", "--port", "0", "--profile", "dev"]);
+            vc.current_dir(project.path()).args(["ui", "--no-open", "--port", "0", "--profile", "dev"]).args(more);
             vc.env("HOME", project.home()).env("XDG_CONFIG_HOME", project.home()).env("RUST_LOG", "trace");
+            vc.env_remove("XDG_DATA_HOME").env_remove("APPDATA");
             let mut child = vc.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
             let mut stdout = BufReader::new(child.stdout.take().unwrap());
             let mut stderr = child.stderr.take().unwrap();
@@ -226,9 +232,34 @@ mod served {
     }
 
     #[test]
-    fn with_no_project_it_serves_the_folder_and_the_wizard_writes_one_there() {
+    fn with_no_project_it_serves_the_scratchpad_and_says_where() {
         let folder = Project::new(&[]);
         let ui = Ui::start(&folder);
+        let cookie = ui.sign_in();
+        let found = json_rpc(&ui.port, &cookie, ("GetProject", "{}"));
+        assert!(found.contains(r#""configured":true"#) && found.contains(r#""scratchpad":true"#), "{found}");
+        assert!(found.contains(r#""shell":"SHELL_BROWSER""#) && found.contains(r#""name":"Scratch Pad""#), "{found}");
+        let refused = http(
+            &ui.port,
+            &format!(
+                "POST {ENGINE}/Init\r\nCookie: {cookie}\r\nOrigin: http://127.0.0.1:{}\r\nContent-Type: application/json",
+                ui.port
+            ),
+            "{}",
+        );
+        assert!(refused.contains("not a project folder"), "{refused}");
+        let (_, stderr) = ui.stop();
+        assert!(stderr.contains("vc ui: no project here; the Client opens on your Scratch Pad ("), "{stderr}");
+        assert!(!folder.path().join(".vibranium").exists() && !folder.path().join("vibranium.config.yaml").exists());
+        let pads = ["Library/Application Support", ".local/share"]
+            .map(|data| folder.home().join(data).join("io.github.v007m.vibranium/scratchpad/vibranium.config.yaml"));
+        assert!(pads.iter().any(|pad| pad.is_file()), "{pads:?}");
+    }
+
+    #[test]
+    fn with_a_project_flag_on_a_bare_folder_it_serves_that_folder_and_the_wizard_writes_one_there() {
+        let folder = Project::new(&[]);
+        let ui = Ui::start_with(&folder, &["--project", "."]);
         let cookie = ui.sign_in();
         assert!(!json_rpc(&ui.port, &cookie, ("GetProject", "{}")).contains(r#""configured":true"#));
         let preview = json_rpc(&ui.port, &cookie, ("Init", r#"{"service":"users","profile":"dev"}"#));
