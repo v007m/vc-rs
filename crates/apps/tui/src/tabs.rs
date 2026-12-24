@@ -2,6 +2,7 @@
 //! a [`Screen`].
 
 use crate::TuiOptions;
+use crate::call_screen::CallScreen;
 use crate::explore_screen::ExploreScreen;
 use crate::history_screen::HistoryScreen;
 use crate::import_screen::ImportScreen;
@@ -20,5 +21,6 @@ pub fn screens(options: &TuiOptions) -> Vec<Box<dyn Screen>> {
         Box::new(HistoryScreen::default()),
         Box::new(LoadScreen::new(options.profiles.clone())),
         Box::new(ImportScreen::new(options.profiles.clone(), options.importers.clone())),
+        Box::new(CallScreen::new(options.profiles.clone())),
     ]
 }

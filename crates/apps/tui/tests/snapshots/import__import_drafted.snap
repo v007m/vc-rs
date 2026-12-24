@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/import.rs
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                                    1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging                           1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 2 files drafted · n shows the next diff, w writes them, x discards
 ┌ Import ──────────────────────────────────────┐┌ Draft ───────────────────────────────────────────────────────────────┐
 │  importer  ‹ curl ›                          ││▸ new     services/orders/orders.api.yaml                             │

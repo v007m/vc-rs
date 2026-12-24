@@ -1,4 +1,4 @@
-//! The terminal UI (`vc tui`): one screen per tab (Run, Explore, History, Load, Import), drawn
+//! The terminal UI (`vc tui`): one screen per tab (Run, Explore, History, Load, Import, Call), drawn
 //! with `ratatui` over `crossterm`; and the guide (`vc guide`), a tutorial of lessons the
 //! learner works through in their own editor, checked as they go ([`guide`]).
 //!
@@ -21,11 +21,14 @@
 
 mod app;
 mod attempts;
+mod call_screen;
+mod call_view;
 mod check_line;
 mod clipboard;
 mod detail_view;
 mod diff_view;
 mod driver;
+mod driver_call;
 mod driver_edit;
 mod driver_explore;
 mod driver_history;

@@ -8,8 +8,8 @@ use crossterm::event::KeyCode;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use vc_engine::{
-    Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunComparison, RunFeed, RunFilter, RunRequest,
-    RunRow, SaveFile, SkipRequest, StoredRun, TestTrend,
+    CallReport, CallRequest, Changes, Event, ImportRequest, Listed, LoadReport, LoadRequest, RunComparison, RunFeed,
+    RunFilter, RunRequest, RunRow, SaveFile, SkipRequest, StoredRun, TestTrend,
 };
 
 use crate::keymap::{Gesture, KeyHelp};
@@ -73,6 +73,10 @@ pub enum Ask {
     /// Put this text on the terminal's clipboard (OSC 52), after the next frame; the terminal
     /// does it, not the engine.
     Copy(String),
+    /// The project's apis, for the Call tab (D1592).
+    Apis,
+    /// One call, through `Engine::call` (D1573).
+    Call(Box<CallRequest>),
 }
 
 /// The work in flight that [`Ask::Stop`] stops and quitting ends: a run or a load run, one at
@@ -187,6 +191,19 @@ pub enum Update {
     /// The file could not be opened, the edit was refused, or it could not be written; the
     /// error's text and its help.
     EditFailed(String),
+    /// The project's apis.
+    Apis(Vec<Listed>),
+    /// Why the apis could not be read.
+    ApisFailed(String),
+    /// What a call got.
+    Called(Box<CallReport>),
+    /// Why a call was refused or failed, and its help when it has one.
+    CallFailed {
+        /// The error.
+        reason: String,
+        /// What to do about it.
+        help: Option<String>,
+    },
 }
 
 /// Where a cursor key moves a list's cursor: down for `↓` or `j`, up for `↑` or `k`.

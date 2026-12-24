@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/load.rs
 expression: "screen(&tui, SIZE)"
 ---
-◆ vibranium shop  profile staging                                    1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging                           1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 users.peak finished after 30 s · exit 0 · run #7
 ┌ Scenarios ─────────────────┐┌ Live ──────────────────────────────────────────────────────────────────────────────────┐
 │▸ users.peak                ││30 s  40.0 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors  0.0% errors                 │

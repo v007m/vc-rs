@@ -7,7 +7,7 @@ sidebar: { order: 3 }
 import { Tabs, TabItem, Aside, Steps, Card, CardGrid, LinkCard, Badge } from '@astrojs/starlight/components';
 import Screenshot from '~/components/Screenshot.astro';
 
-`vc tui` opens a full-screen terminal app on your project. It has five tabs: **Run**, **Explore**, **History**, **Load** and **Import**. Everything is driven from the keyboard, and it runs on the same engine as `vc run`, `vc explain`, `vc history`, `vc load` and `vc import`.
+`vc tui` opens a full-screen terminal app on your project. It has six tabs: **Run**, **Explore**, **History**, **Load**, **Import** and **Call**. Everything is driven from the keyboard, and it runs on the same engine as `vc run`, `vc explain`, `vc history`, `vc load`, `vc import` and `vc call`.
 
 ## Start it
 
@@ -50,7 +50,7 @@ The bottom line lists the keys for the tab you're on, followed by `? help` and `
 
 | Key | Action |
 | --- | --- |
-| `1` to `5` | Go to a tab |
+| `1` to `6` | Go to a tab |
 | `tab` / `shift-tab` | Next / previous tab |
 | `?` | Open or close the help |
 | `esc` | Close the help, or go back to the view under this one |
@@ -258,6 +258,22 @@ The form has these fields:
 </Steps>
 
 If the project already has everything the source describes, the draft says `nothing to import: the project has it all`. After a write, the Explore tab reloads so the new items show up there.
+
+## Call
+
+Calls one api, as [`vc call`](/vc-rs/reference/cli/call/) does, and shows what came back.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` or `j` `k` | Move between apis |
+| `/` | Filter the apis by ID or tag; `Enter` keeps the filter, `esc` clears it |
+| `v` | Type the vars to send, as `name=value` with spaces between (`id=7 page=2`); `Enter` keeps them, `esc` drops the change |
+| `Enter` | Call the selected api with the vars |
+| `c` | Copy the call as a curl command |
+| `pgup` / `pgdn` | Scroll the result |
+| `r` | Reload the api list |
+
+The result shows each check with its line, then the exchange as the Run tab's exchange view shows it. The status line gives the api, the response status and how many checks held. A call that can't be made, such as one with a var that isn't `name=value`, shows why and what to do about it. Each call is stored in the history as an `adhoc` run, as `vc call` stores it.
 
 ## Quitting during a run
 

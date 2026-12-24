@@ -12,7 +12,7 @@ use crate::screen::{Flight, Screen};
 use crate::theme;
 
 /// The keys every tab has, as the footer and the help show them.
-const GLOBAL_KEYS: [KeyHelp; 4] = [("1-5", "choose tab"), ("tab", "next tab"), ("?", "help"), ("q", "quit")];
+const GLOBAL_KEYS: [KeyHelp; 4] = [("1-6", "choose tab"), ("tab", "next tab"), ("?", "help"), ("q", "quit")];
 
 /// The global keys the footer still shows after a tab's own keys; the help lists the rest.
 const SHORT_KEYS: [KeyHelp; 2] = [("?", "help"), ("q", "quit")];

@@ -14,7 +14,7 @@ use crate::{tabs, view};
 
 /// The keys every tab has, as the help lists them; the first binding listing a key takes it.
 pub const KEYMAP: [Binding<Tui>; 6] = [
-    Binding { key: "1-5", label: "choose a tab", codes: DIGITS, act: |tui, key| tui.choose_number(key.code) },
+    Binding { key: "1-6", label: "choose a tab", codes: DIGITS, act: |tui, key| tui.choose_number(key.code) },
     Binding { key: "tab", label: "next tab", codes: &[KeyCode::Tab], act: |tui, _| tui.choose(tui.tab + 1) },
     Binding {
         key: "shift-tab",

@@ -32,12 +32,14 @@ fn digits_choose_tabs_and_tab_keys_cycle_them() {
     assert_snapshot!("history", screen(&tui));
     press(&mut tui, &[KeyCode::Char('9'), KeyCode::Char('0')]);
     assert_eq!(tui.tab(), "History");
-    press(&mut tui, &[KeyCode::Tab, KeyCode::Tab]);
-    assert_eq!(tui.tab(), "Import");
+    press(&mut tui, &[KeyCode::Tab, KeyCode::Tab, KeyCode::Tab]);
+    assert_eq!(tui.tab(), "Call");
     press(&mut tui, &[KeyCode::Tab]);
     assert_eq!(tui.tab(), "Run");
     press(&mut tui, &[KeyCode::BackTab]);
-    assert_eq!(tui.tab(), "Import");
+    assert_eq!(tui.tab(), "Call");
+    press(&mut tui, &[KeyCode::Char('6')]);
+    assert_eq!(tui.tab(), "Call");
 }
 
 #[test]

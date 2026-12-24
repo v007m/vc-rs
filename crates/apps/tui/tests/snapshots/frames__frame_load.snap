@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/frames.rs
 expression: "frames::text(&first)"
 ---
-◆ vibranium shop  profile dev                                        1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile dev                               1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 running shop.peak · 11s · x stops it
 ┌ Scenarios ─────────────────┐┌ Live ──────────────────────────────────────────────────────────────────────────────────┐
 │▸ shop.peak                 ││   11s  56 users  1008 rps  p50 60 ms  p95 208 ms  p99 311 ms  2 errors  0.1% errors    │

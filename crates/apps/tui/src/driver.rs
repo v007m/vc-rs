@@ -6,8 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc::{self, Receiver, Sender};
-use vc_engine::{Changes, Engine, EngineError, LoadRequest, LoadWatch, RunFeed, RunRequest, RunWatch, interrupts};
+use vc_engine::{
+    CallRequest, Changes, Engine, EngineError, LoadRequest, LoadWatch, RunFeed, RunRequest, RunWatch, interrupts,
+};
 
+use crate::driver_call::{apis, called};
 use crate::driver_edit::{drafted_edit, opened, saved, sources};
 use crate::driver_explore::{edited, explain, explore};
 use crate::driver_history::{compare, history, stored};
@@ -83,6 +86,8 @@ impl Driver {
             Ask::Open(path) => self.read(Update::EditFailed, move |engine| vec![opened(engine, path)]),
             Ask::Edit(request) => self.read(Update::EditFailed, move |engine| vec![drafted_edit(engine, &request)]),
             Ask::Source(paths) => self.source(paths),
+            Ask::Apis => self.read(Update::ApisFailed, |engine| vec![apis(engine)]),
+            Ask::Call(request) => self.call(*request),
             Ask::Copy(_) => {}
             Ask::Save(changes) => {
                 let window = self.explored;
@@ -93,6 +98,15 @@ impl Driver {
 
     /// Reads the files at `paths` for the test view's excerpts; each one fails alike when the
     /// read does.
+    /// Sends `request` on a task of its own; a call may go while a run does.
+    fn call(&self, request: CallRequest) {
+        let (engine, updates) = (Arc::clone(&self.engine), self.updates.clone());
+        let work = tokio::spawn(async move {
+            updates.send(called(&engine, &request).await).await.ok();
+        });
+        drop(watched(work, self.updates.clone(), |reason| Update::CallFailed { reason, help: None }));
+    }
+
     fn source(&self, paths: Vec<String>) {
         let asked = paths.clone();
         let failed =

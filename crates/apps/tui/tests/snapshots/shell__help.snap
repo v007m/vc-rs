@@ -2,7 +2,7 @@
 source: crates/apps/tui/tests/shell.rs
 expression: screen(&tui)
 ---
-◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
+◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
 no run yet · a runs every te┌ Help ────────────────────────────────────┐
 ┌ Tests · 0 files ──────────│↑↓         move                           │───────────────────────────┐
 │                           │⏎          open                           │                           │
@@ -15,6 +15,6 @@ no run yet · a runs every te┌ Help ──────────────
 │                           │r          rerun test                     │                           │
 │                           │R          rerun failed                   │                           │
 │                           │f          failures                       │                           │
-│                           │1-5        choose a tab                   │                           │
+│                           │1-6        choose a tab                   │                           │
 └───────────────────────────└──────────────────────────────────────────┘───────────────────────────┘
   ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  x  stop  ?  help  q  quit
