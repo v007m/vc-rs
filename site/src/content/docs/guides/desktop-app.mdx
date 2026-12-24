@@ -1,0 +1,63 @@
+---
+title: "Desktop app"
+description: "Vibranium as a Mac app: the web UI in its own window with the engine inside, native menus, notifications when a run ends, and how to build and sign it."
+sidebar: { order: 4.4, label: "Desktop app (preview)" }
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+The desktop app, **Vibranium**, is the [web UI](/vc-rs/guides/web-ui/) in its own window. The engine, the scheduler and MCP run inside the app, so you don't need a terminal or a browser tab. It works on the same files and run history as `vc`.
+
+<Aside type="caution" title="Preview">
+The desktop app is in preview, for macOS 12 or later. There is no download yet: build it from source as shown below. Windows and Linux come later.
+</Aside>
+
+## Open a project
+
+Start **Vibranium** and pick a project folder. Any folder inside a project opens that project. A folder with no `vibranium.config.yaml` opens the onboarding, as `vc ui` does there.
+
+You can also pass the folder when you start the app from a terminal:
+
+```console
+$ open -a Vibranium --args ~/work/shop-api
+```
+
+The app serves the project on `127.0.0.1` only and signs its window in for you. It remembers the last 10 projects and reuses the same port next time while that port is free, so the page keeps your settings between launches.
+
+## What the app adds
+
+- **Menus.** **View** switches between Client (⌘1), Tests (⌘2), Runs (⌘3) and Agents (⌘4) and opens the command palette (⌘K). **Vibranium › Settings…** (⌘,) opens Settings. **Help** opens these docs and the issue tracker in your browser. The page's own keys, such as ⌘T, ⌘W and ⌘↵, still work as in the browser.
+- **Notifications.** When a run you started ends while the window is in the background, the app posts a notification with the outcome, the selection and how long it took, such as **Run failed** with `users.crud · 4.2 s`. A scheduled run always posts one. A notification never shows a value from a request or a response.
+- **Live files.** When a test file changes on disk, the tree and the diagnostics refresh. An open editor whose file changed offers **Reload** or **Keep mine**. `vc ui` does this too.
+- **Your shell's environment.** An app started from the Dock doesn't see what your shell exports. The app asks your login shell once at start (for up to 3 seconds), so `${env.X}`, env secrets and the programs your tests start see the same `PATH` and variables as in a terminal.
+- **One window.** Starting the app again brings the open window to the front. Links to other sites open in your browser. The window never leaves the app's own server.
+
+## Build it from source
+
+<Steps>
+
+1. Install the tools the repository pins, including `cargo tauri`:
+
+   ```console
+   $ mise install
+   $ pnpm install
+   ```
+
+2. Build the app and its disk image:
+
+   ```console
+   $ mise run desktop:mac
+   ```
+
+   This builds the web UI, then `target/release/bundle/macos/Vibranium.app`, then `target/release/bundle/dmg/Vibranium_<version>_aarch64.dmg` with the app beside a link to Applications. The result is unsigned and runs only on the Mac that built it.
+
+3. To sign and notarise it, store a Developer ID Application certificate in your keychain and a notary profile made with `xcrun notarytool store-credentials`, then pass the profile:
+
+   ```console
+   $ mise run desktop:mac -- --profile vibranium-notary
+   $ spctl -a -vv target/release/bundle/macos/Vibranium.app
+   ```
+
+   The script signs the app with the hardened runtime, has Apple notarise it, staples the ticket, then does the same for the disk image. It reads no secret from a file.
+
+</Steps>
