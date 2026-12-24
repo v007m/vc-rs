@@ -48,7 +48,7 @@ fn no_manifest_an_unknown_file_id_or_an_api_with_errors_writes_nothing_and_exits
     assert!(said(&unsure).contains("--lang ts"), "{}", said(&unsure));
     let unknown = project.vc(&["sdk", "generate", "--lang", "py", "nope"]).output().unwrap();
     assert_eq!(unknown.status.code(), Some(2));
-    assert!(said(&unknown).contains("no api file has the ID nope"), "{}", said(&unknown));
+    assert!(said(&unknown).contains("unknown api file `nope`"), "{}", said(&unknown));
     project.write("services/broken/broken.api.yaml", "apis:\n  - id: bad\n    path: [\n");
     project.vc(&["sdk", "generate", "--lang", "ts"]).assert().code(2);
     assert!(!project.exists("vc.gen.ts") && !project.exists("vc_gen"), "nothing written");

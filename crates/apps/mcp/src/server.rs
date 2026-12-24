@@ -70,12 +70,10 @@ impl VcServer {
     ///
     /// # Errors
     ///
-    /// An [`ErrorData`] when no tool is called `name`.
+    /// An [`ErrorData`] when no tool has the name `name`.
     pub async fn answer(&self, name: &str, agent: &str, args: Args) -> Result<CallToolResult, ErrorData> {
-        let tool = self
-            .tools
-            .get(name)
-            .ok_or_else(|| ErrorData::invalid_params(format!("no tool is called `{name}`"), None))?;
+        let tool =
+            self.tools.get(name).ok_or_else(|| ErrorData::invalid_params(format!("unknown tool `{name}`"), None))?;
         let cx = Cx {
             engine: self.engine.clone(),
             agent: agent.to_owned(),

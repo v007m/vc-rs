@@ -31,10 +31,10 @@ import { Aside, Badge } from '@astrojs/starlight/components';
   | --- | --- | --- |
   | `refused` | The agent rules or a person said no | `refused: dev: agents.run is deny` |
   | `arguments` | A bad argument | ``argument `query`: is required`` |
-  | `error` | Anything else | ``no test or test file matches `nope.none` `` |
+  | `error` | Anything else | ``unknown test or test file `nope.none` `` |
 
   `help` is a hint for the next step, or `null`. It names the tool or argument to use, not a `vc` flag: ``"`list_definitions` lists the tests and their tags"`` where the CLI says `vc list tests`, and ``"give it with `vars: {\"userId\": …}`"`` where it says `--var userId=…`.
-- **An unknown tool name** is a JSON-RPC error (`-32602`) with the message "no tool is called `nope`".
+- **An unknown tool name** is a JSON-RPC error (`-32602`) with the message "unknown tool `nope`".
 - **Logging.** Every call is logged to the agent action log in `.vibranium/history.db`, with secrets redacted. Read tools log `ok` or `failed: <reason>`. Act tools log when they end, with who approved them. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/).
 - **Profiles.** Every tool works under the profiles `vc mcp` was started with. No tool takes a profile argument.
 
@@ -121,7 +121,7 @@ Output: `{id, text, notices}`. `text` is exactly what `vc explain <id>` prints.
 }
 ```
 
-An unknown ID is an error: ``{"kind": "error", "reason": "no test or api `people#nope`", "help": null}``.
+An unknown ID is an error: ``{"kind": "error", "reason": "unknown test or api `people#nope`", "help": null}``.
 
 ### check
 
@@ -339,7 +339,7 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 }
 ```
 
-A failing test is not a tool error: `isError` is `false` and `exit` is 1. A selection that matches nothing is an error: ``no test or test file matches `nope.none` ``.
+A failing test is not a tool error: `isError` is `false` and `exit` is 1. A selection that matches nothing is an error: ``unknown test or test file `nope.none` ``.
 
 The gate looks at the whole run before anything is sent: `agents.run` must be `allow` (or `ask`), and every effect the plan can send (tests, their steps, lifecycle blocks, cleanups and auth flows) must be allowed or asked for under `agents.call`. The run asks once, not per request. A run that reaches a `command:` or `script:` action always asks. See [What a run reaches](/vc-rs/agents/policy-and-approvals/#what-a-run-or-call-reaches).
 

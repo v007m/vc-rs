@@ -73,7 +73,7 @@ impl Hosts {
         if let Some(reason) = self.unusable.get(id) {
             return Err(format!("plugin `{id}`: {reason}"));
         }
-        let host = self.ready.get(id).ok_or_else(|| format!("there is no plugin `{id}` in the config"))?;
+        let host = self.ready.get(id).ok_or_else(|| format!("unknown plugin `{id}`"))?;
         let found = host.manifest().kind;
         if found != kind {
             return Err(format!("plugin `{id}` is {} plugin, not `{}`", a_kind(found), kind.name()));

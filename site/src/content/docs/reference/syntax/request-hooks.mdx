@@ -157,7 +157,7 @@ Hooks run in an embedded JavaScript engine, not Node. There is no `fetch`, file 
 | `urlEncode(text)`, `urlDecode(text)` | Percent-encoding |
 
 <Aside type="note">
-A hook reads a signing key with the global `secret(name)`, for a name that `.env.schema` declares and the run loaded: `secret("API_KEY")`. A name the run did not load throws ``ReferenceError: no secret `API_KEY` `` ([V5115](/vc-rs/reference/diagnostics/v5115/)). The value is masked wherever it shows.
+A hook reads a signing key with the global `secret(name)`, for a name that `.env.schema` declares and the run loaded: `secret("API_KEY")`. A name the run did not load throws ``ReferenceError: unknown secret `API_KEY` `` ([V5115](/vc-rs/reference/diagnostics/v5115/)). The value is masked wherever it shows.
 </Aside>
 
 ## Try it
@@ -200,7 +200,7 @@ apis:
 
 ```console
 $ vc check
-error[V2005]: ../../hooks/sign.ts exports no function `addSignatur`
+error[V2005]: unknown function `addSignatur` in ../../hooks/sign.ts
  --> services/errs/errs.api.yaml:6:17
   |
 6 |       - script: ../../hooks/sign.ts#addSignatur

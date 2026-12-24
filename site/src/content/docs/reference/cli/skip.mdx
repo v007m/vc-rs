@@ -80,7 +80,7 @@ Both show the reason; `vc list tests --skipped` adds the `until` date. A file sk
 
 ```console
 $ vc skip users.crud#nope --reason x
-error: there is no test `users.crud#nope`
+error: unknown test `users.crud#nope`
   = help: `vc list tests` lists them
 $ vc skip users.crud --reason x --until 12/01/2026
 error: `12/01/2026` is not a date

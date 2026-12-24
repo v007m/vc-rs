@@ -250,7 +250,7 @@ fn several_matchers_in_one_object_must_all_pass_and_unknown_ones_fail() {
     assert!(holds(&both, json!("ab")));
     assert!(!holds(&both, json!("abc")));
     assert!(!holds(&both, json!(12)));
-    assert_eq!(passes(&one("near", json!(1)), Some(json!(1))), Err("no matcher is named `near`".to_owned()));
+    assert_eq!(passes(&one("near", json!(1)), Some(json!(1))), Err("unknown matcher `near`".to_owned()));
     let status = Matcher::Status(vec![StatusPattern::Class(2), StatusPattern::Code(404)]);
     assert_eq!([200, 404, 500].map(|code| holds(&status, json!(code))), [true, true, false]);
     assert!(!holds(&status, json!("200")));

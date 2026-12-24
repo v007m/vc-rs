@@ -743,8 +743,10 @@ Nothing runs until every file compiles, so `vc check` (also run at the start of 
 | Location | `--> services/orders/checkout.test.yaml:41:15` |
 | Source excerpt with the exact span underlined | the offending line, with `^^^^` under the name |
 | Plain explanation | what was expected and what was found |
-| `help:` | what to do, with the likely options: "did you mean orders#place?", or the three places a missing var could be set |
+| `help:` | what to do, with the likely options: ``did you mean `orders#place`?`` (``did you mean one of `a`, `b`?`` for several), or the three places a missing var could be set |
 | `fix:` | the edit that would fix it, when there is one: a fix that has one possible meaning ends in `(certain)` and `vc check --fix` applies it; any other is a suggested fix with no mark, which `--fix` leaves for you |
+
+A name that refers to nothing reads the same everywhere, in a diagnostic, a refusal or a tool error: ``unknown <kind> `<name>` ``, such as ``unknown api `users#lst` ``, ``unknown profile `prod` ``, ``unknown step `fecth` `` or ``unknown tool `nope` ``, with ``help: did you mean `<close>`?`` when one is close. A selector that is a glob says what it matched instead: ``no test or test file matches `users.*` ``.
 
 ```
 error[V2101]: `${var.couponCode}` is used but never set
@@ -804,7 +806,7 @@ A test with a `summary` (every `matrix` test has one) prints its summary block o
   grounded  n                40 rows · 119 samples · 1 unknown  40 rows · 119 samples · 1 unknown
             passRate         0.93 [0.85, 0.97] ✓ ≥0.9           0.88 [0.79, 0.97] ✕ ≥0.9 at lower 0.79
             mean · billing   0.96 [0.80, 0.99]                  0.91 [0.80, 0.99]
-  p95                        812 ms                             812 ms
+  p95                        812ms                              812ms
   ✕ summary failed: summary.scores.grounded.passRate (model=claude-sonnet-5-5): expected {"$gte":0.9} at the 95% lower bound, got 0.79 (V5150)
 ```
 

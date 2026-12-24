@@ -484,7 +484,7 @@ async fn an_unknown_scenario_names_the_known_ones() {
     let (_interrupter, interrupts) = interrupts();
     let error = engine.load(&request, LoadWatch { interrupts, ticks: None }).await.unwrap_err();
     let EngineError::Selection { reason, help } = error else { panic!("{error:?}") };
-    assert_eq!(reason, "no load scenario has the ID `users.missing`");
+    assert_eq!(reason, "unknown load scenario `users.missing`");
     assert_eq!(help.as_deref(), Some("the scenarios are: users.peak"));
 }
 

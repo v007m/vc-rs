@@ -109,7 +109,7 @@ async fn a_passed_call_is_recorded_as_passed() {
 async fn an_unknown_api_names_the_closest() {
     let (engine, recordings, _) = project();
     let Err(EngineError::Selection { reason, help }) = engine.call(&call("users#lst")).await else { panic!("refused") };
-    assert_eq!((reason.as_str(), help.as_deref()), ("no api `users#lst`", Some("did you mean `users#list`?")));
+    assert_eq!((reason.as_str(), help.as_deref()), ("unknown api `users#lst`", Some("did you mean `users#list`?")));
     assert_eq!(sent(&recordings).len(), 0);
 }
 

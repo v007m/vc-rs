@@ -12,8 +12,9 @@ pub enum PlanError {
     /// Problems found in the definitions themselves, with their codes and spans.
     #[error("the definitions have {} problem(s)", .0.len())]
     Diagnostics(Vec<Diagnostic>),
-    /// A positional selector matched nothing and names no file.
-    #[error("no {items} matches `{selector}`")]
+    /// A positional selector matched nothing and names no file: "unknown test or test file
+    /// `users.nope`", or for a glob "no test or test file matches `users.*`".
+    #[error("{}", unmatched(.items, .selector))]
     UnknownSelector {
         /// The selector as given.
         selector: String,
@@ -84,7 +85,7 @@ pub enum PlanError {
         test: String,
     },
     /// A profile was named that the project does not define.
-    #[error("no profile `{name}`")]
+    #[error("unknown profile `{name}`")]
     UnknownProfile {
         /// The name as given.
         name: String,
@@ -97,6 +98,15 @@ pub enum PlanError {
         /// The project's profiles, comma-separated.
         known: String,
     },
+}
+
+/// The message for a selector that matched nothing: a glob matches, a name is unknown.
+fn unmatched(items: &str, selector: &str) -> String {
+    if selector.contains(['*', '?', '[']) {
+        format!("no {items} matches `{selector}`")
+    } else {
+        format!("unknown {items} `{selector}`")
+    }
 }
 
 impl PlanError {

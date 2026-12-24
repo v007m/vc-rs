@@ -98,7 +98,7 @@ async fn an_auth_test_refuses_to_take_an_auth_to_another_host_or_port_and_sends_
 async fn an_auth_test_refuses_an_unknown_auth_with_the_close_ones_and_one_no_api_uses() {
     let (engine, _) = engine(|engine| engine);
     let Err(EngineError::Selection { reason, help }) = engine.test_auth(&auth("svx")).await else { panic!("svx") };
-    assert_eq!((reason.as_str(), help.as_deref()), ("no auth `svx`", Some("did you mean `svc`?")));
+    assert_eq!((reason.as_str(), help.as_deref()), ("unknown auth `svx`", Some("did you mean `svc`?")));
     let Err(EngineError::Selection { reason, .. }) = engine.test_auth(&auth("spare")).await else { panic!("spare") };
     assert_eq!(reason, "no api uses the auth `spare`");
 }
@@ -108,7 +108,7 @@ async fn credentials_an_auth_test_cannot_obtain_are_its_error_with_no_names() {
     let (engine, _) = engine(|engine| engine.auth(Arc::new(FakeAuth::new(&[]))));
     let tested = engine.test_auth(&auth("svc")).await.unwrap();
     let error = tested.error.clone().unwrap_or_default();
-    assert!(error.contains("no auth type is called `bearer`"), "{error}");
+    assert!(error.contains("unknown auth type `bearer`"), "{error}");
     assert!(tested.headers.is_empty() && !error.contains("probe-abc"), "{tested:?}");
 }
 

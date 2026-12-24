@@ -20,7 +20,7 @@ error[V2302]: generator `noChoice` takes one or more values to choose from
 12 |     fake: helpers.arrayElement()
    |           ^^^^^^^^^^^^^^^^^^^^^^
 
-error[V2002]: generator `noSuchFake` calls `number.integer`, which is not a generator
+error[V2002]: generator `noSuchFake` calls the unknown generator `number.integer`
   --> vibranium.config.yaml:14:11
    |
 14 |     fake: number.integer(1, 2)
