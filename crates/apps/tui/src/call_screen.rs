@@ -13,7 +13,7 @@ use crate::check_line::{CheckLine, check_line};
 use crate::exchange_model::KeptExchange;
 use crate::filter::{Filter, State, Subject};
 use crate::input::{Input, Typed};
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE, PAGE};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, scrolled};
 use crate::theme::{clean, first_line};
 
@@ -241,11 +241,11 @@ impl Screen for CallScreen {
         "Call"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
+    fn bindings(&self) -> Vec<KeyGroup> {
         match self.typed {
-            Some((Field::Vars, _)) => vec![("⏎", "keep the vars"), ("esc", "drop the change")],
-            Some((Field::Filter, _)) => vec![("⏎", "keep the filter"), ("esc", "clear it")],
-            None => keymap::helps(&KEYMAP),
+            Some((Field::Vars, _)) => vec![("Vars", vec![("⏎", "keep the vars"), ("esc", "drop the change")])],
+            Some((Field::Filter, _)) => vec![("Filter", vec![("⏎", "keep the filter"), ("esc", "clear it")])],
+            None => vec![("Call tab", keymap::helps(&KEYMAP))],
         }
     }
 

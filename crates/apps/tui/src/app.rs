@@ -2,6 +2,7 @@
 //! engine: a key that needs the engine gives back an [`Ask`], and what the engine sends back
 //! comes in as an [`Update`].
 
+use std::cell::Cell;
 use std::path::PathBuf;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -10,8 +11,8 @@ use vc_engine::{Engine, RunFeed};
 
 use crate::keymap::{self, Binding, Gesture};
 use crate::palette::Theme;
-use crate::screen::{Ask, Flight, Screen, Update};
-use crate::{tabs, view};
+use crate::screen::{Ask, Flight, Screen, Update, scrolled};
+use crate::{help_view, tabs, view};
 
 /// The keys every tab has, as the help lists them; the first binding listing a key takes it.
 pub const KEYMAP: [Binding<Tui>; 6] = [
@@ -28,7 +29,7 @@ pub const KEYMAP: [Binding<Tui>; 6] = [
         label: "open or close this help",
         codes: &[KeyCode::Char('?')],
         act: |tui, _| {
-            tui.help = !tui.help;
+            (tui.help, tui.help_scroll) = (!tui.help, 0);
             None
         },
     },
@@ -107,6 +108,9 @@ pub struct Tui {
     screens: Vec<Box<dyn Screen>>,
     tab: usize,
     help: bool,
+    /// How far the help is scrolled, and the rows it had room for when last drawn.
+    help_scroll: u16,
+    help_room: Cell<u16>,
     in_flight: Vec<Flight>,
     confirming: bool,
     quitting: bool,
@@ -117,7 +121,17 @@ impl Tui {
     #[must_use]
     pub fn new(options: TuiOptions) -> Self {
         let screens = tabs::screens(&options);
-        Self { options, screens, tab: 0, help: false, in_flight: Vec::new(), confirming: false, quitting: false }
+        Self {
+            options,
+            screens,
+            tab: 0,
+            help: false,
+            help_scroll: 0,
+            help_room: Cell::new(0),
+            in_flight: Vec::new(),
+            confirming: false,
+            quitting: false,
+        }
     }
 
     /// Applies one key: the digits choose a tab, `tab` and `shift-tab` cycle them, `?` opens
@@ -154,7 +168,7 @@ impl Tui {
         let over_help =
             matches!(key.code, KeyCode::Char(typed) if OVER_HELP.contains(&typed)) || key.code == KeyCode::Esc;
         if self.help && !over_help {
-            return None;
+            return self.scroll_help(key.code);
         }
         match keymap::find(&KEYMAP, key.code) {
             Some(binding) => (binding.act)(self, key),
@@ -227,6 +241,30 @@ impl Tui {
     /// starting as the other is still returning.
     pub(crate) fn in_flight(&self) -> &[Flight] {
         &self.in_flight
+    }
+
+    /// How far the help is scrolled, in rows.
+    pub(crate) const fn help_scroll(&self) -> u16 {
+        self.help_scroll
+    }
+
+    /// The help was drawn with room for `rows` of its rows.
+    pub(crate) fn help_drawn(&self, rows: u16) {
+        self.help_room.set(rows);
+    }
+
+    /// `↑` `↓` `pgup` `pgdn` scroll the help, kept within its rows; any other key is dropped.
+    fn scroll_help(&mut self, code: KeyCode) -> Option<Ask> {
+        let groups = self.current().map(Screen::bindings).unwrap_or_default();
+        let rows = help_view::help_lines(&groups, self.options.mouse).len();
+        let last = u16::try_from(rows.saturating_sub(usize::from(self.help_room.get()))).unwrap_or(u16::MAX);
+        let scroll = match code {
+            KeyCode::Down => self.help_scroll.saturating_add(1),
+            KeyCode::Up => self.help_scroll.saturating_sub(1),
+            _ => scrolled(self.help_scroll, code, rows)?,
+        };
+        self.help_scroll = scroll.min(last);
+        None
     }
 
     /// Whether the help is open.

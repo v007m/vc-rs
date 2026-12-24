@@ -11,7 +11,7 @@ use vc_engine::{PlanRequest, RunFeed, RunRequest, SelectRequest, TestStatus};
 
 use crate::filter::Filter;
 use crate::input::{Input, Typed};
-use crate::keymap::{self, Binding, Gesture, KeyHelp};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, KeyHelp};
 use crate::nav::Stack;
 use crate::run_keys::{EXCHANGE, KEYMAP, TEST, TRANSCRIPT, TREE};
 use crate::run_model::{Finished, RunModel};
@@ -85,13 +85,13 @@ impl RunScreen {
         self.scroll
     }
 
-    /// The keys of the view shown.
-    fn view_keys(&self) -> &'static [Binding<Self>] {
+    /// The title and keys of the view shown.
+    fn view_keys(&self) -> (&'static str, &'static [Binding<Self>]) {
         match self.view() {
-            RunView::Tree => &TREE,
-            RunView::Test => &TEST,
-            RunView::Exchange => &EXCHANGE,
-            RunView::Transcript => &TRANSCRIPT,
+            RunView::Tree => ("Tree view", &TREE),
+            RunView::Test => ("Test view", &TEST),
+            RunView::Exchange => ("Exchange view", &EXCHANGE),
+            RunView::Transcript => ("Transcript view", &TRANSCRIPT),
         }
     }
 
@@ -253,15 +253,17 @@ impl Screen for RunScreen {
         "Run"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
+    fn bindings(&self) -> Vec<KeyGroup> {
         if self.typed.is_some() {
-            return vec![("⏎", "keep the filter"), ("esc", "clear it")];
+            return vec![("Filter", vec![("⏎", "keep the filter"), ("esc", "clear it")])];
         }
-        let helps = [keymap::helps(self.view_keys()), keymap::helps(&KEYMAP)].concat();
+        let (title, keys) = self.view_keys();
+        let (view, tab) = (keymap::helps(keys), keymap::helps(&KEYMAP));
         if !(self.model.stopping && self.model.busy()) {
-            return helps;
+            return vec![(title, view), ("Run tab", tab)];
         }
-        std::iter::once(STOPPING).chain(helps.into_iter().filter(|(key, _)| *key != STOPPING.0)).collect()
+        let other = |helps: Vec<KeyHelp>| helps.into_iter().filter(|(key, _)| *key != STOPPING.0);
+        vec![(title, std::iter::once(STOPPING).chain(other(view)).collect()), ("Run tab", other(tab).collect())]
     }
 
     fn typing(&self) -> bool {
@@ -273,7 +275,7 @@ impl Screen for RunScreen {
         if self.typed.is_some() {
             return self.type_filter(key);
         }
-        let binding = keymap::find(self.view_keys(), key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
+        let binding = keymap::find(self.view_keys().1, key.code).or_else(|| keymap::find(&KEYMAP, key.code))?;
         (binding.act)(self, key)
     }
 

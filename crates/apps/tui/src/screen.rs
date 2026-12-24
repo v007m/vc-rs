@@ -12,7 +12,7 @@ use vc_engine::{
     RunFilter, RunRequest, RunRow, SaveFile, SkipRequest, StoredRun, TestTrend,
 };
 
-use crate::keymap::{Gesture, KeyHelp};
+use crate::keymap::{Gesture, KeyGroup};
 
 /// Work a key asks for that needs the engine; [`crate::run`] carries it out and sends back
 /// [`Update`]s.
@@ -244,8 +244,9 @@ pub fn refound<T>(rows: &[T], chosen: impl Fn(&T) -> bool, cursor: usize) -> usi
 pub trait Screen: Debug + Send {
     /// The title, in the tab bar and on the pane.
     fn title(&self) -> &'static str;
-    /// The tab's own keys, from its keymap, for the footer and the help: a key and what it does.
-    fn bindings(&self) -> Vec<KeyHelp>;
+    /// The tab's own keys, from its keymaps, for the footer and the help: a key and what it
+    /// does, in groups (the view's, then the tab's).
+    fn bindings(&self) -> Vec<KeyGroup>;
     /// The tab was chosen; what it asks of the engine to show, if anything.
     fn shown(&mut self) -> Option<Ask> {
         None

@@ -3,18 +3,18 @@ source: crates/apps/tui/tests/shell.rs
 expression: screen(&tui)
 ---
 ◆ vibranium shop  profile staging       1 Run   2 Explore   3 History   4 Load   5 Import   6 Call
-no run yet · a runs every te┌ Help ────────────────────────────────────┐
-┌ Tests · 0 files ──────────│↑↓         move                           │───────────────────────────┐
-│                           │⏎          open                           │                           │
-│                           │/          filter                         │                           │
-│                           │space      mark                           │                           │
-│                           │s          sort                           │───────────────────────────┘
-│                           │esc        clear filter                   │───────────────────────────┐
-│                           │x          stop                           │                           │
-│                           │a          run all                        │                           │
-│                           │r          rerun test                     │                           │
-│                           │R          rerun failed                   │                           │
-│                           │f          failures                       │                           │
-│                           │1-6        choose a tab                   │                           │
-└───────────────────────────└──────────────────────────────────────────┘───────────────────────────┘
+no run yet · a runs every ┌ Help · ↑↓ scroll ────────────────────────────┐
+┌ Tests · 0 files ────────│Tree view                                     │─────────────────────────┐
+│                         │↑↓         move                               │                         │
+│                         │⏎          open                               │                         │
+│                         │/          filter                             │                         │
+│                         │space      mark                               │─────────────────────────┘
+│                         │s          sort                               │─────────────────────────┐
+│                         │esc        clear filter                       │                         │
+│                         │                                              │                         │
+│                         │Run tab                                       │                         │
+│                         │x          stop                               │                         │
+│                         │a          run all                            │                         │
+│                         │r          rerun test                         │                         │
+└─────────────────────────└──────────────────────────────────────────────┘─────────────────────────┘
   ↑↓  move  ⏎  open  /  filter  space  mark  s  sort  esc  clear filter  x  stop  ?  help  q  quit

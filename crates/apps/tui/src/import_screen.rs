@@ -9,7 +9,7 @@ use vc_engine::{Changes, ImportRequest};
 
 use crate::import_view;
 use crate::input::{Input, Typed};
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE, PAGE};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, scrolled};
 use crate::theme::{clean, first_line};
 
@@ -309,8 +309,8 @@ impl Screen for ImportScreen {
         "Import"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
-        keymap::helps(&KEYMAP)
+    fn bindings(&self) -> Vec<KeyGroup> {
+        vec![("Import tab", keymap::helps(&KEYMAP))]
     }
 
     fn typing(&self) -> bool {

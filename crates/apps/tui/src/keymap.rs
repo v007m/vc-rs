@@ -9,6 +9,9 @@ use crate::screen::Ask;
 /// A key and what it does, as the footer and the help list it: `("enter", "explain")`.
 pub type KeyHelp = (&'static str, &'static str);
 
+/// A titled group of keys, as the help lists them: a view's, a tab's (D1595).
+pub type KeyGroup = (&'static str, Vec<KeyHelp>);
+
 /// What a binding does to its screen `S` when one of its keys is pressed; what it asks of the
 /// engine, if anything. The key is handed on, for a binding of several keys.
 pub type Act<S> = fn(&mut S, KeyEvent) -> Option<Ask>;
@@ -63,3 +66,8 @@ pub const PAGE: &[KeyCode] = &[KeyCode::PageUp, KeyCode::PageDown];
 #[cfg(test)]
 #[path = "keymap_tests.rs"]
 mod tests;
+
+/// The keys of `groups` in order, as the footer lists them.
+pub fn flat(groups: &[KeyGroup]) -> Vec<KeyHelp> {
+    groups.iter().flat_map(|(_, keys)| keys.iter().copied()).collect()
+}

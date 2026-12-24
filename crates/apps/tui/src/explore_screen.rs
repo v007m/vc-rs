@@ -16,7 +16,7 @@ use crate::edit_session::{EditSession, Edited};
 use crate::explore_view::{self, explained_rows};
 use crate::history_screen::ReadState;
 use crate::input::{Input, Typed};
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE, PAGE};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE, PAGE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound, scrolled};
 use crate::theme::first_line;
 
@@ -305,8 +305,8 @@ impl Screen for ExploreScreen {
         "Explore"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
-        keymap::helps(&KEYMAP)
+    fn bindings(&self) -> Vec<KeyGroup> {
+        vec![("Explore tab", keymap::helps(&KEYMAP))]
     }
 
     fn shown(&mut self) -> Option<Ask> {

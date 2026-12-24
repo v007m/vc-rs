@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 use vc_engine::{Event, HostStats, Listed, LoadReport, LoadRequest};
 
 use crate::history_screen::ReadState;
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, KeyHelp, MOVE};
 use crate::load_view;
 use crate::screen::{Ask, Flight, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::{clean, first_line};
@@ -240,10 +240,10 @@ impl Screen for LoadScreen {
         "Load"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
+    fn bindings(&self) -> Vec<KeyGroup> {
         let stopping = self.stopping && self.busy();
         let relabel = |(key, label): KeyHelp| (key, if stopping && key == "x" { STOPPING } else { label });
-        keymap::helps(&KEYMAP).into_iter().map(relabel).collect()
+        vec![("Load tab", keymap::helps(&KEYMAP).into_iter().map(relabel).collect())]
     }
 
     fn input(&mut self, gesture: &Gesture) -> Option<Ask> {

@@ -38,7 +38,7 @@ Output that plugins write to stderr goes to a log file under `.vibranium/plugin-
 
 The top line shows the project folder name and the active profiles (the default profile, `dev` after `vc init`, when you set none). The tab bar sits on the right.
 
-The bottom line lists the keys for the tab you're on, followed by `? help` and `q quit`. Press `?` for a help panel with the same keys, written out.
+The bottom line lists the keys for the tab you're on, followed by `? help` and `q quit`. Press `?` for a help panel with every key, written out and grouped: the view's (on **Run**), the tab's, then the global keys and the mouse's. When it doesn't fit, `↑` `↓` and `pgup` `pgdn` scroll it.
 
 <Screenshot
   src="tui/help"
@@ -199,7 +199,7 @@ Runs the load scenarios in your `*.load.yaml` files and shows them second by sec
 
 <Screenshot
   src="tui/load"
-  alt="The Load tab at second 11 of the shop.peak scenario: the Live pane with 56 users, 1008 requests per second and p95 breaching, rps and p95 sparklines, and the seconds so far newest first."
+  alt="The Load tab at second 11 of the shop.peak scenario: the Live pane with 56 users, 1008 requests per second, p50, p95 and p99, 2 errors (0.1%) and p95 breaching, the host's CPU, memory and connections, rps, p95 and errors bars, and the seconds so far newest first."
   caption="A load run eleven seconds in, its p95 threshold breaching."
 />
 

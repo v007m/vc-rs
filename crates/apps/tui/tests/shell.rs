@@ -54,6 +54,21 @@ fn the_help_opens_over_the_tab_and_closes() {
 }
 
 #[test]
+fn the_help_groups_the_keys_and_scrolls_to_the_global_and_mouse_ones() {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('?')]);
+    let top = screen(&tui);
+    assert!(top.contains("│Tree view") && !top.contains("│Global"), "{top}");
+    press(&mut tui, &[KeyCode::PageDown, KeyCode::PageDown, KeyCode::PageDown]);
+    let bottom = screen(&tui);
+    assert!(bottom.contains("│Global") && bottom.contains("│Mouse") && bottom.contains("wheel"), "{bottom}");
+    press(&mut tui, &[KeyCode::Up]);
+    assert_ne!(screen(&tui), bottom, "one row back up, with no rows scrolled past the end");
+    press(&mut tui, &[KeyCode::Char('?'), KeyCode::Char('?')]);
+    assert_eq!(screen(&tui), top, "the help opens at its top");
+}
+
+#[test]
 fn the_help_keeps_every_key_but_its_own_and_quit_from_the_tab_under_it() {
     let mut tui = tui();
     let ask = support::press(&mut tui, &[KeyCode::Char('?'), KeyCode::Char('2'), KeyCode::Tab, KeyCode::Char('a')]);

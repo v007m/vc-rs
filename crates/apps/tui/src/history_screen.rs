@@ -11,7 +11,7 @@ use vc_engine::{RunComparison, RunFeed, RunFilter, RunRow, TestTrend};
 use crate::history_filter::{self, Seen};
 use crate::history_model::{self, Comparison};
 use crate::history_view;
-use crate::keymap::{self, Binding, Gesture, KeyHelp, MOVE};
+use crate::keymap::{self, Binding, Gesture, KeyGroup, MOVE};
 use crate::screen::{Ask, Screen, Update, clamp_step, cursor_move, refound};
 use crate::theme::first_line;
 
@@ -225,8 +225,8 @@ impl Screen for HistoryScreen {
         "History"
     }
 
-    fn bindings(&self) -> Vec<KeyHelp> {
-        keymap::helps(&KEYMAP)
+    fn bindings(&self) -> Vec<KeyGroup> {
+        vec![("History tab", keymap::helps(&KEYMAP))]
     }
 
     fn shown(&mut self) -> Option<Ask> {
