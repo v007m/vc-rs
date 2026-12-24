@@ -19,7 +19,8 @@ const USERS: (&str, &[u8]) = (
     b"baseUrl: ${var.baseUrl}\napis:\n  - id: slow\n    path: /slow\n  - id: list\n    path: /users\n",
 );
 /// The first file in plan order, whose test waits on `/slow`.
-const ACCOUNTS: (&str, &[u8]) = ("services/accounts/flow.test.yaml", b"tests:\n  - id: waitsLong\n    call: users#slow\n");
+const ACCOUNTS: (&str, &[u8]) =
+    ("services/accounts/flow.test.yaml", b"tests:\n  - id: waitsLong\n    call: users#slow\n");
 /// The second, whose tests answer at once, so without plan order they finish first.
 const USERS_CRUD: (&str, &[u8]) = (
     "services/users/crud.test.yaml",

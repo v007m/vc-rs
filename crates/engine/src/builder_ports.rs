@@ -47,4 +47,3 @@ pub fn transports(
 pub fn os_keychain() -> Option<Arc<dyn Keychain>> {
     OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
 }
-

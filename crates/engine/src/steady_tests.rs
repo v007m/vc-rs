@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use http::{Method, Uri};
 use vc_model::{
-    ActionId, ConnectionInfo, Event, Exchange, InstanceId, OwnerKey, RenderedRequest, StringTable, TestId,
-    TestResult, TestStatus, Timing,
+    ActionId, ConnectionInfo, Event, Exchange, InstanceId, OwnerKey, RenderedRequest, StringTable, TestId, TestResult,
+    TestStatus, Timing,
 };
 
 use super::{event, steady_exchange};
@@ -16,7 +16,12 @@ fn exchange(uri: &'static str, timing: Timing) -> Exchange {
 
 fn measured(total_us: u64, dns: bool) -> Timing {
     let dns = dns.then(|| Duration::from_micros(total_us / 7));
-    Timing { dns, total: Duration::from_micros(total_us), first_byte: Duration::from_micros(total_us / 2), ..Timing::default() }
+    Timing {
+        dns,
+        total: Duration::from_micros(total_us),
+        first_byte: Duration::from_micros(total_us / 2),
+        ..Timing::default()
+    }
 }
 
 fn result(strings: &mut StringTable, duration: Duration) -> TestResult {
@@ -33,8 +38,10 @@ fn result(strings: &mut StringTable, duration: Duration) -> TestResult {
 
 #[test]
 fn an_exchange_takes_the_same_stand_in_whatever_it_measured() {
-    let (mut quick, mut slow) =
-        (exchange("http://localhost:7491/users", measured(800, true)), exchange("http://localhost:7491/users", measured(93_000, true)));
+    let (mut quick, mut slow) = (
+        exchange("http://localhost:7491/users", measured(800, true)),
+        exchange("http://localhost:7491/users", measured(93_000, true)),
+    );
     steady_exchange(&mut quick);
     steady_exchange(&mut slow);
     assert_eq!(quick.timing, slow.timing);

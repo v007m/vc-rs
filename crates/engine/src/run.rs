@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use tokio::sync::broadcast;
 use vc_executor::{
-    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, Executor, HostLimits, MaskRules,
-    ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
+    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, Executor, HostLimits, MaskRules, ModelScoring,
+    PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
 use vc_model::{ActionId, Part, RunStatus, SummaryResult, TagRollup, Template, TemplateValue, Totals};

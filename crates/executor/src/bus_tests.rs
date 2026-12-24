@@ -91,7 +91,8 @@ async fn a_rewriting_bus_hands_every_subscriber_the_rewritten_event_numbered_as_
         other => other,
     };
     let bus = EventBus::spawn_rewriting(doubled);
-    let (mut all, mut some) = (bus.subscribe(8), bus.subscribe_to(8, |event| matches!(event, Event::RunStarted { .. })));
+    let (mut all, mut some) =
+        (bus.subscribe(8), bus.subscribe_to(8, |event| matches!(event, Event::RunStarted { .. })));
     (1..=2).for_each(|index| bus.publish(tagged(index)));
     bus.flush().await;
     let expected = vec![event(1, 2), event(2, 4)];
