@@ -42,7 +42,7 @@ test('keeps a call and a run made in the browser out of the agent log', async ({
     .getByRole('tree', { name: 'Apis' })
     .getByRole('treeitem', { name: 'List users' })
     .click();
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^200\b/)).toBeVisible({ timeout: 15_000 });
   await runAllTests(page);
