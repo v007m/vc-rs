@@ -8,6 +8,7 @@
 
 mod auth;
 mod calls;
+mod capture;
 mod events;
 mod graphql;
 mod graphql_parse;
@@ -29,4 +30,5 @@ mod ws_chat;
 #[cfg(test)]
 mod testing;
 
+pub use capture::{CAPTURED_DATE, CAPTURED_PID, captured};
 pub use routes::router;

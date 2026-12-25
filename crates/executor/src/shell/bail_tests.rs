@@ -27,7 +27,7 @@ fn crew(fixture: Fixture, plan: &Plan) -> (Crew, Sent, mpsc::UnboundedReceiver<I
     let scripts = Arc::new(script::scripts(&cx.program, plan).unwrap());
     let (run, inbox) = mpsc::unbounded_channel();
     let bus = RedactingSink::new(EventBus::spawn(), Arc::clone(&cx.redactor));
-    (Crew { cx, bus, scripts, limit: Arc::new(Semaphore::new(1)), window: 1, run }, sent, inbox)
+    (Crew { cx, bus, scripts, limit: Arc::new(Semaphore::new(1)), window: 1, in_plan_order: false, run }, sent, inbox)
 }
 
 /// A plan of `count` instances of a test that calls `path`.

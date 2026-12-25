@@ -4,17 +4,15 @@ use std::sync::Arc;
 
 use vc_adapter_http::HttpListener;
 use vc_adapter_plugins::{Confiner, FsPluginStore};
-use vc_adapter_system::{
-    FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemClock, SystemEnvironment, SystemHostProbe, UserData,
-};
+use vc_adapter_system::{FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemHostProbe};
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
     FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory,
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
-use crate::builder_ports::{os_keychain, scratchpad_sources, source_ports, transports};
-use crate::{Engine, EngineError};
+use crate::builder_ports::{clocks, os_keychain, scratchpad_sources, source_ports, transports};
+use crate::{Capture, Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
 /// concrete adapters. Any port not given is filled with the system adapter for the root.
@@ -46,6 +44,7 @@ pub struct EngineBuilder {
     host: Option<Arc<dyn HostProbe>>,
     listener: Option<Arc<dyn HttpListen>>,
     scratchpad: bool,
+    capture: Option<Capture>,
 }
 
 /// How the engine starts plugin processes: where their stderr goes, and the program that confines
@@ -93,6 +92,7 @@ impl EngineBuilder {
             host: None,
             listener: None,
             scratchpad: false,
+            capture: None,
         }
     }
 
@@ -109,32 +109,9 @@ impl EngineBuilder {
         })
     }
 
-    /// A builder rooted at the Scratch Pad in the user data folder (D1681, D1682), made and seeded
-    /// when missing; the Client's place when no project is open.
-    ///
-    /// # Errors
-    ///
-    /// [`EngineError::Setting`] when no user data folder is known (`HOME`, or `APPDATA` on
-    /// Windows, is unset); [`EngineError::Sources`] when it cannot be made.
-    pub fn scratchpad() -> Result<Self, EngineError> {
-        let data = UserData::default_path(&SystemEnvironment::capture()).ok_or_else(|| EngineError::Setting {
-            origin: "Scratch Pad".to_owned(),
-            reason: "no user data folder: HOME (APPDATA on Windows) is not set".to_owned(),
-            help: Some("set HOME, or open a project with `--project <folder>`".to_owned()),
-        })?;
-        Self::scratchpad_at(&data)
-    }
-
-    /// [`EngineBuilder::scratchpad`] in the data folder `data` (tests and launchers that know it).
-    ///
-    /// # Errors
-    ///
-    /// [`EngineError::Sources`] when the Scratch Pad cannot be made.
-    pub fn scratchpad_at(data: &Path) -> Result<Self, EngineError> {
-        let folder = UserData::scratchpad(data).map_err(|error| EngineError::Sources {
-            reason: format!("the Scratch Pad in {}: {error}", data.display()),
-        })?;
-        Ok(Self { scratchpad: true, ..Self::new(folder) })
+    /// The builder marked as rooted at the Scratch Pad (D1681); see `builder_scratchpad`.
+    pub(crate) fn in_scratchpad(self) -> Self {
+        Self { scratchpad: true, ..self }
     }
 
     /// Reads definition files from `sources` instead of the project folder.
@@ -335,6 +312,14 @@ impl EngineBuilder {
         self
     }
 
+    /// Turns capture mode on (#187): a stepping clock from `capture`'s start unless a clock is
+    /// given, steady timings, one test at a time with the files in plan order, and seed 42.
+    #[must_use]
+    pub const fn capture(mut self, capture: Capture) -> Self {
+        self.capture = Some(capture);
+        self
+    }
+
     /// The engine.
     ///
     /// # Errors
@@ -343,7 +328,7 @@ impl EngineBuilder {
     pub fn build(self) -> Result<Engine, EngineError> {
         let (sources, writer) = source_ports(&self.root, self.sources, self.writer)?;
         let compile_cache = self.compile_cache.unwrap_or_else(|| Arc::new(FsCompileCache::new(&self.root)));
-        let clock = self.clock.unwrap_or_else(|| Arc::new(SystemClock));
+        let (clock, wall) = clocks(self.clock, self.capture);
         let vcs = self.vcs.unwrap_or_else(|| Arc::new(GitVcs::new(&self.root)));
         let commands = self.commands.unwrap_or_else(|| Arc::new(ProcessRunner::new()));
         let (history, history_reader) = self.history.unzip();
@@ -361,6 +346,7 @@ impl EngineBuilder {
             clock,
             // Read before `environment` moves out of the builder.
             scratch_sources: scratchpad_sources(self.scratchpad, self.environment.as_deref()),
+            wall,
             environment: self.environment,
             transports: transports(self.transport_factory, self.transport),
             streams: self.streams,
@@ -381,6 +367,7 @@ impl EngineBuilder {
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
             listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),
             scratchpad: self.scratchpad,
+            capture: self.capture,
         })
     }
 }

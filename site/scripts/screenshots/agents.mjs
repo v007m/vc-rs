@@ -1,12 +1,12 @@
 // Real agent calls for the Agents pictures: two MCP clients call `vc mcp`'s tools in the project,
 // then each logged call is moved to a fixed place in the week that ends at `now`, so the usage chart
-// has a week of days to show. Usage counts days on the server's own clock, so these times follow
-// the real date, not the fixed morning of the stored runs.
+// has a week of days to show. Usage counts days on the server's own clock, which capture mode holds
+// at `NOW`, so `now` is that fixed moment too.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { stopChild, vcEnv } from './project.mjs';
+import { NOW, stopChild, vcEnv } from './project.mjs';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -45,7 +45,7 @@ const AGENTS = [
  * still waiting when the process exits, or when it prints a line that is not JSON, is rejected.
  */
 async function connect(vcBin, project, agent) {
-  const child = spawn(vcBin, ['mcp'], { cwd: project, env: vcEnv(), stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(vcBin, ['mcp'], { cwd: project, env: vcEnv(NOW), stdio: ['pipe', 'pipe', 'inherit'] });
   const exited = new Promise((resolve) => {
     child.on('exit', resolve);
     child.on('error', resolve);

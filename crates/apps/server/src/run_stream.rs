@@ -56,7 +56,7 @@ pub async fn run_program(
     request.program = program;
     api.runs().open(&handle, &interrupter).await?;
     let running = api.blocking(move |engine| Handle::current().block_on(engine.run(&request, interrupts)));
-    let mut wire = WireFeed::default();
+    let mut wire = WireFeed::starting_at(api.engine().now_ms());
     let responses =
         |item| wire.events(item).into_iter().map(|event| wire::RunResponse { event: Some(event) }).collect();
     let (ran, relayed) = tokio::join!(running, relay(feed, (&sink, &interrupter), responses));
@@ -138,3 +138,7 @@ async fn send<R: Message + Serialize>(sink: &Sink<R>, messages: Vec<R>) -> Resul
 #[cfg(test)]
 #[path = "run_stream_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_stream_clock_tests.rs"]
+mod clock_tests;
