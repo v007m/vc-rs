@@ -125,3 +125,41 @@ fn finished(report: &LoadReport, json: bool) -> anyhow::Result<Outcome> {
     }
     Ok(Outcome::Exit(report.exit))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use vc_engine::{Event, HostStats};
+
+    use super::line;
+
+    fn tick(users: u32, errors: u64, breaching: Vec<String>) -> Event {
+        let ms = Duration::from_millis;
+        Event::LoadTick {
+            second: 12,
+            users,
+            rps: 412,
+            p50: ms(31),
+            p90: ms(70),
+            p95: ms(88),
+            p99: ms(140),
+            errors,
+            breaching,
+            host: HostStats::default(),
+        }
+    }
+
+    #[test]
+    fn a_tick_prints_its_second_users_rate_latencies_and_errors() {
+        let printed = line(&tick(50, 0, Vec::new()));
+        assert_eq!(printed.as_deref(), Some("   12s  50 users  412 rps  p50 31ms  p95 88ms  p99 140ms  0 errors"));
+    }
+
+    #[test]
+    fn one_user_and_one_error_are_singular_and_breaches_are_named() {
+        let printed = line(&tick(1, 1, vec!["p95".to_owned(), "errorRate".to_owned()]));
+        let want = "   12s  1 user  412 rps  p50 31ms  p95 88ms  p99 140ms  1 error  breaching: p95, errorRate";
+        assert_eq!(printed.as_deref(), Some(want));
+    }
+}
