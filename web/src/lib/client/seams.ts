@@ -42,6 +42,8 @@ export function adhocWords(text: string): string {
 
 export interface AdhocPort {
   callAdhoc(request: AdhocRequest): Promise<Maybe<CallOutput>>;
+  /** `request` as a curl command, resolved by the engine with no credential in it (D1700). */
+  explainAdhoc(request: AdhocRequest): Promise<Maybe<string>>;
 }
 
 /** What a stream opens: an api with its call vars, or an ad hoc request. */
@@ -135,13 +137,18 @@ function streamEvent({ event }: CallStreamResponse): StreamEvent | undefined {
   }
 }
 
-type SeamRpcs = 'call' | 'callStream' | 'streamSend' | 'listRuns';
+type SeamRpcs = 'call' | 'callStream' | 'streamSend' | 'listRuns' | 'explainApi';
 
-/** The seams over the engine's Call, CallStream, StreamSend and ListRuns RPCs. */
+/** The seams over the engine's Call, CallStream, StreamSend, ListRuns and ExplainApi RPCs. */
 export function engineSeams(client: Pick<Client<typeof EngineService>, SeamRpcs>): ClientSeams {
   return {
     callAdhoc: (request) =>
       unlessMissing(adhocNotYet, async () => callOutput(await client.call(callRequest(request)))),
+    explainAdhoc: (request) =>
+      unlessMissing(adhocNotYet, async () => {
+        const { vars, adhoc } = callRequest(request);
+        return (await client.explainApi({ api: '', vars, adhoc })).curl;
+      }),
     async *openStream(call, signal) {
       for await (const answer of client.callStream({ call: callRequest(call) }, { signal })) {
         const event = streamEvent(answer);
@@ -167,6 +174,7 @@ function missing(reason: string): AsyncIterable<never> {
 /** Seams over an engine with none of these RPCs, for screens and tests that do not use them. */
 export const noSeams: ClientSeams = {
   callAdhoc: () => Promise.resolve(notYet(adhocNotYet)),
+  explainAdhoc: () => Promise.resolve(notYet(adhocNotYet)),
   openStream: () => missing(streamNotYet),
   streamSend: () => Promise.reject(new ConnectError(streamNotYet, Code.Unimplemented)),
   recent: () => Promise.resolve(notYet(historyNotYet)),

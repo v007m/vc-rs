@@ -3,7 +3,6 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import ChecksEditor from './ChecksEditor.svelte';
   import RequestForm from './RequestForm.svelte';
-  import SaveDraftDialog from './SaveDraftDialog.svelte';
   import type { ClientSession } from './session.svelte.ts';
   import VarsPanel from './VarsPanel.svelte';
 
@@ -12,10 +11,9 @@
    * read-only, auth, body, vars, the checks to expect and the call's options. The method and
    * path sit in the request bar above.
    */
-  let { client, onsaved }: { client: ClientSession; onsaved: (what: string) => void } = $props();
+  let { client }: { client: ClientSession } = $props();
 
   let tab = $state('params');
-  let saving = $state(false);
   const request = $derived(client.request);
   const auth = $derived(request?.explained?.auth);
   const tabs = $derived([
@@ -39,12 +37,6 @@
       <span class="method" data-m={request?.form.method}>{request?.form.method}</span>
       <h2 class="card-title" id="request-title">{client.current.name}</h2>
       <span class="file-ref vc-grow">{client.current.id}</span>
-      <button
-        type="button"
-        class="st-btn st-btn--sm"
-        disabled={!request?.dirty || request.problem !== undefined}
-        onclick={() => (saving = true)}>Save changes to api</button
-      >
     </div>
     {#if request?.error || client.error}
       <p class="error" role="alert">{request?.error ?? client.error}</p>
@@ -115,23 +107,6 @@
     <p class="st-secondary">No auth applies to this api under the active profile.</p>
   {/if}
 {/snippet}
-
-{#if saving && request && client.current}
-  <SaveDraftDialog
-    {request}
-    api={client.current.id}
-    onclose={() => (saving = false)}
-    onsaved={(what) => {
-      saving = false;
-      onsaved(what);
-    }}
-  >
-    {#snippet children(path: string)}
-      Method, path, query, headers and body are written back to <code>{path}</code>, keeping its
-      comments. Call-level vars and added checks stay in this tab.
-    {/snippet}
-  </SaveDraftDialog>
-{/if}
 
 <style>
   .vc-banner {

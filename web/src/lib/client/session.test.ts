@@ -275,4 +275,46 @@ describe('ClientSession tabs', () => {
     expect(back?.url).toBe('https://api.test/me');
     expect(back?.headers.map((row) => row.value)).toEqual(['', 'text/plain']);
   });
+
+  it('opens closed tabs again, last first, a scratch tab with its values (D1701)', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    const scratch = session.scratch();
+    scratch.url = 'https://api.test/me';
+    scratch.headers = [{ name: 'authorization', value: 'Bearer abc', on: true }];
+    session.close(scratch.id);
+    session.close(session.tabs[0]?.id ?? '');
+    expect([session.tabs.length, session.reopenable]).toEqual([0, true]);
+    await session.reopen();
+    expect(session.current?.id).toBe('users#listUsers');
+    await session.reopen();
+    const back = session.tab?.kind === 'scratch' ? session.tab : undefined;
+    expect([back?.url, back?.headers[0]?.value]).toEqual(['https://api.test/me', 'Bearer abc']);
+    expect(session.reopenable).toBe(false);
+    await session.reopen();
+    expect(session.tabs.length).toBe(2);
+  });
+
+  it('steps round the tabs both ways and picks one by place', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    session.scratch();
+    session.scratch();
+    const ids = session.tabs.map((t) => t.id);
+    session.step(1);
+    expect(session.activeId).toBe(ids[0]);
+    session.step(-1);
+    expect(session.activeId).toBe(ids[2]);
+    session.pick(2);
+    expect(session.activeId).toBe(ids[1]);
+    session.pick(9);
+    expect(session.activeId).toBe(ids[1]);
+  });
+
+  it('calls an api tab dirty while it has edits not yet written', async () => {
+    const session = await opened(fakePort());
+    const tab = session.call;
+    expect(tab?.dirty).toBe(false);
+    if (tab) tab.request.form.method = 'PUT';
+    expect(tab?.dirty).toBe(true);
+    expect(session.scratch().dirty).toBe(false);
+  });
 });

@@ -66,7 +66,18 @@ export const keyTopics: HelpGroup = {
     ),
     entry('⌘R', 'Opens the Run dialog.', 'In the Runs space.'),
     entry('⌘↵', 'Sends the request.', 'In the Client, from the request.'),
-    entry('⌘S', 'Saves the file.', 'In the editor.'),
+    entry('⌘S', 'Saves the file, or the open request.', 'In the editor and the Client.'),
+    entry(
+      '⌥T, ⌥W, ⇧⌥T',
+      'Open a new request tab, close the open one, open the last closed one again.',
+      'In the Client in a browser; the desktop app uses ⌘T, ⌘W and ⇧⌘T.',
+    ),
+    entry(
+      '⌥] and ⌥[, ⌥1 to ⌥9',
+      'Go to the next or previous request tab, or to the tab at that place.',
+      'In the Client in a browser; the desktop app uses ⌃Tab and ⌃⇧Tab for next and previous.',
+    ),
+    entry('⌘L, ⌥⌘C', 'Focus the URL; open or close the code panel.', 'In the Client.'),
     entry(
       'F6 and Shift+F6',
       'Move focus to the next or previous region: rail, sidebar, top bar, the screen.',

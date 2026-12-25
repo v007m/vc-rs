@@ -1,9 +1,11 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { render, screen, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { stubResizeObserver } from '#lib/testing/layout.ts';
 import { MASKED } from '#lib/settings/port.ts';
 import RequestHost from '#lib/testing/RequestHost.svelte';
+import { Toasts } from '#lib/ui/toasts.svelte.ts';
 import type { ApiDraft, CallInput, ClientPort, ExplainedApi, WrittenDefinition } from './port.ts';
 import { ClientSession } from './session.svelte.ts';
 
@@ -59,9 +61,20 @@ async function rendered(overrides: Partial<ClientPort> = {}) {
   const client = new ClientSession(s.port);
   await client.load();
   await client.open('users#createUser');
-  const said: string[] = [];
-  render(RequestHost, { client, onsaved: (what: string) => said.push(what) });
-  return { ...s, client, said };
+  const toasts = new Toasts(() => 0);
+  render(RequestHost, { client, port: s.port, toasts });
+  return { ...s, client, toasts };
+}
+
+/** What the screen's live status line says. */
+function said(): string[] {
+  return screen.getAllByRole('status').map((line) => line.textContent ?? '');
+}
+
+/** Picks `name` from the Save button's menu. */
+async function saveMenu(user: ReturnType<typeof userEvent.setup>, name: RegExp): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'More save options' }));
+  await user.click(screen.getByRole('menuitem', { name }));
 }
 
 /** Opens one of the request card's tabs, whose name may carry a count. */
@@ -69,16 +82,18 @@ async function part(user: ReturnType<typeof userEvent.setup>, name: string): Pro
   await user.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
 }
 
-/** Picks Copy as cURL from the Send button's menu. */
-async function copyCurl(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.click(screen.getByRole('button', { name: 'More send options' }));
-  await user.click(screen.getByRole('menuitem', { name: /Copy as cURL/ }));
+/** Opens the code panel on its cURL. */
+async function showCode(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: 'Code: cURL, vc call, YAML' }));
+  return screen.getByRole('complementary', { name: 'Code' });
 }
+
+beforeAll(stubResizeObserver);
 
 describe('RequestPanel', () => {
   it('sends the api as edited, with a masked header read-only', async () => {
     const { user, sent } = await rendered();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Method' }), 'PUT');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
     await user.clear(screen.getByRole('textbox', { name: 'Path' }));
     await user.type(screen.getByRole('textbox', { name: 'Path' }), '/people');
     await part(user, 'Headers');
@@ -112,8 +127,8 @@ describe('RequestPanel', () => {
     expect(sent.calls[0]?.draft).toBeUndefined();
   });
 
-  it('will not send a JSON body that does not parse', async () => {
-    const { user, sent } = await rendered();
+  it('will not send or save a JSON body that does not parse', async () => {
+    const { user, sent, toasts } = await rendered();
     await part(user, 'Body');
     const body = screen.getByRole('textbox', { name: 'JSON body' });
     await user.type(body, '{{');
@@ -121,9 +136,9 @@ describe('RequestPanel', () => {
     expect(body.getAttribute('aria-invalid')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(sent.calls).toEqual([]);
-    expect(
-      (screen.getByRole('button', { name: 'Save changes to api' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(sent.edits).toEqual([]);
+    expect(toasts.list.at(-1)?.text).toBe('The body is not JSON. Fix it, or send it as text.');
   });
 
   it('adds a check for this request alone and lists the api’s own', async () => {
@@ -147,12 +162,15 @@ describe('RequestPanel', () => {
   });
 
   it('reviews the edits as a diff, then saves them', async () => {
-    const { user, sent, said } = await rendered();
-    expect(
-      (screen.getByRole('button', { name: 'Save changes to api' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Method' }), 'PUT');
-    await user.click(screen.getByRole('button', { name: 'Save changes to api' }));
+    const { user, sent } = await rendered();
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    const review = screen.getByRole('menuitem', { name: /Review changes/ });
+    expect(review.getAttribute('aria-disabled') ?? String(review.hasAttribute('disabled'))).toBe(
+      'true',
+    );
+    await user.keyboard('{Escape}');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
+    await saveMenu(user, /Review changes/);
     const dialog = screen.getByRole('dialog', { name: 'Save changes to users#createUser' });
     const diff = await within(dialog).findByLabelText(`Changes to ${WRITTEN.path}`);
     expect(diff.textContent).toContain('+  method: PUT');
@@ -161,7 +179,18 @@ describe('RequestPanel', () => {
     expect(sent.edits[1]?.draft.edits).toEqual([
       { pointer: '/apis/1/method', op: 'set', value: 'PUT' },
     ]);
-    expect(said).toEqual(['Saved users#createUser.']);
+    expect(said()).toContain('Saved users#createUser.');
+  });
+
+  it('writes the edits at once on ⌘S and says where (D1697)', async () => {
+    const { user, sent, toasts } = await rendered();
+    await user.keyboard('{Control>}s{/Control}');
+    expect(toasts.list.map((t) => t.text)).toEqual(['Nothing to save: this request has no edits.']);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
+    expect(screen.getByRole('img', { name: 'unsaved changes' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(sent.edits.map((e) => e.write)).toEqual([true]);
+    expect(toasts.list.at(-1)?.text).toBe(`Saved to ${WRITTEN.path}`);
   });
 
   it('says the file changed on disk when a save races it, and reloads', async () => {
@@ -173,8 +202,8 @@ describe('RequestPanel', () => {
           ? Promise.reject(new ConnectError('changed', Code.Aborted))
           : Promise.resolve({ diff: '+x', digest: 'd2', written: false, problems: 0 }),
     });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Method' }), 'PUT');
-    await user.click(screen.getByRole('button', { name: 'Save changes to api' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
+    await saveMenu(user, /Review changes/);
     const dialog = screen.getByRole('dialog');
     await within(dialog).findByLabelText(`Changes to ${WRITTEN.path}`);
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -193,14 +222,20 @@ describe('RequestPanel', () => {
         return Promise.resolve({ ...EXPLAINED, curl: "curl -X PUT 'http://x/users'" });
       },
     });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Method' }), 'PUT');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
     await part(user, 'Vars');
     const layers = screen.getByRole('table', { name: 'Vars from the project' });
     expect(layers.textContent).toContain('profile dev');
-    await copyCurl(user);
-    const dialog = screen.getByRole('dialog', { name: 'Copy as cURL' });
-    expect(within(dialog).getByLabelText('cURL command').textContent).toContain('curl -X PUT');
-    expect(within(dialog).getByText('vc call')).toBeTruthy();
+    const panel = await showCode(user);
+    expect((await within(panel).findByLabelText('Code text')).textContent).toContain('curl -X PUT');
+    await user.click(within(panel).getByRole('button', { name: 'vc call' }));
+    expect((await within(panel).findByLabelText('Code text')).textContent).toBe(
+      'vc call users#createUser',
+    );
+    await user.click(within(panel).getByRole('button', { name: 'YAML' }));
+    const yaml = await within(panel).findByLabelText('Code text');
+    expect(yaml.textContent).toContain('method: POST');
+    expect(within(panel).getByText(/Your unsaved edits are not in it/)).toBeTruthy();
     const last = explained.at(-1);
     expect(last?.draft?.edits).toEqual([{ pointer: '/apis/1/method', op: 'set', value: 'PUT' }]);
     expect(last?.draft?.digest).toBe('d1');
@@ -214,8 +249,9 @@ describe('RequestPanel', () => {
           ? Promise.resolve({ ...EXPLAINED, curl: 'curl -X POST' })
           : Promise.reject(new ConnectError('changed', Code.Aborted)),
     });
-    await copyCurl(user);
-    expect(screen.queryByRole('dialog', { name: 'Copy as cURL' })).toBeNull();
+    const panel = await showCode(user);
+    expect(await within(panel).findByText('changed')).toBeTruthy();
+    expect(within(panel).queryByLabelText('Code text')).toBeNull();
     expect(client.error).toContain('changed');
     expect(client.request?.state).toBe('conflict');
   });

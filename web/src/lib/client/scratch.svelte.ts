@@ -5,6 +5,7 @@ import {
   type AdhocPort,
   type AdhocRequest,
   type CallType,
+  type Maybe,
   type Pair,
   type StreamPort,
 } from './seams.ts';
@@ -50,6 +51,9 @@ export class ScratchTab {
   }
 
   /** What the method pill shows: the HTTP method, or `SSE` or `WS` for a stream. */
+  /** A scratch request has no file to differ from, so closing it asks nothing (⇧⌥T opens it again). */
+  readonly dirty = false;
+
   get badge(): string {
     if (this.type === 'http') return this.method;
     return this.type === 'sse' ? 'SSE' : 'WS';
@@ -70,6 +74,11 @@ export class ScratchTab {
   }
 
   /** Sends an HTTP request; an SSE or WebSocket one opens its stream, which reads on its own. */
+  /** The request as a curl command, as the engine would send it, with no credential in it. */
+  async explain(): Promise<Maybe<string>> {
+    return this.#port.explainAdhoc(this.request);
+  }
+
   async send(): Promise<void> {
     if (this.sending || this.url.trim() === '') return;
     if (this.type !== 'http') {

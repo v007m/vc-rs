@@ -237,8 +237,7 @@ describe('ClientScreen', () => {
       }),
     );
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     expect(
       within(setup).getByRole<HTMLInputElement>('textbox', { name: 'First service' }).value,
@@ -267,8 +266,7 @@ describe('ClientScreen', () => {
       }),
     );
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.keyboard('{Control>}s{/Control}');
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     await user.click(within(setup).getByRole('button', { name: 'Preview' }));
     await user.click(within(setup).getByRole('button', { name: 'Write files' }));
@@ -285,14 +283,15 @@ describe('ClientScreen', () => {
         name: 'New request',
       }),
     );
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    const item = screen.getByRole('menuitem', { name: /Save as api/ });
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    const item = screen.getByRole('menuitem', { name: /Save as…/ });
     expect(
       item.getAttribute('aria-disabled') ?? (item as HTMLButtonElement).disabled.toString(),
     ).toMatch(/true/);
+    await user.keyboard('{Escape}');
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'http://localhost:7421/users');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as…/ }));
     expect(screen.getByRole('dialog', { name: 'Save as api' })).toBeTruthy();
     expect(inits).toEqual([]);
   });

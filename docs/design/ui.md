@@ -102,7 +102,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
 
 ## 4. Client space (R43)
 
-Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this section's layout PR by PR; where they differ, that note and its rows win. Built so far: the sidebar (workspace switcher, Collections, History; D1712), Flows in Tests (D1713) and open tabs kept per workspace (D1691, D1711).
+Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this section's layout PR by PR; where they differ, that note and its rows win. Built so far: the sidebar (workspace switcher, Collections, History; D1712), Flows in Tests (D1713), open tabs kept per workspace (D1691, D1711), the tabs' dirty dot and chords (D1714), the request bar (D1715) and the code panel (D1716).
 
 ### Request card
 - The request and response sit side by side, with a draggable divider. Below 1100 px they stack. A toggle sets the orientation, and the choice is remembered.

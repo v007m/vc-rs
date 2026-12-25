@@ -339,6 +339,7 @@ Hard rules check:
   - Review changes… opens today's diff dialog (`SaveDraftDialog`).
   - In a scratch tab, ⌘S opens **Save request**: name, collection (an existing one or a new one named from the host), and Save. It uses D760's HAR merge, and in the Scratch Pad it never needs setup.
 - **`</>`** toggles the code panel.
+- As built (D1715): Copy as cURL copies at once; Send and keep is for api tabs; Save as… is for a scratch tab to a full URL; Save to project… needs a saved request. Paste cURL and the hover value come later.
 
 **Sub-tabs**, the same for scratch and api tabs. This replaces both `ScratchPanel` and `RequestPanel`'s lists:
 
@@ -393,6 +394,7 @@ The `</>` panel slides in over the right edge of the response card at 360 px. It
 - `vc call` gives the command line.
 - YAML gives the api entry exactly as Save would write it.
 - Copy is the only action.
+- As built (D1716): the cURL always has placeholders, since the engine's never holds a credential; "Include credentials" waits until it can. A scratch tab's `vc call` says to save it first.
 
 ### 3.8 Keyboard
 
@@ -413,6 +415,7 @@ The `</>` panel slides in over the right edge of the response card at 360 px. It
 - `GetProject.shell` tells the page which column applies.
 - Tooltips, the palette and the Help page (D764) show the chord that works where you are. Off Apple platforms Ctrl replaces ⌘ and Alt replaces ⌥ (D600).
 - No page chord is a native menu accelerator (D1598).
+- As built (D1714): chords are read by `KeyboardEvent.code`, so ⌥T works on a Mac; a dirty tab is an api tab with unwritten edits, and only it asks before closing.
 
 ### 3.9 Empty states
 

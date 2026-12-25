@@ -84,10 +84,70 @@ describe('Client space', () => {
     expect(within(strip()).queryAllByRole('listitem')).toEqual([]);
   });
 
+  it('opens, closes, reopens and moves between tabs from the browser chords (D1714)', async () => {
+    const { user, client } = await rendered();
+    await user.keyboard('{Alt>}t{/Alt}');
+    await user.keyboard('{Alt>}t{/Alt}');
+    expect(client.tabs.length).toBe(2);
+    const [first, second] = client.tabs.map((t) => t.id);
+    await user.keyboard('{Alt>}1{/Alt}');
+    expect(client.activeId).toBe(first);
+    await user.keyboard('{Alt>}]{/Alt}');
+    expect(client.activeId).toBe(second);
+    await user.keyboard('{Alt>}w{/Alt}');
+    expect(client.tabs.map((t) => t.id)).toEqual([first]);
+    await user.keyboard('{Alt>}{Shift>}t{/Shift}{/Alt}');
+    expect(client.tabs.length).toBe(2);
+  });
+
+  it('asks before closing an api tab with unsaved edits, and a middle click closes', async () => {
+    const { user, client } = await rendered();
+    await user.click(screen.getByRole('treeitem', { name: 'Get a user' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'PUT');
+    expect(within(strip()).getByRole('img', { name: 'unsaved changes' })).toBeTruthy();
+    await user.click(within(strip()).getByRole('button', { name: 'Close Get a user' }));
+    const ask = screen.getByRole('dialog', { name: 'Close Get a user?' });
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(client.tabs.length).toBe(1);
+    await user.click(within(strip()).getByRole('button', { name: 'Close Get a user' }));
+    await user.click(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(client.tabs.length).toBe(0);
+    await newTab(user);
+    await user.pointer({
+      keys: '[MouseMiddle]',
+      target: within(strip()).getByText('Untitled request'),
+    });
+    expect(client.tabs.length).toBe(0);
+  });
+
+  it('shows a scratch request as cURL from the engine, and says vc call needs a save', async () => {
+    const asked: AdhocRequest[] = [];
+    const { user } = await rendered({
+      explainAdhoc: (request) => {
+        asked.push(request);
+        return Promise.resolve(
+          available("curl 'https://api.test/me' -H 'Authorization: ${secret.TOKEN}'"),
+        );
+      },
+    });
+    await newTab(user);
+    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.test/me');
+    await user.keyboard('{Control>}{Alt>}c{/Alt}{/Control}');
+    const panel = screen.getByRole('complementary', { name: 'Code' });
+    expect((await within(panel).findByLabelText('Code text')).textContent).toContain(
+      '${secret.TOKEN}',
+    );
+    expect(asked.map((r) => r.url)).toEqual(['https://api.test/me']);
+    await user.click(within(panel).getByRole('button', { name: 'vc call' }));
+    expect(await within(panel).findByText(/vc call takes a saved request/)).toBeTruthy();
+    await user.click(within(panel).getByRole('button', { name: 'Close code' }));
+    expect(screen.queryByRole('complementary', { name: 'Code' })).toBeNull();
+  });
+
   it('adds a check from a value in the body, and filters the body with a JSONPath', async () => {
     const { user, client } = await rendered();
     await user.click(screen.getByRole('treeitem', { name: 'Get a user' }));
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Control>}{Enter}{/Control}');
     const response = screen.getByRole('region', { name: 'Response' });
     await user.click(within(response).getByRole('button', { name: '$.id = "u_1". Add a check' }));
     const pick = within(response).getByRole('group', { name: 'Add a check on $.id' });
@@ -112,7 +172,7 @@ describe('Client space', () => {
     const fake = fakeStream();
     const { user } = await rendered(fake.port);
     await newTab(user);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Request type' }), 'websocket');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'websocket');
     expect(within(strip()).getByRole('button', { name: 'WS Untitled request' })).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Body' })).toBeNull();
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'ws://localhost:7421/chat');
@@ -135,7 +195,7 @@ describe('Client space', () => {
     const fake = fakeStream();
     const { user } = await rendered(fake.port);
     await newTab(user);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Request type' }), 'sse');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'sse');
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'http://localhost:7421/events');
     await user.click(screen.getByRole('button', { name: 'Connect' }));
     fake.push({ kind: 'opened', stream: 's2', runId: 2 });

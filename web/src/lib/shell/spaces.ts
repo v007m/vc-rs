@@ -58,7 +58,9 @@ export type IconName =
   | 'history'
   | 'import'
   | 'pad'
-  | 'folder';
+  | 'folder'
+  | 'code'
+  | 'lock';
 
 const view = (route: PlainRoute, label: string, title = label): View => ({ route, label, title });
 

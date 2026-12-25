@@ -42,6 +42,11 @@ export class CallTab {
     return this.api.name;
   }
 
+  /** Edits not yet written to the api's file (added checks stay with the tab). */
+  get dirty(): boolean {
+    return this.request.dirty;
+  }
+
   async load(): Promise<void> {
     await this.request.load();
   }

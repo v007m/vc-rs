@@ -9,6 +9,30 @@ export type { CallResult, VarRow } from './tab.svelte.ts';
 
 export type ClientTab = CallTab | ScratchTab;
 
+/** How many closed tabs can open again. */
+const REOPENABLE = 10;
+
+/**
+ * `tab` as kept: an api by ID, or a scratch tab's request. For storage (`safe`) credential-like
+ * header values are dropped (D1711); a tab closed in this page keeps them in memory only.
+ */
+function keptOf(tab: ClientTab, safe: boolean): KeptTab {
+  if (tab.kind === 'api') return { kind: 'api', api: tab.api.id };
+  const { title, type, method, url, body } = tab;
+  const query = tab.query.map(({ name, value, on }) => ({ name, value, on }));
+  const headers = tab.headers.map(({ name, value, on }) => ({ name, value, on }));
+  return {
+    kind: 'scratch',
+    title,
+    type,
+    method,
+    url,
+    query,
+    headers: safe ? safeHeaders(headers) : headers,
+    body,
+  };
+}
+
 /**
  * The Client space's state: the project's apis and flows, and the open tabs (D539). The call
  * members act on the active tab when it is an api tab, so a screen reads `client.request`,
@@ -25,6 +49,7 @@ export class ClientSession {
   sent = $state(0);
   #error: string | undefined = $state();
   #next = 1;
+  #closed: readonly KeptTab[] = $state([]);
   readonly #port: ClientPort;
   readonly #adhoc: AdhocPort & StreamPort;
 
@@ -116,21 +141,7 @@ export class ClientSession {
 
   /** The open tabs as they are kept (D1691): credential header values dropped. */
   snapshot(): KeptTabs {
-    const tabs = this.tabs.map((tab): KeptTab => {
-      if (tab.kind === 'api') return { kind: 'api', api: tab.api.id };
-      const { title, type, method, url, body } = tab;
-      const query = tab.query.map(({ name, value, on }) => ({ name, value, on }));
-      return {
-        kind: 'scratch',
-        title,
-        type,
-        method,
-        url,
-        query,
-        headers: safeHeaders(tab.headers),
-        body,
-      };
-    });
+    const tabs = this.tabs.map((tab) => keptOf(tab, true));
     return {
       tabs,
       active: Math.max(
@@ -140,7 +151,6 @@ export class ClientSession {
     };
   }
 
-  /** Opens the kept tabs once the apis are loaded; an api that is gone is left out. */
   async restore(kept: KeptTabs | undefined): Promise<void> {
     if (!kept || this.tabs.length > 0) return;
     for (const saved of kept.tabs) {
@@ -176,9 +186,42 @@ export class ClientSession {
     const at = this.tabs.findIndex((t) => t.id === id);
     if (at < 0) return;
     const [gone] = this.tabs.splice(at, 1);
+    if (gone) this.#closed = [...this.#closed, keptOf(gone, false)].slice(-REOPENABLE);
     if (gone?.kind === 'scratch') gone.stream.abort();
     if (this.activeId !== id) return;
     this.activeId = this.tabs[Math.min(at, this.tabs.length - 1)]?.id;
+  }
+
+  /** Whether a closed tab can open again (⇧⌥T, D1701). */
+  get reopenable(): boolean {
+    return this.#closed.length > 0;
+  }
+
+  /** Opens the tab closed last again, up to the last ten; a scratch tab keeps its values. */
+  async reopen(): Promise<void> {
+    const kept = this.#closed.at(-1);
+    if (!kept) return;
+    this.#closed = this.#closed.slice(0, -1);
+    if (kept.kind === 'api') {
+      await this.open(kept.api);
+      return;
+    }
+    this.#reopen(kept);
+    this.activeId = this.tabs.at(-1)?.id;
+  }
+
+  /** Moves to the next tab (`-1`: the previous), round the ends. */
+  step(by: 1 | -1): void {
+    const count = this.tabs.length;
+    if (count === 0) return;
+    const at = this.tabs.findIndex((t) => t.id === this.activeId);
+    this.activeId = this.tabs[(at + by + count) % count]?.id;
+  }
+
+  /** Picks the tab at `place`, counted from 1. */
+  pick(place: number): void {
+    const tab = this.tabs[place - 1];
+    if (tab) this.activeId = tab.id;
   }
 
   addVar(): void {

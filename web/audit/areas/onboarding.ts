@@ -207,8 +207,7 @@ export const states: State[] = [
         .getByRole('button', { name: 'New request' })
         .click();
       await page.getByRole('textbox', { name: 'URL' }).fill('https://api.shop.io/orders');
-      await click(page, 'More send options');
-      await page.getByRole('menuitem', { name: /Save as api/ }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
       await page.getByRole('dialog', { name: 'Set up a project to save' }).waitFor();
     },
   },
