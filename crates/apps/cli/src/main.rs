@@ -14,6 +14,7 @@ mod build_detect;
 mod by_tag;
 mod cache;
 mod call;
+mod capture;
 mod changes;
 mod check;
 mod completion;

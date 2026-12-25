@@ -31,6 +31,8 @@ pub struct Crew {
     pub limit: Arc<Semaphore>,
     /// How many instances a file launches at once.
     pub window: usize,
+    /// Whether each file waits for the one before it in the plan (capture mode, #187).
+    pub in_plan_order: bool,
     /// The run's inbox, for test verdicts (`--bail`).
     pub run: UnboundedSender<Inbound>,
 }

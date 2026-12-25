@@ -20,6 +20,9 @@ pub struct Engine {
     pub(crate) writer: Option<Arc<dyn SourceWriter>>,
     pub(crate) compile_cache: Arc<dyn CompileCacheStore>,
     pub(crate) clock: Arc<dyn Clock>,
+    /// What a load run's length and CPU use are timed by: the clock, except under capture, where
+    /// it is the system clock, so those figures stay true (#187).
+    pub(crate) wall: Arc<dyn Clock>,
     pub(crate) environment: Option<Arc<dyn Environment>>,
     pub(crate) transports: Arc<dyn TransportFactory>,
     pub(crate) streams: Option<Arc<dyn StreamTransport>>,
@@ -46,6 +49,8 @@ pub struct Engine {
     pub(crate) host: Arc<dyn HostProbe>,
     /// Opens `vc mock`'s port (D995).
     pub(crate) listener: Arc<dyn HttpListen>,
+    /// Capture mode, when on (#187).
+    pub(crate) capture: Option<crate::Capture>,
 }
 
 impl Engine {
@@ -70,7 +75,7 @@ impl Engine {
 
     /// The gauges a load run's ticks read their host figures from, starting now.
     pub(crate) fn gauges(&self) -> crate::load_gauges::Gauges {
-        crate::load_gauges::Gauges::new(Arc::clone(&self.host), Arc::clone(&self.transports), Arc::clone(&self.clock))
+        crate::load_gauges::Gauges::new(Arc::clone(&self.host), Arc::clone(&self.transports), Arc::clone(&self.wall))
     }
 }
 

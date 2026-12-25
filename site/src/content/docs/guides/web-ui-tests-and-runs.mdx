@@ -85,7 +85,7 @@ The live run opens when the run starts. It shows the running tests, the counts s
 
 <Screenshot
   src="web/live"
-  alt="The live run of run #7, Failed, 20 of 20 tests done. Open report, Re-run failed and Run again in its header; counts of 16 passed, 1 failed, 1 blocked, 1 flaky and 1 skipped; a Tests table with each test's state and time in milliseconds; below it Events, 31 of 31, with All, Warnings and Errors and Filter events. A notice at the bottom says the run failed: 1 failed, 1 blocked of 20 tests, with Open."
+  alt="The live run of run #6, Failed, 20 of 20 tests done. Open report, Re-run failed and Run again in its header; counts of 16 passed, 1 failed, 1 blocked, 1 flaky and 1 skipped; a Tests table with each test's state and time in milliseconds; below it Events, 31 of 31, with All, Warnings and Errors and Filter events. A notice at the bottom says the run failed: 1 failed, 1 blocked of 20 tests, with Open."
   caption="The live run, just after it ended."
 />
 
@@ -109,7 +109,7 @@ Click a run in **All runs**, or under **Recent** in the Runs sidebar, to open it
 
 <Screenshot
   src="web/runs"
-  alt="All runs, with Search runs, the kinds All, Tests, Load and Ad hoc, the Status, Profile and Branch filters and Compare. Four runs: #4 load with 930 passed in 20.0 s, #3 and #1 all tests with 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and #2 --failed with 2 failed and 1 blocked."
+  alt="All runs, with Search runs, the kinds All, Tests, Load and Ad hoc, the Status, Profile and Branch filters and Compare. Three runs: #3 and #1 all tests with 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and #2 --failed with 2 failed and 1 blocked, each with its profile, duration and start."
   caption="All runs, newest first."
 />
 
@@ -121,8 +121,8 @@ Tick two runs in **All runs** and click **Compare**, or use **Compare with previ
 
 <Screenshot
   src="web/compare"
-  alt="Compare #3 and #7: Base #3 all tests and Head #7 all tests with the swap button between them, the summary 0 newly failing, 1 fixed, 0 slower, and the tabs Newly failing 0, Fixed 1, Slower 0, Faster 0 and Response shapes 0, with Fixed open on users.profile#getsAdaByName."
-  caption="Run #3 compared with run #7, after a fix."
+  alt="Compare #3 and #6: Base #3 all tests and Head #6 all tests with the swap button between them, the summary 0 newly failing, 1 fixed, 0 slower, and the tabs Newly failing 0, Fixed 1, Slower 0, Faster 0 and Response shapes 0, with Fixed open on users.profile#getsAdaByName."
+  caption="Run #3 compared with run #6, after a fix."
 />
 
 ## Overview
@@ -131,7 +131,7 @@ Tick two runs in **All runs** and click **Compare**, or use **Compare with previ
 
 <Screenshot
   src="web/overview"
-  alt="Runs overview for the last 30 runs: last run pass rate 84%, average pass rate 56%, median run duration 214 ms, 3 runs, 1 flaky test and API coverage 89%. Below, bar charts of the pass rate and the duration of each run, a table of the last runs, and Flakiest tests, each with a Skip until… button."
+  alt="Runs overview for the last 30 runs: last run pass rate 84%, average pass rate 56%, median run duration 2 ms, 3 runs, 1 flaky test and API coverage 89%. Below, bar charts of the pass rate and the duration of each run, a table of the last runs, and Flakiest tests, each with a Skip until… button."
   caption="The Overview across three stored test runs."
 />
 
@@ -156,7 +156,7 @@ A load run opened later from **All runs** (filter by **Load**) shows only its ve
 
 <Screenshot
   src="web/load-report"
-  alt="The report of load run #6 of the smoke scenario, Thresholds held, with Charts and Report and Run again. Whole run: its length of 0:20, iterations, requests a second, 0 % errors, p50, p95, p99 and max, and the seed to replay it. Thresholds: no threshold was breached. Failed iterations: none. Mix tests: users.crud#listsUsers and users.crud#getsCreatedUser, each with its iterations, rps, percentiles and errors."
+  alt="The report of load run #5 of the smoke scenario, Thresholds held, with Charts and Report and Run again. Whole run: its length of 0:20, iterations, requests a second, 0 % errors, p50, p95, p99 and max, and the seed to replay it. Thresholds: no threshold was breached. Failed iterations: none. Mix tests: users.crud#listsUsers and users.crud#getsCreatedUser, each with its iterations, rps, percentiles and errors."
   caption="The report, once the load run has ended."
 />
 

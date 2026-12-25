@@ -35,8 +35,17 @@ impl EventBus {
     /// a Tokio runtime.
     #[must_use]
     pub fn spawn() -> Self {
+        Self::spawn_rewriting(|event| event)
+    }
+
+    /// Starts a bus that passes each event through `rewrite` before it numbers it, so every
+    /// subscriber sees the rewritten event: capture mode's steady timings (#187). The fan-out
+    /// task owns `rewrite`, so it may keep what earlier events told it. Call it from within a
+    /// Tokio runtime.
+    #[must_use]
+    pub fn spawn_rewriting(rewrite: impl FnMut(Event) -> Event + Send + 'static) -> Self {
         let (inbox, messages) = mpsc::unbounded_channel();
-        tokio::spawn(fan_out(messages));
+        tokio::spawn(fan_out(messages, rewrite));
         Self { inbox }
     }
 
@@ -102,7 +111,7 @@ impl Subscriber {
     }
 }
 
-async fn fan_out(mut messages: UnboundedReceiver<Message>) {
+async fn fan_out(mut messages: UnboundedReceiver<Message>, mut rewrite: impl FnMut(Event) -> Event) {
     let mut seq = 0;
     let mut subscribers: Vec<Subscriber> = Vec::new();
     while let Some(message) = messages.recv().await {
@@ -110,7 +119,7 @@ async fn fan_out(mut messages: UnboundedReceiver<Message>) {
             Message::Subscribe(feed, wanted) => subscribers.push(Subscriber { feed, wanted, missed: 0 }),
             Message::Publish(event) => {
                 seq += 1;
-                let event = Sequenced { seq, event };
+                let event = Sequenced { seq, event: rewrite(event) };
                 for subscriber in &mut subscribers {
                     subscriber.deliver(&event);
                 }
