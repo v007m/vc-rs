@@ -22,7 +22,7 @@ tests:
           sleptMs: 120
       timing:
         total:
-          lt: 1s
+          $lt: 1s
 
   - id: reportsHealthyQueue
     name: Reports the queue as healthy

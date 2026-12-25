@@ -37,6 +37,24 @@ const POLL: Duration = Duration::from_millis(50);
 /// How long [`is_demo`] waits for the program on a port to reply.
 const PROBE: Duration = Duration::from_secs(2);
 
+/// The pid a captured demo names (`vc-demo --capture`, #187), whatever its own.
+const CAPTURED_PID: u32 = 4242;
+
+/// A demo being launched: its port, and whether it answers as a captured one, which names
+/// [`CAPTURED_PID`] rather than its own pid.
+#[derive(Clone, Copy)]
+struct Launch {
+    port: u16,
+    captured: bool,
+}
+
+impl Launch {
+    /// The pid the demo `child` names when it answers.
+    fn pid_of(self, child: &Child) -> u32 {
+        if self.captured { CAPTURED_PID } else { child.id() }
+    }
+}
+
 /// The header the demo names its pid in (`vc-demo`'s `/echo`).
 const PID_HEADER: &str = "x-vc-demo-pid";
 
@@ -121,13 +139,18 @@ fn start(port: u16, detach: bool) -> anyhow::Result<Outcome> {
     }
     let mut command = Command::new(binary);
     command.arg("--port").arg(port.to_string());
-    if detach { background(&mut command, port) } else { foreground(&mut command, port, turn) }
+    let launch = Launch { port, captured: crate::capture::from_env().is_some() };
+    if launch.captured {
+        command.arg("--capture");
+    }
+    if detach { background(&mut command, launch) } else { foreground(&mut command, launch, turn) }
 }
 
 /// Launches the demo in the background and writes the pidfile `stop` reads, once the demo it
 /// launched answers; refuses when there is nowhere private to write it, as `stop` could not find
 /// it.
-fn background(command: &mut Command, port: u16) -> anyhow::Result<Outcome> {
+fn background(command: &mut Command, launch: Launch) -> anyhow::Result<Outcome> {
+    let port = launch.port;
     let Some(pidfile) = pidfile(port) else {
         let folder = env::temp_dir().join(folder_name());
         let refused = format!("{} is not a private folder of this user", folder.display());
@@ -135,7 +158,7 @@ fn background(command: &mut Command, port: u16) -> anyhow::Result<Outcome> {
     };
     detached(command);
     let mut child = command.spawn()?;
-    match up(&mut child, port, &format!("stop it with `vc demo stop --port {port}`"))? {
+    match up(&mut child, launch, &format!("stop it with `vc demo stop --port {port}`"))? {
         Up::Ours => fs::write(pidfile, child.id().to_string()).map(|()| Outcome::Done).map_err(Into::into),
         Up::Taken => joined(port),
         Up::Failed(reason) => Ok(Outcome::Refused(reason)),
@@ -151,9 +174,10 @@ fn joined(port: u16) -> anyhow::Result<Outcome> {
 
 /// Runs the demo until it ends, saying where once it answers, and gives up this `start`'s `turn`
 /// then; exit 1 when it ends with an error.
-fn foreground(command: &mut Command, port: u16, turn: Option<fs::File>) -> anyhow::Result<Outcome> {
+fn foreground(command: &mut Command, launch: Launch, turn: Option<fs::File>) -> anyhow::Result<Outcome> {
+    let port = launch.port;
     let mut child = command.spawn()?;
-    let up = up(&mut child, port, "Ctrl-C stops it");
+    let up = up(&mut child, launch, "Ctrl-C stops it");
     drop(turn);
     match up? {
         Up::Ours => {}
@@ -179,15 +203,15 @@ enum Up {
 
 /// Waits for `child` to answer, then says where and how it stops (`stopping`). Another demo that
 /// answers while `child` runs is not taken for it: only one that names `child`'s pid, or names no
-/// pid (an older `vc-demo`).
-fn up(child: &mut Child, port: u16, stopping: &str) -> anyhow::Result<Up> {
-    let deadline = Instant::now() + WAIT;
+/// pid (an older `vc-demo`); a captured one names [`CAPTURED_PID`].
+fn up(child: &mut Child, launch: Launch, stopping: &str) -> anyhow::Result<Up> {
+    let (port, deadline) = (launch.port, Instant::now() + WAIT);
     while Instant::now() < deadline {
         if let Some(status) = child.try_wait()? {
             let ended = format!("{BINARY} stopped before it answered on port {port} ({status})");
             return Ok(if is_demo(port) { Up::Taken } else { Up::Failed(ended) });
         }
-        if answers_as(port, child.id()) {
+        if answers_as(port, launch.pid_of(child)) {
             writeln!(stdout::out(), "demo running on http://localhost:{port} (pid {}); {stopping}", child.id())?;
             return Ok(Up::Ours);
         }
@@ -300,4 +324,12 @@ fn terminate(pid: u32) -> bool {
 fn terminate(pid: u32) -> bool {
     let status = Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).stdout(Stdio::null()).status();
     status.is_ok_and(|status| status.success())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_captured_launch_expects_the_pid_a_captured_demo_names() {
+        assert_eq!(super::CAPTURED_PID, vc_demo::CAPTURED_PID);
+    }
 }

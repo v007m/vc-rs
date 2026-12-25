@@ -94,3 +94,19 @@ async fn each_subscriber_that_wants_an_event_gets_it_whichever_wants_it_last() {
     assert_eq!(drain(&mut all), vec![event(1, 1), event(2, 2)]);
     assert_eq!(drain(&mut odd), vec![event(1, 1)]);
 }
+
+#[tokio::test]
+async fn a_rewriting_bus_hands_every_subscriber_the_rewritten_event_numbered_as_published() {
+    let doubled = |event: Event| match event {
+        Event::RunStarted { files, instances } => Event::RunStarted { files: files * 2, instances },
+        other => other,
+    };
+    let bus = EventBus::spawn_rewriting(doubled);
+    let (mut all, mut some) =
+        (bus.subscribe(8), bus.subscribe_to(8, |event| matches!(event, Event::RunStarted { .. })));
+    (1..=2).for_each(|index| bus.publish(tagged(index)));
+    bus.flush().await;
+    let expected = vec![event(1, 2), event(2, 4)];
+    assert_eq!(drain(&mut all), expected);
+    assert_eq!(drain(&mut some), expected);
+}

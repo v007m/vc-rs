@@ -2,19 +2,17 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vc_adapter_http::{HttpListener, HttpTransports};
+use vc_adapter_http::HttpListener;
 use vc_adapter_plugins::{Confiner, FsPluginStore};
-use vc_adapter_secrets::OsKeychain;
-use vc_adapter_system::{
-    FsCompileCache, FsSources, GitVcs, NotifyWatcher, ProcessRunner, SystemClock, SystemHostProbe,
-};
+use vc_adapter_system::{FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemHostProbe};
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
     FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory,
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
-use crate::{Engine, EngineError};
+use crate::builder_ports::{clocks, os_keychain, source_ports, transports};
+use crate::{Capture, Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
 /// concrete adapters. Any port not given is filled with the system adapter for the root.
@@ -45,6 +43,7 @@ pub struct EngineBuilder {
     plugin_processes: PluginProcesses,
     host: Option<Arc<dyn HostProbe>>,
     listener: Option<Arc<dyn HttpListen>>,
+    capture: Option<Capture>,
 }
 
 /// How the engine starts plugin processes: where their stderr goes, and the program that confines
@@ -91,6 +90,7 @@ impl EngineBuilder {
             plugin_processes: PluginProcesses { stderr: PluginStderr::Inherit, launcher: None },
             host: None,
             listener: None,
+            capture: None,
         }
     }
 
@@ -305,6 +305,14 @@ impl EngineBuilder {
         self
     }
 
+    /// Turns capture mode on (#187): a stepping clock from `capture`'s start unless a clock is
+    /// given, steady timings, one test at a time with the files in plan order, and seed 42.
+    #[must_use]
+    pub const fn capture(mut self, capture: Capture) -> Self {
+        self.capture = Some(capture);
+        self
+    }
+
     /// The engine.
     ///
     /// # Errors
@@ -313,7 +321,7 @@ impl EngineBuilder {
     pub fn build(self) -> Result<Engine, EngineError> {
         let (sources, writer) = source_ports(&self.root, self.sources, self.writer)?;
         let compile_cache = self.compile_cache.unwrap_or_else(|| Arc::new(FsCompileCache::new(&self.root)));
-        let clock = self.clock.unwrap_or_else(|| Arc::new(SystemClock));
+        let (clock, wall) = clocks(self.clock, self.capture);
         let vcs = self.vcs.unwrap_or_else(|| Arc::new(GitVcs::new(&self.root)));
         let commands = self.commands.unwrap_or_else(|| Arc::new(ProcessRunner::new()));
         let (history, history_reader) = self.history.unzip();
@@ -329,6 +337,7 @@ impl EngineBuilder {
             writer,
             compile_cache,
             clock,
+            wall,
             environment: self.environment,
             transports: transports(self.transport_factory, self.transport),
             streams: self.streams,
@@ -348,51 +357,15 @@ impl EngineBuilder {
             notifiers: self.notifiers,
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
             listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),
+            capture: self.capture,
         })
     }
-}
-
-/// The project's sources, and the writer for them when there is one.
-type SourcePorts = (Arc<dyn SourceProvider>, Option<Arc<dyn SourceWriter>>);
-
-/// The project's sources and writer: those given, else the project folder's.
-fn source_ports(
-    root: &Path,
-    sources: Option<Arc<dyn SourceProvider>>,
-    writer: Option<Arc<dyn SourceWriter>>,
-) -> Result<SourcePorts, EngineError> {
-    let folder = FsSources::new(root);
-    let sources: Arc<dyn SourceProvider> = match sources {
-        Some(sources) => sources,
-        None => Arc::new(folder.clone().map_err(|error| EngineError::Sources { reason: error.to_string() })?),
-    };
-    let writer = writer.or_else(|| folder.ok().map(|folder| Arc::new(folder) as Arc<dyn SourceWriter>));
-    Ok((sources, writer))
-}
-
-/// The factory each run's transport comes from: `factory`, else one that checks `http.tls` and
-/// gives `transport`, else the HTTP adapter's.
-fn transports(
-    factory: Option<Arc<dyn TransportFactory>>,
-    transport: Option<Arc<dyn Transport>>,
-) -> Arc<dyn TransportFactory> {
-    factory.unwrap_or_else(|| {
-        transport.map_or_else(
-            || Arc::new(HttpTransports::new()) as Arc<dyn TransportFactory>,
-            |transport| Arc::new(HttpTransports::fixed(transport)),
-        )
-    })
 }
 
 impl fmt::Debug for EngineBuilder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EngineBuilder").field("root", &self.root).finish_non_exhaustive()
     }
-}
-
-/// The operating system's keychain, when it has one.
-fn os_keychain() -> Option<Arc<dyn Keychain>> {
-    OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
 }
 
 #[cfg(test)]

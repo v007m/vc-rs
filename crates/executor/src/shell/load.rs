@@ -80,6 +80,7 @@ impl ProgramIterations {
             scripts: Arc::new(scripts),
             limit: Arc::new(Semaphore::new(Semaphore::MAX_PERMITS)),
             window: 1,
+            in_plan_order: false,
             run: mpsc::unbounded_channel().0,
         };
         let mut iterations = Self::new(crew, &plan, setup);

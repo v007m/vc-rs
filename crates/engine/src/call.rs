@@ -45,6 +45,7 @@ impl Engine {
         let Ready { given, prepared, action, admitted, mut notices, recording, cx, plugins, .. } =
             self.ready(request.as_ref()).await?;
         let (report, failed) = plugins.around(sent_once(&cx, action, given)).await;
+        let report = self.steadied(report);
         notices.extend(failed);
         let names = Names::new(Arc::clone(&prepared.program), &prepared.plan);
         let mut called = CallReport::masked(&cx, (names, action), report).await;

@@ -178,7 +178,7 @@ impl Engine {
         if !rerun.is_empty() {
             selection.ids = failed::selectors(&program, &rerun, request.repeat)?;
         }
-        let mut draw = Draw::new(seed);
+        let mut draw = Draw::new(self.seed_or_captured(seed));
         let inputs = RunInputs::new(Arc::clone(&draw.random), Arc::clone(&environment));
         let inputs = inputs.with_profiles(profiles.clone()).with_vars(run::vars(&settings.vars));
         let inputs = inputs.with_overrides(run::vars(&settings.overrides)).with_repeat(settings.repeat);

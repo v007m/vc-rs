@@ -38,6 +38,8 @@ struct Session {
     /// The run's root: Ctrl-C cancels it.
     root: CancelTree,
     started_ms: u64,
+    /// When the run started by the wall clock, which its length is measured on (#187).
+    wall_ms: u64,
     report: LoadReport,
     /// What the run's end sends its alerts with.
     alerting: Option<Alerting>,
@@ -125,7 +127,19 @@ impl Engine {
         let (name, id) = (scenario.name.clone(), request.scenario.clone());
         let report = LoadReport { scenario: id, name, seed, ..LoadReport::default() };
         let (root, started_ms) = (CancelTree::new(RunOptions::default().grace), self.clock.now_ms());
-        Ok(Session { prepared, scenario, seed, random, root, started_ms, report, alerting: None, redactor: None })
+        let wall_ms = self.wall.now_ms();
+        Ok(Session {
+            prepared,
+            scenario,
+            seed,
+            random,
+            root,
+            started_ms,
+            wall_ms,
+            report,
+            alerting: None,
+            redactor: None,
+        })
     }
 
     /// Starts recording the load run; a history that cannot be opened leaves it unrecorded,
@@ -162,7 +176,7 @@ impl Engine {
         let (kinds, samples): (Vec<_>, Vec<_>) = live.error_kinds(&session.prepared.program).into_iter().unzip();
         report.error_kinds = kinds;
         report.notices.extend(live.problem.take());
-        let (totals, finished_ms) = (iterations(&report), self.clock.now_ms());
+        let (totals, finished_ms) = (iterations(&report), session.started_ms.saturating_add(self.run_ms(&session)));
         let end = RunEnd { status, totals, finished_ms, snapshot: Vec::new() };
         if let Some(recording) = live.recording.take() {
             let samples = load_findings::masked(session.redactor.as_deref(), samples).await;
@@ -178,10 +192,15 @@ impl Engine {
         outcome.map(|_| report).map_err(|error| load_error(&error))
     }
 
+    /// How long `session`'s run has gone on, by the wall clock.
+    fn run_ms(&self, session: &Session) -> u64 {
+        self.wall.now_ms().saturating_sub(session.wall_ms)
+    }
+
     /// Sends the alerts of the load run `report` describes, which ended as `status`: `threshold`
     /// with the thresholds breached; `recovered` once a run that recorded iterations breaches none.
     async fn load_alerts(&self, session: &mut Session, report: &LoadReport, status: RunStatus) -> Vec<String> {
-        let elapsed = Duration::from_millis(self.clock.now_ms().saturating_sub(session.started_ms));
+        let elapsed = Duration::from_millis(self.run_ms(session));
         let run = RunSummary::new(status, iterations(report)).timed(session.started_ms, elapsed);
         let run = run.profiles(session.prepared.names.clone());
         let breaches = report.breaches.iter().map(breach).collect();

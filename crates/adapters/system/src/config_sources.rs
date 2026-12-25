@@ -43,6 +43,7 @@ const VIB_VARS: &[(&str, &str)] = &[
 /// The other `VC_*` names vc reads or sets itself: not settings, so not in [`VC_VARS`].
 const OTHER_VC: &[&str] = &[
     "VC_CACHE_KEY",
+    "VC_CAPTURE",
     "VC_PLUGINS_ALLOW_UNCONFINED",
     "VC_PLUGINS_INITIALIZE_TIMEOUT",
     "VC_PLUGIN_DATA",

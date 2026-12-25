@@ -85,9 +85,13 @@ pub fn locate_or_start(project: Option<&Path>) -> anyhow::Result<Result<Located,
     }
 }
 
-/// `builder`, confining plugins on Linux through this program as their launcher (D254); as it
-/// is when the program's path cannot be found.
+/// `builder`, confining plugins on Linux through this program as their launcher (D254), as it
+/// is when the program's path cannot be found; captured when `VC_CAPTURE` says (#187).
 fn launcher(builder: EngineBuilder) -> EngineBuilder {
+    let builder = match crate::capture::from_env() {
+        Some(capture) => builder.capture(capture),
+        None => builder,
+    };
     match std::env::current_exe() {
         Ok(vc) => builder.plugin_launcher(vc),
         Err(_) => builder,
