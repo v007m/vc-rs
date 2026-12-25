@@ -5,19 +5,22 @@
 //   VC_BIN=<path to vc> node scripts/screenshots.mjs [cli|tui|report|web ...]
 //
 // Pictures go to src/assets/screenshots/<area>/<name>-<theme>.webp. The TUI paints its own colours
-// whatever the terminal's theme, so its pictures come only as `-dark`.
+// whatever the terminal's theme, so its pictures come only as `-dark`. Every `vc` runs in capture
+// mode (`VC_CAPTURE`, #187), each step with its clock at a fixed time, so a second take gives the
+// same bytes; the web UI's Load pictures, from a live load run, are the exception.
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import { captureReport, captureWebUi } from './screenshots/browser.mjs';
-import { fixHistory } from './screenshots/history.mjs';
-import { DEMO_PORT, createProject, startDemo, vc } from './screenshots/project.mjs';
+import { DEMO_PORT, createProject, startDemo, stepAt, vc } from './screenshots/project.mjs';
 import { consoleRun, renderTerminals, tuiSessions } from './screenshots/terminals.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vcBin = process.env.VC_BIN ?? join(site, '..', 'target/debug/vc');
+// VC_BIN is this script's, not vc's: left set, every vc started here would warn V4020 about it.
+delete process.env.VC_BIN;
 const outDir = join(site, 'src/assets/screenshots');
 const AREAS = ['cli', 'tui', 'report', 'web'];
 const wanted = new Set(process.argv.length > 2 ? process.argv.slice(2) : AREAS);
@@ -46,17 +49,17 @@ async function main() {
   const { root, project } = createProject({ examples: join(site, 'src/examples'), fixture: join(site, 'scripts/screenshots/fixture') });
   const browser = await chromium.launch();
   try {
-    // Run 1 is the `vc run` picture, run 2 retries its failures, runs 3 and 4 come from the TUI.
+    // Run 1 is the `vc run` picture, run 2 retries its failures, run 3 comes from the TUI.
     console.log('run 1: vc run');
-    const cli = await withDemo(() => consoleRun({ vcBin, project }));
+    const cli = await withDemo(() => consoleRun({ vcBin, project, at: stepAt(0) }));
     console.log('run 2: vc run --failed');
-    await withDemo(() => vc(vcBin, project, ['run', '--failed', '--seed', '42']));
+    await withDemo(() => vc(vcBin, project, ['run', '--failed', '--seed', '42'], stepAt(1)));
     const specUrl = `http://localhost:${DEMO_PORT}/openapi/users.yaml`;
-    console.log('runs 3 and 4: vc tui');
-    const tui = await withDemo(() => tuiSessions({ vcBin, project, specUrl, fixHistory: () => fixHistory(project) }));
+    console.log('run 3: vc tui');
+    const tui = await withDemo(() => tuiSessions({ vcBin, project, specUrl, at: [stepAt(2), stepAt(3)] }));
     const shoot = { browser, save };
     await renderTerminals(shoot, { cli, tui });
-    if (wanted.has('report')) await captureReport(shoot, { vcBin, project, root });
+    if (wanted.has('report')) await captureReport(shoot, { vcBin, project, root, at: stepAt(3) });
     if (wanted.has('web')) await withDemo(() => captureWebUi(shoot, { vcBin, project, root }));
   } finally {
     await browser.close();

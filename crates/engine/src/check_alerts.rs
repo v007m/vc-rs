@@ -95,7 +95,7 @@ pub fn config(files: &SourceFiles) -> Option<(SourceFileId, &SourceFile)> {
 fn unknown(entry: &Entry, known: &[String]) -> Diagnostic {
     let near = vc_planner::closest(&entry.key, known.iter().map(String::as_str));
     let help = did_you_mean(&near).unwrap_or_else(|| format!("the alert channels are {}", known.join(", ")));
-    let message = format!("no alert channel `{}`; a run cannot send to it", entry.key);
+    let message = format!("unknown alert channel `{}`; a run cannot send to it", entry.key);
     Diagnostic::new(Code::V5117, entry.key_span, message).label("unknown channel").help(help)
 }
 
@@ -120,9 +120,9 @@ mod tests {
         assert_eq!(
             shown,
             [
-                ("no alert channel `slak`; a run cannot send to it", "did you mean `slack`?".to_owned()),
+                ("unknown alert channel `slak`; a run cannot send to it", "did you mean `slack`?".to_owned()),
                 (
-                    "no alert channel `email`; a run cannot send to it",
+                    "unknown alert channel `email`; a run cannot send to it",
                     "the alert channels are pagerduty, slack, teams, webhook".to_owned()
                 ),
             ]
@@ -140,7 +140,7 @@ mod tests {
         );
         let warnings = unknown_channels(&ConfigTree::new(&files(config)), &known);
         assert_eq!(warnings.len(), 1);
-        assert_eq!(warnings[0].message, "no alert channel `slak`; a run cannot send to it");
+        assert_eq!(warnings[0].message, "unknown alert channel `slak`; a run cannot send to it");
         assert_eq!(warnings[0].primary.span.start.line, 8);
     }
 

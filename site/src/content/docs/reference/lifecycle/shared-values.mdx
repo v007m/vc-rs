@@ -78,11 +78,11 @@ A failing `beforeAll` blocks only the test that reads it:
 ```console
 $ vc run demo.blocked
 ✕ seed (file demo.blocked) failed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: seed
 ⊘ demo.blocked#needsSeed blocked
   error[V5106]: blocked by seed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: seed
 ✓ demo.blocked#ignoresSeed                                        1ms
 ```
@@ -91,11 +91,11 @@ A failing `beforeRun` works the same way across the whole run:
 
 ```console
 ✕ admin (run) failed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: admin
 ⊘ demo.needsadmin#readsAdmin blocked
   error[V5106]: blocked by admin
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: admin
 ✓ demo.needsadmin#ignoresAdmin                                    0ms
 

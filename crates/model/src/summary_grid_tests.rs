@@ -90,7 +90,7 @@ fn a_stat_shows_its_k_a_missing_value_a_dash_and_a_metric_its_unit() {
         ("", "kappa", "-0.12"),
         ("", "mean · billing", "0.96"),
         ("cost", "", "0.4120 USD"),
-        ("p95", "", "812 ms (78 of 80 calls)"),
+        ("p95", "", "812ms (78 of 80 calls)"),
     ];
     for (label, measure, value) in shown {
         assert_eq!(row(&grid.rows, label, measure), [value; 2], "{measure}");
@@ -167,7 +167,7 @@ fn a_tie_rounds_to_even_and_a_matcher_keeps_its_number_as_written() {
     cell.gates = vec![written];
     let grid = grid_of(&tied);
     assert_eq!(row(&grid.rows, "", "passRate"), ["0.62 [0.12, 0.88] ✓ ≥1.0 <2"]);
-    assert_eq!(row(&grid.rows, "p95", ""), ["2 ms"]);
+    assert_eq!(row(&grid.rows, "p95", ""), ["2ms"]);
 }
 
 #[test]

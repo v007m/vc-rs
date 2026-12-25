@@ -45,6 +45,7 @@ impl Engine {
         let Ready { given, prepared, action, admitted, mut notices, recording, cx, plugins, .. } =
             self.ready(request.as_ref()).await?;
         let (report, failed) = plugins.around(sent_once(&cx, action, given)).await;
+        let report = self.steadied(report);
         notices.extend(failed);
         let names = Names::new(Arc::clone(&prepared.program), &prepared.plan);
         let mut called = CallReport::masked(&cx, (names, action), report).await;
@@ -265,7 +266,10 @@ pub fn called(api: &Api, keep: bool) -> Action {
 
 pub fn unknown(program: &Program, id: &str) -> EngineError {
     let names = program.apis.keys().filter_map(|api| program.str(api.sym()));
-    EngineError::Selection { reason: format!("no api `{id}`"), help: did_you_mean(&vc_planner::closest(id, names)) }
+    EngineError::Selection {
+        reason: format!("unknown api `{id}`"),
+        help: did_you_mean(&vc_planner::closest(id, names)),
+    }
 }
 
 /// Sends `action` once with the `--var` values `given`, then runs the cleanups it registered;

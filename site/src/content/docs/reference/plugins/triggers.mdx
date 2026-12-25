@@ -37,7 +37,7 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 **failed.** A test expected `418` and got `200`.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected 418, got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **recovered.** The next run, after fixing the test. A third passing run sends nothing, because the previous run did not fail.
@@ -62,14 +62,14 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 
 ```console
 $ vc load sample.burst
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 user  168 rps  p50 2 ms  p95 6 ms  p99 9 ms  0 errors  breaching: p95
-    3s  1 user  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors  breaching: p95
-    3s  0 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors
-sample.burst finished after 3 s · 685 iterations (228.3/s) · 228.3 rps · 0 errors
-latency p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  1 user  168 rps  p50 2ms  p95 6ms  p99 9ms  0 errors  breaching: p95
+    3s  1 user  228 rps  p50 2ms  p95 5ms  p99 9ms  0 errors  breaching: p95
+    3s  0 users  228 rps  p50 2ms  p95 5ms  p99 9ms  0 errors
+sample.burst finished after 3s · 685 iterations (228.3/s) · 228.3 rps · 0 errors
+latency p50 2.4ms · p90 4.5ms · p95 5.7ms · p99 9.9ms · max 18.0ms
 breached p95 at 5.727ms ($lt 1ms)
-test sample.basics#listsUsers · 685 iterations (228.3/s) · 228.3 rps · 0 errors · p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
+test sample.basics#listsUsers · 685 iterations (228.3/s) · 228.3 rps · 0 errors · p50 2.4ms · p90 4.5ms · p95 5.7ms · p99 9.9ms · max 18.0ms
 ```
 
 ```json

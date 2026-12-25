@@ -58,10 +58,10 @@ tests:
 `sample.smoke` sets `p99` below `500ms`, and `getsCreatedUser`'s `p95` below `300ms`. The run stays well within them and exits 0:
 
 ```console
-sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
-latency p50 2.6 ms · p90 3.5 ms · p95 3.8 ms · p99 5.3 ms · max 11.7 ms
-test sample.basics#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 2.5 ms · p90 3.3 ms · p95 3.5 ms · p99 3.8 ms · max 11.7 ms
-test sample.basics#getsCreatedUser · 46 iterations (4.6/s) · 13.8 rps · 0 errors · p50 3.1 ms · p90 4.2 ms · p95 4.4 ms · p99 9.4 ms · max 9.4 ms
+sample.smoke — Sample smoke load · finished after 10s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
+latency p50 2.6ms · p90 3.5ms · p95 3.8ms · p99 5.3ms · max 11.7ms
+test sample.basics#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 2.5ms · p90 3.3ms · p95 3.5ms · p99 3.8ms · max 11.7ms
+test sample.basics#getsCreatedUser · 46 iterations (4.6/s) · 13.8 rps · 0 errors · p50 3.1ms · p90 4.2ms · p95 4.4ms · p99 9.4ms · max 9.4ms
 ```
 
 ### A deliberate breach: exit code 3
@@ -90,18 +90,18 @@ thresholds:
 
 ```console
 $ vc load sample.strict; echo "exit $?"
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
-    2s  1 user  162 rps  p50 3 ms  p95 11 ms  p99 20 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    3s  2 users  235 rps  p50 4 ms  p95 14 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    4s  3 users  438 rps  p50 5 ms  p95 15 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  2 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  0 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors
-sample.strict — Too strict on purpose · finished after 5 s · 1184 iterations (236.8/s) · 356.0 rps · 0 errors
-latency p50 5.6 ms · p90 12.9 ms · p95 15.5 ms · p99 21.2 ms · max 38.7 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors  breaching: rps
+    2s  1 user  162 rps  p50 3ms  p95 11ms  p99 20ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  235 rps  p50 4ms  p95 14ms  p99 22ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  438 rps  p50 5ms  p95 15ms  p99 22ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  483 rps  p50 5ms  p95 15ms  p99 21ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  483 rps  p50 5ms  p95 15ms  p99 21ms  0 errors
+sample.strict — Too strict on purpose · finished after 5s · 1184 iterations (236.8/s) · 356.0 rps · 0 errors
+latency p50 5.6ms · p90 12.9ms · p95 15.5ms · p99 21.2ms · max 38.7ms
 breached p99 at 21.151ms ($lt 1ms)
 breached sample.basics#getsCreatedUser: p95 at 19.903ms ($lt 2ms)
-test sample.basics#listsUsers · 886 iterations (177.2/s) · 177.2 rps · 0 errors · p50 4.7 ms · p90 9.7 ms · p95 11.8 ms · p99 16.2 ms · max 18.0 ms
-test sample.basics#getsCreatedUser · 298 iterations (59.6/s) · 178.8 rps · 0 errors · p50 10.4 ms · p90 17.7 ms · p95 19.9 ms · p99 28.7 ms · max 38.7 ms
+test sample.basics#listsUsers · 886 iterations (177.2/s) · 177.2 rps · 0 errors · p50 4.7ms · p90 9.7ms · p95 11.8ms · p99 16.2ms · max 18.0ms
+test sample.basics#getsCreatedUser · 298 iterations (59.6/s) · 178.8 rps · 0 errors · p50 10.4ms · p90 17.7ms · p95 19.9ms · p99 28.7ms · max 38.7ms
 exit 3
 ```
 
@@ -111,7 +111,7 @@ exit 3
 
 ```console
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9ms · p90 3.0ms · p95 3.2ms · p99 3.2ms · max 3.2ms
   errors sample#listUsers 200 V5101 × 10
 ```
 
@@ -170,12 +170,12 @@ Here `baseUrl` is a local stand-in for the model that streams a token every 20 m
 
 ```console
 $ vc load chat.steady; echo "exit $?"
-chat.steady — Steady chat · finished after 5 s · 35 iterations (7.0/s) · 7.0 rps · 0 errors
-latency p50 243.7 ms · p90 246.8 ms · p95 248.2 ms · p99 249.5 ms · max 249.5 ms
-ai 35 calls · first token p50 66.2 ms · p95 68.0 ms · p99 68.9 ms (35 of them) · per token p95 22.4 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+chat.steady — Steady chat · finished after 5s · 35 iterations (7.0/s) · 7.0 rps · 0 errors
+latency p50 243.7ms · p90 246.8ms · p95 248.2ms · p99 249.5ms · max 249.5ms
+ai 35 calls · first token p50 66.2ms · p95 68.0ms · p99 68.9ms (35 of them) · per token p95 22.4ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
 breached cost at 0.0012 USD ($lt 0.001 USD)
-test chat.answers#countsToFour · 35 iterations (7.0/s) · 7.0 rps · 0 errors · p50 243.7 ms · p90 246.8 ms · p95 248.2 ms · p99 249.5 ms · max 249.5 ms
-  ai 35 calls · first token p50 66.2 ms · p95 68.0 ms · p99 68.9 ms (35 of them) · per token p95 22.4 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+test chat.answers#countsToFour · 35 iterations (7.0/s) · 7.0 rps · 0 errors · p50 243.7ms · p90 246.8ms · p95 248.2ms · p99 249.5ms · max 249.5ms
+  ai 35 calls · first token p50 66.2ms · p95 68.0ms · p99 68.9ms (35 of them) · per token p95 22.4ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
 exit 3
 ```
 

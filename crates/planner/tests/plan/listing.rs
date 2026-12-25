@@ -39,7 +39,7 @@ fn apis_take_ids_files_and_flags() {
     changed_orders.sort_unstable();
     assert_eq!(changed_orders, ["orders#list", "orders#pay"], "a flag filters even with no positional selector");
     let error = apis(&program, &common::ids(&["users.crud"])).unwrap_err();
-    assert!(error.to_string().contains("no api or api file matches `users.crud`"), "{error}");
+    assert!(error.to_string().contains("unknown api or api file `users.crud`"), "{error}");
 }
 
 #[test]
@@ -63,5 +63,5 @@ fn files_take_ids_paths_and_the_tags_of_their_test_file() {
     orders.sort_unstable();
     assert_eq!(orders, ["orders", "orders.checkout"]);
     let error = files(&program, &common::ids(&["nothing.here"])).unwrap_err();
-    assert!(error.to_string().contains("no definition file matches `nothing.here`"), "{error}");
+    assert!(error.to_string().contains("unknown definition file `nothing.here`"), "{error}");
 }

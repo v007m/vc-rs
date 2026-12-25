@@ -50,7 +50,7 @@ fn on_file(program: &Program, file: SourceFile, files: &mut SourceFiles) -> Vec<
 fn unknown_names(program: &Program, owner: &str, root: &Node) -> Vec<Diagnostic> {
     let word = |sym| program.str(sym).unwrap_or_default();
     if !program.api_groups.keys().any(|group| word(group.sym()) == owner) {
-        let reason = format!("no api file is called `{owner}`, so `vc mock` never reads this recording");
+        let reason = format!("unknown api file `{owner}`, so `vc mock` never reads this recording");
         let help = "a recording is `mocks/<fileId>.yaml` for an api file; rename it or record it again";
         return vec![finding(root, reason, help)];
     }
@@ -60,7 +60,7 @@ fn unknown_names(program: &Program, owner: &str, root: &Node) -> Vec<Diagnostic>
     let unknown = named.filter(|api| api.as_str().is_some_and(|name| !known(name)));
     let found = unknown.map(|api| {
         let name = api.as_str().unwrap_or_default();
-        let reason = format!("`{owner}` has no api `{name}`, so `vc mock` never answers with this response");
+        let reason = format!("unknown api `{name}` in `{owner}`, so `vc mock` never answers with this response");
         finding(api, reason, "name an api of the file, such as its local ID, or record it again")
     });
     found.collect()

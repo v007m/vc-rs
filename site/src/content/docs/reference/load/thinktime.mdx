@@ -35,9 +35,9 @@ Think time sets how hard a few users push. Two real runs against the demo:
 `sample.strict` has no `thinkTime`. Three users made 4367 iterations in 5 seconds:
 
 ```console
-    4s  3 users  1699 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1699 rps  p50 1ms  p95 3ms  p99 4ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
 ...
-sample.strict — Too strict on purpose · finished after 5 s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
+sample.strict — Too strict on purpose · finished after 5s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
 ```
 
 ### A random pause
@@ -45,9 +45,9 @@ sample.strict — Too strict on purpose · finished after 5 s · 4367 iterations
 `sample.smoke` has `thinkTime` from `50ms` to `200ms`. Five users made about 20 iterations a second:
 
 ```console
-    6s  5 users  50 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    6s  5 users  50 rps  p50 2ms  p95 3ms  p99 9ms  0 errors
 ...
-sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
+sample.smoke — Sample smoke load · finished after 10s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
 ```
 
 ### A fixed pause

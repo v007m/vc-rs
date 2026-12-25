@@ -63,7 +63,7 @@ apis:
 
 ```console
 $ vc call bodylab#post
-200 OK · 11 ms · api expect passed
+200 OK · 11ms · api expect passed
 {
   "body": {
     "items": [
@@ -122,7 +122,7 @@ YAML reads JSON, so you can paste a body from API docs. Templates still work ins
 
 ```console
 $ vc call echo#pasted
-200 OK · 2 ms · api expect passed
+200 OK · 2ms · api expect passed
 {
   "body": {
     "name": "Grace",
@@ -168,7 +168,7 @@ A string is sent as text. Set `content-type` to send it as something else. A blo
 
 ```console
 $ vc call bodylab#xml
-200 OK · 3 ms · api expect passed
+200 OK · 3ms · api expect passed
 {
   "body": "<user><name>Ada</name></user>\n",
   "headers": {
@@ -185,7 +185,7 @@ $ vc call bodylab#xml
 }
 
 $ vc call bodylab#rawJson
-200 OK · 6 ms · api expect passed
+200 OK · 6ms · api expect passed
 {
   "body": {
     "raw": true
@@ -215,7 +215,7 @@ Without a `content-type`, a string goes out as `text/plain; charset=utf-8`:
 
 ```console
 $ vc call echo#text
-200 OK · 4 ms · api expect passed
+200 OK · 4ms · api expect passed
 {
   "body": "plain words",
   "headers": {
@@ -246,7 +246,7 @@ $ vc call echo#text
 
 ```console
 $ vc call echo#b64
-200 OK · 4 ms · api expect passed
+200 OK · 4ms · api expect passed
 {
   "body": "hello",
   "headers": {

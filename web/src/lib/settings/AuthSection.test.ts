@@ -69,10 +69,10 @@ describe('AuthSection', () => {
 
   it('shows why a test was refused', async () => {
     const { user } = await rendered(() => {
-      throw new ConnectError('no auth `svc`', Code.InvalidArgument);
+      throw new ConnectError('unknown auth `svc`', Code.InvalidArgument);
     });
     await user.click(screen.getByRole('button', { name: 'Test svc' }));
-    expect(screen.getByRole('alert').textContent).toContain('no auth `svc`');
+    expect(screen.getByRole('alert').textContent).toContain('unknown auth `svc`');
     expect(row('svc').textContent).toContain('Not tested');
   });
 

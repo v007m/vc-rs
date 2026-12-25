@@ -94,14 +94,14 @@ async fn print_ticks(mut heard: Receiver<Event>) {
     }
 }
 
-/// `  12s  50 users  412 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors`, then what breaches.
+/// `  12s  50 users  412 rps  p50 31ms  p95 88ms  p99 140ms  0 errors`, then what breaches.
 fn line(event: &Event) -> Option<String> {
     let Event::LoadTick { second, users, rps, p50, p95, p99, errors, breaching, .. } = event else {
         return None;
     };
     let (p50, p95, p99) = (p50.as_millis(), p95.as_millis(), p99.as_millis());
     let (users, errors) = (counted(u64::from(*users), "user"), counted(*errors, "error"));
-    let mut line = format!("{second:>5}s  {users}  {rps} rps  p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  {errors}");
+    let mut line = format!("{second:>5}s  {users}  {rps} rps  p50 {p50}ms  p95 {p95}ms  p99 {p99}ms  {errors}");
     if !breaching.is_empty() {
         line.push_str("  breaching: ");
         line.push_str(&breaching.join(", "));
@@ -124,4 +124,42 @@ fn finished(report: &LoadReport, json: bool) -> anyhow::Result<Outcome> {
         write!(out, "{}", report.text())?;
     }
     Ok(Outcome::Exit(report.exit))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use vc_engine::{Event, HostStats};
+
+    use super::line;
+
+    fn tick(users: u32, errors: u64, breaching: Vec<String>) -> Event {
+        let ms = Duration::from_millis;
+        Event::LoadTick {
+            second: 12,
+            users,
+            rps: 412,
+            p50: ms(31),
+            p90: ms(70),
+            p95: ms(88),
+            p99: ms(140),
+            errors,
+            breaching,
+            host: HostStats::default(),
+        }
+    }
+
+    #[test]
+    fn a_tick_prints_its_second_users_rate_latencies_and_errors() {
+        let printed = line(&tick(50, 0, Vec::new()));
+        assert_eq!(printed.as_deref(), Some("   12s  50 users  412 rps  p50 31ms  p95 88ms  p99 140ms  0 errors"));
+    }
+
+    #[test]
+    fn one_user_and_one_error_are_singular_and_breaches_are_named() {
+        let printed = line(&tick(1, 1, vec!["p95".to_owned(), "errorRate".to_owned()]));
+        let want = "   12s  1 user  412 rps  p50 31ms  p95 88ms  p99 140ms  1 error  breaching: p95, errorRate";
+        assert_eq!(printed.as_deref(), Some(want));
+    }
 }

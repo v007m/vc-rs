@@ -30,7 +30,7 @@ apis:
 
 ```console
 $ vc call sample#createUser --var 'name=Run Admin' --var email=admin@example.com
-201 Created · 32 ms · api expect passed
+201 Created · 32ms · api expect passed
 {
   "email": "admin@example.com",
   "id": "14",
@@ -130,11 +130,11 @@ $ vc run demo.needsadmin
 plan  2 tests in 1 file · lifecycle: beforeRun command, admin · profile dev
 
 ✕ admin (run) failed
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: admin
 ⊘ demo.needsadmin#readsAdmin blocked
   error[V5106]: blocked by admin
-  error[V5101]: expect.status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected 2xx, got 503
      = at: admin
 ✓ demo.needsadmin#ignoresAdmin                                    1ms
 

@@ -19,6 +19,7 @@ mod auth;
 mod bodies;
 mod cache;
 mod call;
+mod capture;
 mod changed;
 mod command;
 mod command_windows;

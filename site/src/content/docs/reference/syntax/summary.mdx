@@ -66,7 +66,7 @@ $ vc run assistant.refunds
                    mean · billing  0.00 [0.00, 0.00]                       1.00 [1.00, 1.00]
                    mean · refunds  0.50 [0.00, 1.00]                       1.00 [1.00, 1.00]
                    mean · returns  1.00 [1.00, 1.00]                       1.00 [1.00, 1.00]
-  p95                              3 ms ✓ <2s                              2 ms ✓ <2s
+  p95                              3ms ✓ <2s                               2ms ✓ <2s
   ✕ summary failed: summary.scores.saysWorkingDays.passRate (style=briefly): expected {"$gte":0.9} at the 95% lower bound, got 0.1876
 
 36 passed · 1 summary failed                                 6ms · profile dev
@@ -181,7 +181,7 @@ $ vc run assistant.budget
                    mean      0.67 [0.00, 1.00] ✕ ≥0.8
                    excluded  0.00 [0.00, 0.66]
   cost                       0.0002 USD ✓ <0.01
-  p95                        3 ms ✓ <1500ms
+  p95                        3ms ✓ <1500ms
   ✕ summary failed: summary.scores.short.passRate: expected {"$gte":0.5} at the 90% lower bound, got 0.1209
 
 20 passed · 1 summary failed                                13ms · profile dev

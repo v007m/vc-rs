@@ -457,33 +457,33 @@ abortOn: [errorRate]
 
 ```console
 $ vc load people.browse
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  470 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
-    3s  3 users  593 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-    4s  5 users  919 rps  p50 4 ms  p95 8 ms  p99 10 ms  0 errors
-    5s  3 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
-    5s  0 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 2608 iterations (521.6/s) · 652.6 rps · 0 errors
-latency p50 4.6 ms · p90 8.9 ms · p95 9.8 ms · p99 11.7 ms · max 21.0 ms
-test people.openapi#listsPeople · 1953 iterations (390.6/s) · 390.6 rps · 0 errors · p50 5.2 ms · p90 9.3 ms · p95 10.1 ms · p99 12.5 ms · max 21.0 ms
-test people.openapi#getsPerson · 655 iterations (131.0/s) · 262.0 rps · 0 errors · p50 2.7 ms · p90 6.1 ms · p95 7.3 ms · p99 10.2 ms · max 14.7 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  2 users  470 rps  p50 2ms  p95 4ms  p99 4ms  0 errors
+    3s  3 users  593 rps  p50 3ms  p95 6ms  p99 8ms  0 errors
+    4s  5 users  919 rps  p50 4ms  p95 8ms  p99 10ms  0 errors
+    5s  3 users  772 rps  p50 4ms  p95 9ms  p99 11ms  0 errors
+    5s  0 users  772 rps  p50 4ms  p95 9ms  p99 11ms  0 errors
+people.browse — People browse mix · finished after 5s · 2608 iterations (521.6/s) · 652.6 rps · 0 errors
+latency p50 4.6ms · p90 8.9ms · p95 9.8ms · p99 11.7ms · max 21.0ms
+test people.openapi#listsPeople · 1953 iterations (390.6/s) · 390.6 rps · 0 errors · p50 5.2ms · p90 9.3ms · p95 10.1ms · p99 12.5ms · max 21.0ms
+test people.openapi#getsPerson · 655 iterations (131.0/s) · 262.0 rps · 0 errors · p50 2.7ms · p90 6.1ms · p95 7.3ms · p99 10.2ms · max 14.7ms
 ```
 
 To see a breach, the same scenario with `p95: { $lt: 1ms }` exits 3:
 
 ```console
 $ vc load people.browse
-    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  149 rps  p50 8 ms  p95 11 ms  p99 12 ms  0 errors  breaching: p95
-    3s  3 users  247 rps  p50 8 ms  p95 12 ms  p99 16 ms  0 errors  breaching: p95
-    4s  5 users  433 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors  breaching: p95
-    5s  3 users  456 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors  breaching: p95
-    5s  0 users  456 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 1352 iterations (270.4/s) · 334.2 rps · 0 errors
-latency p50 10.0 ms · p90 13.9 ms · p95 14.6 ms · p99 17.6 ms · max 24.5 ms
+    1s  0 users  0 rps  p50 0ms  p95 0ms  p99 0ms  0 errors
+    2s  2 users  149 rps  p50 8ms  p95 11ms  p99 12ms  0 errors  breaching: p95
+    3s  3 users  247 rps  p50 8ms  p95 12ms  p99 16ms  0 errors  breaching: p95
+    4s  5 users  433 rps  p50 9ms  p95 14ms  p99 17ms  0 errors  breaching: p95
+    5s  3 users  456 rps  p50 9ms  p95 14ms  p99 17ms  0 errors  breaching: p95
+    5s  0 users  456 rps  p50 9ms  p95 14ms  p99 17ms  0 errors
+people.browse — People browse mix · finished after 5s · 1352 iterations (270.4/s) · 334.2 rps · 0 errors
+latency p50 10.0ms · p90 13.9ms · p95 14.6ms · p99 17.6ms · max 24.5ms
 breached p95 at 14.623ms ($lt 1ms)
-test people.openapi#listsPeople · 1033 iterations (206.6/s) · 206.6 rps · 0 errors · p50 10.5 ms · p90 14.1 ms · p95 15.0 ms · p99 17.7 ms · max 24.5 ms
-test people.openapi#getsPerson · 319 iterations (63.8/s) · 127.6 rps · 0 errors · p50 4.6 ms · p90 9.6 ms · p95 12.2 ms · p99 17.1 ms · max 20.1 ms
+test people.openapi#listsPeople · 1033 iterations (206.6/s) · 206.6 rps · 0 errors · p50 10.5ms · p90 14.1ms · p95 15.0ms · p99 17.7ms · max 24.5ms
+test people.openapi#getsPerson · 319 iterations (63.8/s) · 127.6 rps · 0 errors · p50 4.6ms · p90 9.6ms · p95 12.2ms · p99 17.1ms · max 20.1ms
 ```
 
 An agent reads the result with `vc load people.browse --json`, which prints one object and no live lines (this is a second run, so its p95 differs a little; the fields shown here are picked with `jq`). `exit` and `breaches` say what happened (full shape in [JSON output](/vc-rs/agents/json-and-events/#vc-load---json)):

@@ -105,11 +105,11 @@ error[V2105]: `response` is not available here
 A bare `status`. There are no shorthands, so every word that is not a root is V2105:
 
 ```console
-error[V2105]: `status` is not a root or a step ID
+error[V2105]: unknown root or step `status`
  --> services/tpl/bad.test.yaml:5:16
   |
 5 |       payload: ${status}
-  |                ^^^^^^^^^ unknown root
+  |                ^^^^^^^^^ not a root or a step ID
   = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, command, step); `step.<id>` reads the action that ran earlier with that ID
 ```
 
@@ -140,11 +140,11 @@ error[V2105]: `body` is not available here
 A part a response does not have, with the close part as a suggested fix:
 
 ```console
-error[V2105]: `response.stauts` is not a part of a response
+error[V2105]: unknown part `response.stauts`
  --> services/tpl/bad.test.yaml:7:25
   |
 7 |           x: ${response.stauts}
-  |                         ^^^^^^ unknown part
+  |                         ^^^^^^ not a part of a response
   = help: a response has `status`, `statusMessage`, `headers`, `trailers`, `body`, `timing`, `messages`, `exchange`
   = help: did you mean `status`?
   = fix: Write `status`
