@@ -56,28 +56,27 @@ test('shows how long each phase of a call took, its checks and what it saved', a
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^201\b/)).toBeVisible({ timeout: 15_000 });
 
-  await response.getByRole('tab', { name: 'Timing' }).click();
+  await response.getByRole('tab', { name: 'Timeline' }).click();
   const waterfall = response.getByRole('table', { name: 'Timing waterfall' });
   await expect(waterfall.getByRole('rowheader', { name: 'firstByte' })).toBeVisible();
   await expect(waterfall.getByRole('row', { name: /^total \d/ })).toBeVisible();
 
-  await response.getByRole('tab', { name: 'Checks' }).click();
+  await response.getByRole('tab', { name: /^Checks/ }).click();
   await expect(response.getByRole('list', { name: 'Checks' })).toContainText(/status\s+held/);
-
-  await response.getByRole('tab', { name: 'Saved' }).click();
   const saved = response.getByRole('table', { name: 'Saved values' });
   await expect(saved.getByRole('rowheader', { name: 'userId' })).toBeVisible();
 });
 
 solo('saves a call with a var as a test expecting a body field', async ({ page }) => {
   await openApi(page, 'Create a user');
-  await page.getByRole('tab', { name: 'Vars' }).click();
+  await page.getByRole('tab', { name: /^Vars/ }).click();
   await page.getByRole('textbox', { name: 'email' }).fill('grace@example.com');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const response = page.getByRole('region', { name: 'Response' });
   await expect(response.getByText(/^201\b/)).toBeVisible({ timeout: 15_000 });
 
-  await response.getByRole('button', { name: 'Save as test' }).click();
+  await page.getByRole('button', { name: 'More save options' }).click();
+  await page.getByRole('menuitem', { name: /Save as test/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Save as test' });
   await dialog.getByRole('textbox', { name: 'Test ID' }).fill('users.crud#createsGrace');
   await dialog.getByRole('checkbox', { name: 'body.email' }).check();

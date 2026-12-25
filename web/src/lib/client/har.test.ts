@@ -26,6 +26,7 @@ const file = new File(['{"log":{}}'], 'session.har');
 describe('HarImport', () => {
   it('previews, then writes the same import', async () => {
     const { har, sent } = setup();
+    const flow = 'users.recorded#replaysSession';
     await har.choose(file);
     har.setFlow(' users.recorded#replaysSession ');
     await har.showPreview();
@@ -33,8 +34,8 @@ describe('HarImport', () => {
     await har.write();
     expect(har.written).toEqual(['Add users.recorded#replaysSession']);
     expect(sent).toEqual([
-      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: false, hosts: [] },
-      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: true, hosts: [] },
+      { source: '{"log":{}}', flow, write: false, hosts: [], kind: 'har' },
+      { source: '{"log":{}}', flow, write: true, hosts: [], kind: 'har' },
     ]);
   });
 

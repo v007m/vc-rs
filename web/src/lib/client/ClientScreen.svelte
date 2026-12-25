@@ -2,15 +2,18 @@
   import type { InitChoices, OnboardingPort } from '#lib/onboarding/port.ts';
   import SetupDialog from '#lib/onboarding/SetupDialog.svelte';
   import type { ShellPort } from '#lib/scratchpad/shell.ts';
+  import type { AuthTest } from '#lib/settings/authTest.svelte.ts';
   import WorkspaceSwitcher from '#lib/scratchpad/WorkspaceSwitcher.svelte';
   import type { ProjectStatus } from '#lib/shell/project.svelte.ts';
   import { getShellSlots } from '#lib/shell/slots.svelte.ts';
-  import Dialog from '#lib/ui/Dialog.svelte';
   import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
-  import { bodyFile, download, toProjectView } from './bar.ts';
+  import { copyCurl, savePreview, sendAndDownload } from './actions.ts';
+  import { toProjectView } from './bar.ts';
   import ClientSidebar from './ClientSidebar.svelte';
   import ClientTabStrip from './ClientTabStrip.svelte';
+  import CloseTabDialog from './CloseTabDialog.svelte';
   import HarDialog from './HarDialog.svelte';
+  import NewCollectionDialog from './NewCollectionDialog.svelte';
   import { HarImport } from './har.svelte.ts';
   import CodePanel from './CodePanel.svelte';
   import { clientKey } from './keys.ts';
@@ -23,9 +26,8 @@
   import SaveAsTest from './SaveAsTest.svelte';
   import SaveDraftDialog from './SaveDraftDialog.svelte';
   import ScratchPanel from './ScratchPanel.svelte';
-  import type { AdhocRequest, HistorySource } from './seams.ts';
+  import type { HistorySource } from './seams.ts';
   import type { ClientSession, ClientTab } from './session.svelte.ts';
-  import { message } from './tab.svelte.ts';
   import Split from './Split.svelte';
   import StreamPanel from './StreamPanel.svelte';
   import type { TabStore } from './tabs.ts';
@@ -44,10 +46,12 @@
     setup,
     workspace,
     tabs,
+    auth,
+    importing,
     toasts = getToasts(),
   }: {
     client: ClientSession;
-    port: Pick<ClientPort, 'importHar' | 'readDefinition' | 'editFile'>;
+    port: Pick<ClientPort, 'importHar' | 'readDefinition' | 'editFile' | 'createCollection'>;
     layout: ClientLayout;
     history: HistorySource;
     project: Pick<ProjectStatus, 'configured' | 'load'>;
@@ -55,19 +59,25 @@
     /** The workspace switcher's project facts and shell, when the page has them. */
     workspace?:
       | {
-          project: Pick<ProjectStatus, 'name' | 'scratchpad' | 'shell' | 'recent'>;
+          project: Pick<ProjectStatus, 'name' | 'scratchpad' | 'shell' | 'recent' | 'profile'>;
           port: ShellPort;
         }
       | undefined;
     /** Where this workspace's open tabs are kept. */
     tabs?: TabStore | undefined;
+    /** The auth definitions and Test auth, for the Auth sub-tab. */
+    auth?: AuthTest | undefined;
+    /** A Scratch Pad collection to import on arrival (`?import=scratchpad&only=`, D1690). */
+    importing?: string | undefined;
     toasts?: Toasts;
   } = $props();
 
-  type Writes = 'har' | 'api';
+  type Writes = 'har' | 'api' | 'collection' | 'scratchpad';
   /** A request to save as an api, recorded when Save as api is picked. */
   type Recorded = Readonly<{ source: string; name: string; host: string }>;
   let dialog: 'save' | 'setup' | 'review' | Writes | undefined = $state();
+  /** What the Scratch Pad import copies: a collection's file ID, or `''` for all. */
+  let copying = $state('');
   /** The dirty tab whose close waits for an answer. */
   let closing: ClientTab | undefined = $state();
   let code = $state(false);
@@ -82,6 +92,14 @@
   const scratch = $derived(tab?.kind === 'scratch' ? tab : undefined);
 
   $effect(() => getShellSlots().fill({ sidebar, top, bare: true }));
+
+  let arrived = false;
+  $effect(() => {
+    if (arrived || importing === undefined || project.configured === undefined) return;
+    arrived = true;
+    copying = importing;
+    writing('scratchpad');
+  });
 
   let restored = $state(false);
   $effect(() => {
@@ -114,9 +132,12 @@
       saving = saved.name;
       har = new HarImport(port).use(saved.source, saved.name, saved.host);
       dialog = 'api';
+    } else if (next === 'scratchpad') {
+      har = new HarImport(port).fromScratchpad(copying);
+      dialog = 'scratchpad';
     } else {
-      har = new HarImport(port);
-      dialog = 'har';
+      har = next === 'har' ? new HarImport(port) : undefined;
+      dialog = next;
     }
   }
 
@@ -153,49 +174,12 @@
     }
   }
 
-  async function curl(): Promise<string | undefined> {
-    if (scratch) {
-      const got = await scratch.explain();
-      if (got.available) return got.value;
-      toasts.show(got.reason, 'error');
-      return undefined;
-    }
-    return (await client.explain()) ? client.request?.explained?.curl : undefined;
-  }
-
-  async function copyCurl(): Promise<void> {
-    try {
-      const text = await curl();
-      if (text === undefined) return;
-      await navigator.clipboard.writeText(text);
-      toasts.show('Copied as cURL, with placeholders for credentials.');
-    } catch (error) {
-      toasts.show(message(error), 'error');
-    }
-  }
-
-  async function sendAndDownload(): Promise<void> {
-    await client.send();
-    const file = bodyFile(scratch ? scratch.output : client.result?.output);
-    if (file) download(file);
-    else if (!client.error) toasts.show('The response has no body to download.');
-  }
-
   function toProject(): void {
     const api = client.current?.id;
     if (!api || !workspace) return;
     void workspace.port('open-project', toProjectView(api)).then((said) => {
       if (said) toasts.show(said, 'error');
     });
-  }
-
-  /** What Save would write for a scratch request: the HAR import's preview of the api file. */
-  async function preview(request: AdhocRequest): Promise<string> {
-    const source = harOf(request);
-    const host = hostOf(request);
-    if (!source || !host) return '';
-    const { files } = await port.importHar({ source, write: false, hosts: [host] });
-    return (files.find((f) => f.path.endsWith('.api.yaml')) ?? files[0])?.after ?? '';
   }
 
   const picks: Readonly<Record<string, () => unknown>> = {
@@ -205,8 +189,8 @@
     project: toProject,
     review: () => (dialog = 'review'),
     code: () => (code = !code),
-    curl: () => copyCurl(),
-    download: () => sendAndDownload(),
+    curl: () => copyCurl(client, toasts),
+    download: () => sendAndDownload(client, toasts),
   };
 
   function pick(id: string): void {
@@ -251,7 +235,15 @@
 </script>
 
 {#snippet sidebar()}
-  <ClientSidebar {client} {history} onhar={() => writing('har')}>
+  <ClientSidebar
+    {client}
+    {history}
+    project={workspace ? !workspace.project.scratchpad : false}
+    onadd={(id) => {
+      copying = '';
+      writing(id as Writes);
+    }}
+  >
     {#snippet switcher()}
       {#if workspace}
         <WorkspaceSwitcher project={workspace.project} port={workspace.port} {toasts} />
@@ -282,28 +274,32 @@
     <Split {layout}>
       {#snippet first()}
         {#if scratch}
-          <ScratchPanel tab={scratch} />
+          <ScratchPanel {client} tab={scratch} {auth} profile={workspace?.project.profile} />
         {:else}
-          <RequestPanel {client} />
+          <RequestPanel {client} {auth} profile={workspace?.project.profile} />
         {/if}
       {/snippet}
       {#snippet second()}
         {#if scratch && scratch.type !== 'http'}
           <StreamPanel stream={scratch.stream} websocket={scratch.type === 'websocket'} />
         {:else if scratch}
-          <ResponsePanel output={scratch.output} sending={scratch.sending} />
+          <ResponsePanel output={scratch.output} sending={scratch.sending} {toasts} />
         {:else}
           <ResponsePanel
             output={client.result?.output}
             sending={client.sending}
             oncheck={client.request ? (check) => client.request?.addCheck(check) : undefined}
-            onsave={client.call ? () => (dialog = 'save') : undefined}
+            {toasts}
           />
         {/if}
       {/snippet}
     </Split>
     {#if code && client.tab}
-      <CodePanel {client} {preview} onclose={() => (code = false)} />
+      <CodePanel
+        {client}
+        preview={(request) => savePreview(port, request)}
+        onclose={() => (code = false)}
+      />
     {/if}
   </div>
 </div>
@@ -311,20 +307,14 @@
 
 {#if closing}
   {@const tab = closing}
-  <Dialog title="Close {tab.title}?" width={420} onclose={() => (closing = undefined)}>
-    <p>Its unsaved edits are lost. Save them first with Save (⌘S), or close it anyway.</p>
-    {#snippet actions()}
-      <button type="button" class="st-btn" onclick={() => (closing = undefined)}>Cancel</button>
-      <button
-        type="button"
-        class="st-btn st-btn--primary"
-        onclick={() => {
-          client.close(tab.id);
-          closing = undefined;
-        }}>Close without saving</button
-      >
-    {/snippet}
-  </Dialog>
+  <CloseTabDialog
+    title={tab.title}
+    onclose={() => (closing = undefined)}
+    onconfirm={() => {
+      client.close(tab.id);
+      closing = undefined;
+    }}
+  />
 {/if}
 
 {#if dialog === 'review' && client.request && client.current}
@@ -350,10 +340,21 @@
     onclose={() => (dialog = pending = undefined)}
     ondone={setUp}
   />
-{:else if (dialog === 'har' || dialog === 'api') && har}
+{:else if dialog === 'collection'}
+  <NewCollectionDialog
+    {port}
+    onclose={() => (dialog = undefined)}
+    onmade={(path) => {
+      dialog = undefined;
+      toasts.show(`Made ${path}`);
+      void client.load();
+    }}
+  />
+{:else if (dialog === 'har' || dialog === 'api' || dialog === 'scratchpad') && har}
   <HarDialog
     {har}
     request={dialog === 'api' ? saving : undefined}
+    scratchpad={dialog === 'scratchpad' ? copying || 'every collection' : undefined}
     onclose={() => (dialog = undefined)}
     onwritten={(titles) => {
       done(titles.join(' · ') || 'Imported');

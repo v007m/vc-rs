@@ -38,6 +38,7 @@ function fakePort(overrides: Partial<ClientPort> = {}): ClientPort {
       }),
     saveCallAsTest: () => Promise.resolve({ id: '', path: '', titles: [] }),
     importHar: () => Promise.resolve({ files: [], titles: [] }),
+    createCollection: (id) => Promise.resolve(`services/${id}/${id}.api.yaml`),
     readDefinition: () => Promise.resolve(WRITTEN),
     explainApi: () => Promise.resolve({ vars: [], headers: [], curl: '', notices: [] }),
     editFile: () => Promise.resolve({ diff: '', digest: 'd2', written: true, problems: 0 }),
@@ -235,14 +236,17 @@ describe('ClientSession tabs', () => {
     tab.addRow('query');
     tab.query[0] = { name: 'page', value: '2', on: true };
     tab.removeRow('query', 1);
-    tab.body = '{}';
+    [tab.bodyMode, tab.body] = ['json', '{}'];
     await session.send();
     expect(asked).toEqual([
       {
         type: 'http',
         method: 'POST',
         url: 'https://api.example.com/users',
-        headers: [['X-Trace', '1']],
+        headers: [
+          ['X-Trace', '1'],
+          ['content-type', 'application/json'],
+        ],
         query: [['page', '2']],
         body: '{}',
         vars: [],

@@ -1,4 +1,5 @@
 import type { Row } from './apiForm.ts';
+import type { ScratchBodyMode } from './scratchBody.ts';
 import type { CallType } from './seams.ts';
 
 /**
@@ -14,6 +15,13 @@ export type KeptScratch = Readonly<{
   query: readonly Row[];
   headers: readonly Row[];
   body: string;
+  bodyMode: ScratchBodyMode;
+  /** Form fields, credential-like values dropped as headers' are. */
+  form: readonly Row[];
+  gqlQuery: string;
+  gqlVariables: string;
+  /** The auth definition's ID: a name, never a credential. */
+  auth: string;
 }>;
 export type KeptTab = Readonly<{ kind: 'api'; api: string }> | KeptScratch;
 export type KeptTabs = Readonly<{ tabs: readonly KeptTab[]; active: number }>;
@@ -24,6 +32,7 @@ export type TabStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const CREDENTIAL_NAMES = new Set(['authorization', 'cookie', 'proxy-authorization']);
 const CREDENTIAL_WORD = /token|secret|key|password/i;
 const TYPES: readonly CallType[] = ['http', 'sse', 'websocket'];
+const MODES: readonly ScratchBodyMode[] = ['none', 'json', 'text', 'form', 'graphql'];
 
 /** Whether a header's value must never be kept: a credential by its name. */
 export function credentialHeader(name: string): boolean {
@@ -80,6 +89,11 @@ function tabOf(value: unknown): KeptTab | undefined {
     query: rows(tab.query, false),
     headers: rows(tab.headers, true),
     body: text(tab.body),
+    bodyMode: MODES.find((known) => known === tab.bodyMode) ?? (text(tab.body) ? 'text' : 'none'),
+    form: rows(tab.form, true),
+    gqlQuery: text(tab.gqlQuery),
+    gqlVariables: text(tab.gqlVariables),
+    auth: text(tab.auth),
   };
 }
 
@@ -107,7 +121,9 @@ export class TabStore {
 
   write(kept: KeptTabs): void {
     const safe = kept.tabs.map((tab) =>
-      tab.kind === 'scratch' ? { ...tab, headers: safeHeaders(tab.headers) } : tab,
+      tab.kind === 'scratch'
+        ? { ...tab, headers: safeHeaders(tab.headers), form: safeHeaders(tab.form) }
+        : tab,
     );
     try {
       this.#storage?.setItem(this.key, JSON.stringify({ tabs: safe, active: kept.active }));

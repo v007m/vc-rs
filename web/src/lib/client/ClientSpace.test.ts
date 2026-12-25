@@ -38,6 +38,7 @@ const port: ClientPort = {
   editFile: () => Promise.reject(new Error('unused')),
   saveCallAsTest: () => Promise.reject(new Error('unused')),
   importHar: () => Promise.reject(new Error('unused')),
+  createCollection: (id) => Promise.resolve(`services/${id}/${id}.api.yaml`),
 };
 
 async function rendered(seams: Partial<ClientSeams> = {}) {
@@ -144,6 +145,24 @@ describe('Client space', () => {
     expect(screen.queryByRole('complementary', { name: 'Code' })).toBeNull();
   });
 
+  it('sends GraphQL as a POST of the query and its variables (D1696)', async () => {
+    const asked: AdhocRequest[] = [];
+    const { user } = await rendered({
+      callAdhoc: (request) => {
+        asked.push(request);
+        return Promise.resolve(available(output(200, '200 OK · 3 ms')));
+      },
+    });
+    await newTab(user);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Method or type' }), 'graphql');
+    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.test/graphql');
+    await user.click(screen.getByRole('tab', { name: 'Body' }));
+    await user.type(screen.getByRole('textbox', { name: 'Query' }), 'query {{ me }');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(asked.map((r) => [r.method, r.body])).toEqual([['POST', '{"query":"query { me }"}']]);
+    expect(asked[0]?.headers).toContainEqual(['content-type', 'application/json']);
+  });
+
   it('adds a check from a value in the body, and filters the body with a JSONPath', async () => {
     const { user, client } = await rendered();
     await user.click(screen.getByRole('treeitem', { name: 'Get a user' }));
@@ -164,7 +183,7 @@ describe('Client space', () => {
     expect(within(response).getByRole('status').textContent?.replace(/\s+/g, ' ')).toContain(
       '2 matches for $.tags[*]',
     );
-    await user.click(screen.getByRole('tab', { name: /^Expect/ }));
+    await user.click(screen.getByRole('tab', { name: /^Checks/ }));
     expect(screen.getByRole('list', { name: 'Added checks' }).textContent).toContain('$.id');
   });
 

@@ -18,12 +18,16 @@
   let {
     client,
     history,
-    onhar,
+    onadd,
+    project = false,
     switcher,
   }: {
     client: ClientSession;
     history: HistorySource;
-    onhar: () => void;
+    /** Carries out a ⊕ item other than New request: `collection`, `har` or `scratchpad`. */
+    onadd: (id: string) => void;
+    /** In a project (not the Scratch Pad), the ⊕ menu can import from the Scratch Pad. */
+    project?: boolean;
     /** The workspace switcher, when the page knows the project. */
     switcher?: Snippet | undefined;
   } = $props();
@@ -36,14 +40,16 @@
     void client.open(id);
   }
 
-  const adds = [
+  const adds = $derived([
     { id: 'request', label: 'New request' },
+    { id: 'collection', label: 'New collection…' },
     { id: 'har', label: 'Import HAR…' },
-  ];
+    ...(project ? [{ id: 'scratchpad', label: 'Import from the Scratch Pad…' }] : []),
+  ]);
 
   function add(id: string): void {
-    if (id === 'har') onhar();
-    else client.scratch();
+    if (id === 'request') client.scratch();
+    else onadd(id);
   }
 </script>
 

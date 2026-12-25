@@ -1,3 +1,4 @@
+import type { Row } from './apiForm.ts';
 import type { ApiInfo, CallInput, ClientPort, FlowInfo } from './port.ts';
 import type { ApiRequest } from './request.svelte.ts';
 import { ScratchTab } from './scratch.svelte.ts';
@@ -18,18 +19,24 @@ const REOPENABLE = 10;
  */
 function keptOf(tab: ClientTab, safe: boolean): KeptTab {
   if (tab.kind === 'api') return { kind: 'api', api: tab.api.id };
-  const { title, type, method, url, body } = tab;
-  const query = tab.query.map(({ name, value, on }) => ({ name, value, on }));
-  const headers = tab.headers.map(({ name, value, on }) => ({ name, value, on }));
+  const { title, type, method, url, body, bodyMode, gqlQuery, gqlVariables, auth } = tab;
+  const copy = (rows: readonly Row[]): Row[] =>
+    rows.map(({ name, value, on }) => ({ name, value, on }));
+  const [headers, form] = [copy(tab.headers), copy(tab.form)];
   return {
     kind: 'scratch',
     title,
     type,
     method,
     url,
-    query,
+    query: copy(tab.query),
     headers: safe ? safeHeaders(headers) : headers,
     body,
+    bodyMode,
+    form: safe ? safeHeaders(form) : form,
+    gqlQuery,
+    gqlVariables,
+    auth,
   };
 }
 
@@ -77,7 +84,7 @@ export class ClientSession {
   }
 
   get vars(): VarRow[] {
-    return this.call?.vars ?? [];
+    return this.tab?.vars ?? [];
   }
 
   get keep(): boolean {
@@ -172,8 +179,15 @@ export class ClientSession {
       saved.url,
       saved.body,
     ];
+    [tab.bodyMode, tab.gqlQuery, tab.gqlVariables, tab.auth] = [
+      saved.bodyMode,
+      saved.gqlQuery,
+      saved.gqlVariables,
+      saved.auth,
+    ];
     tab.query = saved.query.map((row) => ({ ...row }));
     tab.headers = saved.headers.map((row) => ({ ...row }));
+    tab.form = saved.form.map((row) => ({ ...row }));
     this.tabs.push(tab);
   }
 
@@ -225,11 +239,11 @@ export class ClientSession {
   }
 
   addVar(): void {
-    this.call?.addVar();
+    this.tab?.addVar();
   }
 
   removeVar(index: number): void {
-    this.call?.removeVar(index);
+    this.tab?.removeVar(index);
   }
 
   async explain(): Promise<boolean> {

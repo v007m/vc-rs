@@ -1,20 +1,51 @@
 <script lang="ts">
+  import type { AuthTest } from '#lib/settings/authTest.svelte.ts';
   import Tabs from '#lib/ui/Tabs.svelte';
+  import AuthPane from './AuthPane.svelte';
   import RowsEditor from './RowsEditor.svelte';
   import type { ScratchTab } from './scratch.svelte.ts';
+  import ScratchBodyPane from './ScratchBodyPane.svelte';
+  import { usedVars } from './scratchBody.ts';
+  import type { ClientSession } from './session.svelte.ts';
+  import VarsPanel from './VarsPanel.svelte';
 
   /**
-   * The request card of a scratch tab (D539): a request with no api. Its URL and type sit in
-   * the request bar; its params, headers and body here. A stream sends no body; a WebSocket
-   * sends its messages from the stream card.
+   * The request card of a scratch tab (D539, D1692): a request with no api. Its URL and type
+   * sit in the request bar; Params, Headers, Body, Auth, Vars (once it uses one) and Checks
+   * here, the same sub-tabs an api tab has. A stream sends no body; a WebSocket sends its
+   * messages from the stream card.
    */
-  let { tab }: { tab: ScratchTab } = $props();
+  let {
+    client,
+    tab,
+    auth,
+    profile,
+  }: {
+    client: ClientSession;
+    tab: ScratchTab;
+    auth?: AuthTest | undefined;
+    profile?: string | undefined;
+  } = $props();
 
   let part = $state('params');
+  const used = $derived(
+    usedVars([
+      tab.url,
+      tab.body,
+      tab.gqlQuery,
+      tab.gqlVariables,
+      ...[...tab.query, ...tab.headers, ...tab.form].map((row) => row.value),
+    ]),
+  );
   const tabs = $derived([
     { id: 'params', label: 'Params', ...count(tab.query.length) },
     { id: 'headers', label: 'Headers', ...count(tab.headers.length) },
     ...(tab.type === 'http' ? [{ id: 'body', label: 'Body' }] : []),
+    { id: 'auth', label: 'Auth' },
+    ...(used.length || tab.vars.length
+      ? [{ id: 'vars', label: 'Vars', ...count(used.length) }]
+      : []),
+    { id: 'checks', label: 'Checks' },
   ]);
 
   function count(n: number): { count?: string } {
@@ -57,17 +88,21 @@
           onadd={() => tab.addRow('headers')}
           onremove={(at) => tab.removeRow('headers', at)}
         />
+      {:else if id === 'body'}
+        <ScratchBodyPane {tab} />
+      {:else if id === 'auth'}
+        <AuthPane bind:value={tab.auth} {auth} {profile} />
+      {:else if id === 'vars'}
+        {#if used.length}
+          <p class="st-secondary">
+            This request uses {used.map((name) => `\${var.${name}}`).join(', ')}.
+          </p>
+        {/if}
+        <VarsPanel {client} />
       {:else}
-        <label class="vc-sr" for="scratch-body">Body</label>
-        <textarea
-          id="scratch-body"
-          class="st-input st-input--rect vc-mono"
-          rows="10"
-          spellcheck="false"
-          placeholder={'{ "name": "${var.userName}" }'}
-          bind:value={tab.body}></textarea>
         <p class="st-secondary">
-          Templates like <code>${'{var.name}'}</code> resolve at send time.
+          Save the request to keep checks with it. Until then, the response's status and body show
+          what came back.
         </p>
       {/if}
     {/snippet}
@@ -95,9 +130,5 @@
   }
   .error {
     color: var(--vc-fail-ink);
-  }
-  textarea {
-    width: 100%;
-    resize: vertical;
   }
 </style>

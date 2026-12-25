@@ -63,7 +63,8 @@
   /** The select's value: the method of an HTTP request, else its type. */
   function kindOf(): string {
     if (!scratch) return client.request?.form.method ?? 'GET';
-    return scratch.type === 'http' ? scratch.method : scratch.type;
+    if (scratch.type !== 'http') return scratch.type;
+    return scratch.bodyMode === 'graphql' ? 'graphql' : scratch.method;
   }
 
   function setKind(value: string): void {
@@ -71,8 +72,11 @@
     if (form) form.method = value;
     if (!scratch) return;
     const method = METHODS.find((m) => m === value);
-    if (method) [scratch.type, scratch.method] = ['http', method];
-    else scratch.type = value as CallType;
+    if (value === 'graphql') scratch.graphql();
+    else if (method) {
+      if (scratch.bodyMode === 'graphql') scratch.bodyMode = 'json';
+      [scratch.type, scratch.method] = ['http', method];
+    } else scratch.type = value as CallType;
   }
 </script>
 
@@ -90,6 +94,7 @@
       {#each METHODS as method (method)}<option value={method}>{method}</option>{/each}
       {#if scratch}
         <hr />
+        <option value="graphql">GraphQL</option>
         {#each streams as type (type.id)}<option value={type.id}>{type.label}</option>{/each}
         <option disabled>gRPC (coming)</option>
         <option disabled>JSON-RPC (coming)</option>

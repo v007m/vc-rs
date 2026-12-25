@@ -15,7 +15,15 @@ import type { ApiDraft, ClientPort, ExplainedApi, WrittenDefinition } from './po
 export type RowList = 'query' | 'headers';
 
 function empty(): ApiForm {
-  return { method: 'GET', path: '', query: [], headers: [], bodyMode: 'none', body: '' };
+  return {
+    method: 'GET',
+    path: '',
+    query: [],
+    headers: [],
+    bodyMode: 'none',
+    body: '',
+    auth: '',
+  };
 }
 
 /**

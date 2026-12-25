@@ -8,12 +8,15 @@
     onclose,
     onwritten,
     request,
+    scratchpad,
   }: {
     har: HarImport;
     onclose: () => void;
     onwritten: (titles: readonly string[]) => void;
     /** A request saved as an api (D760): its recording is made in the app, so no file is picked. */
     request?: string;
+    /** Copying from the Scratch Pad (D1690): what is copied, in place of a HAR file. */
+    scratchpad?: string;
   } = $props();
 
   let open: string | undefined = $state();
@@ -29,9 +32,18 @@
   }
 </script>
 
-<Dialog title={request ? 'Save as api' : 'Import a HAR file'} {onclose}>
+<Dialog
+  title={scratchpad ? 'Import from the Scratch Pad' : request ? 'Save as api' : 'Import a HAR file'}
+  {onclose}
+>
   <div class="form">
-    {#if request}
+    {#if scratchpad}
+      <p class="help">
+        Copies <span class="vc-mono">{scratchpad}</span> from your Scratch Pad into this project.
+        The Scratch Pad keeps its copy; secrets become <code>${'{'}secret.…}</code> references to declare
+        here. Preview shows each change.
+      </p>
+    {:else if request}
       <p class="help">
         Saves <span class="vc-mono">{request}</span> into the api file for its host, making one when there
         is none. Auth headers are left out, since the file's auth sends them. Preview shows each change.

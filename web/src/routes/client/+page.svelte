@@ -8,7 +8,9 @@
   import { onboardingPort } from '#lib/onboarding/port.ts';
   import { TabStore, workspaceOf } from '#lib/client/tabs.ts';
   import { shellPort } from '#lib/scratchpad/shell.ts';
+  import { AuthTest, authTestPort } from '#lib/settings/authTest.svelte.ts';
   import { getProjectStatus } from '#lib/shell/project.svelte.ts';
+  import { page } from '$app/state';
 
   const port = enginePort(engine);
   const seams = engineSeams(engine);
@@ -22,6 +24,12 @@
       ? new TabStore(globalThis.localStorage, workspaceOf(project))
       : undefined,
   );
+  const auth = new AuthTest(authTestPort(engine));
+  // Save to project… lands here as ?import=scratchpad&only=<fileId> (D1690).
+  const importing =
+    page.url.searchParams.get('import') === 'scratchpad'
+      ? (page.url.searchParams.get('only') ?? '')
+      : undefined;
   void client.load();
 </script>
 
@@ -36,4 +44,6 @@
   setup={onboardingPort(engine)}
   {workspace}
   {tabs}
+  {auth}
+  {importing}
 />

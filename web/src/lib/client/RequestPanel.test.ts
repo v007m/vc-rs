@@ -51,6 +51,7 @@ function setup(overrides: Partial<ClientPort> = {}) {
     },
     saveCallAsTest: () => Promise.reject(new Error('unused')),
     importHar: () => Promise.reject(new Error('unused')),
+    createCollection: (id) => Promise.resolve(`services/${id}/${id}.api.yaml`),
     ...overrides,
   };
   return { port, sent, user: userEvent.setup() };
@@ -141,9 +142,17 @@ describe('RequestPanel', () => {
     expect(toasts.list.at(-1)?.text).toBe('The body is not JSON. Fix it, or send it as text.');
   });
 
+  it('sets the api’s own auth from the Auth tab, as an edit to save (D1698)', async () => {
+    const { user, client } = await rendered();
+    await part(user, 'Auth');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Auth' }), 'none');
+    expect(client.request?.edits).toEqual([{ pointer: '/apis/1/auth', op: 'set', value: 'none' }]);
+    expect(screen.getByText('No auth is sent with this request.')).toBeTruthy();
+  });
+
   it('adds a check for this request alone and lists the api’s own', async () => {
     const { user, sent } = await rendered();
-    await part(user, 'Expect');
+    await part(user, 'Checks');
     expect(screen.getByRole('list', { name: 'Api checks' }).textContent).toContain('status: 201');
     await user.type(screen.getByRole('textbox', { name: 'Expected value' }), 'ok');
     await user.click(screen.getByRole('button', { name: 'Add check' }));

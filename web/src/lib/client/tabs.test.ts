@@ -28,6 +28,14 @@ const kept: KeptTabs = {
         { name: 'Accept', value: 'application/json', on: false },
       ],
       body: '',
+      bodyMode: 'form',
+      form: [
+        { name: 'user', value: 'ada', on: true },
+        { name: 'password', value: 'hunter2', on: true },
+      ],
+      gqlQuery: '',
+      gqlVariables: '',
+      auth: 'svc',
     },
   ],
 };
@@ -57,6 +65,7 @@ describe('kept tabs (D1691)', () => {
     expect(raw).not.toContain('Bearer abc');
     expect(raw).not.toContain('k-123');
     expect(raw).not.toContain('sid=1');
+    expect(raw).not.toContain('hunter2');
     const back = store.read();
     expect(back?.active).toBe(1);
     expect(back?.tabs[0]).toEqual({ kind: 'api', api: 'users#list' });
@@ -68,6 +77,14 @@ describe('kept tabs (D1691)', () => {
       ['X-Api-Key', '', true],
       ['Cookie', '', true],
       ['Accept', 'application/json', false],
+    ]);
+    expect(scratch?.kind === 'scratch' && [scratch.bodyMode, scratch.auth]).toEqual([
+      'form',
+      'svc',
+    ]);
+    expect(scratch?.kind === 'scratch' && scratch.form.map((row) => row.value)).toEqual([
+      'ada',
+      '',
     ]);
   });
 

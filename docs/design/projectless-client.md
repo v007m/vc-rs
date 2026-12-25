@@ -302,6 +302,7 @@ Hard rules check:
 - **Sections:** Collections and History. Each folds and is remembered (D515, D528). The Flows section goes.
 - As built (D1712): the browser's switcher has one item, "How to open a project…", and the ⊕ menu has New request and Import HAR… until Save request lands.
 - **The ⊕ menu** offers New request (⌘T), New collection, and Import… (cURL, OpenAPI, Postman, Bruno, `.http`, HAR, and Scratch Pad when in a project).
+- As built (D1719): New request, New collection…, Import HAR… and, in a project, Import from the Scratch Pad…; the other importers stay in `vc import` and the Tests space for now.
 - **The top row keeps D503/D514:** tabs, the env picker and search. Search is the palette, which also searches request names and URLs.
 - **The request and response cards** sit side by side when the card container is wider than 1100 px and stack below that. The orientation menu stays (`layout.svelte.ts`).
 - **The status line** keeps version and branch (D514), and shows "Scratch Pad" in place of `vc check` when there is no project.
@@ -355,6 +356,8 @@ Hard rules check:
 
 **Gone from the request pane:** the Options tab (its one checkbox is Send and keep) and the Expect label.
 
+As built (D1717): the api and scratch cards stay two files sharing the sub-tab parts; Vars shows once used; a scratch body has None, JSON, Text, Form and GraphQL, with Multipart and Binary disabled; a scratch tab's Checks says to save first. The header lock and New auth… come later.
+
 ### 3.5 Response pane
 
 - **Header line:**
@@ -371,6 +374,7 @@ Hard rules check:
   - **Timeline.** `Waterfall` (DNS, connect, TLS, wait, download), then the engine's events (redirects, retries, auth refresh, signing), then the request as sent and the response head. This absorbs today's Timing and Output tabs.
   - **Checks.** n/m passed, and the saved values. It shows only when the request has checks or saves. This absorbs today's Checks and Saved tabs.
 - **Before the first send:** the empty state "Send the request to see the response", with ⌘↵ shown as text (D501).
+- As built (D1718): ⋯ holds Copy body and Save body to file…; Timeline carries vc's own text; View raw exchange and Show last response come later.
 
 ### 3.6 Environment picker
 
