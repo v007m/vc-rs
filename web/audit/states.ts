@@ -53,7 +53,7 @@ export const states: State[] = [
       await page.getByRole('tab', { name: /^Body/ }).first().click();
       await page
         .getByRole('region', { name: 'Response' })
-        .getByRole('tab', { name: /^Timing/ })
+        .getByRole('tab', { name: /^Timeline/ })
         .click();
     },
   },

@@ -10,9 +10,11 @@ export const click = (page: Page, name: RegExp | string) =>
 /**
  * Shows the sidebar, a drawer at 1024 px, and waits until it has opened (D1706): the toggle
  * says it is expanded and the drawer's slide has finished, so the next step never acts on, or
- * measures, a drawer still moving in.
+ * measures, a drawer still moving in. It waits for the top row first, so a page still loading
+ * never reads as one whose sidebar is already in the layout.
  */
 export async function sidebar(page: Page): Promise<void> {
+  await page.getByRole('banner').first().waitFor({ state: 'visible' });
   const drawer = page.getByRole('button', { name: /show sidebar/i });
   if (!(await drawer.isVisible())) return;
   await drawer.click();

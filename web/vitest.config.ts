@@ -8,6 +8,6 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     plugins: [svelteTesting()],
-    test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+    test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'audit/**/*.test.ts'] },
   }),
 );

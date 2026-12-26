@@ -313,6 +313,44 @@ function structure(): string[] {
   ];
 }
 
+/** The aria-hidden mirror that draws `field`'s value for it when its own text is `clear`: a
+ * sibling whose text is the value, as the URL field tints `${…}` (D1720). None otherwise, so a
+ * clear field with no such mirror is still measured, and fails. */
+export function mirrorOf(field: HTMLInputElement, clear: boolean): Element | undefined {
+  if (!clear || !field.value) return undefined;
+  const mirror = field.parentElement?.querySelector(':scope > [aria-hidden="true"]');
+  return mirror?.textContent === field.value ? mirror : undefined;
+}
+
+/** A mirrored field's inks: the mirror's text runs in their own colours where they show inside
+ * the field (it sits under the field, so the text pass never sees it), then the caret at 3:1. */
+function mirrorInks(field: HTMLInputElement, mirror: Element): Ink[] {
+  const f = boxOf(field);
+  const fade = opacityOf(field);
+  const min = field.disabled ? 3 : 4.5;
+  const out: Ink[] = [];
+  const walker = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    if (!el || !n.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const [r, g, b, a] = rgba(getComputedStyle(el).color);
+    for (const rect of range.getClientRects()) {
+      const x = Math.max(rect.x, f.x);
+      const w = Math.min(rect.right, f.x + f.w) - x;
+      if (w < 2 || rect.height < 4) continue;
+      const box = { x, y: rect.y, w, h: rect.height };
+      out.push({ box, ink: [r, g, b, a * fade], min, what: `${describe(field)} value` });
+    }
+  }
+  const s = getComputedStyle(field);
+  const [r, g, b, a] = rgba(s.caretColor === 'auto' ? s.color : s.caretColor);
+  const box = { x: f.x, y: f.y + f.h / 2 - 6, w: Math.min(f.w, 120), h: 12 };
+  out.push({ box, ink: [r, g, b, a * fade], min: 3, what: `${describe(field)} caret` });
+  return out;
+}
+
 /** The page's text runs, field text and icons, with the ink each is drawn in. Icons get a
  * data-vc-audit-icon mark so the backdrop shot can hide them along with the text. */
 function inks(): Ink[] {
@@ -349,6 +387,13 @@ function inks(): Ink[] {
     const padL = parseFloat(getComputedStyle(el).paddingLeft);
     const box = { x: b.x + padL, y: b.y + b.h / 2 - 6, w: Math.min(b.w - padL * 2, 120), h: 12 };
     const [r, g, bl, a] = rgba(s.color);
+    // a value drawn by an aria-hidden mirror behind clear text (the URL field's `${…}` tint):
+    // the mirror's inks are what shows, and the caret is the one thing the mirror cannot draw
+    const mirror = mirrorOf(el, !empty && a === 0);
+    if (mirror) {
+      out.push(...mirrorInks(el, mirror));
+      continue;
+    }
     out.push({
       box,
       ink: [r, g, bl, a * opacityOf(el)],
@@ -494,6 +539,8 @@ export function pageScript(): string {
     rowActions,
     cardOnCard,
     structure,
+    mirrorOf,
+    mirrorInks,
     inks,
     edges,
     rings,
