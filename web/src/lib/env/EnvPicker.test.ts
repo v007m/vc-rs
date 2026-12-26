@@ -6,6 +6,8 @@ import type { Explained, SettingsPort } from '#lib/settings/port.ts';
 import { ProjectStatus } from '#lib/shell/project.svelte.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
 import EnvPicker from './EnvPicker.svelte';
+import type { EnvFilesPort } from './envManager.svelte.ts';
+import { gridOf } from './envGrid.ts';
 import { EnvVars } from './envVars.svelte.ts';
 
 const explained: Explained = {
@@ -25,6 +27,7 @@ const cells = (row: HTMLElement) =>
 async function setup(
   profiles = ['local', 'staging', 'prod'],
   defaultProfile: string | null = 'local',
+  files?: EnvFilesPort,
 ) {
   const project = new ProjectStatus(
     fakeEngine({ getProject: () => ({ profiles, defaultProfile: defaultProfile ?? undefined }) }),
@@ -32,7 +35,7 @@ async function setup(
   await project.load();
   const explain = vi.fn<SettingsPort['explain']>().mockResolvedValue(explained);
   const env = new EnvVars({ explain });
-  render(EnvPicker, { project, env });
+  render(EnvPicker, { project, env, files });
   const user = userEvent.setup();
   const pill = screen.getByRole('button', { name: /^Env/ });
   return { project, explain, user, pill };
@@ -138,5 +141,22 @@ describe('EnvPicker', () => {
     await user.click(pill);
     expect(within(popover()).getByText('No environments')).toBeTruthy();
     expect(within(popover()).getByRole('link', { name: 'Set up this folder' })).toBeTruthy();
+  });
+
+  it('opens Manage environments when the config can be written, and only then', async () => {
+    const { user, pill } = await setup();
+    await user.click(pill);
+    expect(within(popover()).queryByRole('button', { name: 'Manage environments…' })).toBeNull();
+  });
+
+  it('reads the grid afresh as Manage environments opens', async () => {
+    const open = vi.fn(async () => ({ grid: gridOf(['local'], explained.values), digest: 'd' }));
+    const files: EnvFilesPort = { open, save: vi.fn() };
+    const { user, pill } = await setup(undefined, undefined, files);
+    await user.click(pill);
+    await user.click(within(popover()).getByRole('button', { name: 'Manage environments…' }));
+    expect(open).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole('dialog', { name: 'Manage environments' });
+    expect(await within(dialog).findByRole('textbox', { name: 'baseUrl in local' })).toBeTruthy();
   });
 });

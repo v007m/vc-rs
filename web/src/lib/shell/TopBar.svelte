@@ -1,6 +1,7 @@
 <script lang="ts">
   import { doneCount } from '#lib/results/status.ts';
   import EnvPicker from '#lib/env/EnvPicker.svelte';
+  import type { EnvFilesPort } from '#lib/env/envManager.svelte.ts';
   import type { EnvVars } from '#lib/env/envVars.svelte.ts';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import Icon from './Icon.svelte';
@@ -17,6 +18,7 @@
     session,
     project,
     env,
+    envFiles,
     sidebarShown,
     left,
     primary,
@@ -28,6 +30,8 @@
     project: ProjectStatus;
     /** The active vars the env pill's popover shows (D1699). */
     env?: EnvVars | undefined;
+    /** The config reads and writes behind Manage environments. */
+    envFiles?: EnvFilesPort | undefined;
     sidebarShown: boolean;
     /** The screen's own left side (the Client tabs, D537), in place of the title and status. */
     left?: Snippet | undefined;
@@ -68,7 +72,7 @@
   {#if primary}{@render primary()}{/if}
   {#if !left}<span class="vc-grow"></span>{/if}
   <div class="topbar-end">
-    <EnvPicker {project} {env} />
+    <EnvPicker {project} {env} files={envFiles} />
     <button
       type="button"
       class="search-btn"

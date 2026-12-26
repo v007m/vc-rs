@@ -9,6 +9,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { engine } from '#lib/api/transport.ts';
+  import { envFilesPort } from '#lib/env/envManager.svelte.ts';
   import { EnvVars } from '#lib/env/envVars.svelte.ts';
   import Onboarding from '#lib/onboarding/Onboarding.svelte';
   import { onboardingPort } from '#lib/onboarding/port.ts';
@@ -56,6 +57,7 @@
   {session}
   {project}
   {env}
+  envFiles={envFilesPort(engine)}
   pathname={page.url.pathname}
   search={page.url.search}
   {navigate}

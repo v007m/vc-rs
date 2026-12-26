@@ -75,6 +75,15 @@ export const states: State[] = [
     },
   },
   {
+    name: 'env-manager',
+    path: '/client',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Env/ }).click();
+      await click(page, 'Manage environments…');
+      await page.getByRole('textbox', { name: 'baseUrl in All' }).waitFor();
+    },
+  },
+  {
     name: 'env-picker-prod',
     path: '/client',
     act: async (page) => {

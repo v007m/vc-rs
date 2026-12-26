@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import type { EnvFilesPort } from '#lib/env/envManager.svelte.ts';
   import type { EnvVars } from '#lib/env/envVars.svelte.ts';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
@@ -30,6 +31,7 @@
     session,
     project,
     env,
+    envFiles,
     pathname,
     search = '',
     navigate,
@@ -42,6 +44,8 @@
     project: ProjectStatus;
     /** The active vars for the env pill's popover. */
     env?: EnvVars | undefined;
+    /** The config reads and writes behind Manage environments. */
+    envFiles?: EnvFilesPort | undefined;
     pathname: string;
     search?: string;
     navigate: (href: string) => void;
@@ -163,6 +167,7 @@
         {session}
         {project}
         {env}
+        {envFiles}
         {sidebarShown}
         left={slots.top}
         primary={slots.primary}

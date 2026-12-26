@@ -9,6 +9,9 @@
   import { tick, untrack } from 'svelte';
   import { activeLabel, isEnvKey, isLive, matching } from './env.ts';
   import type { EnvVars } from './envVars.svelte.ts';
+  import ActiveVarsTable from './ActiveVarsTable.svelte';
+  import EnvManagerDialog from './EnvManagerDialog.svelte';
+  import { EnvManager, type EnvFilesPort } from './envManager.svelte.ts';
   import ExplainDialog from './ExplainDialog.svelte';
 
   /**
@@ -17,12 +20,22 @@
    * masked by the engine), stack layers, reach the Globals and explain the merged config.
    * ⌘E (Ctrl+E) opens it on every screen.
    */
-  let { project, env }: { project: ProjectStatus; env?: EnvVars | undefined } = $props();
+  let {
+    project,
+    env,
+    files,
+  }: {
+    project: ProjectStatus;
+    env?: EnvVars | undefined;
+    /** Reads and writes the config for Manage environments; without it there is no Manage. */
+    files?: EnvFilesPort | undefined;
+  } = $props();
 
   const uid = $props.id();
   let open = $state(false);
   let closing = $state(false);
-  let explaining = $state(false);
+  /** The dialog open over the popover, if any. */
+  let overlay: 'explain' | 'manage' | undefined = $state();
   let query = $state('');
   let root: HTMLElement | undefined = $state();
   let pill: HTMLButtonElement | undefined = $state();
@@ -39,6 +52,20 @@
     const profiles = active;
     if (open && env) untrack(() => void env.load(profiles));
   });
+
+  /** Manage environments' grid, read afresh each time it opens. */
+  let manager: EnvManager | undefined = $state();
+
+  function manage(port: EnvFilesPort): void {
+    manager = new EnvManager(port);
+    void manager.open();
+    overlay = 'manage';
+  }
+
+  /** The config changed: read the profiles and the active vars again. */
+  function onsaved(): void {
+    void project.load().then(() => env?.load(project.active));
+  }
 
   async function show(): Promise<void> {
     open = true;
@@ -65,7 +92,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (explaining) return;
+    if (overlay) return;
     if (isEnvKey(event)) {
       event.preventDefault();
       toggle();
@@ -90,7 +117,7 @@
 <svelte:window
   {onkeydown}
   onpointerdown={(event) => {
-    if (open && !closing && !explaining && !root?.contains(event.target as Node)) hide(false);
+    if (open && !closing && !overlay && !root?.contains(event.target as Node)) hide(false);
   }}
 />
 
@@ -169,30 +196,7 @@
             Active variables · {label}<span class="r">highest layer wins</span>
           </h3>
           {#if env?.error}<p class="error" role="alert">{env.error}</p>{/if}
-          <table class="vars" aria-busy={env?.loading ?? false}>
-            <thead class="vc-sr">
-              <tr><th scope="col">Name</th><th scope="col">Value</th><th scope="col">Layer</th></tr>
-            </thead>
-            <tbody>
-              {#each env?.vars ?? [] as row (row.name)}
-                <tr>
-                  <th scope="row">{row.name}</th>
-                  <td class="v" title={row.secret ? 'A secret: shown masked' : row.value}>
-                    {#if row.secret}<Icon name="lock" /><span class="vc-sr"
-                        >secret, masked:
-                      </span>{/if}{row.value}
-                  </td>
-                  <td class="from">{row.from}</td>
-                </tr>
-              {:else}
-                <tr>
-                  <td colspan="3" class="quiet"
-                    >{env?.loading ? 'Loading…' : 'No variables set.'}</td
-                  >
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+          <ActiveVarsTable {env} />
         </section>
         <section class="sec" aria-labelledby="{uid}-layers-h">
           <h3 id="{uid}-layers-h">Layers<span class="r">later ones win</span></h3>
@@ -232,14 +236,21 @@
           <button
             type="button"
             class="st-btn st-btn--ghost st-btn--sm"
-            onclick={() => (explaining = true)}>Explain merged config</button
+            onclick={() => (overlay = 'explain')}>Explain merged config</button
           >
+          {#if files}
+            <button type="button" class="st-btn st-btn--sm" onclick={() => manage(files)}
+              >Manage environments…</button
+            >
+          {/if}
         </div>
       {/if}
     </div>
   {/if}
-  {#if explaining && env}
-    <ExplainDialog {label} values={env.values} onclose={() => (explaining = false)} />
+  {#if overlay === 'explain' && env}
+    <ExplainDialog {label} values={env.values} onclose={() => (overlay = undefined)} />
+  {:else if overlay === 'manage' && manager}
+    <EnvManagerDialog {manager} onclose={() => (overlay = undefined)} {onsaved} />
   {/if}
 </span>
 
@@ -331,40 +342,6 @@
   }
   .sec h3 .r {
     margin-left: auto;
-  }
-  .vars {
-    width: 100%;
-    border-collapse: collapse;
-    font: var(--st-type-caption);
-  }
-  .vars th,
-  .vars td {
-    height: 26px;
-    padding: 0 4px;
-    text-align: left;
-    font-weight: normal;
-  }
-  .vars th,
-  .vars .v {
-    font-family: var(--st-font-mono);
-  }
-  .vars .v {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--st-text-secondary);
-  }
-  .vars .v > :global(.st-icon) {
-    width: 10px;
-    height: 10px;
-    margin-right: 4px;
-    vertical-align: -1px;
-  }
-  .vars .from {
-    text-align: right;
-    white-space: nowrap;
-    color: var(--st-text-secondary);
   }
   .chips {
     display: flex;
