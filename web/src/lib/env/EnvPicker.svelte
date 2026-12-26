@@ -134,7 +134,9 @@
     onclick={toggle}
   >
     <span class="env-cap">Env</span>
-    <span class="tint-dot" data-p={project.profile} aria-hidden="true"></span>
+    {#if project.profile}
+      <span class="tint-dot" data-p={project.profile} aria-hidden="true"></span>
+    {/if}
     <span class="env-name">{label}</span>
     {#if live}<span class="vc-sr">, live data</span>{/if}
     <Icon name="chevron" />

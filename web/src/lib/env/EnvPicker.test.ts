@@ -46,6 +46,7 @@ const popover = () => screen.getByRole('dialog', { name: 'Environment' });
 describe('EnvPicker', () => {
   it('opens from the pill with the profiles, the default and the active one ticked', async () => {
     const { user, pill, explain } = await setup();
+    expect(pill.querySelector('.tint-dot')?.getAttribute('data-p')).toBe('local');
     expect(pill.getAttribute('aria-expanded')).toBe('false');
     expect(pill.textContent).toContain('local');
     await user.click(pill);
@@ -138,6 +139,7 @@ describe('EnvPicker', () => {
   it('says where environments live when the folder has none', async () => {
     const { user, pill } = await setup([], null);
     expect(pill.textContent).toContain('—');
+    expect(pill.querySelector('.tint-dot')).toBeNull();
     await user.click(pill);
     expect(within(popover()).getByText('No environments')).toBeTruthy();
     expect(within(popover()).getByRole('link', { name: 'Set up this folder' })).toBeTruthy();
