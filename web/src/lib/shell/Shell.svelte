@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import type { EnvVars } from '#lib/env/envVars.svelte.ts';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
   import { cycleRegion, isHelpKey, isPaletteKey, watchModifier } from './keys.ts';
@@ -28,6 +29,7 @@
     shell,
     session,
     project,
+    env,
     pathname,
     search = '',
     navigate,
@@ -38,6 +40,8 @@
     shell: ShellState;
     session: RunSession;
     project: ProjectStatus;
+    /** The active vars for the env pill's popover. */
+    env?: EnvVars | undefined;
     pathname: string;
     search?: string;
     navigate: (href: string) => void;
@@ -158,6 +162,7 @@
         {title}
         {session}
         {project}
+        {env}
         {sidebarShown}
         left={slots.top}
         primary={slots.primary}

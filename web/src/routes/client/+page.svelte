@@ -3,6 +3,7 @@
   import ClientScreen from '#lib/client/ClientScreen.svelte';
   import { ClientLayout } from '#lib/client/layout.svelte.ts';
   import { enginePort } from '#lib/client/port.ts';
+  import { profiled } from '#lib/client/profiled.ts';
   import { engineSeams } from '#lib/client/seams.ts';
   import { ClientSession } from '#lib/client/session.svelte.ts';
   import { onboardingPort } from '#lib/onboarding/port.ts';
@@ -12,11 +13,13 @@
   import { getProjectStatus } from '#lib/shell/project.svelte.ts';
   import { page } from '$app/state';
 
-  const port = enginePort(engine);
-  const seams = engineSeams(engine);
+  const project = getProjectStatus();
+  // Every send and explain goes under the env pill's profiles, read at send time (D1699).
+  const sent = profiled(engine, () => project.active);
+  const port = enginePort(sent);
+  const seams = engineSeams(sent);
   const client = new ClientSession(port, seams);
   const layout = new ClientLayout();
-  const project = getProjectStatus();
   const workspace = { project, port: shellPort(engine) };
   // The project's facts arrive with the shell; keep the tabs once they say which workspace this is.
   const tabs = $derived(

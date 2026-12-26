@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { doneCount } from '#lib/results/status.ts';
+  import EnvPicker from '#lib/env/EnvPicker.svelte';
+  import type { EnvVars } from '#lib/env/envVars.svelte.ts';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import Icon from './Icon.svelte';
   import { modAria, modHint } from './keys.ts';
@@ -15,6 +16,7 @@
     title,
     session,
     project,
+    env,
     sidebarShown,
     left,
     primary,
@@ -24,6 +26,8 @@
     title: string;
     session: RunSession;
     project: ProjectStatus;
+    /** The active vars the env pill's popover shows (D1699). */
+    env?: EnvVars | undefined;
     sidebarShown: boolean;
     /** The screen's own left side (the Client tabs, D537), in place of the title and status. */
     left?: Snippet | undefined;
@@ -35,11 +39,6 @@
   } = $props();
 
   let view = $derived(session.view);
-  let envTitle = $derived(
-    project.profile
-      ? `Environment: profile ${project.profile}. Change it in Settings.`
-      : 'Environment',
-  );
 </script>
 
 <header class="topbar" data-region>
@@ -69,11 +68,7 @@
   {#if primary}{@render primary()}{/if}
   {#if !left}<span class="vc-grow"></span>{/if}
   <div class="topbar-end">
-    <a class="env-pill" href={resolve('/settings')} title={envTitle}>
-      <span class="env-cap">Env</span>
-      <span class="tint-dot" data-p={project.profile} aria-hidden="true"></span>
-      <span class="env-name">{project.profile ?? '—'}</span>
-    </a>
+    <EnvPicker {project} {env} />
     <button
       type="button"
       class="search-btn"

@@ -22,8 +22,8 @@ export const shellTopics: HelpGroup = {
     ),
     entry(
       'Env pill',
-      'Shows the profile this session uses. Runs and requests use it unless you pick another.',
-      'Click it to open Settings. To switch profile, search for Use profile in the command palette.',
+      'Shows the profiles this session uses: the main one, then any layers stacked on it (dev + euWest), red on a prod profile. Its popover finds and picks a profile, lists the active vars with the layer each comes from (secrets masked), adds or removes layers, links the Globals in Your settings and explains the merged config. Runs and requests use it unless you pick another.',
+      'Click it, or ⌘E (Ctrl+E). Use profile in the command palette switches the main profile too.',
     ),
     entry(
       'Search or run… (command palette)',

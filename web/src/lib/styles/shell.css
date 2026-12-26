@@ -179,7 +179,7 @@ a:hover {
 .env-pill .env-name {
   font-weight: var(--st-weight-semibold);
 }
-.env-pill:has(.tint-dot[data-p='prod']) {
+.env-pill.is-live {
   color: var(--vc-prod-ink);
   background: var(--vc-prod-bg);
   box-shadow:

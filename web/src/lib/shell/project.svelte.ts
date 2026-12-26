@@ -25,6 +25,10 @@ export class ProjectStatus {
   name: string | undefined = $state();
   version: string | undefined = $state();
   profile: string | undefined = $state();
+  /** The profile the config marks `default: true`, if any. */
+  defaultProfile: string | undefined = $state();
+  /** Profiles stacked over `profile`, later ones winning (`--profile dev,eu`, D1699). */
+  layers: readonly string[] = $state.raw([]);
   /** Every profile the config names, in its order (the Run dialog's picker, D633). */
   profiles: readonly string[] = $state.raw([]);
   check: CheckSummary | undefined = $state();
@@ -50,9 +54,26 @@ export class ProjectStatus {
     await Promise.all([this.#project(), this.#check()]);
   }
 
+  /** The profiles the Client sends under: the main one, then its layers. */
+  get active(): string[] {
+    return this.profile ? [this.profile, ...this.layers] : [];
+  }
+
   /** Makes `profile` the session's profile: the env pill and the Run dialog's default. */
   useProfile(profile: string): void {
-    if (this.profiles.includes(profile)) this.profile = profile;
+    if (!this.profiles.includes(profile)) return;
+    this.profile = profile;
+    this.removeLayer(profile);
+  }
+
+  /** Stacks `profile` on top, unless it is unknown or already active. */
+  addLayer(profile: string): void {
+    if (this.profiles.includes(profile) && !this.active.includes(profile))
+      this.layers = [...this.layers, profile];
+  }
+
+  removeLayer(profile: string): void {
+    this.layers = this.layers.filter((layer) => layer !== profile);
   }
 
   /** Reads the project's file paths; a failure leaves the list as it was. */
@@ -76,6 +97,7 @@ export class ProjectStatus {
       this.name = name;
       this.version = vcVersion;
       this.profile = defaultProfile ?? profiles[0];
+      this.defaultProfile = defaultProfile;
       this.profiles = profiles;
     } catch (error) {
       this.error = ConnectError.from(error).rawMessage;

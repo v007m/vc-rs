@@ -9,12 +9,14 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { engine } from '#lib/api/transport.ts';
+  import { EnvVars } from '#lib/env/envVars.svelte.ts';
   import Onboarding from '#lib/onboarding/Onboarding.svelte';
   import { onboardingPort } from '#lib/onboarding/port.ts';
   import { setRunSession } from '#lib/run/context.ts';
   import { RunSession } from '#lib/run/session.svelte.ts';
   import NeedsProject from '#lib/scratchpad/NeedsProject.svelte';
   import { shellPort } from '#lib/scratchpad/shell.ts';
+  import { enginePort as settingsPort } from '#lib/settings/port.ts';
   import { ProjectStatus, setProjectStatus, setupView } from '#lib/shell/project.svelte.ts';
   import Shell from '#lib/shell/Shell.svelte';
   import { setShellSlots, ShellSlots } from '#lib/shell/slots.svelte.ts';
@@ -34,6 +36,7 @@
   setToasts(new Toasts());
   const project = setProjectStatus(new ProjectStatus(engine));
   void project.load();
+  const env = new EnvVars(settingsPort(engine));
   let setup = $derived(setupView(project, page.url.pathname));
   const vcs = setVcsSession(new VcsSession(vcsPort(engine)));
   void vcs.refresh();
@@ -52,6 +55,7 @@
   {shell}
   {session}
   {project}
+  {env}
   pathname={page.url.pathname}
   search={page.url.search}
   {navigate}

@@ -30,6 +30,33 @@ describe('ProjectStatus', () => {
     expect(project.check).toEqual({ errors: 2, warnings: 1, files: 4 });
   });
 
+  it('stacks layers over the main profile, in order, and keeps each profile once (D1699)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles: ['dev', 'staging', 'eu'], defaultProfile: 'staging' }),
+      }),
+    );
+    await project.load();
+    expect(project.defaultProfile).toBe('staging');
+    expect(project.active).toEqual(['staging']);
+    project.addLayer('eu');
+    project.addLayer('eu');
+    project.addLayer('staging');
+    project.addLayer('nope');
+    expect(project.active).toEqual(['staging', 'eu']);
+    project.addLayer('dev');
+    project.removeLayer('eu');
+    expect(project.layers).toEqual(['dev']);
+    project.useProfile('dev');
+    expect(project.active).toEqual(['dev']);
+    project.useProfile('nope');
+    expect(project.active).toEqual(['dev']);
+  });
+
+  it('has no active profiles before it loads', () => {
+    expect(new ProjectStatus(fakeEngine({})).active).toEqual([]);
+  });
+
   it('falls back to the first profile with no default', async () => {
     const project = new ProjectStatus(fakeEngine({ getProject: () => ({ profiles: ['dev'] }) }));
     await project.load();

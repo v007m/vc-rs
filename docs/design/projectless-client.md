@@ -388,6 +388,8 @@ The env pill in the top row (D504) becomes a popover button. This is the first t
 - **Globals:** a count and "Edit in Your settings".
 - **Actions:** Manage environments… (a dialog: environments as columns and variables as rows, like Postman's and Bruno's; add or rename an environment; secret cells use `${secret.NAME}` with a lock), and Explain merged config (`ExplainConfig`).
 
+- As built (D1721): the pill is a button showing the main profile and its layers (`dev + euWest`), red for a `prod*` profile. Picking a profile keeps the popover open, so its vars show at once; Escape, a click outside or ⌘E closes it. The vars and Globals come from one `ExplainConfig` under the active profiles; Explain merged config opens them all in a dialog. Every Client send, explain and stream goes under the active profiles. "No environment" is the empty state, with Set up this folder. Manage environments… comes with `EnvManager`.
+
 Manage writes the config through the guarded `EditFile` pointer edits, the same path Settings › Config uses (`web/src/lib/settings/configEdits.ts`). In a project the same dialog edits `vibranium.config.yaml`. Shortcut: ⌘E opens the picker.
 
 ### 3.7 Code export
