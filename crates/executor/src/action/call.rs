@@ -364,7 +364,7 @@ pub fn bind(render: &mut Render<'_>, exchange: &Exchange, runtime: &dyn Protocol
 /// Binds `response` as the `response` root and `exchange`'s request as the `request` root.
 pub fn bound(render: &mut Render<'_>, exchange: &Exchange, response: Value) -> Arc<Value> {
     let response = Arc::new(response);
-    render.bind(Namespace::Response, Value::clone(&response));
+    render.bind_shared(Namespace::Response, Arc::clone(&response));
     render.bind(Namespace::Request, request::sent(&exchange.request));
     response
 }

@@ -24,6 +24,12 @@ pub struct Attempted<'a> {
 
 /// Decides whether a finished attempt is tried again (`http.retry`, D143).
 pub trait RetryPolicy: Send + Sync {
+    /// Whether any attempt may be tried again. A policy that says no is never asked for a
+    /// delay: each call is sent once, with no copy of it kept for a retry.
+    fn may_retry(&self) -> bool {
+        true
+    }
+
     /// How long to wait before the next attempt, or `None` to keep this result.
     fn delay(&self, attempt: &Attempted<'_>) -> Option<Duration>;
 }
@@ -34,6 +40,10 @@ pub trait RetryPolicy: Send + Sync {
 pub struct NoRetry;
 
 impl RetryPolicy for NoRetry {
+    fn may_retry(&self) -> bool {
+        false
+    }
+
     fn delay(&self, _: &Attempted<'_>) -> Option<Duration> {
         None
     }
@@ -101,6 +111,10 @@ impl HttpRetryPolicy {
 }
 
 impl RetryPolicy for HttpRetryPolicy {
+    fn may_retry(&self) -> bool {
+        self.attempts > 0
+    }
+
     fn delay(&self, attempt: &Attempted<'_>) -> Option<Duration> {
         let wanted = attempt.retries < self.attempts
             && self.methods.contains(&attempt.request.method)
@@ -135,6 +149,10 @@ impl fmt::Debug for Jittered {
 }
 
 impl RetryPolicy for Jittered {
+    fn may_retry(&self) -> bool {
+        self.inner.may_retry()
+    }
+
     fn delay(&self, attempt: &Attempted<'_>) -> Option<Duration> {
         let wait = self.inner.delay(attempt)?;
         Some(spread(wait, self.random.next_u64()))
@@ -189,6 +207,9 @@ impl<S: Hop> Service<Call> for Retry<S> {
 }
 
 async fn attempt_until_kept<S: Hop>(inner: S, policy: &dyn RetryPolicy, call: Call) -> Retried<S::Response> {
+    if !policy.may_retry() {
+        return Retried { result: inner.oneshot(call).await, attempts: 1 };
+    }
     let mut retries = 0;
     loop {
         let result = inner.clone().oneshot(call.clone()).await;

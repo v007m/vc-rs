@@ -11,7 +11,7 @@ use vc_interfaces::{SendContext, Transport, TransportError};
 use vc_model::RenderedRequest;
 use vc_testkit::{FakeTransport, Fault, FaultyTransport};
 
-use super::{Call, Delivery, HostLimits, HttpRetryPolicy, PipelineParts, RequestStage};
+use super::{Attempted, Call, Delivery, HostLimits, HttpRetryPolicy, PipelineParts, RequestStage, RetryPolicy};
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -45,6 +45,29 @@ async fn sends_one_attempt_by_default() {
         run(PipelineParts::new(Arc::new(fake.clone()), HostLimits::spawn(8)), call("http://api.test/x")).await;
     assert_eq!(delivery.result.map(|exchange| exchange.response.status), Ok(StatusCode::SERVICE_UNAVAILABLE));
     assert_eq!((delivery.attempts, delivery.elapsed, fake.calls()), (1, Duration::ZERO, 1));
+}
+
+/// Would retry every attempt, but says it never retries.
+struct Never;
+
+impl RetryPolicy for Never {
+    fn may_retry(&self) -> bool {
+        false
+    }
+
+    fn delay(&self, _: &Attempted<'_>) -> Option<Duration> {
+        Some(Duration::ZERO)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_policy_that_may_not_retry_sends_once_and_is_not_asked() {
+    let fake = FakeTransport::scripted(vec![Ok(vc_testkit::status(503)), Ok(vc_testkit::status(200))]);
+    let parts =
+        PipelineParts { retry: Arc::new(Never), ..PipelineParts::new(Arc::new(fake.clone()), HostLimits::spawn(8)) };
+    let delivery = run(parts, call("http://api.test/x")).await;
+    assert_eq!(delivery.result.map(|exchange| exchange.response.status), Ok(StatusCode::SERVICE_UNAVAILABLE));
+    assert_eq!((delivery.attempts, fake.calls()), (1, 1));
 }
 
 #[tokio::test(start_paused = true)]

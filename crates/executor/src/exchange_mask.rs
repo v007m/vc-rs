@@ -39,8 +39,11 @@ async fn messages(masking: &Masking<'_>, messages: Vec<StreamMessage>) -> Vec<St
 }
 
 /// `uri` with what it must not show masked; one that no longer parses keeps only its scheme
-/// and host.
+/// and host. An inert masking leaves it as it is, unread.
 async fn uri(masking: &Masking<'_>, uri: &Uri) -> Uri {
+    if masking.is_inert() {
+        return uri.clone();
+    }
     let shown = uri.to_string();
     let masked = masking.text(&shown).await;
     if masked == shown {
@@ -64,16 +67,22 @@ fn masked_whole(uri: &Uri) -> Uri {
 async fn headers(masking: &Masking<'_>, headers: &HeaderMap) -> HeaderMap {
     let mut masked = HeaderMap::with_capacity(headers.len());
     for (name, value) in headers {
-        let shown = (!masking.masks.hides_header(name.as_str())).then_some(value);
-        let text = match shown.and_then(|value| value.to_str().ok()) {
-            Some(text) => Some(masking.text(text).await),
-            None => None,
-        };
-        let mut value = text.and_then(|text| HeaderValue::try_from(text).ok()).unwrap_or_else(masked_value);
+        let shown = if masking.masks.hides_header(name.as_str()) { None } else { shown(masking, value).await };
+        let mut value = shown.unwrap_or_else(masked_value);
         value.set_sensitive(true);
         masked.append(name.clone(), value);
     }
     masked
+}
+
+/// What a header's `value` shows, masked as text; none when it is not text. An inert masking
+/// keeps it as it is.
+async fn shown(masking: &Masking<'_>, value: &HeaderValue) -> Option<HeaderValue> {
+    let text = value.to_str().ok()?;
+    if masking.is_inert() {
+        return Some(value.clone());
+    }
+    HeaderValue::try_from(masking.text(text).await).ok()
 }
 
 fn masked_value() -> HeaderValue {
@@ -81,8 +90,12 @@ fn masked_value() -> HeaderValue {
 }
 
 /// `body` masked: JSON field by field and then as text, other text as text, and bytes that
-/// are not text replaced whole when a secret value is among them.
+/// are not text replaced whole when a secret value is among them. An inert masking leaves it
+/// as it is, unread.
 async fn body(masking: &Masking<'_>, body: &Bytes) -> Bytes {
+    if masking.is_inert() {
+        return body.clone();
+    }
     let Ok(text) = std::str::from_utf8(body) else {
         return if masking.masks.finds_value(body) { Bytes::from_static(MASKED.as_bytes()) } else { body.clone() };
     };

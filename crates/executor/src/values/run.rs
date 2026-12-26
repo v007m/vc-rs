@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use indexmap::IndexMap;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use vc_interfaces::{Environment, Random, Secrets};
 use vc_model::{ActionId, ApiId, FileId, ProfileId, Program, TemplateValue, TestId, VarDefs, VarName};
 use vc_template::{FakeRegistry, PipeRegistry};
@@ -159,6 +159,7 @@ pub struct RunValues {
     datasets: Arc<Value>,
     pipes: PipeRegistry,
     secrets: Arc<Value>,
+    run: Arc<Value>,
     inputs: RunInputs,
     /// The last `id` a `jsonrpc` request of the run sent (D1143).
     request_ids: AtomicU64,
@@ -189,8 +190,11 @@ impl RunValues {
     #[must_use]
     pub fn of_config(program: &Program, inputs: RunInputs) -> Self {
         let active = active(program, &inputs.profiles);
+        let profiles: Vec<String> =
+            active.iter().filter_map(|profile| program.str(profile.sym()).map(str::to_owned)).collect();
         Self {
-            profiles: active.iter().filter_map(|profile| program.str(profile.sym()).map(str::to_owned)).collect(),
+            run: Arc::new(run_root(&inputs, &profiles)),
+            profiles,
             config: Arc::new(config(program, &active, &inputs.vars)),
             overrides: Arc::new(inputs.overrides.clone()),
             api_files: HashMap::new(),
@@ -274,6 +278,12 @@ impl RunValues {
         Arc::clone(&self.secrets)
     }
 
+    /// The `run` root: the run's ID, active profiles and start time, built once.
+    #[must_use]
+    pub fn run(&self) -> Arc<Value> {
+        Arc::clone(&self.run)
+    }
+
     /// The `dataset` root: each loaded dataset's rows, by ID (D173).
     #[must_use]
     pub fn datasets(&self) -> Arc<Value> {
@@ -300,6 +310,12 @@ impl RunValues {
 }
 
 /// The profiles given, or the default ones when none are.
+/// The `run` root of `inputs` under the active `profiles`.
+fn run_root(inputs: &RunInputs, profiles: &[String]) -> Value {
+    let started = vc_template::rfc3339(inputs.started_ms);
+    json!({ "id": inputs.run_id, "profiles": profiles, "startedAt": started })
+}
+
 fn active(program: &Program, given: &[ProfileId]) -> Vec<ProfileId> {
     if !given.is_empty() {
         return given.to_vec();
