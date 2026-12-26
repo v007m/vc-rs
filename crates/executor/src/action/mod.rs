@@ -44,6 +44,7 @@ mod stream;
 mod stream_call;
 #[cfg(test)]
 mod stream_fakes;
+mod unwound;
 mod websocket;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,6 +76,7 @@ pub use request::encode;
 pub use reuse::{TestExecutor, body_actions};
 pub use script::ScriptExecutor;
 pub use sink::{CleanupCollector, CleanupSink};
+pub use unwound::unwound;
 
 /// How long an action may run when neither it nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);

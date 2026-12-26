@@ -82,9 +82,7 @@ impl<'a> Render<'a> {
 
     /// Binds `run` and `secret`.
     fn bind_run(&mut self) {
-        let (id, started) = (self.values.inputs().run_id, vc_template::rfc3339(self.values.inputs().started_ms));
-        let run = json!({ "id": id, "profiles": self.values.profiles(), "startedAt": started });
-        self.bind(Namespace::Run, run);
+        self.roots.insert(Namespace::Run, self.values.run());
         self.roots.insert(Namespace::Secret, self.values.secrets());
     }
 
@@ -144,6 +142,11 @@ impl<'a> Render<'a> {
     /// Binds `ns` to `value` for the renders that follow.
     pub fn bind(&mut self, ns: Namespace, value: Value) {
         self.roots.insert(ns, Arc::new(value));
+    }
+
+    /// Binds `ns` to the shared `value`, without copying it.
+    pub fn bind_shared(&mut self, ns: Namespace, value: Arc<Value>) {
+        self.roots.insert(ns, value);
     }
 
     /// Renders a template value.

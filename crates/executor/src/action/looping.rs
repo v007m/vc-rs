@@ -9,7 +9,7 @@ use tokio::task::{Id, JoinSet};
 use vc_diagnostics::Code;
 use vc_model::{ActionOutcome, Failure, Loop};
 
-use super::{ActionExecutor, ActionRequest, called, request};
+use super::{ActionExecutor, ActionRequest, called, request, unwound};
 use crate::{ActionReport, CleanupSink, Frame, Iteration, Render, Saved};
 
 /// Runs `request`'s action once per turn of `spec` with `executor`. Once a turn fails no more
@@ -23,6 +23,9 @@ pub async fn iterate(executor: Arc<dyn ActionExecutor>, request: ActionRequest, 
     if turns.is_empty() {
         return ActionReport { saved: none_saved(&request), ..ActionReport::passed() };
     }
+    if width(spec) == 1 {
+        return gather(one_at_a_time(&*executor, &request, turns).await);
+    }
     let mut running = Running::new(executor, turns.len());
     for (slot, turn) in turns.into_iter().enumerate() {
         if !running.make_room(width(spec)).await {
@@ -31,6 +34,38 @@ pub async fn iterate(executor: Arc<dyn ActionExecutor>, request: ActionRequest, 
         running.start(slot, ActionRequest { frame: turned(&request.frame, turn), ..request.clone() });
     }
     gather(running.finish().await)
+}
+
+/// The turns of a loop with `parallel: 1`, run one after another in this task, with no task
+/// spawned for each (#160): the slots, with an empty one for each turn not started once a turn
+/// has failed. A turn that panics fails.
+async fn one_at_a_time(
+    executor: &dyn ActionExecutor,
+    request: &ActionRequest,
+    turns: Vec<Iteration>,
+) -> Vec<Option<ActionReport>> {
+    let count = turns.len();
+    let mut slots = Vec::with_capacity(count);
+    for turn in turns {
+        let turn = ActionRequest { frame: turned(&request.frame, turn), ..request.clone() };
+        let report = unwound(request.action, run_turn(executor, turn)).await;
+        let failed = matches!(report.outcome, ActionOutcome::Failed(_));
+        slots.push(Some(report));
+        if failed {
+            break;
+        }
+    }
+    slots.resize_with(count, || None);
+    slots
+}
+
+/// Runs one turn. Under a sink the turn hands its cleanups over the moment it finishes, so
+/// they outlive the loop being dropped; without one they wait in its slot.
+async fn run_turn(executor: &dyn ActionExecutor, turn: ActionRequest) -> ActionReport {
+    let sink = turn.frame.sink.clone();
+    let mut report = executor.execute(turn).await;
+    report.cleanups = CleanupSink::keep(sink.as_ref(), report.cleanups);
+    report
 }
 
 /// Each name the action behind `request` saves (by its `save`, its api's and its `provides`) as
@@ -95,16 +130,10 @@ impl Running {
         !self.failed
     }
 
-    /// Starts a turn. Under a sink the turn hands its cleanups over the moment it finishes, so
-    /// they outlive the loop being dropped; without one they wait in its slot.
+    /// Starts a turn in a task of its own.
     fn start(&mut self, slot: usize, turn: ActionRequest) {
         let executor = Arc::clone(&self.executor);
-        let sink = turn.frame.sink.clone();
-        let task = self.tasks.spawn(async move {
-            let mut report = executor.execute(turn).await;
-            report.cleanups = CleanupSink::keep(sink.as_ref(), report.cleanups);
-            report
-        });
+        let task = self.tasks.spawn(async move { run_turn(&*executor, turn).await });
         self.slot_of.insert(task.id(), slot);
     }
 

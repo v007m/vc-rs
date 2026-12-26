@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, SamplingMode, criterion_group, criterion_main};
+use http::HeaderValue;
+use http::header::ACCEPT_ENCODING;
 use tokio::runtime::Runtime;
 use vc_adapter_http::{HttpOptions, HttpTransport};
 use vc_engine::{Engine, EngineBuilder, RunRequest};
@@ -24,9 +26,21 @@ use vc_testkit::{MemoryCompileCache, MemorySources};
 /// Requests in the shorter run; the longer run sends twice as many.
 const REQUESTS: u32 = 500;
 
+/// Samples of each bench, taken flat: every sample times as many pairs of runs (one or two),
+/// so the median is over 30 like samples, and one slow pair moves it less than it moved the
+/// median of 10 samples of 1 to 10 pairs.
+const SAMPLES: usize = 30;
+
+/// Pairs of runs tried for one sample before the bench gives up.
+const TRIES: u32 = 5;
+
 const API: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: send\n    method: POST\n    path: /echo\n";
 
 /// Sends over HTTP and adds the time each send took to `spent`.
+///
+/// Each request asks for an `identity` answer, so the mock does not brotli-compress the echo:
+/// compressing it is the transport's time, but on the same runtime it made the time outside
+/// the transport swing from sample to sample.
 struct Timed {
     inner: HttpTransport,
     spent: Arc<AtomicU64>,
@@ -34,8 +48,9 @@ struct Timed {
 
 #[async_trait]
 impl Transport for Timed {
-    async fn send(&self, request: RenderedRequest, ctx: &SendContext) -> Result<Exchange, TransportError> {
+    async fn send(&self, mut request: RenderedRequest, ctx: &SendContext) -> Result<Exchange, TransportError> {
         let started = Instant::now();
+        request.headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
         let exchange = self.inner.send(request, ctx).await;
         let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
         self.spent.fetch_add(nanos, Ordering::Relaxed);
@@ -64,9 +79,19 @@ impl Bench {
 
     /// The time per request outside the network: the extra `REQUESTS` of the longer run,
     /// with the history and report files written when `recorded`.
+    ///
+    /// A pair whose longer run came out no slower than the shorter one was disturbed (its fixed
+    /// cost swung by more than the extra requests took), and criterion stops at a sample of
+    /// zero, so the pair is run again, up to `TRIES` times.
     fn per_request(&self, recorded: bool) -> Duration {
-        let extra = self.outside(&self.long, recorded).saturating_sub(self.outside(&self.short, recorded));
-        extra / REQUESTS
+        for _ in 0..TRIES {
+            let extra = self.outside(&self.long, recorded).saturating_sub(self.outside(&self.short, recorded));
+            if !extra.is_zero() {
+                return extra / REQUESTS;
+            }
+        }
+        eprintln!("bench pairs kept timing the longer run no slower than the shorter: the machine is too busy");
+        std::process::exit(1)
     }
 
     /// How long a run of `engine` took, less the time its requests spent in the transport.
@@ -113,7 +138,7 @@ fn overhead(c: &mut Criterion) {
     let bench = Bench::prepare();
     bench.per_request(true);
     let mut group = c.benchmark_group("request");
-    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat).sample_size(SAMPLES);
     for (name, recorded) in [("overhead", false), ("recorded", true)] {
         group.bench_function(name, |b| b.iter_custom(|iters| (0..iters).map(|_| bench.per_request(recorded)).sum()));
     }
