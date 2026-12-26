@@ -69,6 +69,11 @@ export const settingsTopics: HelpGroup = {
       'Settings sidebar → You only → Your settings.',
     ),
     entry(
+      'Scratch Pad secrets',
+      'In the Scratch Pad, the secrets kept in your OS keychain, by name, with whether a value is stored; no value is ever shown. Replace… or New secret… stores a value from a password field; Delete removes one; Remove all Scratch Pad secrets… asks first. A name a saved request uses stays declared.',
+      'Settings → You only → Your settings, in the Scratch Pad.',
+    ),
+    entry(
       'Appearance',
       'Theme, accent colour, density and Reduce motion. Saved in this browser and applied at once.',
       'Settings sidebar → This app → Appearance, or the command palette.',

@@ -536,6 +536,7 @@ PRs 1–5 are independent of 6–11 once PR 2's proto lands, so two lanes can ru
 2. **Secrets: the OS keychain**, clearly namespaced and easy to find, replace and clean (D1688, D1704):
    - Every entry uses one keychain service, `io.github.v007m.vibranium.scratchpad`, and the account is the secret name. Entries are found by the service; there is no custom label (D1708).
    - The Scratch Pad settings list every stored secret by name, never by value. Each one can be replaced or deleted, and there is "Remove all Scratch Pad secrets".
+   - As built (D1723): a Scratch Pad secrets section on Settings › Your settings, shown only in the Scratch Pad.
    - The same is available on the CLI as `vc secrets list|set|remove --scratchpad`.
    - The files hold only `${secret.NAME}`.
 3. **Desktop: reopen the last project or Scratch Pad,** and open the Scratch Pad on first launch or when the last one is gone. The narrow one-way shell RPC is allowed, and it partly overrides D1597 (D1684, D1687).
