@@ -73,6 +73,17 @@ The **Problems** panel lists each problem with its code, such as `V2001`. **Expl
 
 Saving a file with errors asks first: **Save anyway** or **Keep editing**. If the file changed on disk since you opened it, choose **Reload from disk** or **Keep my version**.
 
+## Flows
+
+**Tests** › **Flows** lists the project's flow tests: chains of api calls that pass values to each other. **Run** runs one; **Edit** opens its stages below the list, as does a link with `?flow=<full ID>`.
+
+- Pick another api for a stage, or click **Remove** to drop it. Choose an api under **Api to add** and click **Add stage** to add one at the end.
+- **Move up** and **Move down** change a stage's place. A stage moves with the comments above it.
+- Set how often a stage runs: **Once**, **Repeat ×N** (`repeat`), **For each** item of a list or a template such as `${var.ids}` (`forEach`), or **Poll until** a status, checking every so often until a timeout (`poll`).
+- Click **Save changes to flow** to see the change to the test file and save it, or **Discard** to drop your edits.
+
+A loop the form can't show, such as a poll that checks more than a status, shows as written in the file; change it in the editor. A flow with unsaved edits runs as saved.
+
 ## Start a run
 
 Click **Run…** in the top bar, press ⌘R anywhere in Runs, or search for **Run tests…** in the command palette. The Run dialog has:
