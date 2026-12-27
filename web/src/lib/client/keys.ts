@@ -1,4 +1,4 @@
-import { isApple } from '#lib/shell/keys.ts';
+import { isApple, typesText } from '#lib/shell/keys.ts';
 import type { ShellKind } from '#lib/shell/project.svelte.ts';
 
 /**
@@ -88,6 +88,29 @@ export function clientKey(
   const set = chords[shell];
   const action = (Object.keys(set) as ClientAction[]).find((a) => pressed(event, set[a], apple));
   return action ? { action } : undefined;
+}
+
+/** Whether `event` holds ⌥ (Alt off Apple) with neither ⌘ nor Ctrl. */
+function altOnly(event: KeyEventLike): boolean {
+  return event.altKey && !event.metaKey && !event.ctrlKey;
+}
+
+/** A key event with where it was pressed. */
+export type KeyEventAt = KeyEventLike & Pick<KeyboardEvent, 'target' | 'composedPath'>;
+
+/**
+ * `clientKey`, except that an ⌥-only chord (⌥T, ⌥W, ⇧⌥T, ⌥[, ⌥], ⌥1–⌥9) pressed in a text field,
+ * a text area or the code editor is left to it (D1728): on a German or French Mac ⌥5 and ⌥8 type
+ * brackets, and on any Mac ⌥W types `∑`. The ⌘ and ⌃ chords work everywhere. The innermost
+ * target counts, so the editor in its shadow root keeps the key.
+ */
+export function clientKeyAt(
+  event: KeyEventAt,
+  shell: ShellKind,
+  apple = isApple(),
+): ClientKey | undefined {
+  if (altOnly(event) && typesText(event.composedPath()[0] ?? event.target)) return undefined;
+  return clientKey(event, shell, apple);
 }
 
 const names: Readonly<Record<string, readonly [apple: string, other: string]>> = {

@@ -16,7 +16,7 @@
   import NewCollectionDialog from './NewCollectionDialog.svelte';
   import { HarImport } from './har.svelte.ts';
   import CodePanel from './CodePanel.svelte';
-  import { clientKey } from './keys.ts';
+  import { clientKeyAt } from './keys.ts';
   import type { ClientLayout } from './layout.svelte.ts';
   import type { ClientPort } from './port.ts';
   import { harOf, hostOf, suggestedSetup } from './recording.ts';
@@ -198,7 +198,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    const key = dialog || closing ? undefined : clientKey(event, shell);
+    const key = dialog || closing ? undefined : clientKeyAt(event, shell);
     if (!key || key.action === 'env') return;
     event.preventDefault();
     if (key.action === 'tab') client.pick(key.tab);

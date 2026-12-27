@@ -101,14 +101,20 @@ export function isPaletteKey(
 /** Where focus keeps its keys: an open dialog or popover, a menu, a list box or a combo box. */
 const keyOwners = 'dialog[open], [popover], [role="menu"], [role="listbox"], [role="combobox"]';
 
-/** Whether `target` takes typed text, or sits in something that owns its keys, so `?` is its. */
-function ownsKeys(target: EventTarget | null | undefined): boolean {
+/** Whether `target` takes typed text: a text field, a text area or an editable area, the code editor's among them. */
+export function typesText(target: EventTarget | null | undefined): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||
-    target.matches('input, textarea, select') ||
-    target.closest(keyOwners) !== null
+    target.matches('input, textarea') ||
+    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
   );
+}
+
+/** Whether `target` takes typed text, or sits in something that owns its keys, so `?` is its. */
+function ownsKeys(target: EventTarget | null | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return typesText(target) || target.matches('select') || target.closest(keyOwners) !== null;
 }
 
 /**

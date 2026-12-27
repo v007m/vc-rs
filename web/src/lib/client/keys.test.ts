@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordHint, clientKey, type KeyEventLike } from './keys.ts';
+import { chordHint, clientKey, clientKeyAt, type KeyEventLike } from './keys.ts';
 
 function key(code: string, over: Partial<KeyEventLike> = {}): KeyEventLike {
   return { code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over };
@@ -67,6 +67,73 @@ describe('clientKey (D1701)', () => {
       undefined,
     );
     expect(clientKey(key('KeyS'), 'browser', true)).toBeUndefined();
+  });
+});
+
+describe('clientKeyAt (D1728)', () => {
+  function pressIn(
+    target: HTMLElement,
+    init: KeyboardEventInit,
+    shell: 'browser' | 'desktop' = 'browser',
+  ) {
+    let found: ReturnType<typeof clientKeyAt>;
+    target.addEventListener('keydown', (event) => (found = clientKeyAt(event, shell, true)), {
+      once: true,
+    });
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    return found;
+  }
+
+  function editors(): HTMLElement[] {
+    const field = document.createElement('input');
+    const area = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    const host = document.createElement('div');
+    const code = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    code.setAttribute('contenteditable', 'true');
+    document.body.append(field, area, editable, host);
+    return [field, area, editable, code];
+  }
+
+  it('leaves the ⌥-only chords to a text field, a text area and the code editor', () => {
+    const targets = editors();
+    const altOnly = [
+      { code: 'KeyT' },
+      { code: 'KeyW' },
+      { code: 'KeyT', shiftKey: true },
+      { code: 'BracketLeft' },
+      { code: 'BracketRight' },
+      { code: 'Digit5' },
+      { code: 'Digit9' },
+    ];
+    for (const target of targets)
+      for (const init of altOnly)
+        expect(pressIn(target, { ...init, altKey: true }), `${target.tagName} ${init.code}`).toBe(
+          undefined,
+        );
+    document.body.replaceChildren();
+  });
+
+  it('keeps the ⌘ and ⌃ chords in a text field, and the ⌥ ones outside it', () => {
+    const [field] = editors();
+    if (!field) throw new Error('no field');
+    expect(pressIn(field, { code: 'KeyS', metaKey: true })).toEqual({ action: 'save' });
+    expect(pressIn(field, { code: 'Enter', metaKey: true })).toEqual({ action: 'send' });
+    expect(pressIn(field, { code: 'KeyC', metaKey: true, altKey: true })).toEqual({
+      action: 'code',
+    });
+    expect(pressIn(field, { code: 'KeyW', metaKey: true }, 'desktop')).toEqual({
+      action: 'close',
+    });
+    expect(pressIn(field, { code: 'Tab', ctrlKey: true }, 'desktop')).toEqual({ action: 'next' });
+    const button = document.body.appendChild(document.createElement('button'));
+    expect(pressIn(button, { code: 'KeyW', altKey: true })).toEqual({ action: 'close' });
+    expect(pressIn(button, { code: 'Digit5', altKey: true })).toEqual({ action: 'tab', tab: 5 });
+    expect(pressIn(document.body, { code: 'BracketRight', altKey: true })).toEqual({
+      action: 'next',
+    });
+    document.body.replaceChildren();
   });
 });
 
