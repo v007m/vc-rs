@@ -251,6 +251,9 @@ github-attestations = true
 # Tags only: a pull request or a push to master never runs the release workflow.
 pr-run-mode = "skip"
 install-updater = false
+# Each build runs `cargo build -p` for the packages dist ships only, never `--workspace`: vc-desktop
+# (dist = false) needs WebKitGTK on Linux, which the Linux and musl runners do not have (D1750).
+precise-builds = true
 # Installs ship the web UI (D310): every build job builds web/ first.
 github-build-setup = "../release-build-setup.yml"
 

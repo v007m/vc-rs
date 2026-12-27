@@ -7,6 +7,8 @@
 # `artifacts-desktop-<target>` with its SHA-256 and an attestation, so the GitHub Release takes
 # it. Without them, and for Windows and Linux (signing comes later), the bundles are uploaded as
 # `desktop-unsigned-<target>`: workflow artifacts the release never takes.
+# A Windows or Linux job that fails does not fail this workflow (`continue-on-error`), so release.yml's
+# `host` job, which needs this one to succeed, waits only on the macOS jobs (D1750).
 #
 # Secrets (Sarath adds them; docs/design/desktop.md has the steps): APPLE_CERTIFICATE (the
 # Developer ID Application .p12, base64), APPLE_CERTIFICATE_PASSWORD, APPLE_API_ISSUER,
@@ -106,6 +108,8 @@ jobs:
           - { target: aarch64-pc-windows-msvc, runner: windows-11-arm, bundles: nsis }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    # Its bundles are never published, so a failure here must not hold the release back (D1750).
+    continue-on-error: true
     permissions:
       contents: read
     steps:
@@ -154,6 +158,8 @@ jobs:
           - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    # Its bundles are never published, so a failure here must not hold the release back (D1750).
+    continue-on-error: true
     permissions:
       contents: read
     steps:
