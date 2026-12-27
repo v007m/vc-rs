@@ -25,7 +25,7 @@ Flow tests moved to **Tests** › **Flows**; see [Tests and runs](/vc-rs/guides/
 
 ## Tabs
 
-Each open request has its own tab, and the tabs are kept for next time. A dot on a tab means edits not yet saved; closing such a tab asks first.
+Each open request has its own tab, and the tabs are kept for next time, without the value of any header, query param or form field named like a credential (`authorization`, `api_key`, `access_token`). A dot on a tab means edits not yet saved; closing such a tab asks first.
 
 | Action | In a browser | In the desktop app |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Each open request has its own tab, and the tabs are kept for next time. A dot on
 | Next or previous tab | ⌥] and ⌥[ | ⌃Tab and ⌃⇧Tab |
 | Tab 1 to 9 | ⌥1 to ⌥9 | ⌥1 to ⌥9 |
 
-A browser keeps ⌘T and ⌘W for itself, so `vc ui` uses ⌥ instead. Off a Mac, Ctrl stands for ⌘ and Alt for ⌥.
+A browser keeps ⌘T and ⌘W for itself, so `vc ui` uses ⌥ instead. Off a Mac, Ctrl stands for ⌘ and Alt for ⌥. While you type in a field or the body editor, the ⌥ chords type their characters (⌥5 is `[` on a German Mac), so click outside the field first.
 
 ## Send a request
 
@@ -89,7 +89,7 @@ The **Layout** menu at the end of the request bar puts the request and response 
 
 ## Environments
 
-The **Env** pill at the top shows the environment requests are sent under: the main profile, then any layers stacked on it, such as `dev + euWest`. It turns red on a `prod` profile. Click it, or press ⌘E.
+The **Env** pill at the top shows the environment requests are sent under: the main profile, then any layers stacked on it, such as `dev + euWest`. It turns red on a `prod` profile. Click it, or press ⌘E. It starts on the profiles `vc ui --profile` names, else the config's default.
 
 <Screenshot
   src="web/client-env"
