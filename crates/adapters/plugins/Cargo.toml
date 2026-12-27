@@ -25,6 +25,8 @@ vc-model.workspace = true
 landlock.workspace = true
 
 [dev-dependencies]
+# `start_paused` in the executor's tests, so the crate's tests build on their own.
+tokio = { workspace = true, features = ["test-util"] }
 vc-testkit.workspace = true
 
 [lints]
