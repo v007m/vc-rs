@@ -65,7 +65,7 @@ async fn tick(api: Weak<EngineApi>, mut stopped: oneshot::Receiver<oneshot::Send
     let mut fired = Fired::default();
     loop {
         let now = now_ms();
-        let minute = (now / MINUTE_MS + 1) * MINUTE_MS;
+        let minute = next_minute(now);
         tokio::select! {
             () = tokio::time::sleep(Duration::from_millis(minute.saturating_sub(now))) => {}
             stop = &mut stopped => {
@@ -142,6 +142,11 @@ async fn start(api: &Arc<EngineApi>, due: DueSchedule) -> Result<(Interrupter, J
         notice.ended(outcome, run);
     });
     Ok((interrupter, task))
+}
+
+/// The start of the minute after the one `now_ms` is in, in milliseconds since the Unix epoch.
+const fn next_minute(now_ms: u64) -> u64 {
+    (now_ms / MINUTE_MS + 1) * MINUTE_MS
 }
 
 /// Now, in milliseconds since the Unix epoch.
