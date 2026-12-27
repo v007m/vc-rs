@@ -56,6 +56,28 @@ describe('gridEdits', () => {
     ]);
   });
 
+  it('writes back only the cells edited, trimmed, so an untouched spaced value stays (D1799)', () => {
+    const spaced = () =>
+      gridOf(
+        [],
+        [
+          { key: 'vars.prefix', layers: [{ value: 'v1 ', source: 'vibranium.config.yaml' }] },
+          { key: 'vars.region', layers: [{ value: 'eu', source: 'vibranium.config.yaml' }] },
+        ],
+      );
+    const draft = spaced();
+    draft.cells[cellKey('region', 'base')] = '  us  ';
+    expect(gridEdits(spaced(), draft)).toEqual([
+      { pointer: '/vars/region', op: 'set', value: 'us' },
+    ]);
+    draft.cells[cellKey('region', 'base')] = 'eu ';
+    expect(gridEdits(spaced(), draft)).toEqual([]);
+    draft.cells[cellKey('prefix', 'base')] = 'v1';
+    expect(gridEdits(spaced(), draft)).toEqual([
+      { pointer: '/vars/prefix', op: 'set', value: 'v1' },
+    ]);
+  });
+
   it('never writes a locked cell', () => {
     const draft = grid();
     draft.cells[cellKey('token', '#1')] = 'leaked';

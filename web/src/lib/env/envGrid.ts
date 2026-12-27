@@ -105,15 +105,20 @@ function cellPointer(name: string, column: EnvColumn): string {
     : `/profiles/${column.at}/vars/${token(name)}`;
 }
 
-/** The set and remove edits for the cells of the config and the profiles already in the file. */
+/**
+ * The set and remove edits for the cells of the config and the profiles already in the file. A
+ * cell is edited only when it differs from the value as stored, so only an edited cell is
+ * trimmed: an untouched `"v1 "` is never written back as `"v1"`.
+ */
 function cellEdits(base: EnvGrid, draft: EnvGrid): PointerEdit[] {
   return draft.columns
     .filter((column) => column.key === BASE || column.at !== undefined)
     .flatMap((column) =>
       draft.vars.flatMap((name): PointerEdit[] => {
         const key = cellKey(name, column.key);
-        const [was, now] = [base.cells[key] ?? '', (draft.cells[key] ?? '').trim()];
-        if (base.locked.has(key) || was === now) return [];
+        const [was, typed] = [base.cells[key] ?? '', draft.cells[key] ?? ''];
+        const now = typed.trim();
+        if (base.locked.has(key) || typed === was || now === was) return [];
         const pointer = cellPointer(name, column);
         return [now === '' ? { pointer, op: 'remove' } : { pointer, op: 'set', value: now }];
       }),
