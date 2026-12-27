@@ -9,6 +9,20 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class Shell(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SHELL_UNSPECIFIED: _ClassVar[Shell]
+    SHELL_BROWSER: _ClassVar[Shell]
+    SHELL_DESKTOP: _ClassVar[Shell]
+
+class ShellAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SHELL_ACTION_UNSPECIFIED: _ClassVar[ShellAction]
+    SHELL_ACTION_OPEN_PROJECT: _ClassVar[ShellAction]
+    SHELL_ACTION_NEW_PROJECT: _ClassVar[ShellAction]
+    SHELL_ACTION_OPEN_SCRATCHPAD: _ClassVar[ShellAction]
+    SHELL_ACTION_OPEN_RECENT: _ClassVar[ShellAction]
+
 class DefinitionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     DEFINITION_KIND_UNSPECIFIED: _ClassVar[DefinitionKind]
@@ -77,6 +91,14 @@ class VcsChange(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     VCS_CHANGE_DELETED: _ClassVar[VcsChange]
     VCS_CHANGE_UNTRACKED: _ClassVar[VcsChange]
     VCS_CHANGE_CONFLICTED: _ClassVar[VcsChange]
+SHELL_UNSPECIFIED: Shell
+SHELL_BROWSER: Shell
+SHELL_DESKTOP: Shell
+SHELL_ACTION_UNSPECIFIED: ShellAction
+SHELL_ACTION_OPEN_PROJECT: ShellAction
+SHELL_ACTION_NEW_PROJECT: ShellAction
+SHELL_ACTION_OPEN_SCRATCHPAD: ShellAction
+SHELL_ACTION_OPEN_RECENT: ShellAction
 DEFINITION_KIND_UNSPECIFIED: DefinitionKind
 DEFINITION_KIND_TESTS: DefinitionKind
 DEFINITION_KIND_APIS: DefinitionKind
@@ -141,20 +163,98 @@ class GetProjectRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class GetProjectResponse(_message.Message):
-    __slots__ = ("name", "profiles", "default_profile", "vc_version", "auths", "configured")
+    __slots__ = ("name", "profiles", "default_profile", "vc_version", "auths", "configured", "scratchpad", "shell", "recent", "active_profiles")
     NAME_FIELD_NUMBER: _ClassVar[int]
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     DEFAULT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     VC_VERSION_FIELD_NUMBER: _ClassVar[int]
     AUTHS_FIELD_NUMBER: _ClassVar[int]
     CONFIGURED_FIELD_NUMBER: _ClassVar[int]
+    SCRATCHPAD_FIELD_NUMBER: _ClassVar[int]
+    SHELL_FIELD_NUMBER: _ClassVar[int]
+    RECENT_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_PROFILES_FIELD_NUMBER: _ClassVar[int]
     name: str
     profiles: _containers.RepeatedScalarFieldContainer[str]
     default_profile: str
     vc_version: str
     auths: _containers.RepeatedScalarFieldContainer[str]
     configured: bool
-    def __init__(self, name: _Optional[str] = ..., profiles: _Optional[_Iterable[str]] = ..., default_profile: _Optional[str] = ..., vc_version: _Optional[str] = ..., auths: _Optional[_Iterable[str]] = ..., configured: _Optional[bool] = ...) -> None: ...
+    scratchpad: bool
+    shell: Shell
+    recent: _containers.RepeatedCompositeFieldContainer[RecentProject]
+    active_profiles: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, name: _Optional[str] = ..., profiles: _Optional[_Iterable[str]] = ..., default_profile: _Optional[str] = ..., vc_version: _Optional[str] = ..., auths: _Optional[_Iterable[str]] = ..., configured: _Optional[bool] = ..., scratchpad: _Optional[bool] = ..., shell: _Optional[_Union[Shell, str]] = ..., recent: _Optional[_Iterable[_Union[RecentProject, _Mapping]]] = ..., active_profiles: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class RecentProject(_message.Message):
+    __slots__ = ("name", "path")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    path: str
+    def __init__(self, name: _Optional[str] = ..., path: _Optional[str] = ...) -> None: ...
+
+class RequestShellRequest(_message.Message):
+    __slots__ = ("action", "recent", "then_view")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    RECENT_FIELD_NUMBER: _ClassVar[int]
+    THEN_VIEW_FIELD_NUMBER: _ClassVar[int]
+    action: ShellAction
+    recent: int
+    then_view: str
+    def __init__(self, action: _Optional[_Union[ShellAction, str]] = ..., recent: _Optional[int] = ..., then_view: _Optional[str] = ...) -> None: ...
+
+class RequestShellResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListScratchpadSecretsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ScratchpadSecret(_message.Message):
+    __slots__ = ("name", "stored")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    STORED_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    stored: bool
+    def __init__(self, name: _Optional[str] = ..., stored: _Optional[bool] = ...) -> None: ...
+
+class ListScratchpadSecretsResponse(_message.Message):
+    __slots__ = ("secrets", "lifetime")
+    SECRETS_FIELD_NUMBER: _ClassVar[int]
+    LIFETIME_FIELD_NUMBER: _ClassVar[int]
+    secrets: _containers.RepeatedCompositeFieldContainer[ScratchpadSecret]
+    lifetime: str
+    def __init__(self, secrets: _Optional[_Iterable[_Union[ScratchpadSecret, _Mapping]]] = ..., lifetime: _Optional[str] = ...) -> None: ...
+
+class SetSecretRequest(_message.Message):
+    __slots__ = ("name", "value")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    value: str
+    def __init__(self, name: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+
+class SetSecretResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class RemoveSecretsRequest(_message.Message):
+    __slots__ = ("names", "all")
+    NAMES_FIELD_NUMBER: _ClassVar[int]
+    ALL_FIELD_NUMBER: _ClassVar[int]
+    names: _containers.RepeatedScalarFieldContainer[str]
+    all: bool
+    def __init__(self, names: _Optional[_Iterable[str]] = ..., all: _Optional[bool] = ...) -> None: ...
+
+class RemoveSecretsResponse(_message.Message):
+    __slots__ = ("removed", "kept")
+    REMOVED_FIELD_NUMBER: _ClassVar[int]
+    KEPT_FIELD_NUMBER: _ClassVar[int]
+    removed: _containers.RepeatedScalarFieldContainer[str]
+    kept: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, removed: _Optional[_Iterable[str]] = ..., kept: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ListDefinitionsRequest(_message.Message):
     __slots__ = ("kind", "selection", "skipped")
@@ -892,18 +992,20 @@ class ReadDefinitionResponse(_message.Message):
     def __init__(self, path: _Optional[str] = ..., pointer: _Optional[str] = ..., digest: _Optional[str] = ..., json: _Optional[str] = ...) -> None: ...
 
 class ExplainApiRequest(_message.Message):
-    __slots__ = ("api", "vars", "profiles", "sets", "draft")
+    __slots__ = ("api", "vars", "profiles", "sets", "draft", "adhoc")
     API_FIELD_NUMBER: _ClassVar[int]
     VARS_FIELD_NUMBER: _ClassVar[int]
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     SETS_FIELD_NUMBER: _ClassVar[int]
     DRAFT_FIELD_NUMBER: _ClassVar[int]
+    ADHOC_FIELD_NUMBER: _ClassVar[int]
     api: str
     vars: _containers.RepeatedScalarFieldContainer[str]
     profiles: _containers.RepeatedScalarFieldContainer[str]
     sets: _containers.RepeatedScalarFieldContainer[str]
     draft: ApiDraft
-    def __init__(self, api: _Optional[str] = ..., vars: _Optional[_Iterable[str]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., draft: _Optional[_Union[ApiDraft, _Mapping]] = ...) -> None: ...
+    adhoc: AdhocCall
+    def __init__(self, api: _Optional[str] = ..., vars: _Optional[_Iterable[str]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., draft: _Optional[_Union[ApiDraft, _Mapping]] = ..., adhoc: _Optional[_Union[AdhocCall, _Mapping]] = ...) -> None: ...
 
 class ExplainApiResponse(_message.Message):
     __slots__ = ("vars", "headers", "auth", "curl", "notices")
