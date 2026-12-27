@@ -128,6 +128,23 @@ async fn a_failed_turn_starts_no_more_and_keeps_the_cleanups_of_the_turns_that_r
 }
 
 #[tokio::test]
+async fn a_turn_that_panics_one_at_a_time_fails_the_loop_and_starts_no_more() {
+    let mut fixture = Fixture::new();
+    let call = fixture.call("/users");
+    fixture.action_mut(call).repeat = Some(Loop::Repeat { times: 3, parallel: 1 });
+    let transport = FakeTransport::new(|_, call| {
+        if call == 1 {
+            std::panic::panic_any("the transport broke");
+        }
+        Ok(vc_testkit::status(200))
+    });
+    let report = run(fixture, call, Arc::new(transport.clone())).await;
+    let failure = report.outcome.failure().map(|failure| failure.message.as_str());
+    assert_eq!(failure, Some("iteration 2: the action panicked: the transport broke"));
+    assert_eq!(transport.calls(), 2, "the third turn does not start");
+}
+
+#[tokio::test]
 async fn a_failed_turn_marks_its_own_exchanges_not_the_last_turn_s() {
     let mut fixture = Fixture::new();
     let call = fixture.call("/items");

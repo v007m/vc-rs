@@ -85,6 +85,17 @@ async fn a_filtered_subscriber_takes_only_the_events_it_wants_with_run_wide_numb
 }
 
 #[tokio::test]
+async fn each_subscriber_that_wants_an_event_gets_it_whichever_wants_it_last() {
+    let bus = EventBus::spawn();
+    let mut all = bus.subscribe(8);
+    let mut odd = bus.subscribe_to(8, |event| matches!(event, Event::RunStarted { files, .. } if files % 2 == 1));
+    (1..=2).for_each(|index| bus.publish(tagged(index)));
+    bus.flush().await;
+    assert_eq!(drain(&mut all), vec![event(1, 1), event(2, 2)]);
+    assert_eq!(drain(&mut odd), vec![event(1, 1)]);
+}
+
+#[tokio::test]
 async fn a_rewriting_bus_hands_every_subscriber_the_rewritten_event_numbered_as_published() {
     let doubled = |event: Event| match event {
         Event::RunStarted { files, instances } => Event::RunStarted { files: files * 2, instances },

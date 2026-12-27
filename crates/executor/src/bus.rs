@@ -97,17 +97,33 @@ impl Subscriber {
         self.feed.try_send(Feed::Missed { count }).map(|()| self.missed = 0).is_ok()
     }
 
-    /// Offers `event` when the subscriber wants it, after any missed count; counts it as
-    /// missed when there is no room.
+    /// Offers a copy of `event` when the subscriber wants it.
     fn deliver(&mut self, event: &Sequenced) {
-        if !(self.wanted)(&event.event) {
-            return;
+        if (self.wanted)(&event.event) {
+            self.offer(event.clone());
         }
-        let room =
-            self.settle() && !matches!(self.feed.try_send(Feed::Event(event.clone())), Err(TrySendError::Full(_)));
+    }
+
+    /// Offers `event`, which the subscriber wants, after any missed count; counts it as missed
+    /// when there is no room.
+    fn offer(&mut self, event: Sequenced) {
+        let room = self.settle() && !matches!(self.feed.try_send(Feed::Event(event)), Err(TrySendError::Full(_)));
         if !room {
             self.missed += 1;
         }
+    }
+}
+
+/// Hands `event` to each subscriber that wants it, in order: a copy to each but the last, which
+/// takes it whole.
+fn publish(subscribers: &mut [Subscriber], event: Sequenced) {
+    let Some(last) = subscribers.iter().rposition(|subscriber| (subscriber.wanted)(&event.event)) else { return };
+    let (others, rest) = subscribers.split_at_mut(last);
+    for subscriber in others {
+        subscriber.deliver(&event);
+    }
+    if let Some(subscriber) = rest.first_mut() {
+        subscriber.offer(event);
     }
 }
 
@@ -119,10 +135,7 @@ async fn fan_out(mut messages: UnboundedReceiver<Message>, mut rewrite: impl FnM
             Message::Subscribe(feed, wanted) => subscribers.push(Subscriber { feed, wanted, missed: 0 }),
             Message::Publish(event) => {
                 seq += 1;
-                let event = Sequenced { seq, event: rewrite(event) };
-                for subscriber in &mut subscribers {
-                    subscriber.deliver(&event);
-                }
+                publish(&mut subscribers, Sequenced { seq, event: rewrite(event) });
             }
             Message::Flush(done) => {
                 for subscriber in &mut subscribers {
