@@ -1,7 +1,7 @@
 //! What the lifecycle takes and gives: the inputs, the commands and the requests, questions and
 //! phases they name.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::deep_link::View;
 use crate::state::Place;
@@ -28,12 +28,18 @@ pub enum Schedules {
     Held,
 }
 
+/// Whether `path` is one of `roots` or a folder inside one, by its parts alone (D1831): a link
+/// to a project's subfolder names the project the engine opens there.
+pub fn inside(path: &Path, roots: &[PathBuf]) -> bool {
+    roots.iter().any(|root| path.starts_with(root))
+}
+
 impl Schedules {
     /// The schedules of `place`: held while it is one of `held`, the projects a link opened and
     /// the person has not opened themselves since (D1813, D1819).
     pub fn at(place: &Place, held: &[PathBuf]) -> Self {
         match place {
-            Place::Folder(folder) if held.contains(folder) => Self::Held,
+            Place::Folder(folder) if inside(folder, held) => Self::Held,
             Place::Folder(_) | Place::Scratchpad => Self::Run,
         }
     }

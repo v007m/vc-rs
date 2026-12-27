@@ -170,6 +170,26 @@ fn a_network_share_or_device_path_is_refused_on_every_platform() {
 }
 
 #[test]
+fn net_is_a_share_however_it_is_written() {
+    for share in ["/./net/host/share", "/net/./host", "/net/", "/./net"] {
+        assert_eq!(parse(&link(&[("project", share)])), Err(Refusal::Remote), "{share}");
+    }
+    if cfg!(windows) {
+        return; // A path with no drive letter is not a project path there.
+    }
+    for folder in ["/netx/shop", "/work/net/shop"] {
+        assert!(parse(&link(&[("project", folder)])).is_ok(), "{folder}");
+    }
+    let cased = parse(&link(&[("project", "/Net/host/share")]));
+    if cfg!(target_os = "macos") {
+        assert_eq!(cased, Err(Refusal::Remote), "macOS disks ignore case");
+        assert_eq!(parse(&link(&[("project", "/NET")])), Err(Refusal::Remote));
+    } else {
+        assert!(cased.is_ok(), "elsewhere /Net is another folder");
+    }
+}
+
+#[test]
 fn a_file_url_with_a_host_is_refused() {
     for url in ["file://host/share/shop", "file://192.168.1.4/shop"] {
         assert_eq!(opened(&Url::parse(url).unwrap()), Err(Refusal::Remote), "{url}");

@@ -6,6 +6,8 @@ use std::path::{Component, Path, PathBuf, Prefix};
 
 use tauri::Url;
 
+use crate::paths;
+
 /// The scheme the app registers; `vc` is short enough to collide with another app.
 pub const SCHEME: &str = "vibranium";
 
@@ -193,12 +195,21 @@ fn plain(part: Component<'_>) -> bool {
 }
 
 /// Whether `text` names a network share on some platform: two leading separators (UNC, and
-/// the verbatim and device forms) or macOS's automounted `/net`.
+/// the verbatim and device forms), or macOS's automounted `/net` however it is written
+/// (`/./net`, `/net/`), and in any case on macOS, whose disks ignore case (D1833).
 fn remote(text: &str) -> bool {
     let separator = |c: char| c == '/' || c == '\\';
     let mut start = text.chars();
     let shared = start.next().is_some_and(separator) && start.next().is_some_and(separator);
-    shared || text == "/net" || text.starts_with("/net/")
+    shared || automounted(&paths::lexical(Path::new(text)))
+}
+
+/// Whether `path`, written lexically, is `/net` or inside it.
+fn automounted(path: &Path) -> bool {
+    let mut parts = path.components();
+    let first = parts.next() == Some(Component::RootDir);
+    let net = |name: &str| if cfg!(target_os = "macos") { name.eq_ignore_ascii_case("net") } else { name == "net" };
+    first && matches!(parts.next(), Some(Component::Normal(name)) if name.to_str().is_some_and(net))
 }
 
 /// Whether a dialog would not show `c` as it is: a control character (NUL among them), a line

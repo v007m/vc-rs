@@ -15,6 +15,12 @@ pub const DISCARDED: &str = "window.__vcDiscard?.()";
 /// How long the page has to answer.
 pub const WAIT: Duration = Duration::from_secs(1);
 
+/// Whether the window's page is the running server's, so its edits can still be saved: it was
+/// shown for bind `shown`, the latest is `latest`, and the server is `serving` (D1832).
+pub const fn live(shown: u64, latest: u64, serving: bool) -> bool {
+    serving && shown == latest
+}
+
 /// Whether the page's `reply` (its answer as JSON) says it holds unsaved edits.
 pub fn unsaved(reply: &str) -> bool {
     reply.trim() == "true"
@@ -22,7 +28,14 @@ pub fn unsaved(reply: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ASK, unsaved};
+    use super::{ASK, live, unsaved};
+
+    #[test]
+    fn only_the_running_server_s_shown_page_is_asked() {
+        assert!(live(2, 2, true));
+        assert!(!live(1, 2, true), "a server bound after it has not shown its page");
+        assert!(!live(2, 2, false), "its server has stopped");
+    }
 
     #[test]
     fn only_a_true_answer_is_unsaved_edits() {

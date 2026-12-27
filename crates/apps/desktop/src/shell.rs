@@ -49,6 +49,8 @@ pub struct Shell {
     login: Option<LoginVars>,
     /// The number of the last bind, which its run notices carry.
     generation: u64,
+    /// The bind whose page the window shows: an older one's page is dead, its server stopped.
+    shown: u64,
     runs: usize,
     /// The port the window's navigation lock allows: the server's that serves now.
     port: watch::Sender<u16>,
@@ -83,6 +85,7 @@ impl Shell {
         let (launch, bound) =
             shell.serving.as_ref().map(|s| (s.launch.clone(), s.port)).ok_or(DesktopError::BadLaunch)?;
         shell.port.send_replace(bound);
+        shell.shown = shell.generation;
         window::open(app.handle(), &launch, &Wiring { inputs: inputs.clone(), port: locked })?;
         if let Err(error) = tray::show(app.handle()) {
             eprintln!("vc-desktop: no tray icon: {error}");
@@ -98,7 +101,8 @@ impl Shell {
         (state, data, login): (State, PathBuf, Option<LoginVars>),
         (port, requests): (watch::Sender<u16>, mpsc::Sender<ShellRequest>),
     ) -> Self {
-        Self { app, runtime, inputs, serving: None, state, data, login, generation: 0, runs: 0, port, requests }
+        let (generation, shown, runs) = (0, 0, 0);
+        Self { app, runtime, inputs, serving: None, state, data, login, generation, shown, runs, port, requests }
     }
 
     /// Serves `first` with `schedules`, else the Scratch Pad, saying why `first` could not be
@@ -178,9 +182,10 @@ impl Shell {
     }
 
     /// Shows the new server's launch URL, once the window's lock allows its port.
-    fn load(&self) {
+    fn load(&mut self) {
         let Some(serving) = &self.serving else { return };
         self.port.send_replace(serving.port);
+        self.shown = self.generation;
         if let Some(window) = self.app.get_webview_window(MAIN) {
             drop(window.navigate(serving.launch.clone()));
         }
@@ -241,6 +246,10 @@ impl Shell {
     /// Whether the page holds unsaved edits and the person keeps them; when they discard them,
     /// the page is told, so it does not ask again as it unloads.
     async fn keeps_edits(&self) -> bool {
+        // The page of a server that has stopped cannot save its edits, so it is not asked (D1832).
+        if !unsaved::live(self.shown, self.generation, self.serving.is_some()) {
+            return false;
+        }
         let Some(window) = self.app.get_webview_window(MAIN) else { return false };
         let (sender, mut reply) = mpsc::unbounded_channel();
         if window.eval_with_callback(unsaved::ASK, move |answer| drop(sender.send(answer))).is_err() {

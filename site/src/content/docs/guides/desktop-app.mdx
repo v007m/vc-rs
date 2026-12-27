@@ -50,7 +50,7 @@ vibranium://open?project=/Users/me/work/shop-api&view=/client
 - `project` is the project's absolute path on this computer, URL-encoded. A network share (`\\host\share`, `//host/share`, `/net/…`) is refused.
 - `view` is optional: one run (`/runs/<number>`), a test file in the editor (`/tests/<fileId>`), or the Client (`/client`).
 - A link only opens things. It never runs a test, writes a file or sends a request.
-- A project you haven't opened in the app before asks first and shows its full path. The app doesn't look at the folder until you say yes. Its schedules don't run until you open the project from the app yourself (**File › Open Recent**, **Open Project…** or the page's buttons). The app remembers this, so a later link or the next start doesn't run them either.
+- A project you haven't opened in the app before asks first and shows its full path. A link to a folder inside a project you've opened opens that project without asking. The app doesn't look at the folder until you say yes. Its schedules don't run until you open the project from the app yourself (**File › Open Recent**, **Open Project…** or the page's buttons). The app remembers this, so a later link or the next start doesn't run them either.
 - Any other form is dropped with a **Link not opened** notification that says why.
 
 ## What the app adds

@@ -96,11 +96,11 @@ impl Lifecycle {
     /// for a project not opened before asks; any other project switches.
     fn serve(&mut self, request: Request) -> Vec<Command> {
         let releases = self.schedules.0 == Schedules::Held && request.origin == Origin::Chosen;
-        if self.project.as_ref() == Some(&request.project) && !releases {
+        if self.serves(&request.project) && !releases {
             return self.show(request.view);
         }
         if let (Origin::Link, Place::Folder(folder)) = (request.origin, &request.project)
-            && !self.recent.contains(folder)
+            && !io::inside(folder, &self.recent)
         {
             let question = Question::OpenUnknown(folder.clone());
             self.phase = Phase::Asking(After::Open(Request { origin: Origin::Confirmed, ..request }));
@@ -112,6 +112,15 @@ impl Lifecycle {
         }
         self.phase = Phase::Switching(request);
         vec![Command::Stop]
+    }
+
+    /// Whether `place` is the open project, or a folder inside it, which the engine opens as the
+    /// project (D1831).
+    fn serves(&self, place: &Place) -> bool {
+        match (&self.project, place) {
+            (Some(Place::Folder(root)), Place::Folder(folder)) => folder.starts_with(root),
+            (project, place) => project.as_ref() == Some(place),
+        }
     }
 
     /// Shows the window and `view`; while the launch page loads, the view waits for it.
@@ -147,12 +156,15 @@ impl Lifecycle {
     /// Puts `project` first in the recent list and holds its schedules or not, as it is bound;
     /// the held list, when that changed it. A held project that left the recent list is held no
     /// more, as a link for it asks again (D1819).
+    /// A project already in the recent list and not held is never held: its schedules wait for
+    /// this one server only (D1831).
     fn held_with(&mut self, project: &Place) -> Option<Command> {
         let Place::Folder(folder) = project else { return None };
+        let holds = self.held.contains(folder) || !self.recent.contains(folder);
         state::opened(&mut self.recent, folder);
         let before = self.held.clone();
         self.held.retain(|held| held != folder && self.recent.contains(held));
-        if self.schedules.0 == Schedules::Held {
+        if self.schedules.0 == Schedules::Held && holds {
             self.held.insert(0, folder.clone());
         }
         (self.held != before).then(|| Command::Hold(self.held.clone()))
@@ -236,6 +248,8 @@ impl Lifecycle {
         if std::mem::take(&mut self.quit_after) {
             return self.quit_answered(yes, &after);
         }
+        // A view asked for before the question never shows after it (D1832).
+        self.view = None;
         if !yes {
             return self.next();
         }
@@ -283,22 +297,29 @@ impl Lifecycle {
     }
 
     /// The person kept the page's unsaved edits: a switch or a quit waiting for the stop is
-    /// called off, and the app goes on serving (D1823).
+    /// called off, and the app goes on serving (D1823). A server bound while a quit waited has
+    /// not shown its page yet, so it is loaded now (D1832).
     fn kept(&mut self) -> Vec<Command> {
-        if matches!(self.phase, Phase::Switching(_) | Phase::Quitting) && self.project.is_some() {
-            self.phase = Phase::Serving;
-            self.waiting = None;
+        if !matches!(self.phase, Phase::Switching(_) | Phase::Quitting) || self.project.is_none() {
+            return Vec::new();
         }
-        Vec::new()
+        self.phase = Phase::Serving;
+        self.waiting = None;
+        if self.loading { vec![Command::Load] } else { Vec::new() }
     }
 
-    /// The view that waited for the page, once the app is serving.
+    /// The view that waited for the page, shown once the app is serving. A page that loads while
+    /// a question is up drops it, so it never shows after the answer (D1832); while the next
+    /// server is bound, the view is the next page's and waits for it.
     fn loaded(&mut self) -> Vec<Command> {
         self.loading = false;
-        if self.phase == Phase::Serving {
-            self.view.take().map(Command::Navigate).into_iter().collect()
-        } else {
-            Vec::new()
+        match self.phase {
+            Phase::Serving => self.view.take().map(Command::Navigate).into_iter().collect(),
+            Phase::Asking(_) => {
+                self.view = None;
+                Vec::new()
+            }
+            Phase::Starting | Phase::Switching(_) | Phase::Quitting => Vec::new(),
         }
     }
 }

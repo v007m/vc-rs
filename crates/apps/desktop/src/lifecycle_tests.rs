@@ -435,3 +435,58 @@ fn keeping_unsaved_edits_calls_the_switch_or_the_quit_off() {
     let (state, _) = run(Lifecycle::new(Vec::new(), false), [Input::QuitRequested, Input::Kept]);
     assert_eq!(state.phase, Phase::Quitting, "nothing served yet: the quit stands");
 }
+
+#[test]
+fn keeping_edits_after_a_quit_during_a_bind_shows_the_new_server_s_page() {
+    let state = run(serving(false), [chosen("users"), Input::Stopped, Input::QuitRequested]).0;
+    let (state, commands) = transition(state, bound("users", 2));
+    assert_eq!(commands, [Command::Stop], "the bind under way stops once it is done");
+    let (state, commands) = transition(state, Input::Kept);
+    assert_eq!((state.phase.clone(), commands), (Phase::Serving, vec![Command::Load]));
+    let (state, commands) = transition(state, Input::PageLoaded);
+    assert_eq!(commands, []);
+    assert_eq!(
+        transition(state, link("users", Some(View::Client))).1,
+        [Command::Show, Command::Navigate(View::Client)]
+    );
+}
+
+#[test]
+fn a_view_asked_for_before_a_question_never_shows_after_it() {
+    let loading = || run(Lifecycle::new(Vec::new(), false), [bound("shop", 1), link("shop", Some(View::Run(3)))]).0;
+    let (state, commands) = transition(loading(), link("stranger", None));
+    assert_eq!(commands, [Command::Show, Command::Ask(Question::OpenUnknown(path("stranger")))]);
+    let (state, commands) = transition(state, Input::Answered(false));
+    assert_eq!(commands, []);
+    assert_eq!(transition(state, Input::PageLoaded).1, [], "declined, the view does not show later");
+    let state = run(loading(), [link("stranger", None), Input::PageLoaded]).0;
+    let (state, commands) = transition(state, Input::Answered(false));
+    assert_eq!(commands, [], "the page loaded while the question was up");
+    assert_eq!(transition(state, Input::PageLoaded).1, []);
+    let state = run(loading(), [Input::PageLoaded]).0;
+    assert_eq!(transition(state, Input::PageLoaded).1, [], "shown once, when it loaded");
+    assert_eq!(transition(loading(), Input::PageLoaded).1, [Command::Navigate(View::Run(3))]);
+}
+
+#[test]
+fn a_link_inside_a_recent_project_opens_it_without_asking_and_never_holds_a_recent_one() {
+    let inside = Place::Folder(path("users").join("services"));
+    let request = |project: Place, origin| Input::Open(Request { project, view: None, origin });
+    let (state, commands) = transition(serving(false), request(inside.clone(), Origin::Link));
+    assert_eq!(commands, [Command::Stop], "inside a recent project, so known");
+    let (state, commands) = transition(state, Input::Stopped);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(inside, Schedules::Run)]);
+    let commands = transition(state, bound("users", 2)).1;
+    assert!(!commands.iter().any(|command| matches!(command, Command::Hold(_))), "{commands:?}");
+    let open = Place::Folder(path("shop").join("services"));
+    let shown = transition(
+        serving(false),
+        Input::Open(Request { project: open, view: Some(View::Client), origin: Origin::Link }),
+    );
+    assert_eq!(shown.1, [Command::Show, Command::Navigate(View::Client)], "inside the open project");
+    let state = run(serving(false), [request(place("users"), Origin::Confirmed), Input::Stopped]).0;
+    let commands = transition(state, bound("users", 2)).1;
+    assert!(!commands.iter().any(|command| matches!(command, Command::Hold(_))), "recent and not held: {commands:?}");
+    let held = [path("stranger")];
+    assert_eq!(Schedules::at(&Place::Folder(path("stranger").join("api")), &held), Schedules::Held);
+}
