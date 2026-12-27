@@ -2,15 +2,17 @@ use std::collections::BTreeMap;
 
 use vc_model::{ContentHash, SourceFile, SourcePath};
 
-use super::{Wanted, WantedError, WantedRead, compile_wanted};
+use super::{Reading, Wanted, WantedError, WantedRead, compile_wanted};
 use crate::CompileInput;
+use crate::cache::{Round, Rounds};
+use crate::link::DataWanted;
 
 const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";
 const APIS: &str = "apis:\n  - id: get\n    path: /users/1\n";
 const TESTS: &str = "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - script: ../../hooks/h0.ts#check\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
-    SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
+    SourceFile { path: SourcePath::data(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
 }
 
 fn input(config: &str) -> CompileInput {
@@ -206,4 +208,73 @@ fn a_hook_whose_imports_changed_ends_the_replay_at_its_round() {
     let (warm, warm_asks) = settle(with_dataset(&[]), &shorter, first.cache);
     assert_eq!(cold_asks.len(), 2, "h1 imports nothing now");
     assert_eq!((shown(&warm), warm_asks), (shown(&cold), cold_asks));
+}
+
+/// [`with_dataset`] whose config allows `../shared` and names `../shared/ok.csv` as a dataset.
+fn with_shared() -> CompileInput {
+    let config = format!(
+        "{CONFIG}datasets:\n  allowRoots: [../shared]\n  files:\n    - id: shared\n      file: ../shared/ok.csv\n"
+    );
+    let mut input = with_dataset(&[]);
+    input.files[0] = file("vibranium.config.yaml", &config);
+    input
+}
+
+fn data(path: &str) -> SourcePath {
+    SourcePath::data(path).unwrap()
+}
+
+#[test]
+fn a_cache_whose_rounds_name_a_path_no_compile_could_want_is_not_replayed_and_the_path_is_not_read() {
+    let mut files = project(0, "1");
+    for (path, text) in
+        [("../shared/ok.csv", "id\n2\n"), ("../../outside", "id\nsecret\n"), ("../elsewhere/x.csv", "id\n3\n")]
+    {
+        drop(files.insert(path.to_owned(), text.to_owned()));
+    }
+    let (cold, cold_asks) = settle(with_shared(), &files, crate::CompileCache::new());
+    let shared = (data("../shared/ok.csv"), Some(data("../shared")));
+    assert!(cold_asks[0].contains(&shared), "{cold_asks:?}");
+    let (again, asked_again) = settle(with_shared(), &files, cold.cache.clone());
+    assert_eq!(asked_again, cold_asks, "a path under an allowed root replays");
+    assert!(
+        std::sync::Arc::ptr_eq(again.program.as_ref().unwrap(), cold.program.as_ref().unwrap()),
+        "and links nothing"
+    );
+    let start = Rounds::new(&with_shared().files);
+    let key = cold.cache.rounds().and_then(|rounds| rounds.following(&start)).unwrap()[0].key().clone();
+    let tampered = [
+        (data("../../outside"), None),
+        (data("../elsewhere/x.csv"), Some(data("../elsewhere"))),
+        (data("../shared/ok.csv"), None),
+    ];
+    for bad in tampered {
+        let mut rounds = Rounds::new(&with_shared().files);
+        rounds.push(Round::new(key.clone(), &[shared.clone(), bad.clone()], &[]));
+        let (warm, warm_asks) = settle(with_shared(), &files, cold.cache.clone().settled(rounds));
+        assert!(!warm_asks.iter().flatten().any(|asked| asked.0 == bad.0 && asked.1 == bad.1), "{bad:?} is read");
+        assert_eq!((shown(&warm), warm_asks), (shown(&cold), cold_asks.clone()), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_compile_that_wants_a_path_no_compile_of_the_config_could_want_is_not_asked_for_it() {
+    let input = with_shared();
+    let reading = Reading::<String>::new(input.clone());
+    let mut compiled = crate::compile(input);
+    let wanted = |path: &str, root: Option<&str>| DataWanted { path: data(path), root: root.map(data) };
+    compiled.data_wanted = vec![
+        wanted("../../outside", None),
+        wanted("../elsewhere/x.csv", Some("../elsewhere")),
+        wanted("../shared/other.csv", None),
+        wanted("../shared/ok.csv", Some("../shared")),
+        wanted("datasets/users.csv", None),
+    ];
+    compiled.hooks_wanted = vec![SourcePath::new("hooks/h0.ts").unwrap()];
+    let fresh = [
+        (data("../shared/ok.csv"), Some(data("../shared"))),
+        (data("datasets/users.csv"), None),
+        (data("hooks/h0.ts"), None),
+    ];
+    assert_eq!(reading.fresh(&compiled), fresh);
 }

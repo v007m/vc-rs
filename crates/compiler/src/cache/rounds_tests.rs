@@ -41,8 +41,9 @@ fn a_round_gives_its_wanted_files_while_its_key_fits_and_knows_its_read_again() 
     let read = [file("hooks/h.ts", 4), file("x.csv", 5)];
     let round = Round::new(key(Dated::Until(vc_model::Date::parse("2026-11-05").unwrap())), &asked, &read);
     let on = |day: &str| CompileInput { today: vc_model::Date::parse(day), ..CompileInput::default() };
-    assert_eq!(round.wanted(&on("2026-11-04")), Some(asked));
+    assert_eq!(round.wanted(&on("2026-11-04")), Some(asked.clone()));
     assert_eq!(round.wanted(&on("2026-11-06")), None, "its key does not fit");
+    assert_eq!(round.names(), Some(asked), "what it names, whether or not its key fits");
     assert_eq!(round.key(), &key(Dated::Until(vc_model::Date::parse("2026-11-05").unwrap())));
     assert!(round.read_again(&[file("x.csv", 5), file("hooks/h.ts", 4)]));
     assert!(!round.read_again(&[file("hooks/h.ts", 4)]));

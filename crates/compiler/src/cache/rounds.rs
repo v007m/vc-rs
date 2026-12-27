@@ -66,6 +66,12 @@ impl Round {
         if !self.key.fits(input) {
             return None;
         }
+        self.names()
+    }
+
+    /// The files this round wanted, as written; `None` when one is no data path.
+    #[must_use]
+    pub fn names(&self) -> Option<Vec<Wanted>> {
         let path = |text: &String| SourcePath::data(text);
         let wanted = self.wanted.iter().map(|(at, root)| Ok((path(at)?, root.as_ref().map(path).transpose()?)));
         wanted.collect::<Result<_, vc_model::ModelError>>().ok()

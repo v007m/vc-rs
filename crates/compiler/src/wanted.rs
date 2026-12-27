@@ -10,6 +10,7 @@ use vc_model::{SourceFile, SourcePath};
 
 use crate::cache::{LinkKey, Round, Rounds};
 use crate::compile::keyed;
+use crate::link::{allowed_roots, root_of};
 use crate::{CompileInput, Compiled};
 
 /// How many times wanted files are read and compiled again; a hook's import chain is read one
@@ -85,13 +86,19 @@ impl<P> Reading<P> {
         self.rounds.as_ref().map_or(0, Rounds::len)
     }
 
-    /// The files `compiled` wants that have not been asked for yet, in path order.
+    /// The files `compiled` wants that have not been asked for yet, in path order, leaving out
+    /// any a compile of these files could not want (D1772): `compiled` may be a memo's.
     fn fresh(&self, compiled: &Compiled) -> Vec<Wanted> {
         let data = compiled.data_wanted.iter().map(|data| (&data.path, data.root.as_ref()));
         let hooks = compiled.hooks_wanted.iter().map(|path| (path, None));
         let wanted: BTreeMap<&SourcePath, Option<&SourcePath>> = hooks.chain(data).collect();
         let fresh = wanted.into_iter().filter(|(path, _)| !self.asked.contains(*path));
-        fresh.map(|(path, root)| (path.clone(), root.cloned())).collect()
+        let fresh: Vec<Wanted> = fresh.map(|(path, root)| (path.clone(), root.cloned())).collect();
+        if fresh.is_empty() {
+            return fresh;
+        }
+        let roots = allowed_roots(&self.input.files);
+        fresh.into_iter().filter(|wanted| permitted(wanted, &roots)).collect()
     }
 
     /// Adds what reading `wanted`, which the compile `key` describes wanted, found, as a round.
@@ -113,6 +120,7 @@ impl<P> Reading<P> {
         let Some(recorded) = self.input.previous.rounds() else { return Ok(keyed(self.input.clone())) };
         let fresh = Rounds::new(&self.input.files);
         let recorded = recorded.following(&fresh).map(<[Round]>::to_vec).unwrap_or_default();
+        let recorded = trusted(recorded, &self.input.files);
         self.rounds = Some(fresh);
         for round in recorded {
             let Some(wanted) = round.wanted(&self.input) else { break };
@@ -133,6 +141,23 @@ impl<P> Reading<P> {
         }
         (compiled, self.problems)
     }
+}
+
+/// `recorded`, the rounds a cache holds, when a compile of `files` could want every file they
+/// name; none otherwise, so a cache written by anyone but a compile reads nothing (D1772).
+fn trusted(recorded: Vec<Round>, files: &[SourceFile]) -> Vec<Round> {
+    if recorded.is_empty() {
+        return recorded;
+    }
+    let roots = allowed_roots(files);
+    let wanted = |round: &Round| round.names().is_some_and(|names| names.iter().all(|name| permitted(name, &roots)));
+    if recorded.iter().all(wanted) { recorded } else { Vec::new() }
+}
+
+/// Whether a compile whose config allows `roots` could want `wanted`: a path inside the project
+/// with no root, or one outside it with the root V1012 finds for it.
+fn permitted((path, root): &Wanted, roots: &[SourcePath]) -> bool {
+    *root == root_of(path, roots) && (root.is_some() || !path.is_outside())
 }
 
 /// Compiles `input`, then has `read` read each file the compile wanted and compiles again.

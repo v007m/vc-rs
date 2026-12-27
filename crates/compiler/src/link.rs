@@ -85,7 +85,7 @@ use vc_model::{FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, Sourc
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
 pub use build::{ProtocolRulesRegistry, ai_blocks, ai_spec, body_path, duration, flag, root_free};
-pub use data::DataWanted;
+pub use data::{DataWanted, allowed_roots, root_of};
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
 pub use project::{
