@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   credentialHeader,
@@ -62,6 +64,39 @@ describe('kept tabs (D1691)', () => {
       expect(credentialHeader(name), name).toBe(true);
     for (const name of ['accept', 'content-type', 'x-trace'])
       expect(credentialHeader(name), name).toBe(false);
+  });
+
+  it('reads every name as the engine’s credential rule does (D1787)', () => {
+    // vitest runs in `web/`; the engine's test reads the same file.
+    const fixture = join(process.cwd(), '../crates/model/tests/fixtures/credential-names.json');
+    const names = JSON.parse(readFileSync(fixture, 'utf8')) as {
+      credential: string[];
+      plain: string[];
+    };
+    expect([names.credential.length, names.plain.length]).toEqual([38, 17]);
+    for (const name of names.credential) expect(credentialHeader(name), name).toBe(true);
+    for (const name of names.plain) expect(credentialHeader(name), name).toBe(false);
+  });
+
+  it('keeps no value of an auth header or an auth or signature param (D1787)', () => {
+    const storage = memory();
+    const store = new TabStore(storage, 'w');
+    const scratch = kept.tabs[1];
+    if (scratch?.kind !== 'scratch') throw new Error('no scratch tab');
+    const headers = [
+      { name: 'X-Auth', value: 'abc123', on: true },
+      { name: 'Accept', value: 'text/plain', on: true },
+    ];
+    const url = 'https://api.test/dl?auth=au-55f1&sig=sg-90c2&page=2';
+    store.write({ active: 0, tabs: [{ ...scratch, url, headers, body: '', form: [] }] });
+    const raw = storage.data.get(store.key) ?? '';
+    for (const value of ['abc123', 'au-55f1', 'sg-90c2']) expect(raw).not.toContain(value);
+    const back = store.read()?.tabs[0];
+    expect(back?.kind === 'scratch' && back.url).toBe('https://api.test/dl?auth=&sig=&page=2');
+    expect(back?.kind === 'scratch' && back.headers.map((row) => [row.name, row.value])).toEqual([
+      ['X-Auth', ''],
+      ['Accept', 'text/plain'],
+    ]);
   });
 
   it('keeps a workspace’s tabs without a credential header value', () => {

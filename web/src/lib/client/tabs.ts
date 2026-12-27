@@ -31,15 +31,39 @@ export type KeptTabs = Readonly<{ tabs: readonly KeptTab[]; active: number }>;
 /** The storage a tab store reads and writes; `localStorage` in the page. */
 export type TabStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-const CREDENTIAL_NAMES = new Set(['authorization', 'cookie', 'proxy-authorization']);
-const CREDENTIAL_WORD = /token|secret|key|password/i;
+/**
+ * A credential's name, read as the engine's `vc_model::credential()` reads it (D1787): a mark
+ * anywhere in the name without its separators, the name `key` itself, or a word of its own.
+ * `crates/model/tests/fixtures/credential-names.json` pins both rules to the same names.
+ */
+const CREDENTIAL_MARKS: readonly string[] = [
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'apikey',
+  'accesskey',
+  'privatekey',
+  'signature',
+  'credential',
+  'authoriz',
+  'session',
+  'cookie',
+  'jwt',
+  'bearer',
+];
+const CREDENTIAL_WORDS = new Set(['auth', 'sig', 'pwd', 'sid']);
+const CREDENTIAL_WHOLE = 'key';
 const TYPES: readonly CallType[] = ['http', 'sse', 'websocket'];
 const MODES: readonly ScratchBodyMode[] = ['none', 'json', 'text', 'form', 'graphql'];
 
 /** Whether a header's value must never be kept: a credential by its name. */
 export function credentialHeader(name: string): boolean {
-  const lower = name.trim().toLowerCase();
-  return CREDENTIAL_NAMES.has(lower) || CREDENTIAL_WORD.test(lower);
+  const bare = name.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+  if (bare === CREDENTIAL_WHOLE || CREDENTIAL_MARKS.some((mark) => bare.includes(mark)))
+    return true;
+  const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/);
+  return words.some((word) => CREDENTIAL_WORDS.has(word.toLowerCase()));
 }
 
 /** `rows` as they are kept: a header, query param or form field named like a credential keeps its name, never its value. */
