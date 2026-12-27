@@ -64,7 +64,8 @@ async fn a_reflected_grpc_response_is_read_by_what_the_server_its_sent_url_names
     let descriptors = Descriptors::decode(&fixture.program);
     let pool = prost_reflect::DescriptorPool::decode(crate::grpc_fixture::descriptors().as_slice()).unwrap();
     let servers = descriptors.reflected("orders.v1.OrderService").unwrap();
-    assert!(servers.get_or_ask("a.test:80", || async { Ok(pool.clone()) }).await.is_ok());
+    let asked = descriptors.server(&api, &"grpc://a.test/orders.v1.OrderService/GetOrder".parse().unwrap());
+    assert!(servers.get_or_ask(&asked, || async { Ok(pool.clone()) }).await.is_ok());
     let mut trailers = HeaderMap::new();
     drop(trailers.insert("grpc-status", http::HeaderValue::from_static("0")));
     let body = Bytes::from_static(&[0, 0, 0, 0, 5, 0x0a, 3, b'o', b'-', b'1']);

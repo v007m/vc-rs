@@ -173,3 +173,57 @@ async fn a_reflected_call_whose_body_asks_sends_the_answer_on_its_first_call() {
     assert_eq!(order_id(&sent[2]), "Hi 2");
     assert_eq!(report.asked.len(), 1, "one rewrite, asked once");
 }
+
+/// Runs each of `calls` `times` times in one run, without a rewriter; the sent requests, and how
+/// many servers hold a reflection slot for the service.
+async fn repeated(fixture: Fixture, calls: &[ActionId], times: usize) -> (Vec<Recorded>, usize) {
+    let answer = |request: &vc_model::RenderedRequest| {
+        if request.uri.path().ends_with(V1) { reflection(&[files(&[&file()])]) } else { order("o-1") }
+    };
+    let (transport, recordings) =
+        RecordingTransport::new(Arc::new(FakeTransport::new(move |request, _| Ok(answer(request)))));
+    let cx = fixture.cx(ActionExecutors::standard(PipelineParts::new(Arc::new(transport), HostLimits::spawn(8))));
+    for &action in calls {
+        for _ in 0..times {
+            let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+            assert_eq!(failure(&cx.executors.execute(request).await), None);
+        }
+    }
+    let slots =
+        cx.descriptors().reflected("orders.v1.OrderService").map_or(0, crate::action::descriptors::Reflected::servers);
+    (recordings.take(), slots)
+}
+
+#[tokio::test]
+async fn calls_whose_written_prefix_draws_a_fake_each_time_share_one_ask_and_one_slot() {
+    let (fixture, call) = drawing("${var.userId}", false);
+    let (sent, slots) = repeated(fixture, &[call], 50).await;
+    let (asks, rpcs): (Vec<_>, Vec<_>) = sent.iter().partition(|recorded| recorded.request.uri.path().ends_with(V1));
+    assert_eq!((asks.len(), slots, rpcs.len()), (1, 1, 50));
+    let mut users: Vec<String> = rpcs.iter().map(|recorded| order_id(recorded)).collect();
+    users.sort_unstable();
+    users.dedup();
+    assert!(users.len() > 1, "the calls draw other users: {users:?}");
+    for recorded in rpcs {
+        let path = format!("/{}/orders.v1.OrderService/GetOrder", order_id(recorded));
+        assert_eq!(recorded.request.uri.path(), path);
+    }
+}
+
+#[tokio::test]
+async fn apis_with_two_written_prefixes_are_two_servers() {
+    let (mut fixture, first) = reflected("GetOrder", &json!({ "orderId": "o-1" }));
+    let second = crate::grpc_fixture::grpc_call(&mut fixture, "GetOrder");
+    fixture.program.descriptors.clear();
+    for (call, path) in [(first, "/a/orders.v1.OrderService/GetOrder"), (second, "/b/orders.v1.OrderService/GetOrder")]
+    {
+        let template = fixture.template(path);
+        let api = fixture.api_mut(call);
+        (api.grpc.as_mut().unwrap().proto, api.path) = (None, template);
+    }
+    let (sent, slots) = repeated(fixture, &[first, second], 2).await;
+    let asked: Vec<&str> =
+        sent.iter().map(|recorded| recorded.request.uri.path()).filter(|path| path.ends_with(V1)).collect();
+    assert_eq!(asked, [format!("/a{V1}"), format!("/b{V1}")]);
+    assert_eq!(slots, 2);
+}

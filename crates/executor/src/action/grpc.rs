@@ -122,7 +122,8 @@ impl ProtocolRuntime for GrpcRuntime {
         let reflected = call.proto.is_none();
         let unfit =
             |why| if reflected { Failure::new(why).with_code(Code::V5135.to_string()) } else { Failure::new(why) };
-        let method = descriptors.method(call, url).map_err(unfit)?;
+        let server = url.map(|url| descriptors.server(api, url));
+        let method = descriptors.method(call, server.as_deref()).map_err(unfit)?;
         Ok(Some(Arc::new(Self { method: Some(method), reflected })))
     }
 }

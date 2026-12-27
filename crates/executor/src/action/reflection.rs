@@ -97,7 +97,7 @@ impl CallExecutor {
         let mut render = rewritten.render(request)?;
         let url = request::uri(&render, api, action)?;
         let (pipeline, asking) = self.asking((request, &mut render), (api, action, &url))?;
-        let server = descriptors::server(&url, call);
+        let server = request.cx.descriptors().server(api, &url);
         rewritten.keep(render, url);
         let Some(servers) = request.cx.descriptors().reflected(&call.service) else { return Ok(()) };
         servers.get_or_ask(&server, || reflect(&pipeline, asking.clone(), call)).await?;
