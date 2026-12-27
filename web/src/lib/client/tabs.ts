@@ -62,19 +62,24 @@ function decoded(text: string): string {
 /** A `name=value` after `?`, `#`, `&` or another `?`; the value ends at the next of those. */
 const PARAM = /([?#&])([^=?#&]*)=([^?#&]*)/g;
 
+/** A URL's `scheme://` (or `//`) and the userinfo before its host, up to the authority's last `@`. */
+const USERINFO = /^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/?#]*@/i;
+
 /**
- * `url` as kept (D1711): in its query and fragment, a param named like a credential
- * (`access_token`, `api_key`) keeps its name with an empty value.
+ * `url` as kept (D1711): no userinfo (`user:pass@`) before the host, and in its query and
+ * fragment a param named like a credential (`access_token`, `api_key`) keeps its name with an
+ * empty value.
  */
 export function safeUrl(url: string): string {
-  const at = url.search(/[?#]/);
-  if (at < 0) return url;
-  const tail = url
+  const bare = url.replace(USERINFO, '$1');
+  const at = bare.search(/[?#]/);
+  if (at < 0) return bare;
+  const tail = bare
     .slice(at)
     .replace(PARAM, (whole, mark: string, name: string) =>
       credentialHeader(decoded(name)) ? `${mark}${name}=` : whole,
     );
-  return url.slice(0, at) + tail;
+  return bare.slice(0, at) + tail;
 }
 
 /** The workspace a page's tabs belong to: the Scratch Pad, or a project by its name's hash. */

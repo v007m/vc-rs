@@ -104,11 +104,12 @@ describe('kept tabs (D1691)', () => {
       { name: 'api_key', value: 'k-live-51Hx9', on: true },
       { name: 'page', value: '2', on: true },
     ];
-    const url = 'https://api.test/me?access_token=at-9f2c&page=2#top';
+    const url = 'https://ada:pw-77e1@api.test/me?access_token=at-9f2c&page=2#top';
     store.write({ active: 0, tabs: [{ ...scratch, url, query }] });
     const raw = storage.data.get(store.key) ?? '';
     expect(raw).not.toContain('k-live-51Hx9');
     expect(raw).not.toContain('at-9f2c');
+    expect(raw).not.toContain('pw-77e1');
     const back = store.read()?.tabs[0];
     expect(back?.kind === 'scratch' && back.url).toBe(
       'https://api.test/me?access_token=&page=2#top',
@@ -117,6 +118,17 @@ describe('kept tabs (D1691)', () => {
       ['api_key', ''],
       ['page', '2'],
     ]);
+  });
+
+  it('drops the userinfo from a kept URL, the host and the rest kept (D1711)', () => {
+    expect(safeUrl('https://u:pass@host/x?api_key=1')).toBe('https://host/x?api_key=');
+    expect(safeUrl('https://u@host:8443/x')).toBe('https://host:8443/x');
+    expect(safeUrl('HTTP://u:p@ss@host?q=1#f')).toBe('HTTP://host?q=1#f');
+    expect(safeUrl('//u:pass@host/x')).toBe('//host/x');
+    expect(safeUrl('wss://:tok@host')).toBe('wss://host');
+    expect(safeUrl('https://host/x?to=a@b.test')).toBe('https://host/x?to=a@b.test');
+    expect(safeUrl('https://host/u@x')).toBe('https://host/u@x');
+    expect(safeUrl('${var.baseUrl}/x@y')).toBe('${var.baseUrl}/x@y');
   });
 
   it('drops a credential query value from a URL, however the name is written', () => {
