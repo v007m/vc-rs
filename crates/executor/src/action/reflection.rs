@@ -84,7 +84,9 @@ impl CallExecutor {
     /// calls to one server wait for one ask; a failed ask is not kept, so a later call asks again.
     /// The call's URL is rendered once, here, with `rewritten`'s answers and fake values, and
     /// kept in it with the values the render drew: the call binds and sends to it (D1770, D1771).
-    /// Nothing is kept for an api that does not reflect.
+    /// Only the URL is rendered to find the server's slot; the ask's headers, body and auth are
+    /// rendered only when the slot holds no descriptors, from a render that reads the kept URL's
+    /// draws and keeps none of its own (D1806). Nothing is kept for an api that does not reflect.
     ///
     /// # Errors
     ///
@@ -94,12 +96,15 @@ impl CallExecutor {
         let Some(action) = request.cx.action(request.action) else { return Ok(()) };
         let Some(api) = called(&request.cx.program, action) else { return Ok(()) };
         let Some(call) = api.grpc.as_ref().filter(|call| call.proto.is_none()) else { return Ok(()) };
-        let mut render = rewritten.render(request)?;
+        let render = rewritten.render(request)?;
         let url = request::uri(&render, api, action)?;
-        let (pipeline, asking) = self.asking((request, &mut render), (api, action, &url))?;
         let server = request.cx.descriptors().server(api, &url);
-        rewritten.keep(render, url);
+        rewritten.keep(render, url.clone());
         let Some(servers) = request.cx.descriptors().reflected(&call.service) else { return Ok(()) };
+        if servers.get(&server).is_some() {
+            return Ok(());
+        }
+        let (pipeline, asking) = self.asking((request, &mut rewritten.render(request)?), (api, action, &url))?;
         servers.get_or_ask(&server, || reflect(&pipeline, asking.clone(), call)).await?;
         Ok(())
     }
