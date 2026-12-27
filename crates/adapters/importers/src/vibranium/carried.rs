@@ -1,6 +1,7 @@
 //! The file-level keys of a vc api file each api carries when it is copied out of its file
 //! (D1751): an api lands in a file that may say something else, so it takes what its own file
-//! said for it, the way the file's key applies. A key no api can hold is refused, never dropped.
+//! said for it, the way the file's key applies. A key no api can hold is refused, never dropped
+//! silently: the two that change nothing an api sends are left out with a note (D1757).
 
 use serde_json::{Map, Value, json};
 
@@ -28,6 +29,21 @@ const CARRIED: [(&str, Carry); 11] = [
 /// The blocks whose only key an api carries is `path`.
 const PATH_ONLY: [&str; 2] = ["graphql", "jsonrpc"];
 
+/// The keys no api can hold that a copy leaves out with a note, since they only check the apis
+/// or sync them and change nothing they send (D1757), each with what its note says.
+const DROPPED: [(&str, &str); 2] = [
+    (
+        "graphql.schema",
+        "only checks the GraphQL documents against a schema, so it is not copied: add it to the api file by hand \
+         to keep those checks",
+    ),
+    (
+        "source",
+        "only says where `vc sync` reads the spec, so it is not copied: add it to the api file by hand to keep \
+         syncing it",
+    ),
+];
+
 /// `item` with each key of `doc` it carries.
 pub fn carried(doc: &Value, item: &Value) -> Map<String, Value> {
     let mut item = item.as_object().cloned().unwrap_or_default();
@@ -42,8 +58,20 @@ pub fn carried(doc: &Value, item: &Value) -> Map<String, Value> {
     item
 }
 
+/// The keys of `doc` no api can carry that refuse the copy (`profiles`, `grpc`), in the map's order.
+pub fn refused(doc: &Value) -> Vec<String> {
+    uncarried(doc).into_iter().filter(|key| !DROPPED.iter().any(|(dropped, _)| dropped == key)).collect()
+}
+
+/// The note on each key of `doc` a copy leaves out (`graphql.schema`, `source`), in the map's order.
+pub fn dropped(doc: &Value) -> Vec<String> {
+    let note =
+        |key: &String| DROPPED.iter().find(|(dropped, _)| dropped == key).map(|(_, why)| format!("`{key}` {why}"));
+    uncarried(doc).iter().filter_map(note).collect()
+}
+
 /// The keys of `doc` no api can carry, as written (`profiles`, `graphql.schema`), in the map's order.
-pub fn uncarried(doc: &Value) -> Vec<String> {
+fn uncarried(doc: &Value) -> Vec<String> {
     let Some(fields) = doc.as_object() else { return Vec::new() };
     let plugin = plugin_type(doc);
     let mut refused = Vec::new();
@@ -131,7 +159,7 @@ fn routed(file: &Value, item: &mut Map<String, Value>, (kind_of, default): (&str
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{carried, uncarried};
+    use super::{carried, dropped, refused, uncarried};
 
     fn carry(doc: &Value, item: &Value) -> Value {
         Value::Object(carried(doc, item))
@@ -184,5 +212,21 @@ mod tests {
             "jsonrpc": {"path": "/", "batch": true}, "grpc": {"service": "a.B"}, "source": {"openapi": "a.yaml"}, "apis": []});
         assert_eq!(uncarried(&doc), ["graphql.schema", "grpc", "jsonrpc.batch", "profiles", "source"]);
         assert_eq!(uncarried(&json!("text")), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_schema_and_a_source_are_left_out_with_a_note_and_the_rest_refuse() {
+        let doc = json!({"profiles": [{"id": "dev"}], "graphql": {"path": "/g", "schema": {"$file": "s.graphql"}},
+            "grpc": {"service": "a.B"}, "source": {"openapi": "a.yaml"}, "apis": []});
+        assert_eq!(refused(&doc), ["grpc", "profiles"]);
+        let notes = [
+            "`graphql.schema` only checks the GraphQL documents against a schema, so it is not copied: add it to the \
+             api file by hand to keep those checks",
+            "`source` only says where `vc sync` reads the spec, so it is not copied: add it to the api file by hand to \
+             keep syncing it",
+        ];
+        assert_eq!(dropped(&doc), notes);
+        let clean = json!({"graphql": {"path": "/g"}, "apis": []});
+        assert_eq!((refused(&clean), dropped(&clean)), (Vec::<String>::new(), Vec::<String>::new()));
     }
 }

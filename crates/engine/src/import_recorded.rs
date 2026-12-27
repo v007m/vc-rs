@@ -3,8 +3,9 @@
 //! path shape is reused, the rest are appended; a copy (`vibranium`, the Scratch Pad) reuses none,
 //! so an api of the same shape is written beside it under a fresh ID, with a note (D1754). An
 //! origin no file has becomes a new api file
-//! with a base-URL var. The secrets the draft references are declared in `.env.schema`, and the
-//! flow test is written with its calls pointed at the apis it reuses.
+//! with a base-URL var, and each other config var a copy's apis read is added to the config
+//! unless it sets that var already (D1758). The secrets the draft references are declared in
+//! `.env.schema`, and the flow test is written with its calls pointed at the apis it reuses.
 
 use indexmap::IndexMap;
 use serde_json::json;
@@ -14,7 +15,7 @@ use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, SourceFile};
 use crate::EngineError;
 use crate::authoring::{Authoring, Opened, refused};
 use crate::create::{DOCS, ListItem, block, commented_item, derived_path, header, sentence};
-use crate::create_api::{base_var_in, config};
+use crate::create_api::{base_var_in, config, copied_var_in};
 use crate::edit::{Changes, FileChange, declaring, internal};
 use crate::import_homes::{Home, path_vars, shape};
 use crate::import_titles::{Placed, Written, origin_of, titles};
@@ -84,9 +85,22 @@ impl Writing {
         let homes = homes.filter(|home| group.apis.iter().all(|api| under(&api.path, &home.prefix).is_some()));
         let homes = homes.filter(|home| recording.file_id.is_none_or(|id| home.file_id == id));
         match homes.max_by_key(|home| home.prefix.len()) {
-            Some(home) => self.merge(recording.project, home, group),
-            None => self.create(recording.project, group, recording.file_id.unwrap_or(&group.file_id)),
+            Some(home) => self.merge(recording.project, home, group)?,
+            None => self.create(recording.project, group, recording.file_id.unwrap_or(&group.file_id))?,
         }
+        self.copy_vars(recording.project, group)
+    }
+
+    /// Each config var `group`'s apis read, added to the config as text unless the config or a
+    /// profile sets it already, when a note says the project's value is the one read (D1758).
+    fn copy_vars(&mut self, project: &Authoring, group: &DraftGroup) -> Result<(), EngineError> {
+        for (name, value) in &group.used_vars {
+            let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+            if !self.staged.edit(config(project)?, |opened| copied_var_in(opened, (name, &text)))? {
+                self.beside.push(kept_var_line(name));
+            }
+        }
+        Ok(())
     }
 
     /// `group`'s apis in `home`'s file: each reused when the file has its method and path
@@ -237,6 +251,11 @@ fn beside_line(call: &str, known: &str) -> String {
     format!("{call}: a new api, since a copy keeps its own keys; `{known}` has the same method and path")
 }
 
+/// The note on the var `name` a copy reads that the project sets already.
+fn kept_var_line(name: &str) -> String {
+    format!("var `{name}`: the project sets it already, so the copy reads the project's value")
+}
+
 /// The import's line for the flow test `id` it writes: `flow shop#placesOrder (4 steps)`.
 fn flow_title(id: &str, steps: usize) -> String {
     let noun = if steps == 1 { "step" } else { "steps" };
@@ -245,7 +264,7 @@ fn flow_title(id: &str, steps: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{beside_line, flow_title, under};
+    use super::{beside_line, flow_title, kept_var_line, under};
 
     #[test]
     fn a_flow_of_one_step_says_step() {
@@ -258,6 +277,14 @@ mod tests {
         let line = beside_line("github#listRepos2", "github#listRepos");
         let want = "github#listRepos2: a new api, since a copy keeps its own keys; `github#listRepos` has the same method and path";
         assert_eq!(line, want);
+    }
+
+    #[test]
+    fn a_var_the_project_sets_says_its_value_is_read() {
+        assert_eq!(
+            kept_var_line("region"),
+            "var `region`: the project sets it already, so the copy reads the project's value"
+        );
     }
 
     #[test]

@@ -47,7 +47,11 @@ fn file() -> Value {
 }
 
 fn importer() -> VibraniumImporter {
-    let config = json!({"vars": {"githubUrl": "https://api.github.com/v3/"}});
+    importer_with(json!({"vars": {"githubUrl": "https://api.github.com/v3/"}}))
+}
+
+/// An importer whose config beside the file is `config`.
+fn importer_with(config: Value) -> VibraniumImporter {
     let files = BTreeMap::from([("vibranium.config.yaml".to_owned(), config)]);
     VibraniumImporter::new(Arc::new(Files(files)))
 }
@@ -174,7 +178,83 @@ async fn a_file_key_no_api_can_hold_refuses_the_copy_by_name() {
     let doc = json!({"type": "graphql", "graphql": {"schema": {"$file": "s.graphql"}}, "grpc": {"service": "a.B"},
         "apis": []});
     let read = importer().read(&source(&doc), &opts(&[])).await;
-    assert!(read.is_err_and(|error| error.to_string().contains("it sets `graphql.schema`, `grpc`, which")));
+    assert!(read.is_err_and(|error| error.to_string().contains("it sets `grpc`, which")));
+}
+
+#[tokio::test]
+async fn a_schema_or_a_source_is_left_out_with_a_note_naming_it() {
+    let doc = json!({"type": "graphql", "baseUrl": "https://api.test", "graphql": {"schema": {"$file": "s.graphql"}},
+        "apis": [{"id": "me", "graphql": {"document": "query Me { me { id } }"}}]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let notes: Vec<(&str, &str)> = draft.notes.iter().map(|note| (note.at.as_str(), note.message.as_str())).collect();
+    let schema = "`graphql.schema` only checks the GraphQL documents against a schema, so it is not copied: add it \
+        to the api file by hand to keep those checks";
+    assert_eq!(notes, [("github", schema)]);
+    assert_eq!(draft.groups[0].apis[0].path, "/graphql");
+    let doc = json!({"baseUrl": "https://api.test", "source": {"openapi": "specs/github.yaml"},
+        "apis": [{"id": "ping", "path": "/ping"}]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let synced = "`source` only says where `vc sync` reads the spec, so it is not copied: add it to the api file by \
+        hand to keep syncing it";
+    assert_eq!(draft.notes.iter().map(|note| note.message.as_str()).collect::<Vec<_>>(), [synced]);
+    assert!(!format!("{:?}", draft.groups[0].apis[0]).contains("specs/github.yaml"), "the key is not on the api");
+}
+
+#[tokio::test]
+async fn a_var_set_under_the_default_profile_and_every_var_the_apis_read_go_with_the_copy() {
+    let config = json!({"vars": {"region": "eu", "apiToken": "tok-1"}, "profiles": [
+        {"id": "staging", "vars": {"apiUrl": "https://staging.test"}},
+        {"id": "local", "default": true, "vars": {"apiUrl": "https://api.test/v2", "region": "us", "deep": {"a": 1}}}
+    ]});
+    let doc = json!({"baseUrl": "${var.apiUrl}", "apis": [{"id": "ping", "path": "/ping",
+        "headers": {"x-region": "${var.region}", "x-token": "${var.apiToken}", "x-deep": "${var.deep}"}}]});
+    let draft = importer_with(config).read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let group = &draft.groups[0];
+    assert_eq!(group.base_url.as_deref(), Some("${var.githubUrl}"));
+    assert_eq!(group.config_vars.get("githubUrl"), Some(&json!("https://api.test")), "the profile's, not undefined");
+    assert_eq!(group.apis[0].path, "/v2/ping");
+    let used: Vec<(&str, &Value)> = group.used_vars.iter().map(|(name, value)| (name.as_str(), value)).collect();
+    assert_eq!(used, [("region", &json!("us")), ("apiToken", &json!("${secret.GITHUB_API_TOKEN}"))]);
+    let secrets: Vec<(&str, &str)> =
+        draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
+    assert_eq!(secrets, [("GITHUB_API_TOKEN", "vibranium.config.yaml: var apiToken")]);
+    let deep = "var `deep` holds a map or a list, so it is not copied: add it to the project's config by hand";
+    assert_eq!(draft.notes.iter().map(|note| note.message.as_str()).collect::<Vec<_>>(), [deep]);
+    assert!(!format!("{draft:?}").contains("tok-1"), "the value is never kept");
+}
+
+#[tokio::test]
+async fn a_base_url_kept_as_written_takes_the_vars_it_reads_and_a_vars_secret_is_declared() {
+    let config = json!({"vars": {"host": "api.test:8080", "key": "${secret.SHOP_KEY}"}});
+    let doc =
+        json!({"baseUrl": "${var.host}", "apis": [{"id": "ping", "path": "/ping", "query": {"k": "${var.key}"}}]});
+    let draft = importer_with(config).read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let group = &draft.groups[0];
+    assert_eq!((group.base_url.as_deref(), group.config_vars.len()), (Some("${var.host}"), 0), "no origin to lift");
+    let used: Vec<(&str, &Value)> = group.used_vars.iter().map(|(name, value)| (name.as_str(), value)).collect();
+    assert_eq!(used, [("key", &json!("${secret.SHOP_KEY}")), ("host", &json!("api.test:8080"))]);
+    let secrets: Vec<(&str, &str)> =
+        draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
+    assert_eq!(secrets, [("SHOP_KEY", "vibranium.config.yaml: var key uses it")]);
+}
+
+#[tokio::test]
+async fn a_check_is_copied_as_written_and_only_what_is_sent_is_lifted() {
+    let doc = json!({"baseUrl": "https://api.test", "apis": [{"id": "login", "method": "POST", "path": "/login",
+        "body": {"token": "t0k3n"},
+        "expect": {"body": {"token_type": "bearer", "session": "anon", "id": "Xk9pQ2mZ7vR4tL8wB3nY6cH1"}},
+        "saveOn": {"$in": [200, 201]},
+        "exchange": [{"send": {"token": "s3nd"}}, {"receive": {"data": {"token": "r3cv"}}}]}]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let api = &draft.groups[0].apis[0];
+    let expect = json!({"body": {"token_type": "bearer", "session": "anon", "id": "Xk9pQ2mZ7vR4tL8wB3nY6cH1"}});
+    assert_eq!(api.extra.get("expect"), Some(&expect));
+    assert_eq!(api.extra.get("saveOn"), Some(&json!({"$in": [200, 201]})));
+    let exchange = json!([{"send": {"token": "${secret.GITHUB_TOKEN}"}}, {"receive": {"data": {"token": "r3cv"}}}]);
+    assert_eq!(api.extra.get("exchange"), Some(&exchange));
+    assert_eq!(api.body, Some(json!({"token": "${secret.GITHUB_TOKEN}"})));
+    let names: Vec<&str> = draft.secrets.iter().map(|secret| secret.name.as_str()).collect();
+    assert_eq!(names, ["GITHUB_TOKEN"], "nothing in a check is declared");
 }
 
 #[tokio::test]

@@ -77,9 +77,12 @@ async fn a_collection_is_copied_with_its_headers_checks_and_a_lifted_base_url() 
 #[tokio::test]
 async fn only_the_named_requests_are_copied() {
     let home = tempfile::tempdir().unwrap();
-    let changes = project(home.path()).import(&import("scratchpad:", &["github#listRepos"])).await.unwrap();
-    let api = after(&changes, "services/github/github.api.yaml");
-    assert!(api.contains("listRepos") && !api.contains("createRepo"), "{api}");
+    for source in ["scratchpad:", "scratchpad:github"] {
+        let changes = project(home.path()).import(&import(source, &["github#listRepos"])).await.unwrap();
+        let api = after(&changes, "services/github/github.api.yaml");
+        assert!(api.contains("listRepos") && !api.contains("createRepo"), "{source}: {api}");
+        assert!(changes.titles.iter().any(|title| title.ends_with("(new)  1 new")), "{source}: {:?}", changes.titles);
+    }
 }
 
 #[tokio::test]
@@ -178,4 +181,44 @@ async fn a_collection_with_a_key_no_api_can_carry_is_refused_naming_it() {
             if reason.contains("it sets `profiles`, which no api can carry") && given == help),
         "{refused:?}"
     );
+}
+
+const SHOP: &str = "baseUrl: ${var.apiUrl}
+apis:
+  - id: listOrders
+    path: /orders
+    headers: {x-region: '${var.region}'}
+";
+
+#[tokio::test]
+async fn a_var_set_in_an_environment_and_every_var_read_come_out_in_the_projects_config() {
+    let home = tempfile::tempdir().unwrap();
+    let environment = pad(home.path(), &[("shop", SHOP)]);
+    let config =
+        UserData::scratchpad(&UserData::default_path(&environment).unwrap()).unwrap().join("vibranium.config.yaml");
+    let seeded = fs::read_to_string(&config).unwrap();
+    let profiled = seeded
+        .replace("    default: true\n", "    default: true\n    vars: {apiUrl: 'https://shop.test', region: eu}\n");
+    fs::write(&config, profiled).unwrap();
+    let engine = builder(FakeVcs::default()).environment(Arc::new(environment)).build().unwrap();
+    let changes = engine.import(&import("scratchpad:shop", &[])).await.unwrap();
+    let written = after(&changes, "vibranium.config.yaml");
+    assert!(written.contains("shopUrl: https://shop.test") && written.contains("region: eu"), "{written}");
+    let api = after(&changes, "services/shop/shop.api.yaml");
+    assert!(api.contains("baseUrl: ${var.shopUrl}") && api.contains("x-region: ${var.region}"), "{api}");
+}
+
+#[tokio::test]
+async fn a_schema_is_left_out_with_a_note_and_the_rest_is_copied() {
+    let home = tempfile::tempdir().unwrap();
+    let schema =
+        ACCOUNTS.replace("graphql: {path: /api/graphql}", "graphql: {path: /api/graphql, schema: {$file: s.graphql}}");
+    let environment = Arc::new(pad(home.path(), &[("accounts", &schema)]));
+    let engine = builder(FakeVcs::default()).environment(environment).build().unwrap();
+    let changes = engine.import(&import("scratchpad:accounts", &[])).await.unwrap();
+    let api = after(&changes, "services/accounts/accounts.api.yaml");
+    assert!(api.contains("path: /api/graphql") && !api.contains("s.graphql"), "{api}");
+    let note = "accounts: `graphql.schema` only checks the GraphQL documents against a schema, so it is not copied: \
+        add it to the api file by hand to keep those checks";
+    assert!(changes.titles.iter().any(|title| title == note), "{:?}", changes.titles);
 }

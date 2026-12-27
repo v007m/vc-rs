@@ -1,10 +1,11 @@
 //! The `vibranium` importer: a vc api file, from the Scratch Pad (`scratchpad:<fileId>`) or
 //! another project, copied into this one (D1690, D1709). The engine's fetcher parses the YAML
 //! with `vc-parser`, so this crate reads a parsed document; the config beside the file names
-//! what a `${var.…}` base URL holds.
+//! what a `${var.…}` base URL and every other var the apis read hold, under its default profile.
 
 mod carried;
 mod draft;
+mod vars;
 
 use std::sync::Arc;
 
@@ -24,13 +25,14 @@ impl VibraniumImporter {
         Self { fetcher }
     }
 
-    /// The `vars` of the config at the root above `location`, empty when there is none.
+    /// The `vars` of the config at the root above `location`, its default profile's over them;
+    /// empty when there is none.
     async fn config_vars(&self, location: &str) -> Value {
         let Some((root, _)) = location.rsplit_once("services/") else { return Value::Null };
         let config = format!("{root}{}", vc_model::CONFIG_FILES[0]);
         let Ok(bytes) = self.fetcher.fetch(&config).await else { return Value::Null };
         let doc = self.fetcher.decode(&config, &bytes).unwrap_or_default();
-        doc.get("vars").cloned().unwrap_or_default()
+        vars::profiled(&doc)
     }
 }
 

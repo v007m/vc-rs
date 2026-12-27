@@ -1346,6 +1346,7 @@ pub vc_interfaces::DraftGroup::file_id: alloc::string::String
 pub vc_interfaces::DraftGroup::grpc: core::option::Option<vc_interfaces::DraftGrpc>
 pub vc_interfaces::DraftGroup::name: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::tests: alloc::vec::Vec<vc_interfaces::DraftTest>
+pub vc_interfaces::DraftGroup::used_vars: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 impl core::clone::Clone for vc_interfaces::DraftGroup
 pub fn vc_interfaces::DraftGroup::clone(&self) -> Self
 impl core::cmp::Eq for vc_interfaces::DraftGroup

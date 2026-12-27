@@ -1,45 +1,92 @@
 //! A parsed vc api file as a draft. The file's own keys move down onto each api the way the file
 //! applies them, so an api keeps what it sent, and a file key no api can hold refuses the copy
-//! (D1751). A value written out under a credential's name, at any depth of any key, becomes
-//! `${secret.NAME}`, as do words too random to be anything but a secret (D1753), and every
-//! `${secret.NAME}` the apis use is declared in the project.
+//! (D1751) or, when it changes nothing sent, is left out with a note (D1757). A value written out
+//! under a credential's name, at any depth of a key that sends it, becomes `${secret.NAME}`, as do
+//! words too random to be anything but a secret (D1753); a check is copied as written (D1759).
+//! Every `${secret.NAME}` the apis use is declared in the project, and every config var they read
+//! goes with them (D1758).
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{DraftApi, DraftGroup, ImportDraft, ImportNote, ImportOptions, SecretFinding};
-use vc_model::{Method, credential};
+use vc_model::{CONFIG_FILES, Method, credential, template_reads};
 
 use crate::naming::camel;
 use crate::secret::{Found, Secrets};
 use crate::url::split_origin;
 
-use super::carried::{carried, uncarried};
+use super::carried::{carried, dropped, refused};
+use super::vars::config_reads;
 
 /// The keys a [`DraftApi`] has a field for; the others are copied as written.
 const OWN: [&str; 8] = ["id", "name", "method", "path", "vars", "query", "body", "save"];
 
-/// The draft of `doc`, an api file whose config sets `vars`.
+/// The keys that check a response rather than send a request: a value there is what the api
+/// expects back, never a credential it sends, so it is copied as written (D1759).
+const CHECKS: [&str; 2] = ["expect", "saveOn"];
+
+/// The draft of `doc`, an api file whose config sets `vars` (under its default profile).
 pub fn draft(doc: &Value, vars: &Value, opts: &ImportOptions) -> Result<ImportDraft, String> {
     let apis = doc.get("apis").and_then(Value::as_array).ok_or("it has no `apis` list")?;
     refuse_uncarried(doc)?;
     let base = Base::of(doc.get("baseUrl").and_then(Value::as_str).unwrap_or_default(), vars, &opts.file_id);
-    let mut found = Found::default();
+    let mut found = Found { notes: dropped(doc), ..Found::default() };
+    let items: Vec<Map<String, Value>> =
+        apis.iter().filter(|item| wanted(item, opts)).map(|item| carried(doc, item)).collect();
     let mut drafted = Vec::new();
-    for item in apis.iter().filter(|item| wanted(item, opts)) {
-        let item = carried(doc, item);
-        drafted.push(api(&item, &base.prefix, &mut Secrets { file: &opts.file_id, at: at(&item), found: &mut found }));
-        used_secrets(&item, &mut found.secrets);
+    for item in &items {
+        drafted.push(api(item, &base.prefix, &mut Secrets { file: &opts.file_id, at: at(item), found: &mut found }));
+        used_secrets(item, &mut found.secrets);
     }
+    let config = &mut Secrets { file: &opts.file_id, at: CONFIG_FILES[0].to_owned(), found: &mut found };
+    let used_vars = used_vars(config_reads(&read_by(&items, &base), vars), base.var.as_ref(), config);
     let group = DraftGroup {
         file_id: opts.file_id.clone(),
         name: doc.get("name").and_then(Value::as_str).map(str::to_owned),
         base_url: Some(base.url),
         config_vars: base.var.into_iter().collect(),
+        used_vars,
         apis: drafted,
         ..DraftGroup::default()
     };
     let notes = found.notes.into_iter().map(|message| ImportNote { at: opts.file_id.clone(), message });
     Ok(ImportDraft { groups: vec![group], secrets: found.secrets, notes: notes.collect(), ..ImportDraft::default() })
+}
+
+/// The config vars `used`, but the base URL's, each scrubbed as a var is. A map or a list is
+/// left out with a note, as a var the copy adds to the config is one line.
+fn used_vars(
+    used: IndexMap<String, Value>,
+    base: Option<&(String, Value)>,
+    secrets: &mut Secrets<'_>,
+) -> IndexMap<String, Value> {
+    let mut carried = IndexMap::new();
+    for (name, value) in used.into_iter().filter(|(name, _)| base.is_none_or(|(var, _)| var != name)) {
+        if value.is_object() || value.is_array() {
+            let note = "holds a map or a list, so it is not copied: add it to the project's config by hand";
+            secrets.found.notes.push(format!("var `{name}` {note}"));
+            continue;
+        }
+        let (name, value) = scrubbed_field("var", (name, value), secrets);
+        for secret in template_reads(&value.to_string(), "secret") {
+            if !secrets.found.secrets.iter().any(|known| known.name == secret) {
+                let found_at = format!("{}: var {name} uses it", secrets.at);
+                secrets.found.secrets.push(SecretFinding { name: secret, found_at });
+            }
+        }
+        carried.insert(name, value);
+    }
+    carried
+}
+
+/// What reads config vars: the apis, and the base URL when it stays as written, since the
+/// project then needs what it reads as well.
+fn read_by(items: &[Map<String, Value>], base: &Base) -> Vec<Map<String, Value>> {
+    let mut read = items.to_vec();
+    if base.var.is_none() {
+        read.push(Map::from_iter([("baseUrl".to_owned(), json!(base.url))]));
+    }
+    read
 }
 
 /// Where the apis go: the base URL to write, the var holding its origin when it renders to a
@@ -78,9 +125,10 @@ fn wanted(item: &Value, opts: &ImportOptions) -> bool {
     opts.only.is_empty() || opts.only.iter().any(|only| *only == id || *only == full)
 }
 
-/// Refuses a file with a key no api can carry, naming each, so a copy never drops one.
+/// Refuses a file with a key no api can carry, naming each, so a copy never drops one that
+/// changes what it sends.
 fn refuse_uncarried(doc: &Value) -> Result<(), String> {
-    let keys = uncarried(doc);
+    let keys = refused(doc);
     if keys.is_empty() {
         return Ok(());
     }
@@ -121,13 +169,30 @@ fn api(item: &Map<String, Value>, prefix: &str, secrets: &mut Secrets<'_>) -> Dr
 }
 
 /// `value` of the key `key` with its secrets replaced: a credential header written out, and, at
-/// any depth of any other key, a value written out under a credential's name and any word too
-/// random to be anything but a secret.
+/// any depth of any other key that sends something, a value written out under a credential's
+/// name and any word too random to be anything but a secret. A check is kept as written.
 fn scrubbed(key: &str, value: &Value, secrets: &mut Secrets<'_>) -> Value {
-    if key != "headers" {
-        return deep(key, value.clone(), secrets);
+    match key {
+        _ if CHECKS.contains(&key) => value.clone(),
+        "headers" => Value::Object(fields("header", Some(value), secrets).into_iter().collect()),
+        "exchange" => exchange(value, secrets),
+        _ => deep(key, value.clone(), secrets),
     }
-    Value::Object(fields("header", Some(value), secrets).into_iter().collect())
+}
+
+/// An `exchange` with the secrets of each `send` replaced; a `receive` is a check, kept as written.
+fn exchange(value: &Value, secrets: &mut Secrets<'_>) -> Value {
+    let Some(items) = value.as_array() else { return deep("exchange", value.clone(), secrets) };
+    items.iter().map(|item| exchange_item(item, secrets)).collect()
+}
+
+fn exchange_item(item: &Value, secrets: &mut Secrets<'_>) -> Value {
+    let Some(fields) = item.as_object() else { return deep("exchange", item.clone(), secrets) };
+    let field = |(key, value): (&String, &Value)| {
+        let kept = if key == "receive" { value.clone() } else { deep("exchange", value.clone(), secrets) };
+        (key.clone(), kept)
+    };
+    Value::Object(fields.iter().map(field).collect())
 }
 
 /// The fields of the map `value`, each a `kind` (`header`, `query`, `var`) with its secrets

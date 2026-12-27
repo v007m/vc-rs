@@ -9,6 +9,7 @@ use crate::authoring::{Authoring, Opened, refused};
 use crate::create::{DOCS, NewItem, checked, sentence};
 use crate::create_vars::vars_set;
 use crate::edit::{FileChange, internal};
+use crate::staged::Edited;
 use crate::{Added, Engine, EngineError};
 
 /// What `vc new api` asks for.
@@ -173,6 +174,15 @@ pub fn base_var_in(opened: &Opened<'_>, file: &str, origin: &str) -> Result<(Opt
         return Err(refused(format!("the config already sets `{name}`, to another URL or in a profile"), &help));
     }
     Ok((Some(add_var(opened, &name, origin)?), name))
+}
+
+/// The change that adds the var `name`, as text, to the `vars` of the config `opened`, and
+/// whether it did: none when the config or a profile sets `name` already, which keeps that value.
+pub fn copied_var_in(opened: &Opened<'_>, (name, value): (&str, &str)) -> Result<Edited<bool>, EngineError> {
+    if vars_set(opened.document.root()).contains(name) {
+        return Ok((None, false));
+    }
+    Ok((Some(add_var(opened, name, value)?), true))
 }
 
 /// The change that adds `name: value` to the `vars` of the config `opened`.

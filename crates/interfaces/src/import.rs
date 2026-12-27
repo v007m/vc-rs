@@ -160,6 +160,9 @@ pub struct DraftGroup {
     pub base_url: Option<String>,
     /// Vars the file needs in the config, such as a base URL var, with their values.
     pub config_vars: IndexMap<String, Value>,
+    /// The config vars the apis read besides the base URL's, with their values: a copy adds each
+    /// to the config unless it sets that var already (D1758).
+    pub used_vars: IndexMap<String, Value>,
     /// The apis, in spec or recording order.
     pub apis: Vec<DraftApi>,
     /// The tests `--tests`, `--negative` and `--auth` asked for, in file `<fileId>.crud`.
