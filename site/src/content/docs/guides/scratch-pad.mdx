@@ -74,6 +74,6 @@ vc ui --project ~/src/shop   # a folder without vibranium.config.yaml gets the s
 **Save ▾ › Save to project…** on a saved request opens a project and its import, with that request picked. In a project, **+ › Import from the Scratch Pad…** copies a whole collection. You review every file before anything is written. The copy keeps what the request sends and checks:
 
 - Its collection's headers, vars, auth and hooks go onto it, since it may land in a file that says something else.
-- The vars it reads come too. Their values are read under the Scratch Pad's default environment, so a base URL you set in **Manage environments** goes into the project's `vibranium.config.yaml`. A var the project already sets keeps the project's value, and the import says so.
+- The vars it reads come too. Their values are read under the Scratch Pad's default environment, so a base URL you set in **Manage environments** goes into the project's `vibranium.config.yaml`, with every var it reads, in its host or its path. A var the project already sets keeps the project's value, and the import says so.
 - A value written out under a credential's name, such as `token: abc123`, becomes `${secret.NAME}` in what is sent. Checks (`expect`) are copied as written.
 - A collection's `graphql.schema` and `source` are left out with a note, as they only check and sync the apis; add them to the project's api file by hand. A collection with `profiles` or `grpc` is refused: take the key out, then save again.
