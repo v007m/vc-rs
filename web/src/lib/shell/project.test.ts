@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { Severity } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { Severity, Shell } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
-import { checkLine, needsProject, ProjectStatus } from './project.svelte.ts';
+import { checkLine, needsProject, ProjectStatus, setupView } from './project.svelte.ts';
 
 describe('ProjectStatus', () => {
   it('loads the version, the default profile and what vc check found', async () => {
@@ -30,6 +30,87 @@ describe('ProjectStatus', () => {
     expect(project.check).toEqual({ errors: 2, warnings: 1, files: 4 });
   });
 
+  it('stacks layers over the main profile, in order, and keeps each profile once (D1699)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles: ['dev', 'staging', 'eu'], defaultProfile: 'staging' }),
+      }),
+    );
+    await project.load();
+    expect(project.defaultProfile).toBe('staging');
+    expect(project.active).toEqual(['staging']);
+    project.addLayer('eu');
+    project.addLayer('eu');
+    project.addLayer('staging');
+    project.addLayer('nope');
+    expect(project.active).toEqual(['staging', 'eu']);
+    project.addLayer('dev');
+    project.removeLayer('eu');
+    expect(project.layers).toEqual(['dev']);
+    project.useProfile('dev');
+    expect(project.active).toEqual(['dev']);
+    project.useProfile('nope');
+    expect(project.active).toEqual(['dev']);
+  });
+
+  it('starts on the profiles `vc ui --profile` named, over the config default (D1729)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({
+          profiles: ['dev', 'staging', 'eu'],
+          defaultProfile: 'dev',
+          activeProfiles: ['staging', 'eu'],
+        }),
+      }),
+    );
+    await project.load();
+    expect([project.profile, project.layers, project.defaultProfile]).toEqual([
+      'staging',
+      ['eu'],
+      'dev',
+    ]);
+    expect(project.active).toEqual(['staging', 'eu']);
+  });
+
+  it('keeps the picked profile and layers over a reload while they exist (D1729)', async () => {
+    let profiles = ['dev', 'qa', 'eu', 'us'];
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles, defaultProfile: 'dev', activeProfiles: ['eu'] }),
+      }),
+    );
+    await project.load();
+    project.useProfile('qa');
+    project.addLayer('eu');
+    project.addLayer('us');
+    profiles = ['dev', 'qa', 'euWest', 'us'];
+    await project.load();
+    expect(project.active).toEqual(['qa', 'us']);
+    profiles = ['dev', 'qaEast', 'us'];
+    await project.load();
+    expect(project.active).toEqual(['dev', 'us']);
+  });
+
+  it('falls back to the default when a renamed profile was picked, and launch layers are gone', async () => {
+    let profiles = ['dev', 'staging', 'eu'];
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles, defaultProfile: 'dev', activeProfiles: ['staging', 'eu'] }),
+      }),
+    );
+    await project.load();
+    project.removeLayer('eu');
+    await project.load();
+    expect(project.active).toEqual(['staging']);
+    profiles = ['dev', 'stage', 'eu'];
+    await project.load();
+    expect(project.active).toEqual(['dev']);
+  });
+
+  it('has no active profiles before it loads', () => {
+    expect(new ProjectStatus(fakeEngine({})).active).toEqual([]);
+  });
+
   it('falls back to the first profile with no default', async () => {
     const project = new ProjectStatus(fakeEngine({ getProject: () => ({ profiles: ['dev'] }) }));
     await project.load();
@@ -47,6 +128,26 @@ describe('ProjectStatus', () => {
     await project.load();
     expect(project.version).toBeUndefined();
     expect(project.error).toBeTruthy();
+  });
+
+  it('knows the Scratch Pad, the shell the page runs in and the recent projects (D1683)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({
+          name: 'Scratch Pad',
+          configured: true,
+          scratchpad: true,
+          shell: Shell.DESKTOP,
+          recent: [{ name: 'shop', path: '~/src/shop' }],
+        }),
+      }),
+    );
+    await project.load();
+    expect(project).toMatchObject({ scratchpad: true, shell: 'desktop' });
+    expect(project.recent).toEqual([{ name: 'shop', path: '~/src/shop' }]);
+    const browser = new ProjectStatus(fakeEngine({ getProject: () => ({ configured: true }) }));
+    await browser.load();
+    expect(browser).toMatchObject({ scratchpad: false, shell: 'browser' });
   });
 
   it('switches to a known profile only', async () => {
@@ -97,5 +198,19 @@ describe('needsProject', () => {
       expect(needsProject(path), path).toBe(false);
     for (const path of ['/', '/tests', '/settings', '/settings/alerts', '/clients'])
       expect(needsProject(path), path).toBe(true);
+  });
+});
+
+describe('setupView', () => {
+  it('shows Get started in an unconfigured folder and Tests need a project in the Scratch Pad (D1686)', () => {
+    const at = (configured: boolean | undefined, scratchpad: boolean, path: string) =>
+      setupView({ configured, scratchpad }, path);
+    expect(at(false, false, '/tests')).toBe('onboarding');
+    expect(at(true, true, '/tests')).toBe('needs-project');
+    expect(at(true, true, '/runs/live')).toBe('needs-project');
+    expect(at(true, true, '/client')).toBeUndefined();
+    expect(at(true, true, '/settings/user')).toBeUndefined();
+    expect(at(true, false, '/tests')).toBeUndefined();
+    expect(at(undefined, false, '/tests')).toBeUndefined();
   });
 });

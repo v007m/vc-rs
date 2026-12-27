@@ -12,7 +12,7 @@ use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_plugins::PluginTransport;
-use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
+use vc_adapter_secrets::{KeychainSecrets, SCRATCHPAD_SERVICE, SecretProviders, VarlockSecrets};
 use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig};
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
@@ -207,11 +207,17 @@ impl Engine {
         if unset.is_empty() { Ok(loaded) } else { Err(unset_error(&unset)) }
     }
 
+    /// The secrets provider `config` names, or `keychain` in the Scratch Pad (D1688).
+    pub(crate) const fn provider_name<'c>(&self, config: &'c SecretsConfig) -> &'c str {
+        if self.is_scratchpad() { KEYCHAIN } else { config.provider.as_str() }
+    }
+
     /// The secrets `.env.schema` declares, from the provider `secrets.provider` names (D163):
     /// `env` reads them from the run's environment, `varlock` runs through the command runner,
     /// given the run's profile (D306). Nothing is loaded when nothing is declared, and a name
     /// without a value, or with a blank one, is left out: a blank secret is unset everywhere, so
-    /// reading it fails (V5114, D302).
+    /// reading it fails (V5114, D302). The Scratch Pad always reads the OS keychain (`keychain`,
+    /// D1688), whatever its config says.
     ///
     /// # Errors
     ///
@@ -221,14 +227,28 @@ impl Engine {
         if config.declared.is_empty() {
             return Ok(Secrets::new());
         }
-        let profile = source.profile.map(str::to_owned);
-        let varlock = VarlockSecrets::new(Arc::clone(&self.commands), self.root().to_path_buf()).for_profile(profile);
-        let providers = SecretProviders::standard(Arc::clone(source.environment), varlock);
-        let provider = providers.get(&config.provider).map_err(|error| secret_error(&error))?;
+        let provider =
+            self.secret_providers(source).get(self.provider_name(config)).map_err(|error| secret_error(&error))?;
         let loaded = provider.load(&SecretQuery::new(config.declared.iter().cloned())).await;
         Ok(without_blanks(&loaded.map_err(|error| secret_error(&error))?))
     }
+
+    /// The secrets providers `source` can name: `env` and `varlock`, and in the Scratch Pad only
+    /// `keychain`, so a project's config can never read the Scratch Pad's keychain entries
+    /// (D1786).
+    pub(crate) fn secret_providers(&self, source: &SecretSource<'_>) -> SecretProviders {
+        let profile = source.profile.map(str::to_owned);
+        let varlock = VarlockSecrets::new(Arc::clone(&self.commands), self.root().to_path_buf()).for_profile(profile);
+        let providers = SecretProviders::standard(Arc::clone(source.environment), varlock);
+        if !self.is_scratchpad() {
+            return providers;
+        }
+        providers.with(KEYCHAIN, Arc::new(KeychainSecrets::new(self.keychain.clone(), SCRATCHPAD_SERVICE)))
+    }
 }
+
+/// The Scratch Pad's secrets provider (D1688).
+const KEYCHAIN: &str = "keychain";
 
 /// The names the process environment and `.env` set.
 fn env_names(process: &dyn Environment, dot_env: &DotEnv) -> Vec<String> {

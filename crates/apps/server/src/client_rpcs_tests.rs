@@ -209,3 +209,20 @@ async fn an_ad_hoc_call_that_names_an_api_too_is_refused() {
     let refused = call(api, both).await.unwrap_err();
     assert_eq!(refused.code, Code::InvalidArgument, "{refused:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn explains_an_ad_hoc_call_as_the_api_it_is_sent_as() {
+    let (_dir, api) = project();
+    let header = vc_contracts::results::v1::Header { name: "X-Key".into(), value: "${var.note}".into() };
+    let call = wire::AdhocCall {
+        method: "DELETE".into(),
+        url: "http://127.0.0.1:7/users/1".into(),
+        headers: vec![header],
+        ..wire::AdhocCall::default()
+    };
+    let request = wire::ExplainApiRequest { adhoc: Some(call), ..wire::ExplainApiRequest::default() };
+    let explained = explain_api(api, request).await.unwrap();
+    assert!(explained.curl.starts_with("curl -X DELETE 'http://127.0.0.1:7/users/1'"), "{}", explained.curl);
+    assert!(explained.curl.contains("-H 'X-Key: sent ••••'"), "{}", explained.curl);
+    assert!(!leaks(&explained) && !format!("{explained:?}").contains(SECRET));
+}

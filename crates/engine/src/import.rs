@@ -6,15 +6,16 @@ use std::sync::Arc;
 use vc_adapter_importers::ImporterRegistry;
 use vc_adapter_system::SystemEnvironment;
 use vc_interfaces::{
-    DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter,
-    SpecFetcher, Transport,
+    DatasetOptions, DraftApi, DraftGroup, FetchError, ImportDraft, ImportNote, ImportOptions, ImportSource, Importer,
+    RecordingFilter, SpecFetcher, Transport,
 };
-use vc_model::SourcePath;
+use vc_model::{FileKind, SourcePath};
 
-use crate::authoring::refused;
+use crate::authoring::{Authoring, refused};
 use crate::fetch::ProjectFetcher;
 use crate::import_homes::Home;
 use crate::import_recorded::{Recording, recorded};
+use crate::import_scratchpad::SCRATCHPAD;
 use crate::import_titles::origin_of;
 use crate::snapshot_guard::SnapshotGuard;
 use crate::spec_headers::SpecHeaders;
@@ -99,6 +100,10 @@ impl Engine {
     /// not compile.
     pub async fn import(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
         let project = self.authoring()?;
+        if let Some(ids) = request.source.strip_prefix(SCRATCHPAD) {
+            let draft = self.scratchpad_draft(ids, request).await?;
+            return self.recorded_import(&project, (draft, request));
+        }
         let given = self.given_headers(request).await?;
         let fetcher =
             if request.text.is_some() { self.pasted_fetcher() } else { Arc::new(self.fetcher().await?.sending(given)) };
@@ -122,10 +127,7 @@ impl Engine {
             return self.dataset_changes(&project, &draft, request);
         }
         if draft.snapshot.is_none() {
-            let schema = self.secrets_schema()?;
-            let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
-            let recording = Recording { project: &project, homes: &homes, schema: schema.as_ref(), file_id };
-            return self.guarded(&project, recorded(&recording, &draft, &request.source)?);
+            return self.recorded_import(&project, (draft, request));
         }
         guard.check(&request.source, &opts.file_id)?;
         matched(&draft, request)?;
@@ -145,7 +147,7 @@ impl Engine {
     ///
     /// [`EngineError::Edit`] when the path is not a file or folder in the project.
     pub fn spec_location(&self, base: &Path, source: &str) -> Result<String, EngineError> {
-        if source.contains("://") {
+        if source.contains("://") || source.starts_with(SCRATCHPAD) {
             return Ok(source.to_owned());
         }
         self.project_path(base, Path::new(source)).ok_or_else(|| {
@@ -158,6 +160,25 @@ impl Engine {
     #[must_use]
     pub fn importers() -> Vec<String> {
         ImporterRegistry::builtin().names().map(str::to_owned).collect()
+    }
+
+    /// The changes that place a recorded (or copied) `draft`'s apis in the project's api files;
+    /// a copy (`vibranium`) whose `--operation` names an api it lacks is refused (D1792).
+    fn recorded_import(
+        &self,
+        project: &Authoring,
+        (mut draft, request): (ImportDraft, &ImportRequest),
+    ) -> Result<Changes, EngineError> {
+        if request.kind == "vibranium" {
+            matched(&draft, request)?;
+        }
+        known_auth(project, &mut draft);
+        let homes = self.homes(&request.profiles);
+        let schema = self.secrets_schema()?;
+        let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
+        let copies = request.kind == "vibranium" || request.source.starts_with(SCRATCHPAD);
+        let recording = Recording { project, homes: &homes, schema: schema.as_ref(), file_id, copies };
+        self.guarded(project, recorded(&recording, &draft, &request.source)?)
     }
 
     /// The text of the file at `path` as it is now, to diff and write over; none when there is
@@ -218,6 +239,32 @@ async fn source(
     Ok(ImportSource { location, bytes })
 }
 
+/// `draft` without each api's `auth` that names no auth of `project`'s config, as an ID or as
+/// the `use` of `{use, vars}`, with a note. The IDs are read from the config's text, so a
+/// project that does not compile still keeps the auths it defines (D1785).
+fn known_auth(project: &Authoring, draft: &mut ImportDraft) {
+    let auths = project.known(FileKind::Config, "auth");
+    let known = |name: &str| auths.iter().any(|auth| auth.split_once('#').is_some_and(|(_, id)| id == name));
+    for group in &mut draft.groups {
+        for api in &mut group.apis {
+            let Some(name) = api.extra.get("auth").and_then(auth_name).map(str::to_owned) else {
+                continue;
+            };
+            if name != "none" && !known(&name) {
+                api.extra.shift_remove("auth");
+                let message =
+                    format!("auth `{name}` is not in this project's config: add it, or the file's auth applies");
+                draft.notes.push(ImportNote { at: format!("{}#{}", group.file_id, api.id), message });
+            }
+        }
+    }
+}
+
+/// The auth `auth` names: the ID itself, or the `use` of `{use: github, vars: …}`.
+fn auth_name(auth: &serde_json::Value) -> Option<&str> {
+    auth.as_str().or_else(|| auth.get("use").and_then(serde_json::Value::as_str))
+}
+
 /// The file `--id` names for a recording, refused when the recording calls several origins:
 /// one api file has one base URL.
 fn one_origin<'id>(file_id: Option<&'id str>, groups: &[DraftGroup]) -> Result<Option<&'id str>, EngineError> {
@@ -239,17 +286,34 @@ fn one_origin<'id>(file_id: Option<&'id str>, groups: &[DraftGroup]) -> Result<O
     ))
 }
 
-/// Refuses a spec import whose `--include` or `--operation` keeps no operation, naming the filter,
-/// so nothing is written.
+/// Refuses an import whose `--include` or `--operation` keeps no operation, naming the filter,
+/// or with an `--operation` that names none of the operations it keeps, naming each such one
+/// (D1792), so nothing is written.
 fn matched(draft: &ImportDraft, request: &ImportRequest) -> Result<(), EngineError> {
     let filtered = !request.include.is_empty() || !request.only.is_empty();
-    if !filtered || draft.groups.iter().any(|group| !group.apis.is_empty()) {
+    let none = draft.groups.iter().all(|group| group.apis.is_empty());
+    let missed = unmatched(draft, &request.only);
+    let filter: Vec<String> = if filtered && none {
+        let include = request.include.iter().map(|value| format!("--include {value}"));
+        include.chain(request.only.iter().map(|value| format!("--operation {value}"))).collect()
+    } else {
+        missed.iter().map(|value| format!("--operation {value}")).collect()
+    };
+    if filter.is_empty() {
         return Ok(());
     }
-    let include = request.include.iter().map(|value| format!("--include {value}"));
-    let filter: Vec<String> = include.chain(request.only.iter().map(|value| format!("--operation {value}"))).collect();
     let reason = format!("no operation in {} matches the filter `{}`", request.source, filter.join(" "));
     Err(refused(reason, "--include takes a tag or a path prefix, --operation an operation ID, as the spec writes them"))
+}
+
+/// The entries of `only` (`--operation`) that name no api `draft` keeps, by its ID, its full
+/// ID or its `operationId`, in the order given.
+pub fn unmatched<'o>(draft: &ImportDraft, only: &'o [String]) -> Vec<&'o str> {
+    let names = |group: &DraftGroup, api: &DraftApi, want: &str| {
+        api.id == want || api.operation_id.as_deref() == Some(want) || format!("{}#{}", group.file_id, api.id) == want
+    };
+    let kept = |want: &str| draft.groups.iter().any(|group| group.apis.iter().any(|api| names(group, api, want)));
+    only.iter().map(String::as_str).filter(|want| !kept(want)).collect()
 }
 
 const FETCH_HELP: &str = "give a URL, or a path inside the project";

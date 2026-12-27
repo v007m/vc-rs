@@ -8,18 +8,19 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
-use tokio::sync::mpsc::Sender;
+use tokio::sync::mpsc::{self, Sender};
 use vc_contracts::engine::v1 as wire;
 use vc_engine::{Callbacks, Engine, EngineError};
 
 use crate::cancel_rpcs::Runs;
 use crate::live_rpcs::LiveStreams;
 use crate::run_notice::Notices;
+use crate::shell_rpcs::{DesktopShell, RecentProject, ShellRequest};
 use crate::{
     Code, ConnectError, ConnectService, McpAccess, RunNotice, Sink, authoring_rpcs, cancel_rpcs, client_rpcs,
     compare_rpcs, edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs,
-    plugin_rpcs, project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, user_settings_rpcs, vcs_rpcs,
-    watch_rpcs,
+    plugin_rpcs, project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, secret_rpcs, shell_rpcs,
+    user_settings_rpcs, vcs_rpcs, watch_rpcs,
 };
 
 /// The service's full protobuf name.
@@ -34,6 +35,7 @@ pub struct EngineApi {
     runs: Runs,
     runtime: Handle,
     notices: Notices,
+    shell: DesktopShell,
 }
 
 impl EngineApi {
@@ -43,8 +45,16 @@ impl EngineApi {
     #[must_use]
     pub fn new(engine: Arc<Engine>, runtime: &Handle) -> Self {
         let (live, runs) = (LiveStreams::spawn(runtime), Runs::spawn(runtime));
-        let notices = Notices::default();
-        Self { engine, profiles: Vec::new(), sets: Vec::new(), live, runs, runtime: runtime.clone(), notices }
+        Self {
+            engine,
+            profiles: Vec::new(),
+            sets: Vec::new(),
+            live,
+            runs,
+            runtime: runtime.clone(),
+            notices: Notices::default(),
+            shell: DesktopShell::default(),
+        }
     }
 
     /// The API with the server's layers: a call that names no profile uses `profiles` (the
@@ -59,6 +69,21 @@ impl EngineApi {
     #[must_use]
     pub fn run_notices(self, notices: Sender<RunNotice>) -> Self {
         Self { notices: Notices::to(notices), ..self }
+    }
+
+    /// The desktop shell's request channel (D1687): `RequestShell` forwards each checked request
+    /// to it with `try_send`, and `GetProject` reports the shell as the desktop.
+    #[must_use]
+    pub fn shell_requests(mut self, requests: mpsc::Sender<ShellRequest>) -> Self {
+        self.shell.requests = Some(requests);
+        self
+    }
+
+    /// The desktop's recent projects, newest first, as `GetProject` lists them.
+    #[must_use]
+    pub fn recent(mut self, recent: Vec<RecentProject>) -> Self {
+        self.shell.recent = recent;
+        self
     }
 
     /// The Connect service that serves every RPC.
@@ -97,6 +122,7 @@ impl EngineApi {
         let rpcs = project_rpcs::register(client_rpcs::register(edit_rpcs::register(rpcs)));
         let rpcs = run_stream::register(authoring_rpcs::register(history_rpcs::register(cancel_rpcs::register(rpcs))));
         let rpcs = load_stream::register(compare_rpcs::register(vcs_rpcs::register(live_rpcs::register(rpcs))));
+        let rpcs = secret_rpcs::register(shell_rpcs::register(rpcs));
         watch_rpcs::register(file_rpcs::register(editor_rpcs::register(rpcs)))
     }
 
@@ -118,6 +144,16 @@ impl EngineApi {
     /// The running runs a `Cancel` can stop.
     pub(crate) const fn runs(&self) -> &Runs {
         &self.runs
+    }
+
+    /// The profiles a call that names none is sent under (`vc ui --profile`); empty for the
+    /// config's default ones.
+    pub(crate) const fn profiles(&self) -> &[String] {
+        self.profiles.as_slice()
+    }
+
+    pub(crate) const fn shell(&self) -> &DesktopShell {
+        &self.shell
     }
 
     /// A call's profiles and `--set` values over the server's. The call's own sets come from a

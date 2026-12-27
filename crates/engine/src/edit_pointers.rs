@@ -208,7 +208,7 @@ fn add(document: &Document, map: &Node, (key, value): (&str, &Json)) -> Made {
         return Err("points inside a value that is not a map or list".to_owned());
     }
     let block = document.insert_yaml(map, key, &fragment(value));
-    let flow = || scalar(value).map(|(text, _)| document.insert_flow_entry(map, key, &text));
+    let flow = || scalar(value).map(|(text, kind)| document.insert_flow_typed(map, key, (&text, kind)));
     Ok(match block {
         Err(ParserError::WrongNode { .. }) => flow().unwrap_or(block),
         block => block,
@@ -216,7 +216,7 @@ fn add(document: &Document, map: &Node, (key, value): (&str, &Json)) -> Made {
 }
 
 /// A JSON scalar as text, with the kind it is written as.
-fn scalar(value: &Json) -> Option<(String, ScalarKind)> {
+pub fn scalar(value: &Json) -> Option<(String, ScalarKind)> {
     match value {
         Json::String(text) => Some((text.clone(), ScalarKind::String)),
         Json::Bool(flag) => Some((flag.to_string(), ScalarKind::Bool)),

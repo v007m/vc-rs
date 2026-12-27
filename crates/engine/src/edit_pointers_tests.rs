@@ -108,6 +108,16 @@ async fn a_set_adds_a_missing_key_with_the_maps_above_it() {
 }
 
 #[tokio::test]
+async fn a_number_or_boolean_added_to_a_flow_map_stays_one() {
+    let (dir, engine) = project();
+    let flow = CONFIG.replace("limits:\n  concurrency: 32\n", "limits: {concurrency: 32}\n");
+    fs::write(dir.path().join(CONFIG_PATH), &flow).unwrap();
+    let request = edits(&engine, CONFIG_PATH, vec![edit("/limits/connectionsPerHost", EditOp::Set, "4")]);
+    let text = engine.edit_by_pointer(&request).await.unwrap().text;
+    assert_eq!(text, flow.replace("{concurrency: 32}", "{concurrency: 32, connectionsPerHost: 4}"));
+}
+
+#[tokio::test]
 async fn inserts_and_removes_list_items_and_keys_one_after_another() {
     let (_dir, engine) = project();
     let request = edits(

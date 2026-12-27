@@ -1,6 +1,6 @@
 ---
 title: "`vc import`"
-description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, or a gRPC service; and dataset files from rows you downloaded."
+description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, a gRPC service, or the Client's Scratch Pad; and dataset files from rows you downloaded."
 sidebar: { order: 19 }
 ---
 
@@ -21,6 +21,7 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `postman` | A Postman collection, v2.1 |
 | `bruno` | A Bruno collection: its folder (the one with `bruno.json`), or the collection exported as one JSON file. Read by the `postman` rules |
 | `dataset` | A `.jsonl`, `.json`, `.csv`, `.tsv` or `.parquet` file in the project, or a Hugging Face dataset folder downloaded into it. Never a URL: see [Import a dataset](#import-a-dataset) |
+| `vibranium` | A vc api file (`services/<service>/<service>.api.yaml`) in the project, or `scratchpad:<fileId>` (`scratchpad:` for every collection) to copy requests saved in the Client's Scratch Pad. See [Copy requests from the Scratch Pad](#copy-requests-from-the-scratch-pad) |
 | `grpc` | A `.proto` in the project, under a [`grpc.protoRoots`](/vc-rs/reference/syntax/grpc/) folder, or a running server as `grpc://host:port` (`grpcs://` for TLS), asked by server reflection |
 
 ## Options
@@ -32,7 +33,7 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `--negative` | | openapi | Also writes tests that send what the schema rejects |
 | `--auth` | | openapi | Also writes a test per secured api that expects 401 without auth |
 | `--include` | `<TAG_OR_PATH>` | openapi | Only the operations with this tag or path prefix. Repeat for more |
-| `--operation` | `<OPERATION_ID>` | openapi | Only the operation with this operation ID. Repeat for more. Kept in `source.operations`, so `vc sync` takes the same operations |
+| `--operation` | `<OPERATION_ID>` | openapi, vibranium | Only the operation with this operation ID (for `vibranium`, the request's ID or full ID). Repeat for more. Each must name an operation the import keeps, or it is refused, naming it. Kept in `source.operations`, so `vc sync` takes the same operations |
 | `--profile` | `<IDS>` | all | The active profiles. Their vars fill the `--header`s, and a recording's hosts are matched against their base URLs |
 | `--header` | `'NAME: VALUE'` | openapi (not grpc) | A header sent with the fetch of a spec URL, to that URL's origin only, and kept in the api file's `source.headers` for `vc sync`. It reads `${var.…}`, `${env.…}` and `${secret.…}`. A credential's value (`authorization`, a cookie, a key or token) must be a template, such as `Bearer ${secret.SPEC_TOKEN}`: a literal one is refused with exit 2, naming the header but never its value ([V4009](/vc-rs/reference/diagnostics/v4009/)). Repeat for more |
 | `--flow` | `<TEST_ID>` | har, postman, bruno | Also writes a test that replays the recording, as `fileId#testId` or a bare test ID |
@@ -283,6 +284,16 @@ POST /users: the test script is not imported, apart from the values it saves
 
 A request whose host and path match an existing api is reported as `matched` and left as it is.
 
+### Copy requests from the Scratch Pad
+
+Requests saved in the Client without a project live in the Scratch Pad. In a project, `vibranium` copies them over: `scratchpad:github` names the Scratch Pad's `github` collection by its file ID (never a path), and `--operation` picks requests by ID or full ID. Each request keeps its headers, body, vars, `expect` and `save`, and takes what its collection says for it: the collection's `type`, `auth`, `headers`, `vars`, `tools`, `ai` and `sse` blocks, its hooks (run before the request's own) and its `graphql.path` or `jsonrpc.path`. A request's own `auth` replaces the collection's whole. A collection key no request can carry (`profiles`, `grpc`) stops the copy, naming the key, so nothing is lost on the way; `graphql.schema` and `source`, which only check and sync the apis, are left out with a note. A value written out under a credential's name, at any depth (a header, `auth.vars.password`, a cookie, a body field, `graphql.variables`), becomes a `${secret.…}` reference, and every secret the requests use is declared in `.env.schema`, so give it a value in the project. An `auth` the project's config does not define, written as a name or as `use:`, is left out with a note; one it defines is kept even while the project has errors. The vars the base URL reads, in its host or its path, come with the copy. A copied request never replaces one the project has: when the target file already has an api with the same method and path, the copy is written beside it under a new ID (`listRepos2`) and a note names both. With `--operation`, a collection none of whose requests it names is passed over whole: it never stops the copy, and adds no secret or note. A `query` or `save` with a value that is not text (a `{$cel: …}`, a list, a number) is copied as written, so `per_page: 10` stays a number, and so does a var the copy adds to the project's config (`retries: 3`, `debug: true`). A request of a plugin's type (`type: kv`) is copied without a `path`, which its type does not take.
+
+```console
+$ vc import vibranium scratchpad:github --operation github#listRepos --dry-run
+```
+
+A hook's `script:` path is read from the file it lands in, so copy the hook file into the project too. The requests go into the api file whose base URL matches, or into a new `services/github/github.api.yaml` with its base URL as a config var, as a recording's do. The same importer copies a vc api file from a path in the project: `vc import vibranium vendor/services/users/users.api.yaml`.
+
 ### A gRPC service
 
 From the `.proto`: the file must be under a `grpc.protoRoots` folder (`proto` when the config sets none), and the api file names it by its import path. Its base URL is a placeholder until you point it at your server:
@@ -342,7 +353,7 @@ Limits, each a refusal with exit 2, never a silent cut: a source of at most 512 
 | Code | When |
 | --- | --- |
 | `0` | Imported, or the dry run printed |
-| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)), a dataset is a URL, is over a limit, has a config or split to choose, or its file is there without `--replace`, or a dataset flag is given to another kind |
+| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation, or an `--operation` names none (the error names the filter), a `.proto` is under no proto root or does not compile, a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)), a dataset is a URL, is over a limit, has a config or split to choose, or its file is there without `--replace`, or a dataset flag is given to another kind |
 
 After the imports above:
 
@@ -354,8 +365,8 @@ $ vc import openapi nope.yaml
 error: nope.yaml: not a file or folder in the project at /home/ada/shop
   = help: give a URL, or a path inside the project
 $ vc import pdf specs/users.yaml
-error: unknown import kind "pdf"; known: bruno, curl, dataset, grpc, har, http, openapi, postman
-  = help: the importers are bruno, curl, dataset, grpc, har, http, openapi, postman
+error: unknown import kind "pdf"; known: bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium
+  = help: the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium
 $ vc import openapi specs/users.yaml --id admin --operation nope
 error: no operation in specs/users.yaml matches the filter `--operation nope`
   = help: --include takes a tag or a path prefix, --operation an operation ID, as the spec writes them

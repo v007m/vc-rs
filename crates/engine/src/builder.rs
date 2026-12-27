@@ -4,14 +4,14 @@ use std::sync::Arc;
 
 use vc_adapter_http::HttpListener;
 use vc_adapter_plugins::{Confiner, FsPluginStore};
-use vc_adapter_system::{FsCompileCache, GitVcs, NotifyWatcher, ProcessRunner, SystemHostProbe};
+use vc_adapter_system::{ProcessRunner, SystemHostProbe};
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
     FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory,
     PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
-use crate::builder_ports::{clocks, os_keychain, source_ports, transports};
+use crate::builder_ports::{clocks, folder_ports, os_keychain, scratchpad_sources, source_ports, transports};
 use crate::login_env::{self, LoginVars};
 use crate::{Capture, Engine, EngineError};
 
@@ -45,6 +45,7 @@ pub struct EngineBuilder {
     host: Option<Arc<dyn HostProbe>>,
     listener: Option<Arc<dyn HttpListen>>,
     login: Option<LoginVars>,
+    scratchpad: bool,
     capture: Option<Capture>,
 }
 
@@ -93,6 +94,7 @@ impl EngineBuilder {
             host: None,
             listener: None,
             login: None,
+            scratchpad: false,
             capture: None,
         }
     }
@@ -108,6 +110,11 @@ impl EngineBuilder {
             start: start.display().to_string(),
             yml: vc_adapter_system::has_yml_config(start),
         })
+    }
+
+    /// The builder marked as rooted at the Scratch Pad (D1681); see `builder_scratchpad`.
+    pub(crate) fn in_scratchpad(self) -> Self {
+        Self { scratchpad: true, ..self }
     }
 
     /// Reads definition files from `sources` instead of the project folder.
@@ -333,14 +340,12 @@ impl EngineBuilder {
     /// [`EngineError::Sources`] when the project folder cannot be opened.
     pub fn build(self) -> Result<Engine, EngineError> {
         let (sources, writer) = source_ports(&self.root, self.sources, self.writer)?;
-        let compile_cache = self.compile_cache.unwrap_or_else(|| Arc::new(FsCompileCache::new(&self.root)));
+        let (compile_cache, vcs, watcher) = folder_ports(&self.root, (self.compile_cache, self.vcs, self.watcher));
         let (clock, wall) = clocks(self.clock, self.capture);
-        let vcs = self.vcs.unwrap_or_else(|| Arc::new(GitVcs::new(&self.root)));
         let commands = self.commands.unwrap_or_else(|| Arc::new(ProcessRunner::new()));
         let (environment, commands) = login_env::applied(self.login, (self.environment, commands));
         let (history, history_reader) = self.history.unzip();
         let keychain = self.keychain.or_else(os_keychain);
-        let watcher = self.watcher.unwrap_or_else(|| Arc::new(NotifyWatcher::new(&self.root)));
         Ok(Engine {
             plugins: self.plugins.unwrap_or_else(|| Arc::new(FsPluginStore::new(&self.root))),
             confiner: Arc::new(Confiner::new(self.plugin_processes.launcher.clone())),
@@ -350,6 +355,8 @@ impl EngineBuilder {
             writer,
             compile_cache,
             clock,
+            // Read before `environment` moves into the engine.
+            scratch_sources: scratchpad_sources(self.scratchpad, environment.as_deref()),
             wall,
             environment,
             transports: transports(self.transport_factory, self.transport),
@@ -370,6 +377,7 @@ impl EngineBuilder {
             notifiers: self.notifiers,
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
             listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),
+            scratchpad: self.scratchpad,
             capture: self.capture,
         })
     }

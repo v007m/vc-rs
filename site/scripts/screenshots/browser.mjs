@@ -67,7 +67,8 @@ export async function captureReport({ browser, save }, { vcBin, project, root, a
 
 /** Starts `vc ui` in `cwd` and resolves to its one-time sign-in link and a stop function. */
 function startUi(vcBin, cwd) {
-  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd, env: vcEnv(NOW), stdio: ['ignore', 'pipe', 'inherit'] });
+  // --project keeps a folder with no config from opening the Scratch Pad in the real user data (D1681).
+  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0', '--project', cwd], { cwd, env: vcEnv(NOW), stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise((resolve) => child.on('exit', resolve));
   const stop = () => stopChild(child, exited, () => child.kill('SIGTERM'));
   return new Promise((resolve, reject) => {
@@ -170,6 +171,10 @@ async function projectScreens(page, origin, shoot) {
   await page.getByRole('treeitem', { name: 'List users' }).click();
   await send(page);
   await shoot('client');
+  await page.getByRole('button', { name: /^Env/ }).click();
+  await settle(page, page.getByRole('dialog', { name: 'Environment' }).getByText('Active variables'));
+  await shoot('client-env');
+  await page.keyboard.press('Escape');
 }
 
 /**
@@ -254,13 +259,13 @@ async function agentScreens(page, origin, shoot, { vcBin, project }) {
 
 /** A folder with no project: the Client sends a request, and Save as api asks to set one up. */
 async function setupScreen(page, origin, shoot) {
-  await open(page, origin, '/client', 'No apis yet.');
+  await open(page, origin, '/client', 'No saved requests yet.');
   await foldHistory(page);
   await page.getByRole('button', { name: 'New request' }).last().click();
   await page.getByRole('textbox', { name: 'URL' }).fill(`http://localhost:${DEMO_PORT}/users`);
   await send(page);
-  await page.getByRole('button', { name: 'More send options' }).click();
-  await page.getByRole('menuitem', { name: /^Save as api/ }).click();
+  await page.getByRole('button', { name: 'More save options' }).click();
+  await page.getByRole('menuitem', { name: /^Save as…/ }).click();
   await settle(page, page.getByRole('dialog', { name: 'Set up a project to save' }));
   await shoot('save-as-api');
 }

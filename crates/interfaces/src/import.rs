@@ -160,6 +160,9 @@ pub struct DraftGroup {
     pub base_url: Option<String>,
     /// Vars the file needs in the config, such as a base URL var, with their values.
     pub config_vars: IndexMap<String, Value>,
+    /// The config vars the apis read besides the base URL's, with their values: a copy adds each
+    /// to the config unless it sets that var already (D1758).
+    pub used_vars: IndexMap<String, Value>,
     /// The apis, in spec or recording order.
     pub apis: Vec<DraftApi>,
     /// The tests `--tests`, `--negative` and `--auth` asked for, in file `<fileId>.crud`.
@@ -202,6 +205,9 @@ pub struct DraftApi {
     pub save: IndexMap<String, String>,
     /// `cleanup`: the api in the same file that undoes a call, and its vars.
     pub cleanup: Option<DraftCleanup>,
+    /// The api's other keys as a vc api file writes them (`headers`, `auth`, `expect`, ...),
+    /// copied as they are; only the `vibranium` importer fills it (D1709).
+    pub extra: IndexMap<String, Value>,
 }
 
 /// The `cleanup` of a [`DraftApi`]: an api in the same file and the vars it is called with.

@@ -56,7 +56,11 @@ export type IconName =
   | 'dots'
   | 'filter'
   | 'history'
-  | 'import';
+  | 'import'
+  | 'pad'
+  | 'folder'
+  | 'code'
+  | 'lock';
 
 const view = (route: PlainRoute, label: string, title = label): View => ({ route, label, title });
 
@@ -84,7 +88,11 @@ export const spaces: readonly Space[] = [
       {
         id: 'views',
         label: 'Tests',
-        views: [view('/tests', 'All tests', 'Tests'), view('/tests/editor', 'Editor')],
+        views: [
+          view('/tests', 'All tests', 'Tests'),
+          view('/tests/flows', 'Flows'),
+          view('/tests/editor', 'Editor'),
+        ],
       },
     ],
   },

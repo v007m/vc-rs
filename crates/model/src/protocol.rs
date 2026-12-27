@@ -85,6 +85,23 @@ impl Protocol {
     pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().filter(|protocol| *protocol != Self::Plugin).find(|protocol| protocol.key() == key)
     }
+
+    /// The type an api's `type` value `written` names in a file that compiles: `http` when it
+    /// writes none, and a plugin's type for a name no built-in type has (`kv`).
+    #[must_use]
+    pub fn written(written: Option<&str>) -> Self {
+        written.map_or(Self::Http, |name| Self::from_key(name).unwrap_or(Self::Plugin))
+    }
+
+    /// Whether an api of this type takes `key` on its item, as [`PROTOCOL_KEYS`] lists it: an
+    /// `http` api takes `path`, a `grpc` api or one of a plugin's type does not (D1795).
+    #[must_use]
+    pub fn takes_api_key(self, key: &str) -> bool {
+        PROTOCOL_KEYS
+            .iter()
+            .find(|(listed, _)| *listed == self)
+            .is_some_and(|(_, keys)| keys.takes(|keys| keys.api, key))
+    }
 }
 
 /// The keys an api of one type may set.

@@ -7,6 +7,7 @@ import type { PlainRoute } from './spaces.ts';
 export const screenCaptions: Readonly<Partial<Record<PlainRoute, string>>> = {
   '/client': 'Send HTTP, SSE and WebSocket requests, and save one as an api or test',
   '/tests': "Find, filter and run the project's tests",
+  '/tests/flows': 'Flow tests: edit the steps that call apis in order, and run one',
   '/tests/editor': 'Edit test, api and load files, checked as you type',
   '/runs/overview': 'Pass rate, flaky and slow tests, api coverage and skips ending soon',
   '/runs': 'Every stored run: filter them, compare two, or run one again',

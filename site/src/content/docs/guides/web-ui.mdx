@@ -79,9 +79,9 @@ The **Help** page lists every screen and control, what it does and how to reach 
 
 ## Without a project
 
-`vc ui` works in a folder with no `vibranium.config.yaml`. It serves that folder, and you can choose how to start.
+Outside a project, `vc ui` opens the [Scratch Pad](/vc-rs/guides/scratch-pad/). To work in a folder with no `vibranium.config.yaml` and make it a project, start `vc ui --project <folder>`. It serves that folder, and you can choose how to start.
 
-**Send requests first.** The Client works without a project. Open it from the rail and send any request. When you first save a request as an api, or import a HAR file, the app asks you to set up a project. The answers are filled in from your request: the project name, the first service, the base URL and the default profile. Change any of them, or leave one empty for the default. Once the files are written, the save goes on.
+**Send requests first.** The Client works without a project. Open it from the rail and send any request. When you first save a request (**Save** ▾ › **Save as…**), or import a HAR file, the app asks you to set up a project. The answers are filled in from your request: the project name, the first service, the base URL and the default profile. Change any of them, or leave one empty for the default. Once the files are written, the save goes on.
 
 <Screenshot
   src="web/save-as-api"

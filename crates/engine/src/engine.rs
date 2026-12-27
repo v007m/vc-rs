@@ -49,6 +49,9 @@ pub struct Engine {
     pub(crate) host: Arc<dyn HostProbe>,
     /// Opens `vc mock`'s port (D995).
     pub(crate) listener: Arc<dyn HttpListen>,
+    pub(crate) scratchpad: bool,
+    /// The Scratch Pad's sources, which `scratchpad:` imports read (D1690); `None` in it.
+    pub(crate) scratch_sources: Option<Arc<dyn SourceProvider>>,
     /// Capture mode, when on (#187).
     pub(crate) capture: Option<crate::Capture>,
 }
@@ -62,6 +65,12 @@ impl Engine {
 
     /// `path`, from `base` when it is relative, as a path in the project with `/` between its
     /// parts, links resolved; `None` when it is not a file or folder in the project.
+    /// Whether the root is the Scratch Pad (D1681), not a project.
+    #[must_use]
+    pub const fn is_scratchpad(&self) -> bool {
+        self.scratchpad
+    }
+
     #[must_use]
     pub fn project_path(&self, base: &Path, path: &Path) -> Option<String> {
         vc_adapter_system::project_path(&self.root, &base.join(path))
@@ -88,3 +97,7 @@ impl fmt::Debug for Engine {
 #[cfg(test)]
 #[path = "streams_tests.rs"]
 mod streams_tests;
+
+#[cfg(test)]
+#[path = "scratchpad_tests.rs"]
+mod scratchpad_tests;

@@ -2,28 +2,33 @@
   import CheckList from '#lib/results/CheckList.svelte';
   import Waterfall from '#lib/results/Waterfall.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Icon from '#lib/shell/Icon.svelte';
+  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
+  import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
   import type { AddedCheck } from './apiForm.ts';
+  import { bodyFile, download } from './bar.ts';
   import BodyView from './BodyView.svelte';
   import type { CallOutput } from './port.ts';
-  import { headline, parseResponse } from './response.ts';
+  import { parseResponse, statusRest } from './response.ts';
   import { cookies, size, statusClass } from './wire.ts';
 
   /**
-   * The response card (ui.md §4, D560): a status line, then the body, headers, cookies, timing,
-   * checks, saved values and the call's own text. A body value can add a check (D562).
+   * The response card (D560, D1692, D1695): a status line with ⋯ (Copy body, Save body to
+   * file…), then Body, Headers, Cookies (read from Set-Cookie; there is no jar, D1689),
+   * Timeline (timing, then vc's own text) and, when the call had any, Checks with the values
+   * saved. A body value can add a check (D562).
    */
   let {
     output,
     sending = false,
     oncheck,
-    onsave,
+    toasts = getToasts(),
   }: {
     output: CallOutput | undefined;
     sending?: boolean;
     oncheck?: (check: AddedCheck) => string | undefined;
-    /** Saves the call as a test; absent where a call cannot be saved. */
-    onsave?: () => void;
+    toasts?: Toasts;
   } = $props();
 
   let tab = $state('body');
@@ -31,29 +36,44 @@
   const timing = $derived(output?.exchange?.timing);
   const jar = $derived(response ? cookies(response.headers) : []);
   const failed = $derived(output?.checks.filter((c) => !c.passed).length ?? 0);
+  const checked = $derived((output?.checks.length ?? 0) + (output?.saved.length ?? 0) > 0);
   const tabs = $derived([
     { id: 'body', label: 'Body' },
-    { id: 'headers', label: 'Headers' },
-    { id: 'cookies', label: 'Cookies' },
-    ...(timing ? [{ id: 'timing', label: 'Timing' }] : []),
-    { id: 'checks', label: 'Checks', ...checkCount() },
-    { id: 'saved', label: 'Saved' },
-    { id: 'output', label: 'Output' },
+    { id: 'headers', label: 'Headers', ...count(response?.headers.length) },
+    { id: 'cookies', label: 'Cookies', ...count(jar.length) },
+    { id: 'timeline', label: 'Timeline' },
+    ...(checked ? [{ id: 'checks', label: 'Checks', ...checkCount() }] : []),
   ]);
   /** The tabs that show what the call itself reported, with or without a response. */
-  const reported = new Set(['checks', 'saved', 'output']);
+  const reported = new Set(['checks', 'timeline']);
+  const more: readonly MenuItem[] = $derived([
+    { id: 'copy', label: 'Copy body', disabled: !response },
+    { id: 'file', label: 'Save body to file…', disabled: !response },
+  ]);
+
+  function count(n: number | undefined): { count?: string } {
+    return n ? { count: String(n) } : {};
+  }
+
+  /** ⋯: copies the body, or hands it to the browser as a file. */
+  async function pick(id: string): Promise<void> {
+    const file = bodyFile(output);
+    if (!file) return;
+    if (id === 'file') {
+      download(file);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(file.text);
+      toasts.show('Copied the response body.');
+    } catch {
+      toasts.show('The browser did not allow copying.', 'error');
+    }
+  }
 
   function checkCount(): { count?: string; bad?: boolean } {
     const all = output?.checks.length ?? 0;
     return all ? { count: `${all - failed}/${all}`, bad: failed > 0 } : {};
-  }
-
-  /** The headline after its status code, which the chip shows: `Created · 9 ms · …`. */
-  function rest(text: string, status: number | undefined): string {
-    const line = headline(text);
-    return status !== undefined && line.startsWith(`${status} `)
-      ? line.slice(String(status).length + 1)
-      : line;
   }
 </script>
 
@@ -62,8 +82,8 @@
     <div class="resp-empty vc-grow">
       <EmptyState
         icon="send"
-        title={sending ? 'Sending…' : 'No response yet'}
-        caption={sending ? undefined : 'Send the request to see the response (⌘↵).'}
+        title={sending ? 'Sending…' : 'Send the request to see the response'}
+        caption={sending ? undefined : '⌘↵'}
       />
     </div>
   {:else}
@@ -72,7 +92,7 @@
         {#if response}<span class="hs" data-class={statusClass(response.status)}
             >{response.status}</span
           >{/if}
-        <span>{rest(output.text, response?.status)}</span>
+        <span>{statusRest(output.text, response?.status, output.checks.length > 0)}</span>
         {#if output.wire}
           <span><b>{size(output.wire.size)}</b></span>
           {#if output.wire.protocol}<span class="vc-mono">{output.wire.protocol}</span>{/if}
@@ -83,11 +103,12 @@
           >
         {/if}
       </p>
-      {#if onsave}
-        <button type="button" class="st-btn st-btn--sm" disabled={!response} onclick={onsave}
-          >Save as test</button
-        >
-      {/if}
+      <Menu
+        label="More response actions"
+        items={more}
+        button="st-icon-btn"
+        onpick={(id) => void pick(id)}><Icon name="dots" /></Menu
+      >
     </div>
     <Tabs
       label="Response"
@@ -96,7 +117,7 @@
     >
       {#snippet panel(id)}
         {#if !response && !reported.has(id)}
-          <p class="st-secondary">No response came back; the Output tab says why.</p>
+          <p class="st-secondary">No response came back; the Timeline tab says why.</p>
         {:else if id === 'body' && response}
           <BodyView {response} {oncheck} />
         {:else if id === 'headers' && response}
@@ -111,31 +132,28 @@
           {:else}
             <p class="st-secondary">The response set no cookies.</p>
           {/if}
-        {:else if id === 'timing' && timing}
-          <Waterfall {timing} />
-        {:else if id === 'checks'}
+          <p class="st-secondary">
+            Vibranium keeps no cookie jar; add a Cookie header or a var to send one.
+          </p>
+        {:else if id === 'timeline'}
+          {#if timing}<Waterfall {timing} />{/if}
+          <pre class="out vc-mono" aria-label="vc output">{output.text}</pre>
+          {#each output.notices as notice, i (i)}
+            <p class="st-secondary">{notice}</p>
+          {/each}
+        {:else}
           {#if output.checks.length}
             <CheckList checks={output.checks} />
           {:else}
-            <p class="st-secondary">
-              No checks ran. Add one on the Expect tab, or click a value in the body.
-            </p>
+            <p class="st-secondary">No checks ran.</p>
           {/if}
-        {:else if id === 'saved'}
           {#if output.saved.length}
             {@render pairs(
               'Saved values',
               ['Name', 'From', 'Value'],
               output.saved.map((s) => [s.name, s.from, s.value]),
             )}
-          {:else}
-            <p class="st-secondary">The api saves nothing from its response.</p>
           {/if}
-        {:else}
-          <pre class="out vc-mono">{output.text}</pre>
-          {#each output.notices as notice, i (i)}
-            <p class="st-secondary">{notice}</p>
-          {/each}
         {/if}
       {/snippet}
     </Tabs>

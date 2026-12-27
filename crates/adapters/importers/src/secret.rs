@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 use vc_interfaces::SecretFinding;
-use vc_model::secret_name;
+use vc_model::{credential, secret_name};
 
 use crate::body::Scrub;
 use crate::path_vars::identifier;
@@ -55,6 +55,13 @@ impl Secrets<'_> {
             out.push(c);
         }
         out + &self.word(place, &word)
+    }
+
+    /// `text` of the field `name` at `place` (`query api_key`): a reference when `name` is a
+    /// credential's and the text is written out rather than a `${…}` template, else `text`
+    /// scrubbed of random words.
+    pub fn named(&mut self, place: &str, name: &str, text: &str) -> String {
+        if credential(name) && !text.contains("${") { self.reference(place) } else { self.text(place, text) }
     }
 
     /// `value` with each text in it scrubbed, named after the field that holds it.
