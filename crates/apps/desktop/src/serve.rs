@@ -51,6 +51,18 @@ impl Serving {
         let (served, ()) = tokio::join!(self.served, scheduled);
         drop(served);
     }
+
+    /// Whether this server runs a schedule that fires, so closing the window must not stop it;
+    /// one holding the project's schedules runs none (D1828).
+    pub fn fires(&self) -> bool {
+        fires(self.scheduler.is_some(), &self.engine)
+    }
+}
+
+/// Whether a server serving `engine` runs a schedule that fires: it has a scheduler, when
+/// `scheduled`, and the project a schedule with a next time.
+fn fires(scheduled: bool, engine: &Engine) -> bool {
+    scheduled && engine.schedules().is_ok_and(|schedules| schedules.iter().any(|schedule| schedule.next_ms.is_some()))
 }
 
 /// The engine for `place`: the Scratch Pad in the app data folder `data` (D1681, D1682), made
@@ -162,7 +174,7 @@ mod tests {
     use std::fs;
     use std::net::{Ipv4Addr, TcpListener};
 
-    use super::{engine, free, placed};
+    use super::{engine, fires, free, placed};
     use crate::error::DesktopError;
     use crate::paths;
     use crate::state::Place;
@@ -205,6 +217,20 @@ mod tests {
         assert_eq!(built.root(), data.path().join("scratchpad"));
         assert!(data.path().join("scratchpad/vibranium.config.yaml").is_file());
         assert_eq!(placed(&built), Place::Scratchpad);
+    }
+
+    #[test]
+    fn only_a_server_running_its_schedules_fires_them() {
+        let (project, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let config = project.path().join("vibranium.config.yaml");
+        fs::write(&config, "syntaxVersion: 2\nschedules:\n  - id: nightly\n    cron: 0 2 * * *\n").unwrap();
+        let scheduled = engine(&Place::Folder(project.path().to_path_buf()), data.path(), None).unwrap();
+        assert!(fires(true, &scheduled));
+        assert!(!fires(false, &scheduled), "a server holding the schedules runs none");
+        fs::write(&config, "syntaxVersion: 2\nschedules:\n  - id: nightly\n    cron: 0 2 * * *\n    enabled: false\n")
+            .unwrap();
+        let paused = engine(&Place::Folder(project.path().to_path_buf()), data.path(), None).unwrap();
+        assert!(!fires(true, &paused), "a disabled schedule never fires");
     }
 
     #[test]

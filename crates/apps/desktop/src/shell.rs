@@ -124,7 +124,7 @@ impl Shell {
     /// `input`, with what only the server knows: whether the project has schedules that fire.
     fn enriched(&self, input: Input) -> Input {
         if matches!(input, Input::CloseRequested { .. }) {
-            return Input::CloseRequested { schedules: self.serving.as_ref().is_some_and(|s| fires(&s.engine)) };
+            return Input::CloseRequested { schedules: self.serving.as_ref().is_some_and(Serving::fires) };
         }
         input
     }
@@ -288,11 +288,6 @@ fn binding(state: &State, place: &Place, requests: mpsc::Sender<ShellRequest>) -
     }
     let recent = requests::listed(&recent, std::env::home_dir().as_deref());
     Binding { port: serve::free(state.port), requests, recent, schedules: Schedules::Run }
-}
-
-/// Whether the project has a schedule that fires, so closing the window must not stop it.
-fn fires(engine: &Engine) -> bool {
-    engine.schedules().is_ok_and(|schedules| schedules.iter().any(|schedule| schedule.next_ms.is_some()))
 }
 
 /// The path of the test file with ID `id`, when the project compiles and has it.

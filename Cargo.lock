@@ -8529,6 +8529,7 @@ name = "vc-desktop"
 version = "0.3.0"
 dependencies = [
  "rfd",
+ "rustix",
  "serde_json",
  "tauri",
  "tauri-build",

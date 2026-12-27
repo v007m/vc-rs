@@ -27,6 +27,10 @@ vc-engine.workspace = true
 vc-mcp = { workspace = true, features = ["http"] }
 vc-server = { workspace = true, features = ["ui"] }
 
+# `setsid` for the login-shell probe (D1827).
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [build-dependencies]
 tauri-build.workspace = true
 

@@ -196,10 +196,40 @@ fn the_recent_list_keeps_the_newest_first_once_and_at_most_ten() {
 }
 
 #[test]
-fn a_project_that_cannot_be_served_goes_back_to_the_one_before_else_exits() {
+fn a_project_that_cannot_be_served_goes_back_to_the_one_before_else_the_scratch_pad_else_exits() {
     let state = run(serving(false), [chosen("broken"), Input::Stopped]).0;
-    assert_eq!(transition(state, Input::Unbound(place("broken"))).1, [Command::Bind(place("shop"), Schedules::Run)]);
+    let (state, commands) = transition(state, Input::Unbound(place("broken")));
+    assert_eq!(commands, [Command::Bind(place("shop"), Schedules::Run)]);
+    let (state, commands) = transition(state, Input::Unbound(place("shop")));
+    assert_eq!(commands, [Command::Bind(Place::Scratchpad, Schedules::Run)], "the one before cannot be served again");
+    let (state, commands) = transition(state, Input::Unbound(Place::Scratchpad));
+    assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]), "nor can the Scratch Pad");
     let (state, commands) = transition(serving(false), Input::Unbound(place("shop")));
+    assert_eq!(commands, [Command::Bind(place("shop"), Schedules::Run)], "tried once more");
+    let state = run(state, [Input::Bound { project: Place::Scratchpad, generation: 2 }]).0;
+    let state = run(state, [chosen("broken"), Input::Stopped]).0;
+    assert_eq!(
+        transition(state, Input::Unbound(place("broken"))).1,
+        [Command::Bind(Place::Scratchpad, Schedules::Run)],
+        "a Scratch Pad that was served is served again"
+    );
+}
+
+#[test]
+fn releasing_a_held_project_that_cannot_be_served_serves_it_held_again() {
+    let state = run(serving(false), [link("stranger", None), Input::Answered(true), Input::Stopped]).0;
+    let state = run(state, [bound("stranger", 2), Input::PageLoaded, chosen("stranger")]).0;
+    let (state, commands) = transition(state, Input::Stopped);
+    assert_eq!(
+        commands,
+        [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Run)],
+        "the person releases its schedules"
+    );
+    let (state, commands) = transition(state, Input::Unbound(place("stranger")));
+    assert_eq!(commands, [Command::Bind(place("stranger"), Schedules::Held)], "it is served again, still held");
+    let (state, commands) = transition(state, Input::Unbound(place("stranger")));
+    assert_eq!(commands, [Command::Bind(Place::Scratchpad, Schedules::Run)]);
+    let (state, commands) = transition(state, Input::Unbound(Place::Scratchpad));
     assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]));
 }
 

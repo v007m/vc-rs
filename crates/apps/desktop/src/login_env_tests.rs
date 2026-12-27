@@ -1,7 +1,8 @@
+use std::ffi::OsString;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use super::{END, MARK, output, parsed};
+use super::{END, MARK, PROBE, output, parsed, probe, script};
 
 fn between(entries: &str) -> String {
     format!("Last login: today\nwelcome{MARK}{entries}{END}")
@@ -66,7 +67,8 @@ fn a_program_a_startup_file_leaves_holding_the_output_neither_holds_the_read_nor
     let pid = dir.path().join("pid");
     let script = format!("sleep 30 & echo $! > '{}'; printf 'hi{MARK}PATH=/x\\0{END}'", pid.display());
     let mut command = Command::new("/bin/sh");
-    command.args(["-c", &script]);
+    // As the probe leads a session, the shell here leads a process group of its own.
+    std::os::unix::process::CommandExt::process_group(command.args(["-c", &script]), 0);
     let started = Instant::now();
     let read = output(command, Duration::from_secs(10)).unwrap();
     assert!(started.elapsed() < Duration::from_secs(5), "not held up by the program left running");
@@ -80,4 +82,18 @@ fn a_program_a_startup_file_leaves_holding_the_output_neither_holds_the_read_nor
         std::thread::sleep(Duration::from_millis(100));
     }
     panic!("the program left running was not killed");
+}
+
+#[test]
+fn only_the_probe_argument_first_starts_the_probe() {
+    // Never `PROBE` first here: the test process would become the shell.
+    let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>().into_iter();
+    assert!(probe(args(&["vc-desktop"])).is_none());
+    assert!(probe(args(&["vc-desktop", "/work/shop"])).is_none());
+    assert!(probe(args(&["vc-desktop", "/work/shop", PROBE])).is_none(), "only as the first argument");
+}
+
+#[test]
+fn the_shell_prints_its_variables_between_the_marks() {
+    assert_eq!(script(), format!("printf '%s' {MARK}; env -0; printf '%s' {END}"));
 }

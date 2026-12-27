@@ -35,6 +35,11 @@ fn main() -> ExitCode {
         eprintln!("error: {failure}");
         return ExitCode::from(70);
     }
+    // Started as the login-shell probe, it becomes the shell (D1827).
+    if let Some(failure) = login_env::probe(std::env::args_os()) {
+        eprintln!("vc-desktop: {failure}");
+        return ExitCode::from(70);
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

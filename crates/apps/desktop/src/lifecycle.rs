@@ -37,6 +37,20 @@ pub struct Lifecycle {
     /// The projects a link opened that the person has not opened themselves since: their
     /// schedules stay held, across starts too (D1819).
     held: Vec<PathBuf>,
+    /// Which try the place being bound is (D1829).
+    retry: Retry,
+}
+
+/// Which try a bind is: the place asked for, the one served before it again, or the Scratch Pad
+/// as the last resort, after which the app exits (D1829).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Retry {
+    /// The place a request, a link or the start asked for.
+    Asked,
+    /// The place served before it, again.
+    Again,
+    /// The Scratch Pad, when neither could be served.
+    LastResort,
 }
 
 impl Lifecycle {
@@ -55,6 +69,7 @@ impl Lifecycle {
             quit_after: false,
             schedules: (Schedules::Run, Schedules::Run),
             held: Vec::new(),
+            retry: Retry::Asked,
         }
     }
 
@@ -114,6 +129,7 @@ impl Lifecycle {
         let first = self.project.is_none();
         self.generation = generation;
         self.loading = true;
+        self.retry = Retry::Asked;
         self.schedules.0 = self.schedules.1;
         let hold = self.held_with(&project);
         self.project = Some(project);
@@ -142,20 +158,27 @@ impl Lifecycle {
         (self.held != before).then(|| Command::Hold(self.held.clone()))
     }
 
-    /// The place could not be served: serve the one before it again, without the view the
-    /// request named, else exit.
+    /// The place could not be served (D1829): serve the one before it again, with the schedules
+    /// it had and without the view the request named. That is the same project when only its
+    /// schedules were to change, as when a held project's are released. When that cannot be
+    /// served either, or there is none, serve the Scratch Pad; exit only when it fails too.
     fn unbound(&mut self, project: &Place) -> Vec<Command> {
         self.view = None;
-        match self.project.clone() {
-            Some(previous) if previous != *project && self.phase != Phase::Quitting => {
-                self.schedules.1 = self.schedules.0;
-                vec![Command::Bind(previous, self.schedules.0)]
+        let next = match (self.retry, self.project.clone()) {
+            _ if self.phase == Phase::Quitting => None,
+            (Retry::Asked, Some(previous)) => Some((previous, self.schedules.0, Retry::Again)),
+            (Retry::Asked | Retry::Again, _) if *project != Place::Scratchpad => {
+                Some((Place::Scratchpad, Schedules::Run, Retry::LastResort))
             }
-            _ => {
-                self.phase = Phase::Quitting;
-                vec![Command::Exit]
-            }
-        }
+            _ => None,
+        };
+        let Some((place, schedules, retry)) = next else {
+            self.phase = Phase::Quitting;
+            return vec![Command::Exit];
+        };
+        self.retry = retry;
+        self.schedules.1 = schedules;
+        vec![Command::Bind(place, schedules)]
     }
 
     /// The request that waited, now that the app is serving.
