@@ -35,9 +35,11 @@ fn project(home: &Path) -> Engine {
 }
 
 /// The environment whose user data folder is in `home`, with a Scratch Pad holding each
-/// `(fileId, text)` collection of `files`.
+/// `(fileId, text)` collection of `files`. It sets every var `UserData` reads on some OS,
+/// `HOME` (macOS, Linux) and `APPDATA` (Windows), so the folder is under `home` on each.
 fn pad(home: &Path, files: &[(&str, &str)]) -> MemoryEnvironment {
-    let environment = MemoryEnvironment::new(&[("HOME", &home.display().to_string())]);
+    let home = home.display().to_string();
+    let environment = MemoryEnvironment::new(&[("HOME", &home), ("APPDATA", &home)]);
     let data = UserData::default_path(&environment).unwrap();
     let pad = UserData::scratchpad(&data).unwrap();
     let config = fs::read_to_string(pad.join("vibranium.config.yaml")).unwrap();
@@ -56,6 +58,14 @@ fn import(source: &str, only: &[&str]) -> ImportRequest {
 
 fn after<'c>(changes: &'c Changes, path: &str) -> &'c str {
     changes.files.iter().find(|file| file.path == path).map_or("", |file| file.after.as_str())
+}
+
+#[test]
+fn the_pads_user_data_folder_is_under_home_on_every_os() {
+    let home = tempfile::tempdir().unwrap();
+    let data = UserData::default_path(&pad(home.path(), &[])).unwrap();
+    assert!(data.starts_with(home.path()), "{}", data.display());
+    assert!(data.join(UserData::SCRATCHPAD).join("vibranium.config.yaml").is_file(), "pad() seeded it");
 }
 
 #[tokio::test]
