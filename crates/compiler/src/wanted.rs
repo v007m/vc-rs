@@ -143,9 +143,13 @@ impl<P> Reading<P> {
     }
 }
 
-/// `recorded`, the rounds a cache holds, when a compile of `files` could want every file they
-/// name; none otherwise, so a cache written by anyone but a compile reads nothing (D1772).
+/// `recorded`, the rounds a cache holds, when a loop could have made them: no more than
+/// [`ROUNDS`] (D1775), and every file they name one a compile of `files` could want; none
+/// otherwise, so a cache written by anyone but a compile reads nothing (D1772).
 fn trusted(recorded: Vec<Round>, files: &[SourceFile]) -> Vec<Round> {
+    if recorded.len() > ROUNDS {
+        return Vec::new();
+    }
     if recorded.is_empty() {
         return recorded;
     }

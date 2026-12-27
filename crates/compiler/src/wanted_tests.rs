@@ -278,3 +278,25 @@ fn a_compile_that_wants_a_path_no_compile_of_the_config_could_want_is_not_asked_
     ];
     assert_eq!(reading.fresh(&compiled), fresh);
 }
+
+#[test]
+fn a_cache_holding_more_rounds_than_a_loop_makes_is_not_replayed() {
+    let mut files = project(0, "1");
+    drop(files.insert("../shared/ok.csv".to_owned(), "id\n2\n".to_owned()));
+    let (cold, cold_asks) = settle(with_shared(), &files, crate::CompileCache::new());
+    let start = Rounds::new(&with_shared().files);
+    let key = cold.cache.rounds().and_then(|rounds| rounds.following(&start)).unwrap()[0].key().clone();
+    let shared = (data("../shared/ok.csv"), Some(data("../shared")));
+    let recorded = |count: usize| {
+        let mut rounds = Rounds::new(&with_shared().files);
+        for _ in 0..count {
+            rounds.push(Round::new(key.clone(), std::slice::from_ref(&shared), &[]));
+        }
+        cold.cache.clone().settled(rounds)
+    };
+    let (warm, warm_asks) = settle(with_shared(), &files, recorded(super::ROUNDS + 1));
+    assert_eq!((shown(&warm), warm_asks), (shown(&cold), cold_asks), "no replay read");
+    let (_, replayed) = settle(with_shared(), &files, recorded(super::ROUNDS));
+    assert_eq!(replayed.len(), 2, "{replayed:?}");
+    assert_eq!(replayed[0], [shared], "as many as a loop makes are replayed until one reads otherwise");
+}
