@@ -84,6 +84,9 @@ fn lasting(text: String, lifetime: Option<&str>) -> String {
 fn set(engine: &Engine, name: &str) -> anyhow::Result<Result<String, vc_engine::EngineError>> {
     let stdin = std::io::stdin();
     let terminal = stdin.is_terminal();
+    if terminal && !HIDES {
+        return Ok(Err(not_hidden(name)));
+    }
     if terminal {
         eprint!("Value for {name} (hidden): ");
     }
@@ -95,6 +98,19 @@ fn set(engine: &Engine, name: &str) -> anyhow::Result<Result<String, vc_engine::
     let value = value.trim_end_matches(['\r', '\n']).to_owned();
     let stored = |()| lasting(format!("stored {name} in the OS keychain\n"), engine.scratchpad_secrets_lifetime());
     Ok(engine.set_scratchpad_secret(name, value).map(stored))
+}
+
+/// Whether a value typed at a terminal is read with its echo off: on Unix. Elsewhere the console
+/// would show it, so only a value piped in is read.
+const HIDES: bool = cfg!(unix);
+
+/// The refusal of a value typed at a console that would show it (Windows).
+fn not_hidden(name: &str) -> vc_engine::EngineError {
+    vc_engine::EngineError::Setting {
+        origin: "Scratch Pad".to_owned(),
+        reason: "this console would show the value as it is typed".to_owned(),
+        help: Some(format!("pipe the value in: `Get-Clipboard | vc secrets set {name} --scratchpad`")),
+    }
 }
 
 fn remove(engine: &Engine, names: &[String], all: bool) -> Result<String, vc_engine::EngineError> {
@@ -110,36 +126,101 @@ fn remove(engine: &Engine, names: &[String], all: bool) -> Result<String, vc_eng
     Ok(if text.is_empty() { "no Scratch Pad secrets\n".to_owned() } else { text })
 }
 
-/// Runs `read` with the terminal's echo off when `terminal` is set (Unix).
+/// Runs `read` with the terminal's echo off when `terminal` is set (Unix). The echo comes back
+/// however `read` ends, and on a Ctrl-C, which then exits 130 as a cancelled command does.
 #[cfg(unix)]
 fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
     use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
-    let stdin = std::io::stdin();
-    let saved = if terminal { tcgetattr(&stdin).ok() } else { None };
-    if let Some(mut quiet) = saved.clone() {
-        quiet.local_modes.remove(LocalModes::ECHO);
-        let _ = tcsetattr(&stdin, OptionalActions::Now, &quiet);
-    }
-    let result = read();
-    if let Some(saved) = saved {
-        let _ = tcsetattr(&stdin, OptionalActions::Now, &saved);
-    }
-    result
+    let Some(saved) = terminal.then(|| tcgetattr(std::io::stdin()).ok()).flatten() else { return read() };
+    let mut quiet = saved.clone();
+    quiet.local_modes.remove(LocalModes::ECHO);
+    let restore = move || {
+        let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &saved);
+    };
+    let _restored = Restored(Some(restore.clone()));
+    let _listening = interrupted(restore)?;
+    let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &quiet);
+    read()
 }
 
-/// Runs `read`; the console echoes as it is.
+/// Runs `read`; a console that would show the value is refused before (see [`HIDES`]).
 #[cfg(not(unix))]
 fn hidden<T>(_terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
     read()
 }
 
+/// Runs its function once, when dropped: the terminal comes back however a read ends.
+#[cfg(any(unix, test))]
+struct Restored<F: FnOnce()>(Option<F>);
+
+#[cfg(any(unix, test))]
+impl<F: FnOnce()> Drop for Restored<F> {
+    fn drop(&mut self) {
+        if let Some(restore) = self.0.take() {
+            restore();
+        }
+    }
+}
+
+/// A runtime listening for Ctrl-C while it is held: on one, `restore` runs and vc exits 130,
+/// since the blocked read cannot be woken. The listener is in place before this returns.
+#[cfg(unix)]
+fn interrupted(restore: impl FnOnce() + Send + 'static) -> std::io::Result<tokio::runtime::Runtime> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build()?;
+    let mut interrupts = {
+        let _entered = runtime.enter();
+        signal(SignalKind::interrupt())?
+    };
+    runtime.spawn(async move {
+        if interrupts.recv().await.is_some() {
+            restore();
+            eprintln!();
+            std::process::exit(130);
+        }
+    });
+    Ok(runtime)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::lasting;
+    use std::cell::Cell;
+
+    use super::{Restored, lasting, not_hidden};
 
     #[test]
     fn a_lifetime_is_a_note_after_the_text() {
         assert_eq!(lasting("stored A\n".to_owned(), Some("for the session")), "stored A\nnote: for the session\n");
         assert_eq!(lasting("stored A\n".to_owned(), None), "stored A\n");
+    }
+
+    #[test]
+    fn the_terminal_is_restored_once_however_the_read_ends() {
+        let restored = Cell::new(0);
+        {
+            let _guard = Restored(Some(|| restored.set(restored.get() + 1)));
+            assert_eq!(restored.get(), 0, "not while the read runs");
+        }
+        assert_eq!(restored.get(), 1);
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = Restored(Some(|| restored.set(restored.get() + 1)));
+            std::panic::resume_unwind(Box::new("the read failed"));
+        }));
+        assert!(failed.is_err());
+        assert_eq!(restored.get(), 2, "an unwinding read restores it too");
+    }
+
+    #[test]
+    fn a_read_off_a_terminal_runs_as_it_is() {
+        assert_eq!(super::hidden(false, || Ok::<_, std::io::Error>(7)).unwrap_or_default(), 7);
+    }
+
+    #[test]
+    fn a_console_that_would_show_the_value_is_refused_with_how_to_pipe_it() {
+        let refused = not_hidden("GITHUB_TOKEN");
+        let shown = format!("{refused:?}");
+        assert!(shown.contains("this console would show the value as it is typed"), "{shown}");
+        assert!(shown.contains("`Get-Clipboard | vc secrets set GITHUB_TOKEN --scratchpad`"), "{shown}");
+        assert_eq!(super::HIDES, cfg!(unix));
     }
 }
