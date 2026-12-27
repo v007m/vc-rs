@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RunSession } from '#lib/run/session.svelte.ts';
@@ -12,6 +12,7 @@ import { ClientLayout } from './layout.svelte.ts';
 import type { CallInput, ClientPort, HarInput, SaveCallInput } from './port.ts';
 import { noSeams } from './seams.ts';
 import { ClientSession } from './session.svelte.ts';
+import { TabStore } from './tabs.ts';
 
 const body = { id: 'u_1', email: 'grace@example.com' };
 const changes = {
@@ -43,6 +44,7 @@ function setup(configured = true, reads = true) {
     calls: [] as CallInput[],
     saves: [] as SaveCallInput[],
     imports: [] as HarInput[],
+    collections: [] as string[],
   };
   const runs: string[][] = [];
   const port: ClientPort = {
@@ -104,6 +106,10 @@ function setup(configured = true, reads = true) {
       sent.imports.push(input);
       return Promise.resolve(changes);
     },
+    createCollection: (id) => {
+      sent.collections.push(id);
+      return Promise.resolve(`services/${id}/${id}.api.yaml`);
+    },
   };
   const engine = fakeEngine({
     // eslint-disable-next-line require-yield -- the run ends without events
@@ -124,18 +130,19 @@ function setup(configured = true, reads = true) {
   };
 }
 
-function show(s: ReturnType<typeof setup>): void {
+function show(s: ReturnType<typeof setup>, importing?: string, tabs?: TabStore): void {
   const layout = new ClientLayout(undefined);
-  const { client, port, session, project, setup: onboarding, toasts } = s;
+  const { client, port, project, setup: onboarding, toasts } = s;
   const args = {
     client,
     port,
-    session,
     layout,
     history: noSeams,
     project,
     setup: onboarding,
     toasts,
+    importing,
+    tabs,
   };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
 }
@@ -152,29 +159,40 @@ function said(): string[] {
   return screen.getAllByRole('status').map((line) => line.textContent ?? '');
 }
 
-/** Opens a flow test from the sidebar's Flows section. */
-async function openFlow(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  const flows = screen.getByRole('list', { name: 'Flows' });
-  await user.click(within(flows).getByRole('button', { name: /^Replays/ }));
-}
-
 beforeAll(stubResizeObserver);
 
 describe('ClientScreen', () => {
   it('calls an api with a var and shows the status, body and headers', async () => {
     const { user, sent } = await rendered();
     await user.click(screen.getByRole('treeitem', { name: 'Create a user' }));
-    await user.click(screen.getByRole('tab', { name: 'Vars' }));
+    await user.click(screen.getByRole('tab', { name: /^Vars/ }));
     await user.type(screen.getByRole('textbox', { name: 'email' }), 'grace@example.com');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(sent.calls).toEqual([
       { api: 'users#createUser', vars: ['email=grace@example.com'], keep: false },
     ]);
     const response = screen.getByRole('region', { name: 'Response' });
-    expect(within(response).getByText('Created · 9 ms · api expect passed')).toBeTruthy();
+    expect(within(response).getByText('Created · 9 ms')).toBeTruthy();
+    expect(within(response).getByText('checks pass')).toBeTruthy();
+    expect(within(response).queryByText(/api expect/)).toBeNull();
     expect(within(response).getByText(/"u_1"/)).toBeTruthy();
-    await user.click(within(response).getByRole('tab', { name: 'Headers' }));
+    await user.click(within(response).getByRole('tab', { name: /^Headers/ }));
     expect(within(response).getByText('x-id')).toBeTruthy();
+  });
+
+  it('says there is no cookie jar and copies the body from ⋯ (D1718)', async () => {
+    const { user, toasts } = await rendered();
+    await user.click(screen.getByRole('treeitem', { name: 'Create a user' }));
+    const response = screen.getByRole('region', { name: 'Response' });
+    expect(within(response).getByText('Send the request to see the response')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(within(response).getByRole('tab', { name: 'Cookies' }));
+    expect(within(response).getByText('The response set no cookies.')).toBeTruthy();
+    expect(within(response).getByText(/keeps no cookie jar/)).toBeTruthy();
+    await user.click(within(response).getByRole('button', { name: 'More response actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Copy body' }));
+    expect(await navigator.clipboard.readText()).toContain('"u_1"');
+    expect(toasts.list.at(-1)?.text).toBe('Copied the response body.');
   });
 
   it('shows the timing waterfall, the checks that ran and the values saved', async () => {
@@ -182,7 +200,7 @@ describe('ClientScreen', () => {
     await user.click(screen.getByRole('treeitem', { name: 'Create a user' }));
     await user.click(screen.getByRole('button', { name: 'Send' }));
     const response = screen.getByRole('region', { name: 'Response' });
-    await user.click(within(response).getByRole('tab', { name: 'Timing' }));
+    await user.click(within(response).getByRole('tab', { name: 'Timeline' }));
     const waterfall = within(response).getByRole('table', { name: 'Timing waterfall' });
     const phases = within(waterfall)
       .getAllByRole('rowheader')
@@ -191,7 +209,6 @@ describe('ClientScreen', () => {
     await user.click(within(response).getByRole('tab', { name: /^Checks/ }));
     const checks = within(response).getByRole('list', { name: 'Checks' });
     expect(checks.textContent?.replace(/\s+/g, ' ')).toContain('status held');
-    await user.click(within(response).getByRole('tab', { name: 'Saved' }));
     const saved = within(response).getByRole('table', { name: 'Saved values' });
     expect(within(saved).getByRole('rowheader', { name: 'userId' })).toBeTruthy();
     expect(saved.textContent).toContain('${response.body.id}');
@@ -201,7 +218,8 @@ describe('ClientScreen', () => {
     const { user, sent } = await rendered();
     await user.click(screen.getByRole('treeitem', { name: 'List users' }));
     await user.keyboard('{Control>}{Enter}{/Control}');
-    await user.click(screen.getByRole('button', { name: 'Save as test' }));
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as test/ }));
     const dialog = screen.getByRole('dialog', { name: 'Save as test' });
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Test ID' }),
@@ -214,9 +232,51 @@ describe('ClientScreen', () => {
     expect(said()).toContain('Add users.crud#listsOne');
   });
 
+  it('makes a new collection from the ⊕ menu and reads the apis again', async () => {
+    const { user, sent, toasts } = await rendered();
+    await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));
+    await user.click(screen.getByRole('menuitem', { name: 'New collection…' }));
+    const dialog = screen.getByRole('dialog', { name: 'New collection' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await user.type(name, 'Git Hub');
+    expect(within(dialog).getByText(/Use lower-case letters/)).toBeTruthy();
+    await user.clear(name);
+    await user.type(name, 'github{Enter}');
+    expect(sent.collections).toEqual(['github']);
+    expect(toasts.list.at(-1)?.text).toBe('Made services/github/github.api.yaml');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('copies a Scratch Pad collection in when the page arrives to import it (D1690)', async () => {
+    const s = setup();
+    await s.client.load();
+    show(s, 'github');
+    const dialog = await screen.findByRole('dialog', { name: 'Import from the Scratch Pad' });
+    expect(dialog.textContent).toContain('github');
+    await s.user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    await s.user.click(within(dialog).getByRole('button', { name: 'Write files' }));
+    expect(s.sent.imports.map((i) => [i.kind, i.source, i.write])).toEqual([
+      ['vibranium', 'scratchpad:github', false],
+      ['vibranium', 'scratchpad:github', true],
+    ]);
+  });
+
+  it('copies only the request Save to project was picked on (D1690)', async () => {
+    const s = setup();
+    await s.client.load();
+    show(s, 'github#listRepos');
+    const dialog = await screen.findByRole('dialog', { name: 'Import from the Scratch Pad' });
+    expect(dialog.textContent).toContain('github#listRepos');
+    await s.user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(s.sent.imports.map((i) => [i.source, i.only])).toEqual([
+      ['scratchpad:github', ['github#listRepos']],
+    ]);
+  });
+
   it('previews a HAR import, shows a file diff and writes it', async () => {
     const { user, sent } = await rendered();
-    await user.click(screen.getByRole('button', { name: 'Import HAR' }));
+    await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));
+    await user.click(screen.getByRole('menuitem', { name: /Import HAR/ }));
     const dialog = screen.getByRole('dialog', { name: 'Import a HAR file' });
     await user.upload(within(dialog).getByLabelText('HAR file'), new File(['{}'], 's.har'));
     await user.type(
@@ -243,8 +303,7 @@ describe('ClientScreen', () => {
       }),
     );
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     expect(
       within(setup).getByRole<HTMLInputElement>('textbox', { name: 'First service' }).value,
@@ -273,8 +332,7 @@ describe('ClientScreen', () => {
       }),
     );
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.keyboard('{Control>}s{/Control}');
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     await user.click(within(setup).getByRole('button', { name: 'Preview' }));
     await user.click(within(setup).getByRole('button', { name: 'Write files' }));
@@ -291,55 +349,51 @@ describe('ClientScreen', () => {
         name: 'New request',
       }),
     );
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    const item = screen.getByRole('menuitem', { name: /Save as api/ });
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    const item = screen.getByRole('menuitem', { name: /Save as…/ });
     expect(
       item.getAttribute('aria-disabled') ?? (item as HTMLButtonElement).disabled.toString(),
     ).toMatch(/true/);
+    await user.keyboard('{Escape}');
     await user.type(screen.getByRole('textbox', { name: 'URL' }), 'http://localhost:7421/users');
-    await user.click(screen.getByRole('button', { name: 'More send options' }));
-    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    await user.click(screen.getByRole('button', { name: 'More save options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as…/ }));
     expect(screen.getByRole('dialog', { name: 'Save as api' })).toBeTruthy();
     expect(inits).toEqual([]);
   });
 
+  it('keeps the stored tabs as they are while the apis fail to load (D1691)', async () => {
+    const s = setup();
+    let fail = true;
+    const apis = s.port.apis;
+    const client = new ClientSession({
+      ...s.port,
+      apis: () => (fail ? Promise.reject(new Error('engine down')) : apis()),
+    });
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: data.set.bind(data),
+    };
+    const raw = JSON.stringify({ tabs: [{ kind: 'api', api: 'users#listUsers' }], active: 0 });
+    data.set('vc.client.tabs:w', raw);
+    await client.load();
+    show({ ...s, client }, undefined, new TabStore(storage, 'w'));
+    await Promise.resolve();
+    expect([client.tabs.length, data.get('vc.client.tabs:w')]).toEqual([0, raw]);
+    fail = false;
+    await client.load();
+    await waitFor(() => expect(client.tabs.map((tab) => tab.title)).toEqual(['List users']));
+    expect(data.get('vc.client.tabs:w')).toBe(raw);
+  });
+
   it('asks for the project setup before a HAR import in a folder without one', async () => {
     const { user } = await rendered(false);
-    await user.click(screen.getByRole('button', { name: 'Import HAR' }));
+    await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));
+    await user.click(screen.getByRole('menuitem', { name: /Import HAR/ }));
     const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
     expect(
       within(setup).getByRole<HTMLInputElement>('checkbox', { name: 'Add a sample test' }).checked,
     ).toBe(false);
-  });
-
-  it('lists flow tests in Flow mode and runs one', async () => {
-    const { user, runs } = await rendered();
-    await openFlow(user);
-    const flows = screen.getByRole('list', { name: 'Flow tests' });
-    await user.click(
-      within(flows).getByRole('button', { name: 'Run users.recorded#replaysSession' }),
-    );
-    expect(runs).toEqual([['users.recorded#replaysSession']]);
-  });
-
-  it('edits a flow test below the list, and runs it only as saved', async () => {
-    const s = setup();
-    s.port.readDefinition = () =>
-      Promise.resolve({
-        path: 'services/users/recorded.test.yaml',
-        pointer: '/tests/0',
-        digest: 'd1',
-        node: { id: 'replaysSession', steps: [{ call: 'users#listUsers' }] },
-      });
-    await s.client.load();
-    show(s);
-    await openFlow(s.user);
-    const flows = screen.getByRole('list', { name: 'Flow tests' });
-    const api = await screen.findByRole('combobox', { name: 'Stage 1 api' });
-    await s.user.selectOptions(api, 'users#createUser');
-    const run = within(flows).getByRole('button', { name: 'Run users.recorded#replaysSession' });
-    expect(run).toHaveProperty('disabled', true);
-    await s.user.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(run).toHaveProperty('disabled', false);
   });
 });

@@ -1,0 +1,79 @@
+---
+title: "The Scratch Pad"
+description: "Use the Client without a project: the Scratch Pad keeps your saved requests, environments, auth and history in a folder vc manages."
+sidebar: { order: 4.15, label: "Scratch Pad" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The Scratch Pad is where the [Client](/vc-rs/guides/web-ui-client/) works when no project is open. You don't create it: `vc ui` started outside a project opens it, and so does the desktop app when it has no project to reopen.
+
+```sh
+cd ~
+vc ui
+# vc ui: no project here; the Client opens on your Scratch Pad (~/Library/Application Support/io.github.v007m.vibranium/scratchpad)
+```
+
+## What it keeps
+
+The Scratch Pad is a folder laid out like a project, so everything you do in it is plain YAML you can read:
+
+| What | Where |
+| --- | --- |
+| Saved requests | `services/<collection>/<collection>.api.yaml`: a collection is an api file, a request is an api |
+| Environments | `profiles:` in its `vibranium.config.yaml`; `local` is there from the start |
+| Auth | `auth:` in its `vibranium.config.yaml` |
+| History | `.vibranium/history.db`, values redacted as in a project |
+
+The folder is in your user data folder, readable only by you:
+
+| OS | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/io.github.v007m.vibranium/scratchpad` |
+| Linux | `$XDG_DATA_HOME/io.github.v007m.vibranium/scratchpad`, else `~/.local/share/io.github.v007m.vibranium/scratchpad` |
+| Windows | `%APPDATA%\io.github.v007m.vibranium\scratchpad` |
+
+vc writes its config once, the first time it opens. Your edits to it are never overwritten.
+
+## Secrets
+
+Secrets you use in the Scratch Pad are kept in your OS keychain, never in its files: a saved request holds only `${secret.NAME}`. Each one is a keychain entry under the service `io.github.v007m.vibranium.scratchpad`, its account the secret's name, so you can find them all in Keychain Access by searching for "vibranium".
+
+Manage them by name with [`vc secrets`](/vc-rs/reference/cli/secrets/), which never prints a value:
+
+```sh
+vc secrets set GITHUB_TOKEN --scratchpad    # reads the value from stdin, hidden at a terminal (piped in on Windows); a piped PEM key keeps its lines
+vc secrets list --scratchpad
+vc secrets remove --all --scratchpad
+```
+
+In `vc ui`, Settings › You only › Your settings lists the same secrets as **Scratch Pad secrets**: each name with whether a value is stored. **Replace…** and **New secret…** ask for the value in a password field, **Delete** removes one, and **Remove all Scratch Pad secrets…** asks first. No screen shows a value.
+
+<Aside type="caution">
+A vc you built yourself is not signed, so macOS asks again for keychain access after each rebuild.
+</Aside>
+
+<Aside type="caution">
+On Linux, vc keeps the values in the kernel keyring, which holds them for your login session only: after a restart they are gone, and `list` shows them as `missing` until you store them again. `vc secrets set`, `vc secrets list` and the Settings section say so on Linux.
+</Aside>
+
+## What needs a project
+
+Tests, runs, load runs, schedules and agents need a project. In the Scratch Pad those spaces say "Tests need a project" and show how to open or create one:
+
+```sh
+vc ui --project ~/src/shop   # a folder without vibranium.config.yaml gets the setup wizard
+```
+
+<Aside>
+`vc init` and **Try the demo** are not offered inside the Scratch Pad: it is not a project folder.
+</Aside>
+
+## Save to project
+
+**Save ▾ › Save to project…** on a saved request opens a project and its import, with that request picked. In a project, **+ › Import from the Scratch Pad…** copies a whole collection. You review every file before anything is written. The copy keeps what the request sends and checks:
+
+- Its collection's headers, vars, auth and hooks go onto it, since it may land in a file that says something else.
+- The vars it reads come too. Their values are read under the Scratch Pad's default environment, so a base URL you set in **Manage environments** goes into the project's `vibranium.config.yaml`, with every var it reads, in its host or its path. A var the project already sets keeps the project's value, and the import says so.
+- A value written out under a credential's name, such as `token: abc123`, becomes `${secret.NAME}` in what is sent. Checks (`expect`) are copied as written.
+- A collection's `graphql.schema` and `source` are left out with a note, as they only check and sync the apis; add them to the project's api file by hand. A collection with `profiles` or `grpc` is refused: take the key out, then save again.

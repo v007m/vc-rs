@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use vc_interfaces::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGroup, DraftGrpc, DraftRpc, DraftTest, ImportDraft,
 };
-use vc_model::{FileKind, Method};
+use vc_model::{FileKind, Method, Protocol};
 
 use crate::authoring::{Authoring, refused};
 use crate::create::{derived_path, header, sentence};
@@ -144,17 +144,31 @@ fn rpc_fields(rpc: &DraftRpc) -> Vec<(&'static str, Value)> {
 /// One api in the house key order (D139): `id`, `name`, `method`, `path`, `vars`, `query`,
 /// `headers`, `body`, `save`, `cleanup`, `operationId`.
 fn api(out: &mut String, api: &DraftApi) {
-    fields_item(out, 2, &api_fields(api));
+    fields_item(out, 2, &all_fields(api));
 }
 
-/// The fields of `api`, in that order.
+/// [`api_fields`], then the keys the draft copied as written (D1709), each once.
+pub fn all_fields(api: &DraftApi) -> Vec<(&str, Value)> {
+    let mut fields: Vec<(&str, Value)> = api_fields(api);
+    for (key, value) in &api.extra {
+        if !fields.iter().any(|(known, _)| known == key) {
+            fields.push((key.as_str(), value.clone()));
+        }
+    }
+    fields
+}
+
+/// The fields of `api`, in that order; no `path` when its type, a copy's `type`, takes none: an
+/// api of a plugin's type (D1795).
 pub fn api_fields(api: &DraftApi) -> Vec<(&'static str, Value)> {
     let mut fields =
         vec![("id", json!(api.id)), ("name", json!(api.name.clone().unwrap_or_else(|| sentence(&api.id))))];
     if api.method != Method::Get {
         fields.push(("method", json!(api.method.name())));
     }
-    fields.push(("path", json!(api.path)));
+    if Protocol::written(api.extra.get("type").and_then(Value::as_str)).takes_api_key("path") {
+        fields.push(("path", json!(api.path)));
+    }
     if !api.vars.is_empty() {
         fields.push(("vars", json!(api.vars)));
     }

@@ -38,6 +38,7 @@ function fakePort(overrides: Partial<ClientPort> = {}): ClientPort {
       }),
     saveCallAsTest: () => Promise.resolve({ id: '', path: '', titles: [] }),
     importHar: () => Promise.resolve({ files: [], titles: [] }),
+    createCollection: (id) => Promise.resolve(`services/${id}/${id}.api.yaml`),
     readDefinition: () => Promise.resolve(WRITTEN),
     explainApi: () => Promise.resolve({ vars: [], headers: [], curl: '', notices: [] }),
     editFile: () => Promise.resolve({ diff: '', digest: 'd2', written: true, problems: 0 }),
@@ -235,14 +236,17 @@ describe('ClientSession tabs', () => {
     tab.addRow('query');
     tab.query[0] = { name: 'page', value: '2', on: true };
     tab.removeRow('query', 1);
-    tab.body = '{}';
+    [tab.bodyMode, tab.body] = ['json', '{}'];
     await session.send();
     expect(asked).toEqual([
       {
         type: 'http',
         method: 'POST',
         url: 'https://api.example.com/users',
-        headers: [['X-Trace', '1']],
+        headers: [
+          ['X-Trace', '1'],
+          ['content-type', 'application/json'],
+        ],
         query: [['page', '2']],
         body: '{}',
         vars: [],
@@ -253,5 +257,120 @@ describe('ClientSession tabs', () => {
       undefined,
       false,
     ]);
+  });
+
+  it('keeps its tabs without credential header values and opens them again (D1691)', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    const scratch = session.scratch();
+    scratch.url = 'https://api.test/me';
+    scratch.headers = [
+      { name: 'authorization', value: 'Bearer abc', on: true },
+      { name: 'accept', value: 'text/plain', on: true },
+    ];
+    const kept = session.snapshot();
+    expect(kept.active).toBe(1);
+    expect(JSON.stringify(kept)).not.toContain('Bearer abc');
+    const again = new ClientSession(fakePort());
+    await again.load();
+    await again.restore({ ...kept, tabs: [...kept.tabs, { kind: 'api', api: 'users#gone' }] });
+    expect(again.tabs.map((tab) => tab.title)).toEqual(['List users', 'Untitled request']);
+    expect(again.tab?.kind).toBe('scratch');
+    const back = again.tab?.kind === 'scratch' ? again.tab : undefined;
+    expect(back?.url).toBe('https://api.test/me');
+    expect(back?.headers.map((row) => row.value)).toEqual(['', 'text/plain']);
+  });
+
+  it('keeps no credential query value, in a row or the URL (D1711)', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    const scratch = session.scratch();
+    scratch.url = 'https://api.test/me?access_token=at-9f2c&page=2';
+    scratch.query = [{ name: 'api_key', value: 'k-live-51Hx9', on: true }];
+    const kept = session.snapshot();
+    expect(JSON.stringify(kept)).not.toContain('at-9f2c');
+    expect(JSON.stringify(kept)).not.toContain('k-live-51Hx9');
+    const tab = kept.tabs[1];
+    expect(tab?.kind === 'scratch' && [tab.url, tab.query]).toEqual([
+      'https://api.test/me?access_token=&page=2',
+      [{ name: 'api_key', value: '', on: true }],
+    ]);
+    session.close(scratch.id);
+    await session.reopen();
+    const back = session.tab?.kind === 'scratch' ? session.tab : undefined;
+    expect([back?.url, back?.query[0]?.value]).toEqual([
+      'https://api.test/me?access_token=at-9f2c&page=2',
+      'k-live-51Hx9',
+    ]);
+  });
+
+  it('is loaded only once the apis read, so kept tabs wait for them', async () => {
+    let fail = true;
+    const port = fakePort({
+      apis: () => (fail ? Promise.reject(new Error('engine down')) : Promise.resolve(apis)),
+    });
+    const session = new ClientSession(port);
+    await session.load();
+    expect([session.loaded, session.error]).toEqual([false, 'engine down']);
+    fail = false;
+    await session.load();
+    expect([session.loaded, session.error]).toEqual([true, undefined]);
+  });
+
+  it('opens kept tabs ahead of the ones opened while the apis could not load', async () => {
+    const session = new ClientSession(fakePort());
+    const meanwhile = session.scratch();
+    await session.load();
+    const kept = {
+      active: 0,
+      tabs: [
+        { kind: 'api', api: 'users#listUsers' },
+        { kind: 'api', api: 'users#gone' },
+      ] as const,
+    };
+    await session.restore(kept);
+    expect(session.tabs.map((tab) => tab.title)).toEqual(['List users', 'Untitled request']);
+    expect(session.activeId).toBe(meanwhile.id);
+    expect(session.snapshot().tabs[0]).toEqual({ kind: 'api', api: 'users#listUsers' });
+  });
+
+  it('opens closed tabs again, last first, a scratch tab with its values (D1701)', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    const scratch = session.scratch();
+    scratch.url = 'https://api.test/me';
+    scratch.headers = [{ name: 'authorization', value: 'Bearer abc', on: true }];
+    session.close(scratch.id);
+    session.close(session.tabs[0]?.id ?? '');
+    expect([session.tabs.length, session.reopenable]).toEqual([0, true]);
+    await session.reopen();
+    expect(session.current?.id).toBe('users#listUsers');
+    await session.reopen();
+    const back = session.tab?.kind === 'scratch' ? session.tab : undefined;
+    expect([back?.url, back?.headers[0]?.value]).toEqual(['https://api.test/me', 'Bearer abc']);
+    expect(session.reopenable).toBe(false);
+    await session.reopen();
+    expect(session.tabs.length).toBe(2);
+  });
+
+  it('steps round the tabs both ways and picks one by place', async () => {
+    const session = await opened(fakePort(), 'users#listUsers');
+    session.scratch();
+    session.scratch();
+    const ids = session.tabs.map((t) => t.id);
+    session.step(1);
+    expect(session.activeId).toBe(ids[0]);
+    session.step(-1);
+    expect(session.activeId).toBe(ids[2]);
+    session.pick(2);
+    expect(session.activeId).toBe(ids[1]);
+    session.pick(9);
+    expect(session.activeId).toBe(ids[1]);
+  });
+
+  it('calls an api tab dirty while it has edits not yet written', async () => {
+    const session = await opened(fakePort());
+    const tab = session.call;
+    expect(tab?.dirty).toBe(false);
+    if (tab) tab.request.form.method = 'PUT';
+    expect(tab?.dirty).toBe(true);
+    expect(session.scratch().dirty).toBe(false);
   });
 });

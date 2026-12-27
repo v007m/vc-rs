@@ -27,6 +27,11 @@ export type ApiForm = {
   headers: Row[];
   bodyMode: BodyMode;
   body: string;
+  /**
+   * The api's own `auth`: `''` inherits the file's, `none` sends none, else a definition's ID.
+   * Undefined when it is written with `use` and vars, which only the api file edits.
+   */
+  auth: string | undefined;
 };
 
 export type CheckKind = 'status' | 'body' | 'timing';
@@ -69,7 +74,20 @@ export function formOf(api: WrittenApi): ApiForm {
     query: rows(api['query']),
     headers: rows(api['headers']),
     ...bodyOf(api['body']),
+    auth: authOf(api['auth']),
   };
+}
+
+function authOf(auth: unknown): string | undefined {
+  if (auth === undefined) return '';
+  return typeof auth === 'string' ? auth : undefined;
+}
+
+function authEdits(at: string, base: ApiForm, form: ApiForm): PointerEdit[] {
+  if (base.auth === form.auth || base.auth === undefined || form.auth === undefined) return [];
+  const pointer = `${at}/auth`;
+  if (form.auth === '') return [{ pointer, op: 'remove' }];
+  return [{ pointer, op: 'set', value: form.auth }];
 }
 
 /** Why the form's body cannot be sent, if it cannot. */
@@ -152,6 +170,7 @@ export function editsBetween(at: string, base: ApiForm, form: ApiForm): PointerE
     ...mapEdits(`${at}/query`, base.query, form.query),
     ...mapEdits(`${at}/headers`, base.headers, form.headers),
     ...bodyEdits(at, base, form),
+    ...authEdits(at, base, form),
   ];
 }
 

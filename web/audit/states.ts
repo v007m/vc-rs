@@ -53,7 +53,7 @@ export const states: State[] = [
       await page.getByRole('tab', { name: /^Body/ }).first().click();
       await page
         .getByRole('region', { name: 'Response' })
-        .getByRole('tab', { name: /^Timing/ })
+        .getByRole('tab', { name: /^Timeline/ })
         .click();
     },
   },
@@ -64,6 +64,31 @@ export const states: State[] = [
       await openRequest(page);
       await click(page, 'Layout');
       await page.getByRole('menuitem', { name: 'Stacked' }).click();
+    },
+  },
+  {
+    name: 'env-picker',
+    path: '/client',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Env/ }).click();
+      await page.getByRole('dialog', { name: 'Environment' }).getByText('baseUrl').waitFor();
+    },
+  },
+  {
+    name: 'env-manager',
+    path: '/client',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Env/ }).click();
+      await click(page, 'Manage environments…');
+      await page.getByRole('textbox', { name: 'baseUrl in All' }).waitFor();
+    },
+  },
+  {
+    name: 'env-picker-prod',
+    path: '/client',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Env/ }).click();
+      await page.getByRole('option', { name: /prod/ }).click();
     },
   },
   { name: 'palette', path: '/client', act: (page) => page.locator('.search-btn').click() },

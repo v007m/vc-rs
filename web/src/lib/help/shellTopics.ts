@@ -22,8 +22,8 @@ export const shellTopics: HelpGroup = {
     ),
     entry(
       'Env pill',
-      'Shows the profile this session uses. Runs and requests use it unless you pick another.',
-      'Click it to open Settings. To switch profile, search for Use profile in the command palette.',
+      'Shows the profiles this session uses: the main one, then any layers stacked on it (dev + euWest), red on a prod profile. Its popover finds and picks a profile, lists the active vars with the layer each comes from (secrets masked), adds or removes layers, links the Globals in Your settings and explains the merged config. Manage environments… edits every variable in every environment as a grid, and adds or renames environments. Runs and requests use it unless you pick another.',
+      'Click it, or ⌘E (Ctrl+E). Use profile in the command palette switches the main profile too.',
     ),
     entry(
       'Search or run… (command palette)',
@@ -66,7 +66,22 @@ export const keyTopics: HelpGroup = {
     ),
     entry('⌘R', 'Opens the Run dialog.', 'In the Runs space.'),
     entry('⌘↵', 'Sends the request.', 'In the Client, from the request.'),
-    entry('⌘S', 'Saves the file.', 'In the editor.'),
+    entry('⌘S', 'Saves the file, or the open request.', 'In the editor and the Client.'),
+    entry(
+      '⌥T, ⌥W, ⇧⌥T',
+      'Open a new request tab, close the open one, open the last closed one again.',
+      'In the Client in a browser; the desktop app uses ⌘T, ⌘W and ⇧⌘T.',
+    ),
+    entry(
+      '⌥] and ⌥[, ⌥1 to ⌥9',
+      'Go to the next or previous request tab, or to the tab at that place.',
+      'In the Client in a browser; the desktop app uses ⌃Tab and ⌃⇧Tab for next and previous.',
+    ),
+    entry(
+      '⌘L, ⌥⌘C',
+      'Focus the URL; open or close the code panel.',
+      'In the Client. Off a Mac, Ctrl+Alt+C works outside a text field, since AltGr sends Ctrl+Alt there.',
+    ),
     entry(
       'F6 and Shift+F6',
       'Move focus to the next or previous region: rail, sidebar, top bar, the screen.',

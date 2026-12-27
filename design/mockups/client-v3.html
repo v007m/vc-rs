@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client v3 mockup · Vibranium</title>
+<!--
+  Client v3 mockup (design: ~/.claude/plans/vc-projectless-client-design.md).
+  Self-contained: the Strata 1.0.0 tokens and Vibranium's overrides the screens use are copied
+  below from web/src/lib/styles/strata/{tokens,vibranium}.css, so the file opens from file://.
+  Views: the main request/response screen, the project-free welcome, the environment picker,
+  and a test space with no project. Light and dark themes.
+-->
+<style>
+/* ---- Strata 1.0.0 tokens (subset, copied) ---------------------------------------------- */
+:root {
+  --st-font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --st-font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, Inter, "Segoe UI Variable", system-ui, sans-serif;
+  --st-font-mono: "SF Mono", ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, monospace;
+  --st-type-micro: 500 11px/14px var(--st-font-sans);
+  --st-type-caption: 400 12px/16px var(--st-font-sans);
+  --st-type-label: 600 12px/16px var(--st-font-sans);
+  --st-type-body: 400 13px/18px var(--st-font-sans);
+  --st-type-body-strong: 500 13px/18px var(--st-font-sans);
+  --st-type-title3: 600 15px/20px var(--st-font-sans);
+  --st-type-title2: 600 17px/22px var(--st-font-display);
+  --st-type-title1: 600 20px/26px var(--st-font-display);
+  --st-type-code: 400 12px/18px var(--st-font-mono);
+  --st-space-2: 2px; --st-space-4: 4px; --st-space-6: 6px; --st-space-8: 8px; --st-space-10: 10px;
+  --st-space-12: 12px; --st-space-16: 16px; --st-space-20: 20px; --st-space-24: 24px; --st-space-32: 32px;
+  --st-radius-capsule: 999px;
+  --st-blur-glass: 24px; --st-blur-overlay: 32px; --st-blur-saturate: 1.8;
+  --st-opacity-accent-soft: 0.16; --st-opacity-accent-hover: 0.1; --st-opacity-focus-ring: 0.45;
+  --st-size-control-sm: 24px; --st-size-control-md: 30px; --st-size-control-lg: 36px;
+  --st-sidebar-width: 248px; --st-card-padding: 24px;
+  --st-blob-strength: 1; --st-blob-size: 68%;
+  --st-blob-1-at: 8% 10%; --st-blob-2-at: 95% 6%; --st-blob-3-at: 90% 96%; --st-blob-4-at: 4% 92%;
+
+  /* light */
+  --st-text-primary: #1A1724E6; --st-text-secondary: #1A17249E; --st-text-tertiary: #1A17246B;
+  --st-text-on-accent: #FFFFFF; --st-icon-default: #1A1724A3; --st-icon-active: #1A1724E6;
+  --st-chrome-hover: #FFFFFF59; --st-chrome-pressed: #FFFFFF80; --st-chrome-selected: #FFFFFFD9;
+  --st-chrome-separator: #1A17241A;
+  --st-surface-solid: #FCFBFD; --st-surface-glass: #FFFFFF9E; --st-surface-overlay: #FBFAFDE0;
+  --st-surface-input: #FFFFFF8C; --st-surface-input-on-card: #F2F0F6; --st-surface-wash: #1A17240A;
+  --st-edge-highlight: #FFFFFFD9; --st-edge-rim: #FFFFFF73; --st-edge-lowlight: #1A17240F; --st-edge-hairline: #1A172414;
+  --st-shadow-ink: rgba(26, 23, 36, 0.06);
+  --st-shadow-lg: 0px 2px 6px 0px rgba(26, 23, 36, 0.08), 0px 18px 44px -10px rgba(26, 23, 36, 0.2);
+  /* the Client's space: tide */
+  --st-canvas-base: #EEF3F8; --st-blob-1: #C9DDF5; --st-blob-2: #CBEDEA; --st-blob-3: #DCD6F7; --st-blob-4: #E3F0D6;
+  --st-accent: #2F6FD6;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --st-text-primary: #FFFFFFEB; --st-text-secondary: #FFFFFFA3; --st-text-tertiary: #FFFFFF70;
+  --st-text-on-accent: #15131C; --st-icon-default: #FFFFFFA8; --st-icon-active: #FFFFFFEB;
+  --st-chrome-hover: #FFFFFF12; --st-chrome-pressed: #FFFFFF1F; --st-chrome-selected: #FFFFFF29;
+  --st-chrome-separator: #FFFFFF17;
+  /* Vibranium override: dark cards are a quiet slate (D601) */
+  --st-surface-solid: #253137; --st-surface-glass: #2531379e; --st-surface-overlay: #27343aeb;
+  --st-surface-input: #FFFFFF14; --st-surface-input-on-card: #1c262b; --st-surface-wash: #FFFFFF0D;
+  --st-edge-highlight: #FFFFFF2E; --st-edge-rim: #FFFFFF12; --st-edge-lowlight: #00000040; --st-edge-hairline: #00000080;
+  --st-shadow-ink: rgba(0, 0, 0, 0.35);
+  --st-shadow-lg: 0px 2px 6px 0px rgba(0, 0, 0, 0.35), 0px 18px 44px -10px rgba(0, 0, 0, 0.55);
+  --st-canvas-base: #121519; --st-blob-1: #163A6B; --st-blob-2: #0F4A55; --st-blob-3: #6B3412; --st-blob-4: #26336E;
+  --st-accent: #6FA8FF;
+  color-scheme: dark;
+}
+/* Tests space: lilac */
+[data-space="lilac"] { --st-canvas-base: #F3EEF8; --st-blob-1: #D9CCF5; --st-blob-2: #F5D3E6; --st-blob-3: #FBE3CF; --st-blob-4: #D5E4F7; --st-accent: #6A55D8; }
+:root[data-theme="dark"] [data-space="lilac"] { --st-canvas-base: #141519; --st-blob-1: #1F3566; --st-blob-2: #2E2F6E; --st-blob-3: #6E3414; --st-blob-4: #173F57; --st-accent: #B3A5FF; }
+:root, [data-space] {
+  --st-accent-soft: color-mix(in srgb, var(--st-accent) calc(var(--st-opacity-accent-soft) * 100%), transparent);
+  --st-accent-hover: color-mix(in srgb, var(--st-accent) calc(var(--st-opacity-accent-hover) * 100%), transparent);
+  --st-edge-card: inset 0 1px 0 var(--st-edge-highlight), inset 0 0 0 1px var(--st-edge-rim), inset 0 -1px 0 var(--st-edge-lowlight), 0 0 0 0.5px var(--st-edge-hairline);
+  --st-emboss: inset 0 1px 0 var(--st-edge-highlight), inset 0 -1px 0 var(--st-edge-lowlight), 0 0 0 0.5px var(--st-edge-hairline), 0 1px 2px var(--st-shadow-ink);
+  --st-canvas:
+    radial-gradient(var(--st-blob-size) var(--st-blob-size) at var(--st-blob-1-at), var(--st-blob-1) 0%, color-mix(in srgb, var(--st-blob-1) 50%, transparent) 35%, color-mix(in srgb, var(--st-blob-1) 15%, transparent) 65%, transparent 100%),
+    radial-gradient(var(--st-blob-size) var(--st-blob-size) at var(--st-blob-2-at), var(--st-blob-2) 0%, color-mix(in srgb, var(--st-blob-2) 50%, transparent) 35%, color-mix(in srgb, var(--st-blob-2) 15%, transparent) 65%, transparent 100%),
+    radial-gradient(var(--st-blob-size) var(--st-blob-size) at var(--st-blob-3-at), var(--st-blob-3) 0%, color-mix(in srgb, var(--st-blob-3) 50%, transparent) 35%, color-mix(in srgb, var(--st-blob-3) 15%, transparent) 65%, transparent 100%),
+    radial-gradient(var(--st-blob-size) var(--st-blob-size) at var(--st-blob-4-at), var(--st-blob-4) 0%, color-mix(in srgb, var(--st-blob-4) 50%, transparent) 35%, color-mix(in srgb, var(--st-blob-4) 15%, transparent) 65%, transparent 100%),
+    var(--st-canvas-base);
+  --st-glass-filter: blur(var(--st-blur-glass)) saturate(var(--st-blur-saturate));
+  --st-overlay-filter: blur(var(--st-blur-overlay)) saturate(var(--st-blur-saturate));
+}
+
+/* ---- Vibranium tokens (subset, copied) ---------------------------------------------- */
+:root {
+  --vc-pass: light-dark(#0f6039, #55d99a); --vc-pass-soft: light-dark(#ddf3e7, rgb(70 208 143 / 0.15)); --vc-pass-ink: light-dark(#0f5c37, #7fe2b3);
+  --vc-fail: light-dark(#a01c1c, #ffa8aa); --vc-fail-soft: light-dark(#fde5e4, rgb(255 107 112 / 0.15)); --vc-fail-ink: light-dark(#9c1f1f, #ffb8ba);
+  --vc-blocked-soft: light-dark(#fbefd9, rgb(243 173 69 / 0.15)); --vc-blocked-ink: light-dark(#784600, #f8c57a);
+  --vc-control-edge: light-dark(#6e737c, #8b919a);
+  --vc-prod-bg: light-dark(oklch(0.93 0.05 25 / 0.9), oklch(0.42 0.15 25 / 0.55));
+  --vc-prod-ink: light-dark(#8f1d1d, #ffe1e1);
+  --vc-m-get: light-dark(#0f5e39, #6ee0aa); --vc-m-post: light-dark(#1d4396, #bcd2ff); --vc-m-put: light-dark(#7a4600, #f3b860);
+  --vc-m-patch: light-dark(#6436ab, #d2b8ff); --vc-m-delete: light-dark(#8e1a1a, #ffbabc); --vc-m-stream: light-dark(#095863, #6fdde8);
+  --vc-syn-key: light-dark(#5038c0, #b9a8ff); --vc-syn-string: light-dark(#0f5e39, #8fe0b0); --vc-syn-number: light-dark(#862a63, #f5a3cf);
+  --vc-syn-bool: light-dark(#7a4600, #f3c06b); --vc-syn-null: light-dark(#4a4f5d, #adb2bd); --vc-syn-punct: light-dark(#525865, #aab0ba);
+  --vc-wf-dns: oklch(0.7 0.1 230); --vc-wf-connect: oklch(0.68 0.13 200); --vc-wf-tls: oklch(0.72 0.12 175); --vc-wf-wait: oklch(0.74 0.14 75); --vc-wf-down: oklch(0.66 0.16 25);
+  --vc-deboss: inset 0 1px 2px var(--st-shadow-ink), inset 0 0 0 0.5px var(--st-edge-hairline);
+  --vc-btn-surface: #fff;
+  --vc-rail-w: 64px; --vc-statusline-h: 28px; --vc-topbar-h: 44px;
+  /* Strata 1.1 radii (D610, D757): window 20, card 12, overlay 18, inner 8 */
+  --vc-radius-window: 20px; --vc-radius-card: 12px; --vc-radius-overlay: 18px; --vc-radius-overlay-item: 12px; --vc-radius-inner: 8px;
+}
+:root[data-theme="dark"] { --vc-btn-surface: color-mix(in oklab, var(--st-surface-solid), #fff 9%); }
+
+/* ---- base ---------------------------------------------------------------------------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: var(--st-type-body); color: var(--st-text-primary); background: var(--st-canvas-base); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+code, .mono { font-family: var(--st-font-mono); font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+
+/* mockup chrome (not part of the design) */
+.mock-bar { position: fixed; z-index: 50; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
+  padding: 6px; border-radius: var(--st-radius-capsule); background: var(--st-surface-overlay); box-shadow: var(--st-edge-card), var(--st-shadow-lg);
+  -webkit-backdrop-filter: var(--st-overlay-filter); backdrop-filter: var(--st-overlay-filter); }
+.mock-bar .lbl { font: var(--st-type-micro); color: var(--st-text-secondary); padding-left: 8px; }
+
+/* ---- shell ----------------------------------------------------------------------------- */
+.app { position: fixed; inset: 56px 16px 16px; display: grid; grid-template-columns: var(--vc-rail-w) var(--st-sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--vc-statusline-h); border-radius: var(--vc-radius-window); overflow: hidden;
+  background: var(--st-canvas); box-shadow: var(--st-edge-card), var(--st-shadow-lg); min-width: 980px; }
+.app[data-nosidebar] { grid-template-columns: var(--vc-rail-w) 0 minmax(0, 1fr); }
+.app[data-nosidebar] .sidebar { display: none; }
+
+.rail { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 0 12px; }
+.brand { width: 32px; height: 32px; margin-bottom: 10px; display: grid; place-items: center; }
+.brand svg { width: 26px; height: 26px; }
+.brand .hex { fill: var(--st-accent); }
+.brand .vee { fill: none; stroke: var(--st-text-on-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sp { display: grid; justify-items: center; gap: 2px; width: 52px; padding: 6px 0 5px; border-radius: 12px; color: var(--st-icon-default); text-decoration: none; cursor: pointer; border: 0; background: none; }
+.sp svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sp span { font: var(--st-type-micro); font-size: 10px; color: var(--st-text-secondary); }
+.sp:hover { background: var(--st-chrome-hover); }
+.sp[aria-current="page"] { background: var(--st-chrome-selected); color: var(--st-accent); box-shadow: var(--st-emboss); }
+.sp[aria-current="page"] span { color: var(--st-text-primary); }
+.rail-end { margin-top: auto; }
+
+.sidebar { display: flex; flex-direction: column; min-width: 0; padding: 12px 8px 8px 0; gap: 8px; }
+.ws { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--st-radius-capsule); background: none; cursor: pointer; text-align: left; }
+.ws:hover { background: var(--st-chrome-hover); }
+.ws .ws-ic { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: var(--st-accent-soft); color: var(--st-accent); flex: none; }
+.ws .ws-ic svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+.ws b { font: var(--st-type-body-strong); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws small { font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.chev { width: 10px; height: 10px; stroke: var(--st-text-tertiary); fill: none; stroke-width: 2; flex: none; }
+.sb-tools { display: flex; gap: 6px; padding: 0 0 0 4px; }
+.sb-tools .field { flex: 1; }
+.sec { display: flex; flex-direction: column; min-height: 0; }
+.sec-h { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 12px; font: var(--st-type-label); color: var(--st-text-secondary); text-transform: uppercase; letter-spacing: .4px; font-size: 11px; }
+.sec-h .chev { transform: rotate(0deg); }
+.sec-h .meta { margin-left: auto; font: var(--st-type-micro); color: var(--st-text-tertiary); text-transform: none; letter-spacing: 0; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; border-radius: var(--vc-radius-inner); cursor: pointer; min-width: 0; }
+.row:hover { background: var(--st-chrome-hover); }
+.row[aria-current="true"] { background: var(--st-chrome-selected); box-shadow: var(--st-emboss); }
+.row.child { padding-left: 30px; }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .n { font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.row .folder { width: 14px; height: 14px; stroke: var(--st-icon-default); fill: none; stroke-width: 1.7; flex: none; }
+.row.closed .chev { transform: rotate(-90deg); }
+.day { padding: 8px 12px 2px; font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.hrow .hurl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--st-font-mono); font-size: 11.5px; color: var(--st-text-secondary); }
+.hrow .hcode { font: var(--st-type-micro); }
+.hrow .hcode.ok { color: var(--vc-pass-ink); } .hrow .hcode.bad { color: var(--vc-fail-ink); }
+.hrow .at { font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.quiet { padding: 6px 12px; font: var(--st-type-caption); color: var(--st-text-secondary); }
+
+.main { grid-column: 3; grid-row: 1; display: grid; grid-template-rows: var(--vc-topbar-h) minmax(0, 1fr); min-width: 0; padding: 0 8px 0 0; }
+.topbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tabs { display: flex; gap: 6px; min-width: 0; flex: 1; overflow: hidden; }
+.tab { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px; border-radius: var(--st-radius-capsule); border: 1px solid var(--st-chrome-separator); cursor: pointer; min-width: 0; max-width: 220px; background: none; color: var(--st-text-secondary); }
+.tab[aria-current="page"] { border-color: color-mix(in srgb, var(--st-text-primary) 30%, transparent); color: var(--st-text-primary); background: var(--st-chrome-hover); }
+.tab .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--st-accent); flex: none; }
+.tab .x { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; opacity: .55; }
+.tab .x svg { width: 9px; height: 9px; stroke: currentColor; stroke-width: 2; }
+.tab .x:hover { background: var(--st-chrome-pressed); opacity: 1; }
+.env { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 12px; border-radius: var(--st-radius-capsule); border: 0; cursor: pointer;
+  background: var(--st-chrome-selected); box-shadow: var(--st-emboss); flex: none; }
+.env .cap { font: var(--st-type-micro); letter-spacing: .6px; color: var(--st-text-tertiary); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.local { background: oklch(0.66 0.14 160); } .dot.staging { background: oklch(0.72 0.14 75); } .dot.prod { background: oklch(0.6 0.2 25); }
+.search { display: flex; align-items: center; gap: 8px; width: 220px; height: 30px; padding: 0 12px; border-radius: var(--st-radius-capsule); background: var(--st-chrome-selected); box-shadow: var(--st-emboss); color: var(--st-text-tertiary); flex: none; }
+.search svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+.search .k { margin-left: auto; font: var(--st-type-micro); }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; min-height: 0; padding-bottom: 8px; }
+.stage.one { grid-template-columns: minmax(0, 1fr); }
+.card { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--vc-radius-card); background: var(--st-surface-glass);
+  -webkit-backdrop-filter: var(--st-glass-filter); backdrop-filter: var(--st-glass-filter); box-shadow: var(--st-edge-card); overflow: hidden; position: relative; }
+.card-pad { padding: 14px 16px; }
+.hair { height: 1px; margin: 0 12px; background: var(--st-chrome-separator); flex: none; }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: var(--st-size-control-md); padding: 0 14px; border: 0; border-radius: var(--st-radius-capsule); cursor: pointer; white-space: nowrap; flex: none;
+  background: var(--vc-btn-surface); box-shadow: var(--st-emboss); color: var(--st-text-primary); font: var(--st-type-body-strong); }
+.btn.sm { height: var(--st-size-control-sm); padding: 0 10px; font: var(--st-type-label); }
+.btn.lg { height: var(--st-size-control-lg); padding: 0 18px; }
+.btn.primary { background: var(--st-accent); color: var(--st-text-on-accent); }
+.btn.ghost { background: none; box-shadow: none; color: var(--st-text-secondary); }
+.btn.ghost:hover { background: var(--vc-btn-surface); box-shadow: var(--st-emboss); }
+.btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn .kbd { font: var(--st-type-micro); opacity: .75; }
+.split { display: inline-flex; flex: none; }
+.split .btn:first-child { border-radius: var(--st-radius-capsule) 0 0 var(--st-radius-capsule); padding-right: 12px; }
+.split .btn:last-child { border-radius: 0 var(--st-radius-capsule) var(--st-radius-capsule) 0; padding: 0 9px; margin-left: 1px; }
+.icon-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; cursor: pointer; color: var(--st-icon-default); flex: none; }
+.icon-btn:hover { background: var(--vc-btn-surface); box-shadow: var(--st-emboss); }
+.icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.sm { width: 24px; height: 24px; } .icon-btn.sm svg { width: 13px; height: 13px; }
+.field { display: flex; align-items: center; gap: 6px; height: var(--st-size-control-md); padding: 0 12px; border-radius: var(--st-radius-capsule); background: var(--st-surface-input-on-card); box-shadow: var(--vc-deboss); min-width: 0; color: var(--st-text-tertiary); }
+.sidebar .field { background: var(--st-surface-input); }
+.field svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
+.select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--st-size-control-md); padding: 0 10px 0 12px; border-radius: var(--st-radius-capsule);
+  background: var(--st-surface-input-on-card); box-shadow: var(--vc-deboss); font: var(--st-type-body-strong); flex: none; cursor: pointer; border: 0; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; height: 32px; border-radius: var(--st-radius-capsule); background: var(--st-surface-wash); box-shadow: var(--vc-deboss); flex: none; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: var(--st-radius-capsule); background: none; color: var(--st-text-secondary); cursor: pointer; font: var(--st-type-body-strong); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--vc-btn-surface); color: var(--st-text-primary); box-shadow: var(--st-emboss); }
+.seg.sm { height: 28px; } .seg.sm button { height: 24px; padding: 0 10px; font: var(--st-type-label); }
+.badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--st-radius-capsule); font: var(--st-type-micro); background: var(--st-surface-wash); color: var(--st-text-secondary); }
+.badge.ok { background: var(--vc-pass-soft); color: var(--vc-pass-ink); }
+.check { width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center; flex: none; background: var(--st-accent); }
+.check svg { width: 10px; height: 10px; stroke: var(--st-text-on-accent); fill: none; stroke-width: 2.4; }
+.check.off { background: none; box-shadow: inset 0 0 0 1px var(--vc-control-edge); }
+
+/* method tags (capsules, D668) */
+.m { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 18px; padding: 0 5px; border-radius: var(--st-radius-capsule); font: 700 10px/1 var(--st-font-sans); letter-spacing: .3px; flex: none; }
+.m.get { color: var(--vc-m-get); background: color-mix(in srgb, var(--vc-m-get) 12%, transparent); }
+.m.post { color: var(--vc-m-post); background: color-mix(in srgb, var(--vc-m-post) 12%, transparent); }
+.m.put { color: var(--vc-m-put); background: color-mix(in srgb, var(--vc-m-put) 12%, transparent); }
+.m.del { color: var(--vc-m-delete); background: color-mix(in srgb, var(--vc-m-delete) 12%, transparent); }
+.m.ws { color: var(--vc-m-stream); background: color-mix(in srgb, var(--vc-m-stream) 12%, transparent); }
+
+/* request card */
+.reqbar { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; min-width: 0; }
+.reqbar .select { color: var(--vc-m-get); min-width: 76px; }
+.url { flex: 1; display: flex; align-items: center; height: var(--st-size-control-md); padding: 0 14px; border-radius: var(--st-radius-capsule); background: var(--st-surface-input-on-card);
+  box-shadow: var(--vc-deboss), 0 0 0 1.5px color-mix(in srgb, var(--st-accent) 40%, transparent); font-family: var(--st-font-mono); font-size: 12.5px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.url .tok { color: var(--st-accent); background: var(--st-accent-soft); border-radius: 5px; padding: 1px 4px; margin-right: 1px; }
+.crumb { display: flex; align-items: center; gap: 8px; padding: 0 16px 10px; font: var(--st-type-caption); color: var(--st-text-secondary); min-width: 0; }
+.crumb b { font: var(--st-type-body-strong); color: var(--st-text-primary); }
+.crumb .base { margin-left: auto; color: var(--st-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subtabs { padding: 0 14px 12px; }
+.seg .count { font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.seg .count.bad { color: var(--vc-fail-ink); }
+.grid { width: 100%; border-collapse: collapse; }
+.grid th { text-align: left; font: var(--st-type-label); color: var(--st-text-tertiary); padding: 6px 8px; }
+.grid td { padding: 0 8px; height: 34px; border-top: 1px solid var(--st-chrome-separator); }
+.grid td.mono { font-family: var(--st-font-mono); font-size: 12px; }
+.grid td.dim { color: var(--st-text-tertiary); }
+.grid .cell { display: flex; align-items: center; gap: 8px; }
+.tbl { padding: 0 16px; }
+.add { display: flex; align-items: center; gap: 6px; margin: 8px 16px; color: var(--st-text-secondary); font: var(--st-type-body-strong); }
+.add svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; }
+.inherited { margin: 10px 16px 0; padding: 10px 0 0; border-top: 1px solid var(--st-chrome-separator); display: flex; align-items: center; gap: 8px; color: var(--st-text-secondary); font: var(--st-type-caption); }
+.inherited .chev { transform: rotate(-90deg); }
+
+/* response card */
+.resp-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 10px 16px; min-width: 0; }
+.status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--st-radius-capsule); background: var(--vc-pass-soft); color: var(--vc-pass-ink); font: var(--st-type-body-strong); }
+.status svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.4; }
+.meta { display: flex; gap: 12px; font: var(--st-type-caption); color: var(--st-text-secondary); white-space: nowrap; }
+.meta b { color: var(--st-text-primary); font-weight: 600; }
+.body-tools { display: flex; align-items: center; gap: 8px; padding: 0 14px 10px; }
+.body-tools .field { flex: 1; font-family: var(--st-font-mono); font-size: 12px; }
+.code { flex: 1; min-height: 0; overflow: auto; margin: 0 12px 12px; padding: 10px 0; border-radius: var(--vc-radius-inner); background: var(--st-surface-input-on-card); box-shadow: var(--vc-deboss);
+  font: var(--st-type-code); counter-reset: ln; }
+.code div { display: block; white-space: pre; padding-right: 12px; }
+.code div::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 38px; padding-right: 12px; text-align: right; color: var(--st-text-tertiary); }
+.code .k { color: var(--vc-syn-key); } .code .s { color: var(--vc-syn-string); } .code .n { color: var(--vc-syn-number); } .code .b { color: var(--vc-syn-bool); } .code .z { color: var(--vc-syn-null); } .code .p { color: var(--vc-syn-punct); }
+
+.status-line { grid-column: 2 / 4; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 8px; font: var(--st-type-micro); color: var(--st-text-secondary); }
+.status-line .sep { opacity: .4; }
+.status-line .right { margin-left: auto; }
+
+/* overlays */
+.pop { position: absolute; z-index: 30; width: 380px; border-radius: var(--vc-radius-overlay); padding: 8px; background: var(--st-surface-overlay);
+  -webkit-backdrop-filter: var(--st-overlay-filter); backdrop-filter: var(--st-overlay-filter); box-shadow: var(--st-edge-card), var(--st-shadow-lg); }
+.pop .field { background: var(--st-surface-input-on-card); margin: 2px 2px 6px; }
+.opt { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--vc-radius-overlay-item); cursor: pointer; }
+.opt:hover { background: var(--st-surface-wash); }
+.opt[aria-selected="true"] { background: var(--st-accent-soft); }
+.opt .t { flex: 1; font: var(--st-type-body-strong); }
+.opt .cap { font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.opt .tick { width: 14px; height: 14px; stroke: var(--st-accent); fill: none; stroke-width: 2.4; }
+.live { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: var(--st-radius-capsule); background: var(--vc-prod-bg); color: var(--vc-prod-ink); font: 700 10px/1 var(--st-font-sans); letter-spacing: .4px; }
+.pop-sec { margin: 6px 4px 0; padding: 10px 6px 4px; border-top: 1px solid var(--st-chrome-separator); }
+.pop-sec h4 { margin: 0 0 6px; font: var(--st-type-label); color: var(--st-text-secondary); display: flex; align-items: center; gap: 6px; }
+.pop-sec h4 .r { margin-left: auto; font: var(--st-type-micro); color: var(--st-text-tertiary); }
+.vars { width: 100%; border-collapse: collapse; font: var(--st-type-caption); }
+.vars td { height: 26px; padding: 0 4px; }
+.vars td:first-child { font-family: var(--st-font-mono); font-size: 11.5px; color: var(--st-text-primary); }
+.vars td.v { font-family: var(--st-font-mono); font-size: 11.5px; color: var(--st-text-secondary); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vars td.from { color: var(--st-text-tertiary); text-align: right; white-space: nowrap; }
+.chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px 0 10px; border-radius: var(--st-radius-capsule); background: var(--vc-btn-surface); box-shadow: var(--st-emboss); font: var(--st-type-label); }
+.chip svg { width: 9px; height: 9px; stroke: var(--st-text-tertiary); stroke-width: 2; }
+.pop-foot { display: flex; justify-content: flex-end; gap: 8px; margin: 6px 4px 2px; padding: 10px 2px 2px; border-top: 1px solid var(--st-chrome-separator); }
+.scrim { position: absolute; inset: 0; z-index: 20; }
+
+/* empty states (D609/D658: icon, title, caption, at most one primary; centred, no box) */
+.empty { margin: auto; display: grid; justify-items: center; text-align: center; gap: 10px; max-width: 600px; padding: 32px 24px; }
+.empty .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--st-accent-soft); color: var(--st-accent); }
+.empty .ic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.empty h2 { margin: 4px 0 0; font: var(--st-type-title1); }
+.empty p { margin: 0; color: var(--st-text-secondary); max-width: 480px; }
+.welcome-bar { display: flex; gap: 8px; width: 560px; margin-top: 10px; }
+.welcome-bar .url { box-shadow: var(--vc-deboss); color: var(--st-text-tertiary); font-family: var(--st-font-sans); font-size: 13px; height: 36px; }
+.welcome-bar .select { height: 36px; color: var(--vc-m-get); }
+.starts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.keys { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin-top: 18px; font: var(--st-type-caption); color: var(--st-text-tertiary); }
+.keys b { color: var(--st-text-secondary); font-weight: 500; }
+.note { margin-top: 18px; font: var(--st-type-caption); color: var(--st-text-tertiary); }
+.note a, .empty a { color: var(--st-accent); text-decoration: none; }
+.cmds { display: grid; gap: 6px; margin-top: 8px; }
+.cmd { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 6px 0 12px; border-radius: var(--st-radius-capsule); background: var(--st-surface-input-on-card); box-shadow: var(--vc-deboss); font-family: var(--st-font-mono); font-size: 12px; }
+
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <span class="lbl">View</span>
+  <div class="seg sm" id="views">
+    <button type="button" data-view="main" aria-pressed="true">Request and response</button>
+    <button type="button" data-view="welcome" aria-pressed="false">Welcome, no project</button>
+    <button type="button" data-view="env" aria-pressed="false">Environment picker</button>
+    <button type="button" data-view="tests" aria-pressed="false">Tests, no project</button>
+  </div>
+  <span class="lbl">Theme</span>
+  <div class="seg sm" id="themes">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="2"/><rect x="14" y="14" width="7" height="6" rx="2"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></symbol>
+    <symbol id="i-runs" viewBox="0 0 24 24"><path d="M7 5l11 7-11 7z"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="4"/><path d="M12 4v4M9 13h.01M15 13h.01"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 12 12"><path d="M6 2v8M2 6h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z M9 11h6M9 15h4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app" data-space="tide">
+  <!-- rail (D512, D513): unchanged; a test-focused user is one click from Tests and Runs -->
+  <nav class="rail" aria-label="Spaces">
+    <div class="brand" title="Vibranium"><svg viewBox="0 0 28 28"><path class="hex" d="M14 2 25 8.5v11L14 26 3 19.5v-11Z"/><path class="vee" d="M9 10.5 14 18l5-7.5"/></svg></div>
+    <button type="button" class="sp" id="sp-client" aria-current="page" title="Client (⌘1)"><svg><use href="#i-send"/></svg><span>Client</span></button>
+    <button type="button" class="sp" id="sp-tests" title="Tests (⌘2)"><svg><use href="#i-flow"/></svg><span>Tests</span></button>
+    <button type="button" class="sp" title="Runs (⌘3)"><svg><use href="#i-runs"/></svg><span>Runs</span></button>
+    <button type="button" class="sp" title="Agents (⌘4)"><svg><use href="#i-bot"/></svg><span>Agents</span></button>
+    <button type="button" class="sp rail-end" title="Settings (⌘,)"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
+  </nav>
+
+  <!-- sidebar: workspace switcher, Collections, History (Flows moved to Tests) -->
+  <aside class="sidebar" aria-label="Client sidebar">
+    <button type="button" class="ws" title="Switch workspace: Scratch Pad, recent projects, Open project…, New project…">
+      <span class="ws-ic"><svg><use href="#i-pad"/></svg></span>
+      <b>Scratch Pad</b><small>no project</small>
+      <svg class="chev"><use href="#i-chev"/></svg>
+    </button>
+    <div class="sb-tools">
+      <div class="field"><svg><use href="#i-search"/></svg>Filter requests</div>
+      <button type="button" class="icon-btn" aria-label="New request, collection or import" title="New request ⌘T · New collection · Import…"><svg viewBox="0 0 12 12"><use href="#i-plus"/></svg></button>
+    </div>
+
+    <section class="sec" data-only="full">
+      <div class="sec-h"><svg class="chev"><use href="#i-chev"/></svg>Collections<span class="meta">3</span></div>
+      <ul class="tree">
+        <li class="row"><svg class="chev"><use href="#i-chev"/></svg><svg class="folder"><use href="#i-folder"/></svg><span class="t">example-api</span><span class="n">3</span></li>
+        <li class="row child" aria-current="true"><span class="m get">GET</span><span class="t">List users</span></li>
+        <li class="row child"><span class="m post">POST</span><span class="t">Create user</span></li>
+        <li class="row child"><span class="m del">DEL</span><span class="t">Delete user</span></li>
+        <li class="row closed"><svg class="chev"><use href="#i-chev"/></svg><svg class="folder"><use href="#i-folder"/></svg><span class="t">github</span><span class="n">5</span></li>
+        <li class="row closed"><svg class="chev"><use href="#i-chev"/></svg><svg class="folder"><use href="#i-folder"/></svg><span class="t">weather</span><span class="n">2</span></li>
+      </ul>
+    </section>
+    <section class="sec" data-only="full">
+      <div class="sec-h"><svg class="chev"><use href="#i-chev"/></svg>History<span class="meta">All history</span></div>
+      <div class="day">Today</div>
+      <ul class="tree">
+        <li class="row hrow"><span class="m get">GET</span><span class="hurl">/users?page=2</span><span class="hcode ok">200</span><span class="at">10:42</span></li>
+        <li class="row hrow"><span class="m post">POST</span><span class="hurl">/users</span><span class="hcode ok">201</span><span class="at">10:39</span></li>
+        <li class="row hrow"><span class="m get">GET</span><span class="hurl">/users/77</span><span class="hcode bad">404</span><span class="at">10:31</span></li>
+        <li class="row hrow"><span class="m ws">WS</span><span class="hurl">wss://echo.example.com</span><span class="hcode ok">101</span><span class="at">09:58</span></li>
+      </ul>
+      <div class="day">Yesterday</div>
+      <ul class="tree">
+        <li class="row hrow"><span class="m get">GET</span><span class="hurl">api.github.com/repos/…</span><span class="hcode ok">200</span><span class="at">17:20</span></li>
+      </ul>
+    </section>
+
+    <section class="sec" data-only="welcome" hidden>
+      <div class="sec-h"><svg class="chev"><use href="#i-chev"/></svg>Collections<span class="meta">0</span></div>
+      <p class="quiet">No saved requests yet. Save a request with ⌘S to keep it here.</p>
+      <div class="sec-h"><svg class="chev"><use href="#i-chev"/></svg>History</div>
+      <p class="quiet">No requests sent yet. Every request you send is kept here, values redacted.</p>
+    </section>
+  </aside>
+
+  <div class="main">
+    <!-- top row (D503, D514): open requests, then the environment picker and search -->
+    <header class="topbar">
+      <nav class="tabs" aria-label="Open requests" data-only="full">
+        <button type="button" class="tab" aria-current="page" title="example-api#listUsers"><span class="m get">GET</span><span class="t">List users</span><span class="x"><svg><use href="#i-x"/></svg></span></button>
+        <button type="button" class="tab" title="Unsaved changes"><span class="m post">POST</span><span class="t">Create user</span><span class="dirty" aria-label="unsaved"></span></button>
+        <button type="button" class="tab"><span class="m ws">WS</span><span class="t">Untitled request</span><span class="x"><svg><use href="#i-x"/></svg></span></button>
+        <button type="button" class="icon-btn sm" aria-label="New request (⌘T)" title="New request (⌘T; ⌥T in a browser)"><svg viewBox="0 0 12 12"><use href="#i-plus"/></svg></button>
+      </nav>
+      <nav class="tabs" data-only="welcome" hidden>
+        <button type="button" class="btn ghost sm"><svg viewBox="0 0 12 12"><use href="#i-plus"/></svg>New request</button>
+      </nav>
+      <nav class="tabs" data-only="tests" hidden><span style="font: var(--st-type-title3)">Tests</span></nav>
+      <button type="button" class="env" id="env-pill" aria-haspopup="dialog" aria-expanded="false" title="Environment (⌘E)">
+        <span class="cap">ENV</span><span class="dot local"></span><b>local</b><svg class="chev"><use href="#i-chev"/></svg>
+      </button>
+      <div class="search"><svg><use href="#i-search"/></svg>Search or run…<span class="k">⌘K</span></div>
+    </header>
+
+    <!-- 1. request and response -->
+    <div class="stage" data-only="full">
+      <section class="card" aria-label="Request">
+        <div class="reqbar">
+          <button type="button" class="select" title="Method or type: GET … OPTIONS · GraphQL · SSE · WebSocket">GET<svg class="chev"><use href="#i-chev"/></svg></button>
+          <div class="url" aria-label="URL (⌘L)"><span class="tok">${baseUrl}</span>/users?page=2</div>
+          <div class="split">
+            <button type="button" class="btn primary" title="Send (⌘↵)"><svg><use href="#i-send"/></svg>Send</button>
+            <button type="button" class="btn primary" aria-label="More send options: Send and keep · Send and download · Copy as cURL"><svg viewBox="0 0 12 12"><use href="#i-chev"/></svg></button>
+          </div>
+          <div class="split">
+            <button type="button" class="btn" title="Save (⌘S)">Save</button>
+            <button type="button" class="btn" aria-label="Save as… · Save as test… · Save to project… · Review changes…"><svg viewBox="0 0 12 12"><use href="#i-chev"/></svg></button>
+          </div>
+          <button type="button" class="icon-btn" aria-label="Code: cURL, vc call, YAML" title="Code (⌥⌘C)"><svg><use href="#i-code"/></svg></button>
+        </div>
+        <div class="crumb"><span>example-api</span><span>›</span><b>List users</b><span class="base">Base URL <code>${baseUrl}</code> = https://api.example.com</span></div>
+        <div class="subtabs">
+          <div class="seg" role="tablist" aria-label="Request">
+            <button type="button" aria-pressed="true">Params <span class="count">1</span></button>
+            <button type="button" aria-pressed="false">Headers <span class="count">2</span></button>
+            <button type="button" aria-pressed="false">Body</button>
+            <button type="button" aria-pressed="false">Auth</button>
+            <button type="button" aria-pressed="false">Checks <span class="count">2</span></button>
+          </div>
+        </div>
+        <div class="tbl">
+          <table class="grid" aria-label="Query parameters">
+            <thead><tr><th style="width:28px"></th><th>Name</th><th>Value</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><span class="check"><svg><use href="#i-tick"/></svg></span></td><td class="mono">page</td><td class="mono">2</td><td class="dim">Page number</td></tr>
+              <tr><td><span class="check off"></span></td><td class="mono">per_page</td><td class="mono">50</td><td class="dim">Off: not sent</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="add"><svg viewBox="0 0 12 12"><use href="#i-plus"/></svg>Add parameter</div>
+        <div class="inherited"><svg class="chev"><use href="#i-chev"/></svg>Inherited: 3 headers from the collection and auth <span class="badge">bearer · userToken</span></div>
+      </section>
+
+      <section class="card" aria-label="Response">
+        <div class="resp-head">
+          <span class="status"><svg viewBox="0 0 12 12"><use href="#i-tick"/></svg>200 OK</span>
+          <div class="meta"><span><b>142 ms</b></span><span><b>1.8 KB</b></span><span>h2</span></div>
+          <span style="flex:1"></span>
+          <button type="button" class="icon-btn" aria-label="Copy body, Save body to file, View raw exchange, View vc output, Show last response"><svg><use href="#i-dots"/></svg></button>
+        </div>
+        <div class="subtabs">
+          <div class="seg" role="tablist" aria-label="Response">
+            <button type="button" aria-pressed="true">Body</button>
+            <button type="button" aria-pressed="false">Headers <span class="count">12</span></button>
+            <button type="button" aria-pressed="false">Cookies <span class="count">1</span></button>
+            <button type="button" aria-pressed="false">Timeline</button>
+            <button type="button" aria-pressed="false">Checks <span class="count">2/2</span></button>
+          </div>
+        </div>
+        <div class="body-tools">
+          <div class="seg sm"><button type="button" aria-pressed="true">Pretty</button><button type="button" aria-pressed="false">Raw</button><button type="button" aria-pressed="false">Preview</button></div>
+          <div class="field"><svg><use href="#i-filter"/></svg>$.data[*].email</div>
+          <button type="button" class="icon-btn" aria-label="Copy body"><svg><use href="#i-copy"/></svg></button>
+        </div>
+        <div class="code" aria-label="Response body">
+<div><span class="p">{</span></div>
+<div>  <span class="k">"page"</span><span class="p">:</span> <span class="n">2</span><span class="p">,</span></div>
+<div>  <span class="k">"per_page"</span><span class="p">:</span> <span class="n">3</span><span class="p">,</span></div>
+<div>  <span class="k">"total"</span><span class="p">:</span> <span class="n">12</span><span class="p">,</span></div>
+<div>  <span class="k">"admin"</span><span class="p">:</span> <span class="b">false</span><span class="p">,</span></div>
+<div>  <span class="k">"team"</span><span class="p">:</span> <span class="z">null</span><span class="p">,</span></div>
+<div>  <span class="k">"data"</span><span class="p">: [</span></div>
+<div>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">7</span><span class="p">,</span> <span class="k">"email"</span><span class="p">:</span> <span class="s">"ada@example.com"</span> <span class="p">},</span></div>
+<div>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">8</span><span class="p">,</span> <span class="k">"email"</span><span class="p">:</span> <span class="s">"grace@example.com"</span> <span class="p">},</span></div>
+<div>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">9</span><span class="p">,</span> <span class="k">"email"</span><span class="p">:</span> <span class="s">"linus@example.com"</span> <span class="p">}</span></div>
+<div>  <span class="p">],</span></div>
+<div>  <span class="k">"links"</span><span class="p">: {</span></div>
+<div>    <span class="k">"next"</span><span class="p">:</span> <span class="s">"https://api.example.com/users?page=3"</span><span class="p">,</span></div>
+<div>    <span class="k">"prev"</span><span class="p">:</span> <span class="s">"https://api.example.com/users?page=1"</span></div>
+<div>  <span class="p">}</span></div>
+<div><span class="p">}</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 2. the project-free welcome: the Client on the Scratch Pad with no tabs -->
+    <div class="stage one" data-only="welcome" hidden>
+      <section class="card" aria-label="Welcome">
+        <div class="empty">
+          <div class="ic"><svg><use href="#i-send"/></svg></div>
+          <h2>Send your first request</h2>
+          <p>No project needed. Paste a URL or a cURL command.</p>
+          <div class="welcome-bar">
+            <button type="button" class="select">GET<svg class="chev"><use href="#i-chev"/></svg></button>
+            <div class="url">https://api.example.com/users</div>
+            <button type="button" class="btn primary lg"><svg><use href="#i-send"/></svg>Send</button>
+          </div>
+          <div class="starts">
+            <button type="button" class="btn"><svg><use href="#i-import"/></svg>Import a collection…</button>
+            <button type="button" class="btn"><svg><use href="#i-folder"/></svg>Open a project…</button>
+            <button type="button" class="btn ghost">Try the demo</button>
+          </div>
+          <div class="keys"><span><b>⌘T</b> new request</span><span><b>⌘L</b> focus the URL</span><span><b>⌘E</b> environments</span><span><b>⌘K</b> search</span></div>
+          <p class="note">Requests, environments and auth you save live in your Scratch Pad. Open a project for tests and runs; <a href="#">Save to project</a> copies requests into it.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. a test space with no project -->
+    <div class="stage one" data-only="tests" hidden>
+      <section class="card" aria-label="Tests">
+        <div class="empty">
+          <div class="ic"><svg><use href="#i-flow"/></svg></div>
+          <h2>Tests need a project</h2>
+          <p>A project is a folder with <code>vibranium.config.yaml</code>: your apis, tests and runs, kept in git. The Client works without one.</p>
+          <div class="starts" style="margin-top:12px">
+            <button type="button" class="btn">Open project…</button>
+            <button type="button" class="btn primary">New project…</button>
+          </div>
+          <p class="note">In <code>vc ui</code>, which cannot show a folder picker, this shows the commands instead:</p>
+          <div class="cmds">
+            <div class="cmd">vc ui --project ~/code/shop<span style="flex:1"></span><button type="button" class="icon-btn sm" aria-label="Copy"><svg><use href="#i-copy"/></svg></button></div>
+            <div class="cmd">vc init<span style="flex:1"></span><button type="button" class="icon-btn sm" aria-label="Copy"><svg><use href="#i-copy"/></svg></button></div>
+          </div>
+          <p class="note"><a href="#" id="back-client">Back to the Client (⌘1)</a></p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="status-line">
+    <span>vc 0.3.0</span><span class="sep">·</span><span>Scratch Pad</span><span class="sep">·</span><span id="hist-count">214 calls in history</span>
+    <span class="right">Values in history are redacted</span>
+  </div>
+
+  <!-- 3. the environment picker (D504 popover, built): opens from the env pill -->
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="pop" id="env-pop" role="dialog" aria-label="Environment" hidden style="top: 44px; right: 236px;">
+    <div class="field"><svg><use href="#i-search"/></svg>Find an environment</div>
+    <div role="listbox" aria-label="Environments">
+      <div class="opt" role="option" aria-selected="true"><span class="dot local"></span><span class="t">local</span><span class="cap">default</span><svg class="tick" viewBox="0 0 12 12"><use href="#i-tick"/></svg></div>
+      <div class="opt" role="option" aria-selected="false"><span class="dot staging"></span><span class="t">staging</span></div>
+      <div class="opt" role="option" aria-selected="false"><span class="dot prod"></span><span class="t">prod</span><span class="live">LIVE · PROD</span></div>
+    </div>
+    <div class="pop-sec">
+      <h4>Active variables · local<span class="r">highest layer wins</span></h4>
+      <table class="vars">
+        <tr><td>baseUrl</td><td class="v">https://api.example.com</td><td class="from">local</td></tr>
+        <tr><td>userToken</td><td class="v">${secret.USER_TOKEN} <svg width="10" height="10" style="stroke:currentColor;fill:none;stroke-width:2;vertical-align:-1px"><use href="#i-lock"/></svg> stored</td><td class="from">keychain</td></tr>
+        <tr><td>userId</td><td class="v">7</td><td class="from">local</td></tr>
+        <tr><td>timeout</td><td class="v">5s</td><td class="from">Globals</td></tr>
+      </table>
+    </div>
+    <div class="pop-sec">
+      <h4>Layers</h4>
+      <div class="chips"><span class="chip">local<svg viewBox="0 0 10 10"><use href="#i-x"/></svg></span><button type="button" class="btn ghost sm"><svg viewBox="0 0 12 12"><use href="#i-plus"/></svg>Add layer</button></div>
+    </div>
+    <div class="pop-sec">
+      <h4>Globals<span class="r">2 vars, every project</span></h4>
+      <a href="#" style="color: var(--st-accent); text-decoration: none; font: var(--st-type-caption)">Edit in Your settings</a>
+    </div>
+    <div class="pop-foot">
+      <button type="button" class="btn ghost">Explain merged config</button>
+      <button type="button" class="btn">Manage environments…</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const app = document.getElementById('app');
+  const pop = document.getElementById('env-pop');
+  const scrim = document.getElementById('scrim');
+  const pill = document.getElementById('env-pill');
+
+  function press(group, attr, value) {
+    for (const b of document.querySelectorAll(`#${group} button`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
+  }
+  function showEnv(open) {
+    pop.hidden = scrim.hidden = !open;
+    pill.setAttribute('aria-expanded', String(open));
+  }
+  function view(name) {
+    press('views', 'view', name);
+    const part = name === 'env' || name === 'main' ? 'full' : name;
+    for (const el of document.querySelectorAll('[data-only]')) el.hidden = el.dataset.only !== part;
+    app.dataset.space = name === 'tests' ? 'lilac' : 'tide';
+    name === 'tests' ? app.setAttribute('data-nosidebar', '') : app.removeAttribute('data-nosidebar');
+    document.getElementById('sp-client').toggleAttribute('aria-current', name !== 'tests');
+    document.getElementById('sp-tests').toggleAttribute('aria-current', name === 'tests');
+    if (name !== 'tests') document.getElementById('sp-client').setAttribute('aria-current', 'page');
+    else document.getElementById('sp-tests').setAttribute('aria-current', 'page');
+    document.getElementById('hist-count').textContent = name === 'welcome' ? 'no calls yet' : '214 calls in history';
+    showEnv(name === 'env');
+  }
+  document.getElementById('views').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.view; if (v) view(v); });
+  document.getElementById('themes').addEventListener('click', (e) => {
+    const t = e.target.closest('button')?.dataset.theme;
+    if (!t) return;
+    document.documentElement.dataset.theme = t;
+    press('themes', 'theme', t);
+  });
+  pill.addEventListener('click', () => showEnv(pop.hidden));
+  scrim.addEventListener('click', () => showEnv(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') showEnv(false);
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); showEnv(pop.hidden); }
+  });
+  document.getElementById('back-client').addEventListener('click', (e) => { e.preventDefault(); view('welcome'); });
+  for (const s of document.querySelectorAll('.seg[role="tablist"]')) {
+    s.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      for (const x of s.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    });
+  }
+  if (matchMedia('(prefers-color-scheme: dark)').matches) { document.documentElement.dataset.theme = 'dark'; press('themes', 'theme', 'dark'); }
+</script>
+</body>
+</html>

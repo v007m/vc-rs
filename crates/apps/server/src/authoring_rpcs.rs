@@ -21,6 +21,17 @@ use crate::{Code, ConnectError, client_rpcs, wire_results};
 
 /// The name a pasted spec goes by: its relative references resolve from the project root.
 const PASTED: &str = "pasted";
+/// The prefix of a Scratch Pad source, which the engine resolves by file ID (D1709).
+const SCRATCHPAD: &str = "scratchpad:";
+
+/// What the page sent as the source: a one-line `scratchpad:<fileId>`, which the engine reads
+/// from the Scratch Pad by file ID, or else the pasted text itself, named `pasted`.
+fn source_and_text(sent: String) -> (String, Option<String>) {
+    if sent.starts_with(SCRATCHPAD) && !sent.contains(['\n', '\r']) {
+        return (sent, None);
+    }
+    (PASTED.to_owned(), Some(sent))
+}
 
 /// Adds the authoring RPCs.
 pub fn register(rpcs: Rpcs) -> Rpcs {
@@ -108,10 +119,11 @@ async fn import(api: Arc<EngineApi>, request: wire::ImportRequest) -> Result<wir
     let write = request.write;
     let profiles = api.layers(request.profiles, Vec::new())?.0;
     let keep = request.keep.unwrap_or_default();
+    let (source, text) = source_and_text(request.source);
     let import = ImportRequest {
         kind: request.kind,
-        source: PASTED.to_owned(),
-        text: Some(request.source),
+        source,
+        text,
         file_id: request.file_id,
         tests: request.tests,
         negative: request.negative,

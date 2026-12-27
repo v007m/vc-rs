@@ -7,6 +7,7 @@ import {
   isPaletteKey,
   modAria,
   modHint,
+  typesText,
   watchModifier,
 } from './keys.ts';
 
@@ -59,6 +60,12 @@ describe('isHelpKey', () => {
     expect(pressOn(inDialog)).toBe(false);
     input.remove();
     dialog.remove();
+  });
+
+  it('leaves ? to a select', () => {
+    const select = document.body.appendChild(document.createElement('select'));
+    expect(pressOn(select)).toBe(false);
+    select.remove();
   });
 
   it('leaves ? to a menu, list box or popover that has focus', () => {
@@ -152,5 +159,24 @@ describe('cycleRegion', () => {
     cycleRegion(root, document.activeElement, true);
     expect(document.activeElement).toBe(root.querySelector('button'));
     root.remove();
+  });
+});
+
+describe('typesText', () => {
+  it('is a text field, a text area or an editable area, at any depth', () => {
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    const inside = editable.appendChild(document.createElement('span'));
+    const plain = document.createElement('div');
+    plain.setAttribute('contenteditable', '');
+    const off = document.createElement('div');
+    off.setAttribute('contenteditable', 'false');
+    const made = (tag: string) => document.createElement(tag);
+    const typed = [made('input'), made('textarea'), editable, inside, plain];
+    for (const target of typed) expect(typesText(target), target.outerHTML).toBe(true);
+    for (const target of [made('button'), made('select'), made('div'), off])
+      expect(typesText(target), target.outerHTML).toBe(false);
+    expect(typesText(null)).toBe(false);
+    expect(typesText(document)).toBe(false);
   });
 });

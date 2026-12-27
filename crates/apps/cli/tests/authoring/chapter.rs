@@ -1,6 +1,6 @@
 //! A tutorial chapter under test: its code blocks are the files a test writes, and the lines it
-//! shows after each `$ <command>` are what the command must print (timings and report paths
-//! aside).
+//! shows after each `$ <command>` are what the command must print (durations, in any form, and
+//! report paths aside).
 
 use std::process::Output;
 
@@ -46,12 +46,44 @@ impl Chapter {
     }
 }
 
-/// `line` with its words single-spaced and each `<n>ms` read as `Nms`.
+/// `line` with its words single-spaced and each duration, in any form vc prints one (`47ms`,
+/// `1.0s`, `2m 5s`), read as `<t>`: a slow runner takes longer than the chapter shows.
 fn normal(line: &str) -> String {
-    let words = line.split_whitespace().map(|word| if is_millis(word) { "Nms" } else { word });
-    words.collect::<Vec<_>>().join(" ")
+    let mut words = line.split_whitespace().peekable();
+    let mut out = Vec::new();
+    while let Some(word) = words.next() {
+        let minutes = count(word, "m") && words.peek().is_some_and(|next| count(next, "s"));
+        if minutes {
+            words.next();
+        }
+        out.push(if minutes || is_duration(word) { "<t>" } else { word });
+    }
+    out.join(" ")
 }
 
-fn is_millis(word: &str) -> bool {
-    word.strip_suffix("ms").is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+/// Whether `word` is a duration under a minute as vc prints it: `47ms` or `1.0s`.
+fn is_duration(word: &str) -> bool {
+    let seconds = word.strip_suffix('s').and_then(|seconds| seconds.split_once('.'));
+    count(word, "ms") || seconds.is_some_and(|(whole, tenth)| digits(whole) && tenth.len() == 1 && digits(tenth))
+}
+
+/// Whether `word` is digits then `unit`.
+fn count(word: &str, unit: &str) -> bool {
+    word.strip_suffix(unit).is_some_and(digits)
+}
+
+fn digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+#[test]
+fn a_duration_in_any_form_vc_prints_reads_the_same() {
+    let shown = "2 passed   48ms · profile dev";
+    for printed in ["2 passed 48ms · profile dev", "2 passed  1.0s · profile dev", "2 passed 2m 5s · profile dev"] {
+        assert_eq!(normal(printed), normal(shown), "{printed}");
+    }
+    assert_eq!(normal(shown), "2 passed <t> · profile dev");
+    for kept in ["5m", "1.25s", "ms", "1.s", "a1ms", "2m x", "v1.0s"] {
+        assert_eq!(normal(kept), kept, "{kept} is no duration");
+    }
 }

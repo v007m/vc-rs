@@ -40,6 +40,7 @@ describe('formOf', () => {
       ],
       bodyMode: 'json',
       body: '{\n  "name": "${var.name}"\n}',
+      auth: '',
     });
     expect(formOf({ path: '/x', body: 'hi' })).toMatchObject({ bodyMode: 'text', body: 'hi' });
     expect(formOf({ path: '/x' })).toMatchObject({ query: [], bodyMode: 'none', body: '' });
@@ -49,6 +50,22 @@ describe('formOf', () => {
 describe('editsBetween', () => {
   it('gives nothing for an unchanged form', () => {
     expect(editsBetween(AT, base(), base())).toEqual([]);
+  });
+
+  it('sets the api’s own auth, removes it to inherit, and leaves a `use` form alone', () => {
+    const form = base();
+    form.auth = 'partner';
+    expect(editsBetween(AT, base(), form)).toEqual([
+      { pointer: `${AT}/auth`, op: 'set', value: 'partner' },
+    ]);
+    const named = formOf({ ...API, auth: 'none' });
+    expect(named.auth).toBe('none');
+    expect(editsBetween(AT, named, { ...named, auth: '' })).toEqual([
+      { pointer: `${AT}/auth`, op: 'remove' },
+    ]);
+    const used = formOf({ ...API, auth: { use: 'svc', vars: { user: 'a' } } });
+    expect(used.auth).toBeUndefined();
+    expect(editsBetween(AT, used, { ...used, auth: 'svc' })).toEqual([]);
   });
 
   it('sets the method and path, and each query and header that changed', () => {

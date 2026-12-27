@@ -10,7 +10,7 @@
 //! ```
 //! use vc_adapter_importers::ImporterRegistry;
 //!
-//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]);
+//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman", "vibranium"]);
 //! ```
 
 mod body;
@@ -33,6 +33,7 @@ mod secret;
 mod shop_sample;
 mod url;
 mod v1;
+mod vibranium;
 
 pub use bruno::BrunoImporter;
 pub use curl::CurlImporter;
@@ -44,3 +45,4 @@ pub use openapi::OpenApiImporter;
 pub use postman::PostmanImporter;
 pub use registry::{ImporterFactory, ImporterRegistry};
 pub use v1::{MigratedFile, V1Migration, migrate_v1};
+pub use vibranium::VibraniumImporter;

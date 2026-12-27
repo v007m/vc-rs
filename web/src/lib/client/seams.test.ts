@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { RunStatus } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import type {
   CallRequest,
+  ExplainApiRequest,
   ListRunsRequest,
   StreamSendRequest,
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
@@ -102,6 +103,28 @@ describe('client seams', () => {
       [['X-Trace', '1']],
       [['page', '2']],
     ]);
+  });
+
+  it('explains an ad hoc request as curl through ExplainApi adhoc (D1700)', async () => {
+    const asked: ExplainApiRequest[] = [];
+    const seams = engineSeams(
+      fakeEngine({
+        explainApi: (r) => {
+          asked.push(r);
+          return { curl: "curl -X POST 'https://api.test/users'" };
+        },
+      }),
+    );
+    expect(await seams.explainAdhoc(request)).toEqual({
+      available: true,
+      value: "curl -X POST 'https://api.test/users'",
+    });
+    expect([asked[0]?.api, asked[0]?.adhoc?.method, asked[0]?.vars]).toEqual([
+      '',
+      'POST',
+      ['tenant=acme'],
+    ]);
+    expect((await noSeams.explainAdhoc(request)).available).toBe(false);
   });
 
   it('opens a stream and reads its events in order, then sends and closes on it', async () => {

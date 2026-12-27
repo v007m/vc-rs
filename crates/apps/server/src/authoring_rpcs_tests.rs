@@ -2,7 +2,7 @@ use std::fs;
 
 use vc_contracts::engine::v1 as wire;
 
-use super::{call, import, save_call_as_test, skip, unskip};
+use super::{call, import, save_call_as_test, skip, source_and_text, unskip};
 use crate::Code;
 use crate::engine_fixture::{API, CONFIG, CRUD, SECRET, TESTS, USERS, large_body_server, project, serving};
 
@@ -140,6 +140,27 @@ async fn a_pasted_spec_cannot_make_the_server_fetch_a_url() {
     let request = wire::ImportRequest { kind: "openapi".into(), source: spec.into(), ..wire::ImportRequest::default() };
     let refused = import(api, request).await.unwrap_err();
     assert!(refused.message.contains("may not fetch URLs"), "{refused:?}");
+}
+
+#[test]
+fn only_a_one_line_scratchpad_source_is_read_by_the_engine_and_any_other_is_pasted_text() {
+    assert_eq!(source_and_text("scratchpad:github".into()), ("scratchpad:github".to_owned(), None));
+    assert_eq!(source_and_text("scratchpad:".into()), ("scratchpad:".to_owned(), None));
+    let pasted = "scratchpad:x\napis: []".to_owned();
+    assert_eq!(source_and_text(pasted.clone()), ("pasted".to_owned(), Some(pasted)));
+    assert_eq!(source_and_text("/etc/passwd".into()), ("pasted".to_owned(), Some("/etc/passwd".to_owned())));
+}
+
+#[tokio::test]
+async fn a_scratchpad_source_names_a_file_id_never_a_path() {
+    let (_dir, api) = project();
+    let request = wire::ImportRequest {
+        kind: "vibranium".into(),
+        source: "scratchpad:../../x".into(),
+        ..wire::ImportRequest::default()
+    };
+    let refused = import(api, request).await.unwrap_err();
+    assert!(refused.message.contains("not a file ID"), "{refused:?}");
 }
 
 fn skipping(target: &str, reason: &str, until: Option<&str>) -> wire::SkipRequest {

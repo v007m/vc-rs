@@ -19,7 +19,7 @@
 
   type View = 'tree' | 'raw' | 'preview';
   const views: readonly { id: View; label: string }[] = [
-    { id: 'tree', label: 'Tree' },
+    { id: 'tree', label: 'Pretty' },
     { id: 'raw', label: 'Raw' },
     { id: 'preview', label: 'Preview' },
   ];

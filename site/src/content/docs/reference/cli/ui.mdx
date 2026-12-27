@@ -51,7 +51,13 @@ The server answers only to `127.0.0.1` and `localhost`. A request that names ano
 | `0` | Stopped with Ctrl-C |
 | `2` | The port is taken, or this `vc` was built without the UI |
 
-Outside a project, `vc ui` serves the folder it starts in (or `--project`), and the web UI offers to [set up a project](/vc-rs/guides/web-ui/#without-a-project) there. The Client works there without one.
+Outside a project, `vc ui` opens your [Scratch Pad](/vc-rs/guides/scratch-pad/): a folder vc keeps for requests you save without a project, with its own environments, auth and history. It says so on stderr:
+
+```text
+vc ui: no project here; the Client opens on your Scratch Pad (~/Library/Application Support/io.github.v007m.vibranium/scratchpad)
+```
+
+The Tests, Runs and Agents spaces need a project. To set one up, start `vc ui --project <folder>` on a folder without `vibranium.config.yaml`: the web UI offers to [set up a project](/vc-rs/guides/web-ui/#without-a-project) there.
 
 ```console
 $ vc ui

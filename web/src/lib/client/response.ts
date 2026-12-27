@@ -36,6 +36,20 @@ export function headline(text: string): string {
 }
 
 /**
+ * The response card's status line after the status code, which the chip shows:
+ * `Created · 9 ms`. When the call ran checks, the card's checks chip gives their verdict, so
+ * the engine's `api expect passed` (or `failed`) is left off rather than said twice (D1725).
+ */
+export function statusRest(text: string, status: number | undefined, checked: boolean): string {
+  const line = headline(text);
+  const rest =
+    status !== undefined && line.startsWith(`${status} `)
+      ? line.slice(String(status).length + 1)
+      : line;
+  return checked ? rest.replace(/ · api expect (?:passed|failed)$/, '') : rest;
+}
+
+/**
  * The paths of every text, number, boolean or null in `body`, as `--expect-field` takes them
  * (`body.user.email`, `body.items[0].id`). Lists and objects are not offered (D176), nor keys
  * with a `.` or `[` in them, which a dotted path cannot name.

@@ -52,7 +52,7 @@ impl Engine {
         let resolved = |name: &str| loaded.get(name).is_some_and(|secret| !secret.expose().trim().is_empty());
         let secrets =
             config.declared.iter().map(|name| SecretCheck { name: name.clone(), resolved: resolved(name) }).collect();
-        Ok(SecretsChecked { provider: config.provider.clone(), secrets, error, notices: layered.notices })
+        Ok(SecretsChecked { provider: self.provider_name(config).to_owned(), secrets, error, notices: layered.notices })
     }
 }
 

@@ -9,6 +9,7 @@ use vc_model::{
 
 use super::call::{CALL, Called};
 use super::{Explainer, unknown};
+use crate::adhoc;
 use crate::call::given;
 use crate::config_values::{ConfigValue, Masker, shown_unless_secret};
 use crate::plan;
@@ -63,8 +64,9 @@ impl Engine {
     ///
     /// [`EngineError::Invalid`] when the project has errors, [`EngineError::Setting`] for a bad
     /// setting, var or an unknown profile, and [`EngineError::Selection`] when no api has the ID;
-    /// the errors of a call's draft.
+    /// the errors of a call's draft. An ad hoc call (D1700) is explained as the api it is sent as.
     pub async fn explain_api(&self, request: &CallRequest) -> Result<ApiExplained, EngineError> {
+        let request = &*adhoc::resolved(request)?;
         let mut layered = self.call_layered(request)?;
         let program = layered.program.clone();
         let api = program.apis.values().find(|api| program.str(api.id.sym()) == Some(request.api.as_str()));

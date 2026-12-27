@@ -1,14 +1,17 @@
 //! `vc new api`: an api appended to the api file its ID derives from, its path parameters
 //! written as vars; from a full URL, the origin becomes a base-URL var in the config (D177).
 
+use serde_json::Value;
 use vc_compiler::camel_id;
 use vc_model::{FileKind, SourceFile, SourceFileId};
-use vc_parser::{Node, write_text};
+use vc_parser::{Node, ScalarKind, write_text};
 
 use crate::authoring::{Authoring, Opened, refused};
 use crate::create::{DOCS, NewItem, checked, sentence};
 use crate::create_vars::vars_set;
 use crate::edit::{FileChange, internal};
+use crate::edit_pointers::scalar;
+use crate::staged::Edited;
 use crate::{Added, Engine, EngineError};
 
 /// What `vc new api` asks for.
@@ -130,7 +133,7 @@ fn local_base(project: &Authoring, file: &str) -> Result<Based, EngineError> {
     let opened = Authoring::open(config(project)?)?;
     let name = base_name(file);
     let set = vars_set(opened.document.root()).contains(&name);
-    let change = if set { None } else { Some(add_var(&opened, &name, LOCAL)?) };
+    let change = if set { None } else { Some(add_var(&opened, &name, (LOCAL, ScalarKind::String))?) };
     let note = change.as_ref().map(|_| format!("set `vars.{name}` in the config to the service's URL; it is {LOCAL}"));
     Ok((format!("baseUrl: ${{var.{name}}}\n"), change.into_iter().collect(), note))
 }
@@ -172,15 +175,33 @@ pub fn base_var_in(opened: &Opened<'_>, file: &str, origin: &str) -> Result<(Opt
         let help = format!("set `vars.{name}` to {origin}, or add the api by `--path`");
         return Err(refused(format!("the config already sets `{name}`, to another URL or in a profile"), &help));
     }
-    Ok((Some(add_var(opened, &name, origin)?), name))
+    Ok((Some(add_var(opened, &name, (origin, ScalarKind::String))?), name))
 }
 
-/// The change that adds `name: value` to the `vars` of the config `opened`.
-fn add_var(opened: &Opened<'_>, name: &str, value: &str) -> Result<FileChange, EngineError> {
+/// The change that adds the var `name` to the `vars` of the config `opened`, as the kind of
+/// scalar `value` is (`retries: 3` stays a number, D1796), and whether it did: none when the
+/// config or a profile sets `name` already, which keeps that value.
+pub fn copied_var_in(opened: &Opened<'_>, (name, value): (&str, &Value)) -> Result<Edited<bool>, EngineError> {
+    if vars_set(opened.document.root()).contains(name) {
+        return Ok((None, false));
+    }
+    let (text, kind) = match value {
+        Value::Null => ("null".to_owned(), ScalarKind::Null),
+        _ => scalar(value).unwrap_or_else(|| (value.to_string(), ScalarKind::String)),
+    };
+    Ok((Some(add_var(opened, name, (&text, kind))?), true))
+}
+
+/// The change that adds `name: value`, written to read back as its kind, to the `vars` of the
+/// config `opened`.
+fn add_var(opened: &Opened<'_>, name: &str, (value, kind): (&str, ScalarKind)) -> Result<FileChange, EngineError> {
     let (document, root) = (&opened.document, opened.document.root());
+    let plain = if kind == ScalarKind::String { write_text(value, false) } else { value.to_owned() };
     let added = root.get("vars").map_or_else(
-        || document.insert_yaml(root, "vars", &format!("{name}: {}", write_text(value, false))),
-        |vars| document.insert_flow_entry(vars, name, value).or_else(|_| document.insert_entry(vars, name, value)),
+        || document.insert_yaml(root, "vars", &format!("{name}: {plain}")),
+        |vars| {
+            document.insert_flow_typed(vars, name, (value, kind)).or_else(|_| document.insert_yaml(vars, name, &plain))
+        },
     );
     let edit =
         added.map_err(|error| refused(format!("cannot add `{name}` to the config: {error}"), "add it by hand"))?;
@@ -215,7 +236,39 @@ fn as_vars(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Target, api_yaml, as_vars, split};
+    use serde_json::json;
+    use vc_model::{SourceFileId, SourcePath};
+
+    use super::{Target, api_yaml, as_vars, copied_var_in, split};
+    use crate::authoring::Authoring;
+
+    /// The config `text` after [`copied_var_in`] adds each of `vars`.
+    fn copied(text: &str, vars: &[(&str, serde_json::Value)]) -> String {
+        let mut text = text.to_owned();
+        for (name, value) in vars {
+            let path = SourcePath::new("vibranium.config.yaml").unwrap();
+            let file = vc_interfaces::source_file(path, text.clone().into_bytes()).unwrap();
+            let opened = Authoring::open((SourceFileId::new(0), &file)).unwrap();
+            let (change, added) = copied_var_in(&opened, (name, value)).unwrap();
+            assert!(added, "{name}");
+            text = change.unwrap().after;
+        }
+        text
+    }
+
+    #[test]
+    fn a_copied_var_keeps_the_kind_of_its_scalar() {
+        let vars = [("retries", json!(3)), ("debug", json!(true)), ("ratio", json!(0.5)), ("none", json!(null))];
+        let texts = [("region", json!("eu")), ("port", json!("8080")), ("on", json!("true"))];
+        let all: Vec<(&str, serde_json::Value)> = vars.into_iter().chain(texts).collect();
+        let block = copied("syntaxVersion: 2\nvars:\n  a: x\n", &all);
+        let want = "syntaxVersion: 2\nvars:\n  a: x\n  retries: 3\n  debug: true\n  ratio: 0.5\n  none: null\n  region: eu\n  port: \"8080\"\n  on: \"true\"\n";
+        assert_eq!(block, want);
+        let flow = copied("syntaxVersion: 2\nvars: {a: x}\n", &all);
+        let want = "syntaxVersion: 2\nvars: {a: x, retries: 3, debug: true, ratio: 0.5, none: null, region: eu, port: \"8080\", on: \"true\"}\n";
+        assert_eq!(flow, want);
+        assert_eq!(copied("syntaxVersion: 2\n", &[("retries", json!(3))]), "syntaxVersion: 2\nvars:\n  retries: 3\n");
+    }
 
     #[test]
     fn path_parameters_become_vars() {

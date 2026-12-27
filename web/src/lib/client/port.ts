@@ -121,6 +121,10 @@ export type HarInput = Readonly<{
   flow?: string;
   write: boolean;
   hosts?: readonly string[];
+  /** The importer: `har` unless said; `vibranium` reads `scratchpad:<fileId>` (D1690). */
+  kind?: 'har' | 'vibranium';
+  /** The full IDs of the apis to copy (`github#listRepos`); all when empty. */
+  only?: readonly string[];
 }>;
 
 /** What the API client asks of the engine; `enginePort` serves it from the engine client. */
@@ -134,6 +138,8 @@ export interface ClientPort {
   editFile(draft: ApiDraft, write: boolean): Promise<Edited>;
   saveCallAsTest(input: SaveCallInput): Promise<SavedTest>;
   importHar(input: HarInput): Promise<ChangesOutput>;
+  /** Makes the api file `services/<id>/<id>.api.yaml`, a new collection, and gives its path. */
+  createCollection(id: string): Promise<string>;
 }
 
 type EngineClient = Pick<
@@ -145,6 +151,7 @@ type EngineClient = Pick<
   | 'editFile'
   | 'saveCallAsTest'
   | 'import'
+  | 'createFile'
 >;
 
 function parsed(json: string): Readonly<Record<string, unknown>> {
@@ -240,10 +247,22 @@ export function enginePort(client: EngineClient): ClientPort {
       });
       return { id, path, titles };
     },
-    async importHar({ source, flow, write, hosts = [] }) {
+    async importHar({ source, flow, write, hosts = [], kind = 'har', only = [] }) {
       const keep = { hosts: [...hosts], assets: false };
-      const { files, titles } = await client.import({ kind: 'har', source, flow, write, keep });
+      const { files, titles } = await client.import({
+        kind,
+        source,
+        flow,
+        write,
+        keep,
+        only: [...only],
+      });
       return { files: files.map(fileChange), titles };
+    },
+    async createCollection(id) {
+      const { digest } = await client.createFile({ kind: 'api', id, write: false });
+      return (await client.createFile({ kind: 'api', id, write: true, expectedDigest: digest }))
+        .path;
     },
   };
 }

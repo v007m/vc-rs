@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use prost::Message as _;
 use vc_contracts::engine::v1 as wire;
 
@@ -15,6 +17,18 @@ async fn get_project_names_the_project_its_profiles_and_the_default_one() {
     assert_eq!(found.profiles, ["dev", "bare"]);
     assert_eq!(found.default_profile.as_deref(), Some("dev"));
     assert_ne!(found.vc_version, "");
+    assert!(found.active_profiles.is_empty(), "no `--profile` was given");
+}
+
+#[tokio::test]
+async fn get_project_names_the_profiles_vc_ui_was_started_with_beside_the_default() {
+    let (_dir, api) = project();
+    let layered = Arc::into_inner(api).unwrap().layered(vec!["bare".into(), "dev".into()], Vec::new());
+    let found = get_project(Arc::new(layered), wire::GetProjectRequest::default()).await.unwrap();
+    assert_eq!(
+        (found.default_profile.as_deref(), found.active_profiles),
+        (Some("dev"), vec!["bare".into(), "dev".into()])
+    );
 }
 
 #[tokio::test]

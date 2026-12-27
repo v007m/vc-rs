@@ -2,10 +2,10 @@ use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use vc_interfaces::SourceProvider;
+use vc_interfaces::{ImportDraft, SourceProvider};
 use vc_testkit::{FakeTransport, FakeVcs, MemoryEnvironment, MemorySources, status};
 
-use super::{ImportRequest, Keep, options};
+use super::{ImportRequest, Keep, auth_name, options};
 use crate::sample::builder;
 use crate::{Changes, Engine, EngineBuilder, EngineError, FileChange};
 
@@ -108,7 +108,10 @@ async fn imported_curl_commands_compile_and_write_no_credential() {
 
 #[test]
 fn the_importers_are_listed_by_name() {
-    assert_eq!(Engine::importers(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]);
+    assert_eq!(
+        Engine::importers(),
+        ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman", "vibranium"]
+    );
 }
 
 #[tokio::test]
@@ -117,7 +120,10 @@ async fn an_unknown_kind_names_itself_in_backticks_and_lists_the_importers_once(
         panic!("refused")
     };
     assert_eq!(reason, "unknown import kind `nope`");
-    assert_eq!(help.as_deref(), Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman"));
+    assert_eq!(
+        help.as_deref(),
+        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium")
+    );
 }
 
 #[tokio::test]
@@ -128,7 +134,7 @@ async fn what_cannot_be_imported_is_refused_with_help() {
     let unknown = engine().import(&request("wsdl", "https://specs.test/petstore.json")).await;
     assert_eq!(
         help(unknown).as_deref(),
-        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman")
+        Some("the importers are bruno, curl, dataset, grpc, har, http, openapi, postman, vibranium")
     );
     let folder = engine().import(&request("bruno", "https://specs.test/shop")).await;
     let export = "give the Bruno collection's folder (the one with its bruno.json) or the collection exported as JSON";
@@ -412,4 +418,40 @@ async fn a_filter_that_keeps_no_operation_is_refused_naming_it() {
         "no operation in https://specs.test/petstore.json matches the filter `--include nope --operation missingOp`"
     );
     assert!(help.is_some_and(|help| help.contains("operation ID")));
+}
+
+#[tokio::test]
+async fn an_operation_that_names_nothing_is_refused_though_another_matches() {
+    let only = ["listPets", "listPetz", "getPet", "nope"].map(str::to_owned).to_vec();
+    let filtered = ImportRequest { only, ..request("openapi", "https://specs.test/petstore.json") };
+    let refused = engine().import(&filtered).await.unwrap_err();
+    let reason =
+        "no operation in https://specs.test/petstore.json matches the filter `--operation listPetz --operation nope`";
+    assert!(matches!(&refused, EngineError::Edit { reason: given, .. } if given == reason), "{refused:?}");
+    let named =
+        ImportRequest { only: vec!["listPets".to_owned()], ..request("openapi", "https://specs.test/petstore.json") };
+    assert!(engine().import(&named).await.is_ok());
+}
+
+#[test]
+fn an_operation_matches_an_api_by_its_id_full_id_or_operation_id() {
+    let api = vc_interfaces::DraftApi {
+        id: "list".into(),
+        operation_id: Some("listPets".into()),
+        ..vc_interfaces::DraftApi::default()
+    };
+    let group =
+        vc_interfaces::DraftGroup { file_id: "pets".into(), apis: vec![api], ..vc_interfaces::DraftGroup::default() };
+    let draft = ImportDraft { groups: vec![group], ..ImportDraft::default() };
+    let only = ["list", "pets#list", "listPets", "pets#listPets", "other#list", "List"].map(str::to_owned);
+    assert_eq!(super::unmatched(&draft, &only), ["pets#listPets", "other#list", "List"]);
+    assert_eq!(super::unmatched(&ImportDraft::default(), &only[..1]), ["list"]);
+}
+
+#[test]
+fn an_auth_is_named_by_its_id_or_by_the_use_of_its_object_form() {
+    assert_eq!(auth_name(&serde_json::json!("github")), Some("github"));
+    assert_eq!(auth_name(&serde_json::json!({"use": "github", "vars": {"scope": "repo"}})), Some("github"));
+    assert_eq!(auth_name(&serde_json::json!({"vars": {}})), None);
+    assert_eq!(auth_name(&serde_json::json!(3)), None);
 }

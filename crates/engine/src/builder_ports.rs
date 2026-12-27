@@ -1,19 +1,31 @@
 //! The builder's defaults for the ports given together or not at all: the project's sources and
-//! writer, the transport factory, the OS keychain and the clocks.
+//! writer, the ports rooted in the project folder, the transport factory, the OS keychain and the
+//! clocks.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use vc_adapter_http::HttpTransports;
 use vc_adapter_secrets::OsKeychain;
-use vc_adapter_system::{FsSources, SteppingClock, SystemClock};
-use vc_interfaces::{Clock, Keychain, SourceProvider, SourceWriter, Transport, TransportFactory};
+use vc_adapter_system::{
+    FsCompileCache, FsSources, GitVcs, NotifyWatcher, SteppingClock, SystemClock, SystemEnvironment, UserData,
+};
+use vc_interfaces::{
+    Clock, CompileCacheStore, Environment, FileWatcher, Keychain, SourceProvider, SourceWriter, Transport,
+    TransportFactory, Vcs,
+};
 
 use crate::capture::STEP_MS;
 use crate::{Capture, EngineError};
 
 /// The engine's clock, and the wall clock a load run is timed by.
 type Clocks = (Arc<dyn Clock>, Arc<dyn Clock>);
+
+/// The compile cache, version control and file watcher, each when given.
+type GivenFolderPorts = (Option<Arc<dyn CompileCacheStore>>, Option<Arc<dyn Vcs>>, Option<Arc<dyn FileWatcher>>);
+
+/// The compile cache, version control and file watcher.
+type FolderPorts = (Arc<dyn CompileCacheStore>, Arc<dyn Vcs>, Arc<dyn FileWatcher>);
 
 /// The project's sources, and the writer for them when there is one.
 type SourcePorts = (Arc<dyn SourceProvider>, Option<Arc<dyn SourceWriter>>);
@@ -47,9 +59,32 @@ pub fn transports(
     })
 }
 
+/// The ports rooted in the project folder, each as `given` or else its default in `root`: the
+/// compile cache in `.vibranium/cache`, git, and the file watcher.
+pub fn folder_ports(root: &Path, given: GivenFolderPorts) -> FolderPorts {
+    let (cache, vcs, watcher) = given;
+    (
+        cache.unwrap_or_else(|| Arc::new(FsCompileCache::new(root))),
+        vcs.unwrap_or_else(|| Arc::new(GitVcs::new(root))),
+        watcher.unwrap_or_else(|| Arc::new(NotifyWatcher::new(root))),
+    )
+}
+
 /// The operating system's keychain, when it has one.
 pub fn os_keychain() -> Option<Arc<dyn Keychain>> {
     OsKeychain::platform().ok().map(|os| Arc::new(os) as Arc<dyn Keychain>)
+}
+
+/// The Scratch Pad's sources in the user data folder `environment` names, read by
+/// `scratchpad:` imports (D1690); `None` in the Scratch Pad itself, or when it was never made.
+pub fn scratchpad_sources(scratchpad: bool, environment: Option<&dyn Environment>) -> Option<Arc<dyn SourceProvider>> {
+    if scratchpad {
+        return None;
+    }
+    let data =
+        environment.map_or_else(|| UserData::default_path(&SystemEnvironment::capture()), UserData::default_path)?;
+    let folder = FsSources::new(&data.join(UserData::SCRATCHPAD)).ok()?;
+    Some(Arc::new(folder))
 }
 
 /// The engine's clock, and the wall clock a load run is timed by: `given` for both; else under

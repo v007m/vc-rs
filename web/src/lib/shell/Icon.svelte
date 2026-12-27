@@ -4,6 +4,8 @@
   /** The shell's 24px stroke icons, from design/mockups/ui-v2/index.html's symbols. */
   const paths: Record<IconName, readonly string[]> = {
     send: ['M4 12 20 4l-5 16-3.5-6.5z', 'm11.5 13.5 8.5-9.5'],
+    pad: ['M6 4h9l3 3v13H6z', 'M9 11h6M9 15h4'],
+    folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
     flow: [
       'M4.5 4h4A1.5 1.5 0 0 1 10 5.5v2A1.5 1.5 0 0 1 8.5 9h-4A1.5 1.5 0 0 1 3 7.5v-2A1.5 1.5 0 0 1 4.5 4z',
       'M15.5 15h4a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-2a1.5 1.5 0 0 1 1.5-1.5z',
@@ -34,6 +36,11 @@
     filter: ['M4 5h16l-6 7.5V19l-4-2v-4.5z'],
     history: ['M3.5 12a8.5 8.5 0 1 0 2.5-6', 'M3 4v4h4', 'M12 8v4l3 2'],
     import: ['M12 3v12M7 10l5 5 5-5', 'M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16'],
+    code: ['M9 7l-5 5 5 5M15 7l5 5-5 5'],
+    lock: [
+      'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z',
+      'M8 11V8a4 4 0 0 1 8 0v3',
+    ],
   };
 
   let {

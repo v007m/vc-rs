@@ -125,9 +125,40 @@ async function previewAdd(page: Page): Promise<void> {
   await page.getByRole('region', { name: 'Preview of the plugin' }).waitFor();
 }
 
+/** The Scratch Pad (D1683) with two keychain secrets by name, one with no value stored. */
+const scratchpad: Fakes = {
+  getProject: () => ({
+    name: 'Scratch Pad',
+    profiles: ['local'],
+    defaultProfile: 'local',
+    vcVersion: '2.0.0-dev',
+    configured: true,
+    scratchpad: true,
+  }),
+  listScratchpadSecrets: () => ({
+    secrets: [
+      { name: 'API_KEY', stored: true },
+      { name: 'OLD_TOKEN', stored: false },
+    ],
+  }),
+};
+
 /** The settings screens and overlays the audit checks, a refused plugin source among them. */
 export const states: State[] = [
   { name: 'settings-user', path: '/settings/user' },
+  { name: 'settings-user-scratchpad', path: '/settings/user', fakes: scratchpad },
+  {
+    name: 'settings-scratch-secret-replace',
+    path: '/settings/user',
+    fakes: scratchpad,
+    act: async (page) => {
+      await click(page, 'Replace API_KEY');
+      await page
+        .getByRole('dialog', { name: 'Replace API_KEY' })
+        .getByLabel('Value')
+        .fill('not-a-real-value');
+    },
+  },
   {
     name: 'settings-user-preview',
     path: '/settings/user',

@@ -1,9 +1,33 @@
 <script lang="ts">
   import Icon from '#lib/shell/Icon.svelte';
+  import type { ShellKind } from '#lib/shell/project.svelte.ts';
+  import { chordHint } from './keys.ts';
   import type { ClientSession, ClientTab } from './session.svelte.ts';
 
-  /** The Client's open tabs in the top row (D539): one per api or scratch request. */
-  let { client, onpick }: { client: ClientSession; onpick?: () => void } = $props();
+  /**
+   * The Client's open tabs in the top row (D539, D1692): one per api or scratch request, with
+   * a dot for unsaved edits. A middle click closes a tab; `onclose` asks first when it is dirty.
+   */
+  let {
+    client,
+    shell = 'browser',
+    onpick,
+    onclose = (id) => client.close(id),
+  }: {
+    client: ClientSession;
+    shell?: ShellKind;
+    onpick?: () => void;
+    onclose?: (id: string) => void;
+  } = $props();
+
+  const newHint = $derived(chordHint('new', shell));
+  const closeHint = $derived(chordHint('close', shell));
+
+  function auxclick(event: MouseEvent, id: string): void {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    onclose(id);
+  }
 
   function pick(id: string): void {
     client.activate(id);
@@ -29,17 +53,20 @@
           type="button"
           class="ot-open"
           aria-current={tab.id === client.activeId ? 'page' : undefined}
-          title={tab.kind === 'api' ? tab.api.id : tab.title}
+          title={tab.dirty ? 'Unsaved changes' : tab.kind === 'api' ? tab.api.id : tab.title}
           onclick={() => pick(tab.id)}
+          onauxclick={(event) => auxclick(event, tab.id)}
         >
           <span class="method" data-m={badge(tab)}>{badge(tab)}</span>
           <span class="title">{tab.title}</span>
+          {#if tab.dirty}<span class="dirty" role="img" aria-label="unsaved changes"></span>{/if}
         </button>
         <button
           type="button"
           class="ot-close"
           aria-label="Close {tab.title}"
-          onclick={() => client.close(tab.id)}><Icon name="x" small /></button
+          title="Close ({closeHint})"
+          onclick={() => onclose(tab.id)}><Icon name="x" small /></button
         >
       </li>
     {/each}
@@ -48,7 +75,7 @@
     type="button"
     class="st-icon-btn ts-new"
     aria-label="New request"
-    title="New request"
+    title="New request ({newHint})"
     onclick={fresh}><Icon name="plus" /></button
   >
 </nav>
@@ -149,6 +176,25 @@
   .ot:hover .ot-close,
   .ot:focus-within .ot-close,
   .ot:has([aria-current='page']) .ot-close {
+    opacity: 1;
+  }
+  /* the unsaved dot gives way to the close button on hover, as the mockup's open tabs do */
+  .dirty {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--st-accent);
+  }
+  .ot:hover .dirty,
+  .ot:focus-within .dirty {
+    visibility: hidden;
+  }
+  .ot:has(.dirty) .ot-close:not(:hover, :focus-visible) {
+    opacity: 0;
+  }
+  .ot:hover:has(.dirty) .ot-close,
+  .ot:focus-within:has(.dirty) .ot-close {
     opacity: 1;
   }
   .ot-close:hover {

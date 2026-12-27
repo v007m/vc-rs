@@ -1244,6 +1244,7 @@ pub struct vc_interfaces::DraftApi
 pub vc_interfaces::DraftApi::body: core::option::Option<serde_json::value::Value>
 pub vc_interfaces::DraftApi::cleanup: core::option::Option<vc_interfaces::DraftCleanup>
 pub vc_interfaces::DraftApi::content_type: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftApi::extra: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 pub vc_interfaces::DraftApi::id: alloc::string::String
 pub vc_interfaces::DraftApi::matches: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftApi::method: vc_model::defs::Method
@@ -1345,6 +1346,7 @@ pub vc_interfaces::DraftGroup::file_id: alloc::string::String
 pub vc_interfaces::DraftGroup::grpc: core::option::Option<vc_interfaces::DraftGrpc>
 pub vc_interfaces::DraftGroup::name: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::tests: alloc::vec::Vec<vc_interfaces::DraftTest>
+pub vc_interfaces::DraftGroup::used_vars: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 impl core::clone::Clone for vc_interfaces::DraftGroup
 pub fn vc_interfaces::DraftGroup::clone(&self) -> Self
 impl core::cmp::Eq for vc_interfaces::DraftGroup

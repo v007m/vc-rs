@@ -65,6 +65,7 @@ mod summary_result;
 mod tag_ns;
 mod tag_rollup;
 mod template;
+mod template_reads;
 mod test;
 mod tls;
 mod transcript;
@@ -149,6 +150,7 @@ pub use template::{
     CelProgram, CelSource, Namespace, Part, Path, PipeCall, Reference, ScalarSource, ScalarStyle, Segment,
     StatusPattern, Template, TemplateValue,
 };
+pub use template_reads::template_reads;
 pub use test::{Action, ActionKind, InlineRequest, Test, TestBody, TestFile};
 pub use tls::{ClientCert, ClientMaterial, TlsClient, TlsConfig, inline_pem};
 pub use transcript::{ToolRecord, Transcript, TranscriptTurn, UserLine, UserSpend};
