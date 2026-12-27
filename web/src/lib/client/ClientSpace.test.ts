@@ -132,7 +132,12 @@ describe('Client space', () => {
       },
     });
     await newTab(user);
-    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.test/me');
+    const url = screen.getByRole('textbox', { name: 'URL' });
+    await user.type(url, 'https://api.test/me');
+    // Off Apple, Ctrl+Alt is AltGr, so the URL field keeps it (D1781); outside the field it opens.
+    await user.keyboard('{Control>}{Alt>}c{/Alt}{/Control}');
+    expect(screen.queryByRole('complementary', { name: 'Code' })).toBeNull();
+    url.blur();
     await user.keyboard('{Control>}{Alt>}c{/Alt}{/Control}');
     const panel = screen.getByRole('complementary', { name: 'Code' });
     expect((await within(panel).findByLabelText('Code text')).textContent).toContain(
