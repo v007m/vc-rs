@@ -9,7 +9,7 @@
 //! entry outside the project must be under one of `datasets.allowRoots` (V1012). That check is
 //! lexical; the engine checks the canonical paths again, which catches symlinks.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Namespace, Reference, Segment, SourceFiles, SourcePath};
@@ -20,6 +20,7 @@ use super::body_schema;
 use super::path_rule::PATH_RULE;
 use super::project;
 use super::project::{Project, Source};
+use super::reads::Listing;
 use super::rubrics::Rubrics;
 use super::uses;
 use crate::cache::CacheEntry;
@@ -67,11 +68,11 @@ impl<'a> Data<'a> {
     pub fn new(
         project: &Project<'a>,
         (entries, files): (&'a [CacheEntry], &'a SourceFiles),
-        assets: Option<&BTreeSet<SourcePath>>,
+        assets: Option<&Listing<'_>>,
     ) -> (Self, Diagnostics) {
         let given = given(entries, files);
         let documents = Documents::new(project, (entries, files));
-        let listed = assets.into_iter().flatten().map(SourcePath::as_str).chain(given.keys().copied());
+        let listed = assets.into_iter().flat_map(|assets| assets.under(FOLDER)).chain(given.keys().copied());
         let listed = listed.filter(|path| !documents.schema_paths().contains(*path));
         let mut sets: BTreeMap<String, Set> =
             listed.filter_map(|path| Some((folder_id(path)?, Set { path: path.to_owned(), root: None }))).collect();
@@ -143,7 +144,7 @@ impl<'a> Data<'a> {
     }
 
     /// The data files the project names and the compile was not given.
-    pub fn wanted(&self, project: &Project<'_>, assets: Option<&BTreeSet<SourcePath>>) -> Vec<DataWanted> {
+    pub fn wanted(&self, project: &Project<'_>, assets: Option<&Listing<'_>>) -> Vec<DataWanted> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
         wanted.extend(self.sets.values().map(|set| (set.path.clone(), set.root.clone())));
         for source in &project.sources {
@@ -250,8 +251,8 @@ fn named(text: &str) -> Option<&str> {
 }
 
 /// Whether `path` is one of the listed files.
-fn listed(assets: &BTreeSet<SourcePath>, path: &str) -> bool {
-    SourcePath::new(path).is_ok_and(|path| assets.contains(&path))
+fn listed(assets: &Listing<'_>, path: &str) -> bool {
+    SourcePath::new(path).is_ok_and(|path| assets.contains(path.as_str()))
 }
 
 /// The `examples` and `forEach` values of a file: where rows are read.

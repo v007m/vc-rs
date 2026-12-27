@@ -44,7 +44,8 @@ pub fn close_files(written: &str, known: &Known<'_>) -> Vec<String> {
     let Some(target) = assets::resolve(&known.folder, written) else { return Vec::new() };
     let (dir, name) = target.rsplit_once('/').unwrap_or(("", target.as_str()));
     let prefix = &written[..written.rfind('/').map_or(0, |at| at + 1)];
-    let beside = known.paths.iter().filter_map(|path| match path.rsplit_once('/') {
+    let every = known.every();
+    let beside = every.iter().filter_map(|path| match path.rsplit_once('/') {
         Some((folder, file)) if folder == dir => Some(file),
         None if dir.is_empty() => Some(*path),
         _ => None,
@@ -58,7 +59,7 @@ pub fn rooted_fix((source, node, written): (&Source<'_>, &Node, &str), known: &K
     if written.starts_with('/') || written.starts_with("..") {
         return None;
     }
-    let path = assets::resolve(&[], written).filter(|path| known.paths.contains(path.as_str()))?;
+    let path = assets::resolve(&[], written).filter(|path| known.has(path.as_str()))?;
     let range = assets::path_range(source, node, written)?;
     let edit = TextEdit { file: source.file, range, new_text: format!("/{path}") };
     Some(Fix::certain(format!("Write `/{path}`"), vec![edit]))

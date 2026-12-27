@@ -13,6 +13,7 @@ use super::World;
 use super::assets::{self, Known};
 use super::callbacks::{self, Place};
 use super::project::{self, Project, Source};
+use super::reads::Listing;
 use crate::cache::CacheEntry;
 use crate::script::{self, Import, Script};
 use crate::suggest::{self, Misspelling};
@@ -116,7 +117,8 @@ struct Reference<'r, 'a> {
 /// The hook files known, and what linking found so far.
 struct Linker<'a> {
     given: BTreeMap<&'a str, Option<&'a Script>>,
-    paths: Option<BTreeSet<&'a str>>,
+    /// The project's files, when its other files are listed; `None` takes any path as listed.
+    known: Option<Known<'a>>,
     files: &'a SourceFiles,
     reached: BTreeSet<String>,
     wanted: BTreeSet<String>,
@@ -124,14 +126,14 @@ struct Linker<'a> {
 }
 
 impl<'a> Linker<'a> {
-    fn new((entries, files): (&'a [CacheEntry], &'a SourceFiles), assets: Option<&'a BTreeSet<SourcePath>>) -> Self {
+    fn new((entries, files): (&'a [CacheEntry], &'a SourceFiles), assets: Option<&'a Listing<'a>>) -> Self {
         let path = |entry: &'a CacheEntry| files.get(entry.file).map(|file| file.path.as_str());
         let script = |entry: &'a CacheEntry| entry.unit.as_deref().and_then(|unit| unit.script.as_ref());
         let scripts = entries.iter().filter(|entry| path(entry).is_some_and(script::is_script));
         let given = scripts.filter_map(|entry| Some((path(entry)?, script(entry)))).collect();
-        let paths = assets.map(|assets| assets::paths(files, assets));
+        let known = assets.map(|assets| Known::new(files, assets));
         let (reached, wanted) = (BTreeSet::new(), BTreeSet::new());
-        Self { given, paths, files, reached, wanted, diagnostics: Diagnostics::new() }
+        Self { given, known, files, reached, wanted, diagnostics: Diagnostics::new() }
     }
 
     /// Where the hook file `written` leads from `folder`.
@@ -149,7 +151,7 @@ impl<'a> Linker<'a> {
         if let Some(found) = self.find(&import_paths(&path)) {
             return found;
         }
-        let listed = self.paths.as_ref().is_some_and(|paths| paths.contains(path.as_str()));
+        let listed = self.known.as_ref().is_some_and(|known| known.has(&path));
         if listed && !script::is_script(&path) { Found::NotScript } else { Found::Missing(path) }
     }
 
@@ -162,7 +164,7 @@ impl<'a> Linker<'a> {
                 None => {}
             }
         }
-        let listed = |path: &&String| self.paths.as_ref().is_none_or(|paths| paths.contains(path.as_str()));
+        let listed = |path: &&String| self.known.as_ref().is_none_or(|known| known.has(path));
         let path = candidates.iter().filter(|path| script::is_script(path)).find(listed)?.clone();
         self.wanted.insert(path);
         Some(Found::Wanted)
@@ -195,9 +197,9 @@ impl<'a> Linker<'a> {
         if diagnostic.code != Code::V2004 {
             return diagnostic;
         }
-        let scripts = self.paths.iter().flatten().filter(|path| script::is_script(path));
-        let paths = scripts.copied().collect();
-        let known = Known { paths, folder: assets::folder(at.source.path) };
+        let every = self.known.as_ref().map(Known::every).unwrap_or_default();
+        let paths = every.into_iter().filter(|path| script::is_script(path)).collect();
+        let known = Known { paths, listing: None, folder: assets::folder(at.source.path) };
         assets::hint(diagnostic, (at.source, at.node, at.file), &known)
     }
 

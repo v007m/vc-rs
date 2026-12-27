@@ -8,7 +8,9 @@ use std::fmt;
 
 use vc_model::{SourceFile, SourcePath};
 
-use crate::{CompileCache, CompileInput, Compiled, compile};
+use crate::cache::{LinkKey, Round, Rounds};
+use crate::compile::keyed;
+use crate::{CompileInput, Compiled};
 
 /// How many times wanted files are read and compiled again; a hook's import chain is read one
 /// level per round.
@@ -64,14 +66,20 @@ impl<E: fmt::Display> fmt::Display for WantedError<E> {
 
 impl<E: fmt::Debug + fmt::Display> std::error::Error for WantedError<E> {}
 
-/// The compile input as files are read into it.
+/// The compile input as files are read into it, and the rounds read so far.
 struct Reading<P> {
     input: CompileInput,
     asked: BTreeSet<SourcePath>,
     problems: Vec<P>,
+    rounds: Rounds,
 }
 
 impl<P> Reading<P> {
+    fn new(input: CompileInput) -> Self {
+        let rounds = Rounds::new(&input.files);
+        Self { input, asked: BTreeSet::new(), problems: Vec::new(), rounds }
+    }
+
     /// The files `compiled` wants that have not been asked for yet, in path order.
     fn fresh(&self, compiled: &Compiled) -> Vec<Wanted> {
         let data = compiled.data_wanted.iter().map(|data| (&data.path, data.root.as_ref()));
@@ -81,12 +89,38 @@ impl<P> Reading<P> {
         fresh.map(|(path, root)| (path.clone(), root.cloned())).collect()
     }
 
-    /// Adds what reading `wanted` found, and the cache the next compile starts from.
-    fn add(&mut self, wanted: Vec<Wanted>, (files, problems): WantedRead<P>, cache: CompileCache) {
+    /// Adds what reading `wanted`, which the compile `key` describes wanted, found, as a round.
+    fn add(&mut self, (key, wanted): (LinkKey, Vec<Wanted>), (files, problems): WantedRead<P>) {
+        self.rounds.push(Round::new(key, &wanted, &files));
         self.asked.extend(wanted.into_iter().map(|(path, _)| path));
         self.input.files.extend(files);
         self.problems.extend(problems);
-        self.input.previous = cache;
+    }
+
+    /// The first compile to make: after the rounds the cache recorded for a loop from these files,
+    /// each read again in place of a compile while its key fits and reading gives what it gave
+    /// (D1763). With none, the compile of the files as given.
+    fn start<E>(
+        &mut self,
+        read: &mut impl FnMut(&[Wanted]) -> Result<WantedRead<P>, E>,
+    ) -> Result<(Compiled, LinkKey), WantedError<E>> {
+        let recorded = self.input.previous.rounds().and_then(|rounds| rounds.following(&self.rounds));
+        for round in recorded.map(<[Round]>::to_vec).unwrap_or_default() {
+            let Some(wanted) = round.wanted(&self.input) else { break };
+            let found = read(&wanted).map_err(WantedError::Read)?;
+            let same = round.read_again(&found.0);
+            self.add((round.key().clone(), wanted), found);
+            if !same {
+                break;
+            }
+        }
+        Ok(keyed(self.input.clone()))
+    }
+
+    /// The loop's result: `compiled`, its memo holding the rounds that settled on it.
+    fn settled(self, mut compiled: Compiled) -> Settled<P> {
+        compiled.cache = compiled.cache.settled(self.rounds);
+        (compiled, self.problems)
     }
 }
 
@@ -94,6 +128,8 @@ impl<P> Reading<P> {
 ///
 /// It runs for at most eight rounds. A file asked for once is not asked for again, so one that
 /// cannot be read ends the loop and comes back as one of the problems, next to the last compile.
+/// The rounds are kept with the last compile's memo, so the next loop from the same files reads
+/// them without compiling each (D1763).
 ///
 /// # Errors
 ///
@@ -103,20 +139,21 @@ pub fn compile_wanted<P, E>(
     input: CompileInput,
     mut read: impl FnMut(&[Wanted]) -> Result<WantedRead<P>, E>,
 ) -> Result<Settled<P>, WantedError<E>> {
-    let mut reading = Reading { input, asked: BTreeSet::new(), problems: Vec::new() };
-    let mut compiled = compile(reading.input.clone());
-    for _ in 0..ROUNDS {
+    let mut reading = Reading::new(input);
+    let (mut compiled, mut key) = reading.start(&mut read)?;
+    while reading.rounds.len() < ROUNDS {
         let wanted = reading.fresh(&compiled);
         if wanted.is_empty() {
-            return Ok((compiled, reading.problems));
+            return Ok(reading.settled(compiled));
         }
         let found = read(&wanted).map_err(WantedError::Read)?;
-        reading.add(wanted, found, compiled.cache);
-        compiled = compile(reading.input.clone());
+        reading.add((key, wanted), found);
+        reading.input.previous = compiled.cache;
+        (compiled, key) = keyed(reading.input.clone());
     }
     let left = reading.fresh(&compiled);
     if left.is_empty() {
-        Ok((compiled, reading.problems))
+        Ok(reading.settled(compiled))
     } else {
         Err(WantedError::TooDeep(left.into_iter().map(|(path, _)| path).collect()))
     }
