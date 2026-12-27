@@ -286,13 +286,13 @@ A request whose host and path match an existing api is reported as `matched` and
 
 ### Copy requests from the Scratch Pad
 
-Requests saved in the Client without a project live in the Scratch Pad. In a project, `vibranium` copies them over: `scratchpad:github` names the Scratch Pad's `github` collection by its file ID (never a path), and `--operation` picks requests by ID or full ID. Each request keeps its headers, body, vars, `expect` and `save`. A written credential header becomes a `${secret.…}` reference, and every secret the requests use is declared in `.env.schema`, so give it a value in the project. An `auth` the project does not define is left out with a note.
+Requests saved in the Client without a project live in the Scratch Pad. In a project, `vibranium` copies them over: `scratchpad:github` names the Scratch Pad's `github` collection by its file ID (never a path), and `--operation` picks requests by ID or full ID. Each request keeps its headers, body, vars, `expect` and `save`, and takes what its collection says for it: the collection's `type`, `auth`, `headers`, `vars`, `tools`, `ai` and `sse` blocks, its hooks (run before the request's own) and its `graphql.path` or `jsonrpc.path`. A request's own `auth` replaces the collection's whole. A collection key no request can carry (`profiles`, `graphql.schema`, `grpc`, `source`) stops the copy, naming the key, so nothing is lost on the way. A value written out under a credential's name, at any depth (a header, `auth.vars.password`, a cookie, a body field, `graphql.variables`), becomes a `${secret.…}` reference, and every secret the requests use is declared in `.env.schema`, so give it a value in the project. An `auth` the project does not define, written as a name or as `use:`, is left out with a note. A copied request never replaces one the project has: when the target file already has an api with the same method and path, the copy is written beside it under a new ID (`listRepos2`) and a note names both.
 
 ```console
 $ vc import vibranium scratchpad:github --operation github#listRepos --dry-run
 ```
 
-The requests go into the api file whose base URL matches, or into a new `services/github/github.api.yaml` with its base URL as a config var, as a recording's do. The same importer copies a vc api file from a path in the project: `vc import vibranium vendor/services/users/users.api.yaml`.
+A hook's `script:` path is read from the file it lands in, so copy the hook file into the project too. The requests go into the api file whose base URL matches, or into a new `services/github/github.api.yaml` with its base URL as a config var, as a recording's do. The same importer copies a vc api file from a path in the project: `vc import vibranium vendor/services/users/users.api.yaml`.
 
 ### A gRPC service
 

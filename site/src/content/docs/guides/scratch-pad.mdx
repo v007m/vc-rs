@@ -53,6 +53,10 @@ In `vc ui`, Settings › You only › Your settings lists the same secrets as **
 A vc you built yourself is not signed, so macOS asks again for keychain access after each rebuild.
 </Aside>
 
+<Aside type="caution">
+On Linux, vc keeps the values in the kernel keyring, which holds them for your login session only: after a restart they are gone, and `list` shows them as `missing` until you store them again. `vc secrets set`, `vc secrets list` and the Settings section say so on Linux.
+</Aside>
+
 ## What needs a project
 
 Tests, runs, load runs, schedules and agents need a project. In the Scratch Pad those spaces say "Tests need a project" and show how to open or create one:
