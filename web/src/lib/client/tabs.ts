@@ -6,7 +6,7 @@ import type { CallType } from './seams.ts';
  * Open Client tabs kept per workspace in `localStorage` (D1691, D1711): an api tab by its full
  * ID, a scratch tab by its request. A header, query param or form field value named like a
  * credential is never kept, nor is such a param's value in the URL, a JSON body's or GraphQL
- * variables' field, or a form-like body's pair (D1756).
+ * variables' field, a form-like body's pair (D1756), or a GraphQL argument's literal (D1800).
  */
 export type KeptScratch = Readonly<{
   kind: 'scratch';
@@ -147,6 +147,23 @@ export function safeBody(body: string): string {
   return JSON.stringify(safe) === JSON.stringify(parsed) ? body : JSON.stringify(safe, null, 2);
 }
 
+/**
+ * A GraphQL argument or input field given a literal: its name, the `:` and a string, block
+ * string or number. Variables (`$pw`), enums and lists are not literals and never match.
+ */
+const ARGUMENT =
+  /([_A-Za-z][_0-9A-Za-z]*)(\s*:\s*)("""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+
+/**
+ * A GraphQL query as kept (D1800): an argument or input field named like a credential keeps
+ * its name with an empty string (`login(password: "")`); the rest of the query as typed.
+ */
+export function safeQuery(query: string): string {
+  return query.replace(ARGUMENT, (whole, name: string, colon: string) =>
+    credentialHeader(name) ? `${name}${colon}""` : whole,
+  );
+}
+
 /** The workspace a page's tabs belong to: the Scratch Pad, or a project by its name's hash. */
 export function workspaceOf(
   status: Readonly<{ scratchpad: boolean; name?: string | undefined }>,
@@ -189,7 +206,7 @@ function tabOf(value: unknown): KeptTab | undefined {
     body: safeBody(text(tab.body)),
     bodyMode: MODES.find((known) => known === tab.bodyMode) ?? (text(tab.body) ? 'text' : 'none'),
     form: rows(tab.form),
-    gqlQuery: text(tab.gqlQuery),
+    gqlQuery: safeQuery(text(tab.gqlQuery)),
     gqlVariables: safeBody(text(tab.gqlVariables)),
     auth: text(tab.auth),
   };
@@ -227,6 +244,7 @@ export class TabStore {
             headers: safeRows(tab.headers),
             form: safeRows(tab.form),
             body: safeBody(tab.body),
+            gqlQuery: safeQuery(tab.gqlQuery),
             gqlVariables: safeBody(tab.gqlVariables),
           }
         : tab,

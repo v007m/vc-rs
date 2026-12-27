@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   credentialHeader,
   safeBody,
+  safeQuery,
   safeUrl,
   TabStore,
   workspaceOf,
@@ -161,6 +162,40 @@ describe('kept tabs (D1691)', () => {
       ['api_key', ''],
       ['page', '2'],
     ]);
+  });
+
+  it('keeps a GraphQL argument named like a credential with an empty literal (D1800)', () => {
+    const storage = memory();
+    const store = new TabStore(storage, 'w');
+    const scratch = kept.tabs[1];
+    if (scratch?.kind !== 'scratch') throw new Error('no scratch tab');
+    const gqlQuery =
+      'mutation { login(username: "a", password: "hunter2", apiKey: "sk_live_x", pin: 4) { token } }';
+    store.write({ active: 0, tabs: [{ ...scratch, gqlQuery }] });
+    const raw = storage.data.get(store.key) ?? '';
+    for (const value of ['hunter2', 'sk_live_x']) expect(raw).not.toContain(value);
+    const back = store.read()?.tabs[0];
+    expect(back?.kind === 'scratch' && back.gqlQuery).toBe(
+      'mutation { login(username: "a", password: "", apiKey: "", pin: 4) { token } }',
+    );
+    storage.data.set(store.key, JSON.stringify({ tabs: [{ kind: 'scratch', gqlQuery }] }));
+    const read = store.read()?.tabs[0];
+    expect(read?.kind === 'scratch' && read.gqlQuery).not.toContain('hunter2');
+  });
+
+  it('empties only the literals of credential-named arguments and input fields', () => {
+    expect(safeQuery('{ login(username: "a") { id } }')).toBe('{ login(username: "a") { id } }');
+    expect(safeQuery('{ a(secret:"x \\" y", n: 1) }')).toBe('{ a(secret:"", n: 1) }');
+    expect(safeQuery('{ a(token : -1.5e3, sessionId: 42) }')).toBe(
+      '{ a(token : "", sessionId: "") }',
+    );
+    expect(safeQuery('{ a(input: {password: """p\nq""", name: "n"}) }')).toBe(
+      '{ a(input: {password: "", name: "n"}) }',
+    );
+    expect(safeQuery('query($pw: String) { a(password: $pw, auth: BASIC) }')).toBe(
+      'query($pw: String) { a(password: $pw, auth: BASIC) }',
+    );
+    expect(safeQuery('{ a(note: "password: \\"x\\"") }')).toBe('{ a(note: "password: \\"x\\"") }');
   });
 
   it('drops the userinfo from a kept URL, the host and the rest kept (D1711)', () => {
