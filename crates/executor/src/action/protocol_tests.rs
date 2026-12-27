@@ -53,3 +53,34 @@ fn the_response_is_the_http_runtime_s_view_of_the_exchange_and_a_stream_s_adds_i
         None
     );
 }
+
+#[tokio::test]
+async fn a_reflected_grpc_response_is_read_by_what_the_server_it_came_from_reflected() {
+    let mut fixture = Fixture::new();
+    let call = crate::grpc_fixture::grpc_call(&mut fixture, "GetOrder");
+    fixture.program.descriptors.clear();
+    fixture.api_mut(call).grpc.as_mut().unwrap().proto = None;
+    let api = fixture.api_mut(call).clone();
+    let descriptors = Descriptors::decode(&fixture.program);
+    let pool = prost_reflect::DescriptorPool::decode(crate::grpc_fixture::descriptors().as_slice()).unwrap();
+    let servers = descriptors.reflected("orders.v1.OrderService").unwrap();
+    assert!(servers.get_or_ask("a.test", || async { Ok(pool.clone()) }).await.is_ok());
+    let mut trailers = HeaderMap::new();
+    drop(trailers.insert("grpc-status", http::HeaderValue::from_static("0")));
+    let body = Bytes::from_static(&[0, 0, 0, 0, 5, 0x0a, 3, b'o', b'-', b'1']);
+    let response = HttpResponse { status: StatusCode::OK, headers: HeaderMap::new(), body, wire_size: 0, trailers };
+    let exchange = |host: &str| Exchange {
+        request: RenderedRequest::new(
+            http::Method::POST,
+            format!("grpc://{host}{}", "/orders.v1.OrderService/GetOrder").parse().unwrap(),
+        ),
+        response: response.clone(),
+        timing: Timing::default(),
+        connection: ConnectionInfo::default(),
+        messages: Vec::new(),
+    };
+    let read = |host| ProtocolRuntimes::standard().response((&api, &descriptors), &exchange(host)).unwrap();
+    assert_eq!(read("a.test")["body"], json!({"id": "o-1", "state": "STATE_UNSPECIFIED", "totalCents": "0"}));
+    let unread = crate::action::request::received(&exchange("b.test"))["body"].clone();
+    assert_eq!(read("b.test")["body"], unread, "another server's answer is left as received");
+}

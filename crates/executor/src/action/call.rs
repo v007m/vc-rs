@@ -16,6 +16,7 @@ use super::format_read;
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
+use super::reflection;
 use super::request;
 use super::stream_call::{self, Asked};
 use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
@@ -102,7 +103,8 @@ impl CallExecutor {
     ) -> Result<Ready, Failure> {
         let program = &cx.program;
         let pricing = self.runtimes.pricing(render, (api, program))?;
-        let runtime = self.runtimes.bound(cx.descriptors(), (api, pricing.clone()))?;
+        let url = reflection::url(render, (api, action))?;
+        let runtime = self.runtimes.bound((cx.descriptors(), url.as_ref()), (api, pricing.clone()))?;
         let client_cert = auth::cert_choice(program, cx.client_certs(), (api, action))?;
         let call = Call {
             request: runtime.request(render, api, (id, action))?,

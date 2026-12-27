@@ -136,7 +136,7 @@ fn response_ai_messages_holds_the_request_s_conversation_and_the_model_s_turn_or
 fn a_2xx_that_does_not_fit_is_v5143_naming_the_format_and_path_and_any_other_status_is_left_alone() {
     let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
     let (mut fixture, call) = chat(true);
-    let runtime = runtimes.bound(&descriptors, (&*fixture.api_mut(call), None)).unwrap();
+    let runtime = runtimes.bound((&descriptors, None), (&*fixture.api_mut(call), None)).unwrap();
     let read = |code, body: &Value| runtime.errors(&runtime.response(&exchange(code, body)));
     assert_eq!(read(200, &whole()), Ok(Vec::new()));
     let failure = read(200, &json!({})).unwrap_err();

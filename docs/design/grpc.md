@@ -74,7 +74,7 @@ tests:
   - `service` and `rpc` must exist (V2319, with a did-you-mean).
   - Literal parts of `body` are checked against the input message: an unknown field or a wrong JSON type is V2320.
   - The rpc's streaming kind decides whether `exchange` is required. A streaming rpc without `exchange`, or `exchange` on a unary rpc, is V2321.
-  - With `reflection: true`, the executor asks the server through `grpc.reflection.v1`, falling back to `v1alpha`, once per service per run (a shared slot; a failed ask is not kept, so the next call asks again, D836, D837). The checks above then run at call time as V5135. A server that does not support reflection is V5136.
+  - With `reflection: true`, the executor asks the server through `grpc.reflection.v1`, falling back to `v1alpha`, once per service per server per run (a shared slot for each server the service is called on, named by the call's URL before any hook: its authority and the path before `/<service>/<rpc>`; a failed ask is not kept, so the next call asks again, D836, D837, D1761). Two servers of one service each use their own descriptors. The checks above then run at call time as V5135. A server that does not support reflection is V5136.
 - **Response.** For a unary rpc:
   - `response.status` is the code's name (`OK`, `NOT_FOUND`…). `expect.status` takes a name or a number.
   - `response.statusMessage` is the decoded `grpc-message`.
@@ -109,7 +109,7 @@ tests:
 | --- | --- | --- |
 | Shape | `vc-model` | `Protocol::Grpc`. `GrpcCall { service, rpc, proto, kind }`, `kind` one of `Unary`, `ServerStream`, `ClientStream` or `Bidi` (`proto` and `kind` are `None` under reflection). The `Program` holds each named `.proto`'s encoded `FileDescriptorSet`, imports included, as `Vec<u8>` keyed by its path (D811). |
 | Compile | `vc-compiler` (pure) | `protox` with a `FileResolver` over the proto texts the engine preloaded (D132). `prost-reflect` checks service, rpc, kind and literal body fields. |
-| Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client (`action/reflection.rs`) is hand-written `prost` messages. It runs once per service in a shared slot (D836). |
+| Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client (`action/reflection.rs`) is hand-written `prost` messages. It runs once per service and server, in a chain of write-once slots per service (D836, D1761). |
 | Checks | `vc-executor` matchers | `status` by name or number, `statusMessage`, the `trailers` root and `messages` (as for streams). |
 | Transport | `vc-adapter-http` | `Transport::send` gains response trailers: `HttpResponse.trailers`, empty for HTTP/1.1. `StreamTransport::open` gains a `Grpc` mode on an h2 stream that yields one frame per length-prefixed message and half-closes on `finish`. A cleartext `grpc://` uses h2 prior knowledge, and tunnels through a proxy by `CONNECT` (D822); a `grpcs://` offers only `h2`, and a server that does not pick it is V5134 before any request (D820). |
 | Importer | `vc-adapter-importers` | The `grpc` importer reads encoded descriptors: the engine compiles a `.proto` of the project, or `vc_executor::reflected_descriptors` asks a server (`action/reflection_list.rs`). It drafts a `DraftGrpc` (`vc-interfaces`, `import_grpc.rs`) that the engine writes (D840–D842). |

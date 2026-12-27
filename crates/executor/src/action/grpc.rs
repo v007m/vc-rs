@@ -15,7 +15,7 @@ use vc_diagnostics::Code;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest, grpc_code_name};
 
 use super::call::timeout;
-use super::descriptors::Descriptors;
+use super::descriptors::DescriptorsAt;
 use super::grpc_wire;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::request;
@@ -117,12 +117,12 @@ impl ProtocolRuntime for GrpcRuntime {
         u16::from(grpc_wire::status(exchange))
     }
 
-    fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
+    fn bind(&self, (descriptors, url): DescriptorsAt<'_>, api: &Api) -> Result<Option<Bound>, Failure> {
         let call = api.grpc.as_ref().ok_or_else(|| Failure::new("the `grpc` api names no rpc"))?;
         let reflected = call.proto.is_none();
         let unfit =
             |why| if reflected { Failure::new(why).with_code(Code::V5135.to_string()) } else { Failure::new(why) };
-        let method = descriptors.method(call).map_err(unfit)?;
+        let method = descriptors.method(call, url).map_err(unfit)?;
         Ok(Some(Arc::new(Self { method: Some(method), reflected })))
     }
 }

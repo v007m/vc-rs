@@ -9,7 +9,7 @@ use serde_json::Value;
 use vc_diagnostics::Code;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest};
 
-use super::descriptors::Descriptors;
+use super::descriptors::DescriptorsAt;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::stream::StreamRuntime;
 use crate::Render;
@@ -132,7 +132,7 @@ impl ProtocolRuntime for AiRuntime {
     }
 
     /// The inner runtime bound to `api`, still read as an `ai` api's.
-    fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
+    fn bind(&self, descriptors: DescriptorsAt<'_>, api: &Api) -> Result<Option<Bound>, Failure> {
         let bound = self.inner.bind(descriptors, api)?;
         let rewrapped =
             |inner| Arc::new(Self { inner, format: Arc::clone(&self.format), pricing: self.pricing.clone() });
