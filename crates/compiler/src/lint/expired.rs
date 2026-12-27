@@ -8,10 +8,10 @@ use vc_parser::Entry;
 
 use super::{Lint, LintCx, whole_lines};
 use crate::link;
-use crate::link::Source;
+use crate::link::{Source, Today};
 
 /// Reports every `key` whose `until` is before today; needs today's date, so it finds nothing
-/// when the caller gave none.
+/// when the caller gave none. Each date it compares is recorded in [`LintCx::today`] (D1765).
 pub struct Expired {
     /// The key: `skip` or `allowFailure`.
     key: &'static str,
@@ -45,23 +45,20 @@ impl Lint for Expired {
     }
 
     fn check(&self, cx: &LintCx<'_, '_>) -> Vec<Diagnostic> {
-        let Some(today) = cx.today else { return Vec::new() };
         let mut found = Vec::new();
         for source in cx.test_files() {
             let dated = std::iter::once(source.root).chain(link::list(source.root, "tests"));
-            found.extend(dated.filter_map(|node| self.expired(source, node.entry(self.key)?, today)));
+            found.extend(dated.filter_map(|node| self.expired(source, node.entry(self.key)?, cx.today)));
         }
         found
     }
 }
 
 impl Expired {
-    fn expired(&self, source: &Source<'_>, entry: &Entry, today: Date) -> Option<Diagnostic> {
+    fn expired(&self, source: &Source<'_>, entry: &Entry, today: &Today) -> Option<Diagnostic> {
         let until = entry.value.get("until")?;
         let last = Date::parse(until.as_scalar()?.text.as_str())?;
-        if today <= last {
-            return None;
-        }
+        let today = today.after(last)?;
         let message = format!("this {} expired after {last}", self.key);
         let diagnostic = Diagnostic::new(self.code, until.span, message).label(format!("today is {today}"));
         let diagnostic = diagnostic.note(self.note).help(self.help);

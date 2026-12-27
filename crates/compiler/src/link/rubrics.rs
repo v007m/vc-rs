@@ -4,11 +4,13 @@
 //! rubric file that does not read, that takes a preset's ID or that another file's ID clashes
 //! with is V2220.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use vc_diagnostics::{Code, Diagnostic};
-use vc_model::{Rubric, RubricId, SourcePath};
+use vc_model::{Rubric, RubricId};
 use vc_parser::Node;
+
+use super::reads::Listing;
 
 /// Where the project's rubrics live.
 const FOLDER: &str = "rubrics/";
@@ -37,11 +39,11 @@ pub struct Rubrics {
 
 impl Rubrics {
     /// The rubrics among the `assets` the project lists and the data files it was `given`.
-    pub fn new(given: &HashMap<&str, &Node>, assets: Option<&BTreeSet<SourcePath>>) -> Self {
+    pub fn new(given: &HashMap<&str, &Node>, assets: Option<&Listing<'_>>) -> Self {
         let mut rubrics = Self { files: BTreeMap::new(), problems: Vec::new(), complete: assets.is_some() };
         let given: BTreeMap<&str, &Node> =
             given.iter().filter(|(path, _)| folder_id(path).is_some()).map(|(path, root)| (*path, *root)).collect();
-        let listed = assets.into_iter().flatten().map(SourcePath::as_str).chain(given.keys().copied());
+        let listed = assets.into_iter().flat_map(|assets| assets.under(FOLDER)).chain(given.keys().copied());
         for (path, id) in listed.filter_map(|path| Some((path, folder_id(path)?))) {
             rubrics.files.entry(id).or_insert_with(|| (path.to_owned(), None));
         }

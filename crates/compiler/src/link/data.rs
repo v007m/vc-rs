@@ -9,17 +9,18 @@
 //! entry outside the project must be under one of `datasets.allowRoots` (V1012). That check is
 //! lexical; the engine checks the canonical paths again, which catches symlinks.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FileKind, Namespace, Reference, Segment, SourceFiles, SourcePath};
-use vc_parser::{Node, Value};
+use vc_model::{FileKind, Namespace, Reference, Segment, SourceFile, SourceFileId, SourceFiles, SourcePath};
+use vc_parser::{Node, Syntax, Value};
 
 use super::assets;
 use super::body_schema;
 use super::path_rule::PATH_RULE;
 use super::project;
 use super::project::{Project, Source};
+use super::reads::Listing;
 use super::rubrics::Rubrics;
 use super::uses;
 use crate::cache::CacheEntry;
@@ -67,11 +68,11 @@ impl<'a> Data<'a> {
     pub fn new(
         project: &Project<'a>,
         (entries, files): (&'a [CacheEntry], &'a SourceFiles),
-        assets: Option<&BTreeSet<SourcePath>>,
+        assets: Option<&Listing<'_>>,
     ) -> (Self, Diagnostics) {
         let given = given(entries, files);
         let documents = Documents::new(project, (entries, files));
-        let listed = assets.into_iter().flatten().map(SourcePath::as_str).chain(given.keys().copied());
+        let listed = assets.into_iter().flat_map(|assets| assets.under(FOLDER)).chain(given.keys().copied());
         let listed = listed.filter(|path| !documents.schema_paths().contains(*path));
         let mut sets: BTreeMap<String, Set> =
             listed.filter_map(|path| Some((folder_id(path)?, Set { path: path.to_owned(), root: None }))).collect();
@@ -143,7 +144,7 @@ impl<'a> Data<'a> {
     }
 
     /// The data files the project names and the compile was not given.
-    pub fn wanted(&self, project: &Project<'_>, assets: Option<&BTreeSet<SourcePath>>) -> Vec<DataWanted> {
+    pub fn wanted(&self, project: &Project<'_>, assets: Option<&Listing<'_>>) -> Vec<DataWanted> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
         wanted.extend(self.sets.values().map(|set| (set.path.clone(), set.root.clone())));
         for source in &project.sources {
@@ -250,8 +251,8 @@ fn named(text: &str) -> Option<&str> {
 }
 
 /// Whether `path` is one of the listed files.
-fn listed(assets: &BTreeSet<SourcePath>, path: &str) -> bool {
-    SourcePath::new(path).is_ok_and(|path| assets.contains(&path))
+fn listed(assets: &Listing<'_>, path: &str) -> bool {
+    SourcePath::new(path).is_ok_and(|path| assets.contains(path.as_str()))
 }
 
 /// The `examples` and `forEach` values of a file: where rows are read.
@@ -268,6 +269,26 @@ fn allow_roots(datasets: &Node) -> Vec<SourcePath> {
     written.filter_map(|root| SourcePath::data(root).ok()).collect()
 }
 
+/// The `datasets.allowRoots` of the root config among `files`, as the link reads them; none
+/// when there is no config or it does not parse.
+pub fn allowed_roots(files: &[SourceFile]) -> Vec<SourcePath> {
+    let mut configs: Vec<&SourceFile> = files.iter().filter(|file| file.kind() == Some(FileKind::Config)).collect();
+    configs.sort_by(|a, b| a.path.cmp(&b.path));
+    let config = configs
+        .first()
+        .and_then(|config| vc_parser::parse(SourceFileId::new(0), Syntax::of(&config.path), &config.text).0);
+    config.as_ref().and_then(|config| config.get("datasets")).map(allow_roots).unwrap_or_default()
+}
+
+/// The first of `roots` the data file at `path` is under when it is outside the project, which
+/// it is read under; `None` inside the project, and for an outside path under none of them,
+/// which may not be read (V1012).
+pub fn root_of(path: &SourcePath, roots: &[SourcePath]) -> Option<SourcePath> {
+    let under =
+        |root: &&SourcePath| path.as_str().strip_prefix(root.as_str()).is_some_and(|rest| rest.starts_with('/'));
+    roots.iter().find(under).cloned().filter(|_| path.is_outside())
+}
+
 /// A `datasets.files` entry: its ID and file when it has both, or why the file may not be read.
 type Configured<'n> = Result<Option<(&'n str, Set)>, Box<Diagnostic>>;
 
@@ -281,9 +302,7 @@ fn configured<'n>(node: &'n Node, roots: &[SourcePath]) -> Configured<'n> {
             format!("the dataset file `{written}` is not a relative path to a file"),
         )));
     };
-    let under =
-        |root: &&SourcePath| path.as_str().strip_prefix(root.as_str()).is_some_and(|rest| rest.starts_with('/'));
-    let root = roots.iter().find(under).cloned().filter(|_| path.is_outside());
+    let root = root_of(&path, roots);
     if path.is_outside() && root.is_none() {
         return Err(Box::new(unreadable(file, format!("the dataset file `{written}` is outside the project"))));
     }
@@ -300,7 +319,7 @@ fn unreadable(file: &Node, message: String) -> Diagnostic {
 mod tests {
     use vc_model::SourcePath;
 
-    use super::{allow_roots, configured, folder_id, named};
+    use super::{allow_roots, allowed_roots, configured, folder_id, named, root_of};
 
     fn node(yaml: &str) -> vc_parser::Node {
         vc_parser::parse(vc_model::SourceFileId::new(0), vc_parser::Syntax::Yaml, yaml).0.unwrap()
@@ -342,5 +361,36 @@ mod tests {
             assert_eq!(set(bad).err().map(|d| d.code), Some(vc_diagnostics::Code::V1012), "{bad}");
         }
         assert!(set("[a]").unwrap().is_none());
+    }
+
+    #[test]
+    fn an_outside_data_file_is_read_under_the_first_allowed_root_it_is_under() {
+        let path = |text: &str| SourcePath::data(text).unwrap();
+        let roots = [path("../shared"), path("../shared/deep"), path("../other")];
+        assert_eq!(root_of(&path("datasets/c.csv"), &roots), None, "inside the project");
+        assert_eq!(root_of(&path("../shared/deep/c.csv"), &roots), Some(path("../shared")));
+        assert_eq!(root_of(&path("../other/c.csv"), &roots), Some(path("../other")));
+        for outside in ["../shared-data/c.csv", "../../c.csv", "../shared"] {
+            assert_eq!(root_of(&path(outside), &roots), None, "{outside}");
+        }
+        assert_eq!(root_of(&path("../shared/c.csv"), &[]), None);
+    }
+
+    #[test]
+    fn the_allowed_roots_are_read_from_the_root_config_among_the_files() {
+        let file = |path: &str, text: &str| vc_model::SourceFile {
+            path: SourcePath::new(path).unwrap(),
+            text: text.to_owned(),
+            hash: vc_model::ContentHash::new([0; 32]),
+        };
+        let api = file("services/a/a.api.yaml", "datasets: {allowRoots: [../api]}\n");
+        let yaml = file("vibranium.config.yaml", "datasets:\n  allowRoots: [../shared, ../x/../other]\n");
+        let roots = allowed_roots(&[api.clone(), yaml.clone()]);
+        assert_eq!(roots, [SourcePath::data("../shared").unwrap(), SourcePath::data("../other").unwrap()]);
+        let json = file("vibranium.config.json", r#"{"datasets": {"allowRoots": ["../json"]}}"#);
+        assert_eq!(allowed_roots(&[yaml, json]), [SourcePath::data("../json").unwrap()], "the first config by path");
+        assert!(allowed_roots(std::slice::from_ref(&api)).is_empty(), "no config");
+        assert!(allowed_roots(&[api, file("vibranium.config.yaml", "datasets: [\n")]).is_empty(), "no parse");
+        assert!(allowed_roots(&[file("vibranium.config.yaml", "syntaxVersion: 2\n")]).is_empty(), "none written");
     }
 }

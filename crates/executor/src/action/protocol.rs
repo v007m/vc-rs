@@ -8,7 +8,7 @@ use serde_json::Value;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, PriceTable, Program, Protocol, RenderedRequest};
 
 use super::ai::AiRuntime;
-use super::descriptors::Descriptors;
+use super::descriptors::DescriptorsAt;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
 use super::jsonrpc::JsonrpcRuntime;
@@ -48,13 +48,14 @@ pub trait ProtocolRuntime: fmt::Debug + Send + Sync {
     fn status(&self, exchange: &Exchange) -> u16 {
         exchange.response.status.as_u16()
     }
-    /// A runtime for calls to `api` that holds what it reads from the run's `descriptors`; `None`
-    /// for a type that needs none, whose calls this runtime serves as it is (D825).
+    /// A runtime for calls to `api` that holds what it reads from the run's `descriptors`, as
+    /// the server the call goes to has them; `None` for a type that needs none, whose calls this
+    /// runtime serves as it is (D825, D1761).
     ///
     /// # Errors
     ///
     /// A failure when `api`'s call cannot be built: for `grpc`, its rpc's descriptors are missing.
-    fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
+    fn bind(&self, descriptors: DescriptorsAt<'_>, api: &Api) -> Result<Option<Bound>, Failure> {
         let _ = (descriptors, api);
         Ok(None)
     }
@@ -107,15 +108,15 @@ impl ProtocolRuntimes {
         Self { runtimes, formats: AiFormats::standard(), prices }
     }
 
-    /// The runtime for calls to `api`, bound to it (D825), reading its answer when it has an `ai`
-    /// block (D1173), priced by `pricing` (D1176).
+    /// The runtime for calls to `api`, bound to it with `descriptors` (D825, D1761), reading its
+    /// answer when it has an `ai` block (D1173), priced by `pricing` (D1176).
     ///
     /// # Errors
     ///
     /// A failure when the registry has no runtime for `api`'s type, or it cannot bind to `api`.
     pub(crate) fn bound(
         &self,
-        descriptors: &Descriptors,
+        descriptors: DescriptorsAt<'_>,
         (api, pricing): (&Api, Option<Pricing>),
     ) -> Result<Arc<dyn ProtocolRuntime>, Failure> {
         let missing = || Failure::new(format!("no runtime for {} api", api.protocol.named()));
@@ -158,10 +159,12 @@ impl ProtocolRuntimes {
     }
 
     /// The `response` root a call to `api` gives for `exchange`: what its checks, saves and later
-    /// actions see, read with the run's `descriptors`, without an `ai` answer's `cost`, which
-    /// only the call itself prices (D1176). `None` for a type without a runtime.
+    /// actions see, read with the run's descriptors as the server at their URL has them (D1761),
+    /// without an `ai` answer's `cost`, which only the call itself prices (D1176). `None` for a
+    /// type without a runtime. The URL is the call's as sent, not `exchange`'s once masked, since
+    /// a masked URL names another server (D1767).
     #[must_use]
-    pub fn response(&self, (api, descriptors): (&Api, &Descriptors), exchange: &Exchange) -> Option<Value> {
+    pub fn response(&self, (api, descriptors): (&Api, DescriptorsAt<'_>), exchange: &Exchange) -> Option<Value> {
         let runtime = self.get(api.protocol)?;
         let bound = runtime.bind(descriptors, api).ok().flatten().unwrap_or(runtime);
         Some(AiRuntime::wrapped(bound, api, (&self.formats, None)).response(exchange))

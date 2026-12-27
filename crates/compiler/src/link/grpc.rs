@@ -4,7 +4,7 @@
 //! rpc's streaming kind (V2321) and a literal `body` that does not fit its input (V2320).
 //! A file not given yet, or one whose service is asked for by reflection, is checked at run time.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 
 use prost_reflect::{DescriptorPool, MethodDescriptor, ServiceDescriptor};
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -14,6 +14,7 @@ use vc_parser::{Entry, Node};
 use super::data::Data;
 use super::grpc_body;
 use super::project::{self, Project, Source};
+use super::reads::Listing;
 use crate::grpc::{self, Broken};
 use crate::suggest::{self, Misspelling};
 use crate::{shape_check, shapes};
@@ -22,7 +23,7 @@ use crate::{shape_check, shapes};
 pub struct Given<'g> {
     pub data: &'g Data<'g>,
     pub files: &'g SourceFiles,
-    pub assets: Option<&'g BTreeSet<SourcePath>>,
+    pub assets: Option<&'g Listing<'g>>,
 }
 
 /// Every problem of the project's `grpc` api files.
@@ -142,10 +143,11 @@ fn unbuilt(given: &Given<'_>, (name, node): (&str, &Node), why: &Broken) -> Diag
 }
 
 /// V2004 when the file named `name` is under no `grpc.protoRoots` folder.
-fn absent(project: &Project<'_>, assets: &BTreeSet<SourcePath>, (name, node): (&str, &Node)) -> Option<Diagnostic> {
+fn absent(project: &Project<'_>, assets: &Listing<'_>, (name, node): (&str, &Node)) -> Option<Diagnostic> {
     let roots = grpc::roots(project);
-    let present =
-        roots.iter().any(|root| SourcePath::new(&grpc::joined(root, name)).is_ok_and(|path| assets.contains(&path)));
+    let listed =
+        |root: &String| SourcePath::new(&grpc::joined(root, name)).is_ok_and(|path| assets.contains(path.as_str()));
+    let present = roots.iter().any(listed);
     if present {
         return None;
     }
