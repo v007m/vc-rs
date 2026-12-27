@@ -97,16 +97,40 @@ describe('gridEdits', () => {
 describe('gridProblem', () => {
   it('asks for camelCase, unique environment names and plain variable names', () => {
     const draft = addColumn(grid());
-    expect(gridProblem(draft)).toBe('Name the new environment.');
+    expect(gridProblem(grid(), draft)).toBe('Name the new environment.');
     draft.columns[3] = { key: '+3', id: 'staging' };
-    expect(gridProblem(draft)).toBe('There is a profile staging already.');
+    expect(gridProblem(grid(), draft)).toBe('There is a profile staging already.');
     draft.columns[3] = { key: '+3', id: 'Eu West' };
-    expect(gridProblem(draft)).toBe('Use a camelCase word, such as staging or euWest.');
+    expect(gridProblem(grid(), draft)).toBe('Use a camelCase word, such as staging or euWest.');
     draft.columns[3] = { key: '+3', id: 'euWest' };
-    expect(gridProblem(draft)).toBeUndefined();
-    expect(gridProblem(addVar(draft, 'bad name'))).toBe(
+    expect(gridProblem(grid(), draft)).toBeUndefined();
+    expect(gridProblem(grid(), addVar(draft, 'bad name'))).toBe(
       'Use letters, digits and _, such as ordersUrl.',
     );
-    expect(gridProblem(addVar(draft, 'baseUrl'))).toBe('There is a variable baseUrl already.');
+    expect(gridProblem(grid(), addVar(draft, 'baseUrl'))).toBe(
+      'There is a variable baseUrl already.',
+    );
+  });
+
+  it('holds only the names added or changed here to the rules, so an odd one in the file saves', () => {
+    const odd = () =>
+      gridOf(
+        ['eu_west'],
+        [{ key: 'vars.api-url', layers: [{ value: 'http://a', source: 'vibranium.config.yaml' }] }],
+      );
+    const draft = odd();
+    draft.cells[cellKey('api-url', 'base')] = 'http://b';
+    expect(gridProblem(odd(), draft)).toBeUndefined();
+    const renamed = {
+      ...draft,
+      columns: draft.columns.map((c) => (c.at === 0 ? { ...c, id: 'eu west' } : c)),
+    };
+    expect(gridProblem(odd(), renamed)).toBe('Use a camelCase word, such as staging or euWest.');
+    expect(gridProblem(odd(), addVar(draft, 'new-url'))).toBe(
+      'Use letters, digits and _, such as ordersUrl.',
+    );
+    expect(gridProblem(odd(), addVar(draft, 'api-url'))).toBe(
+      'Use letters, digits and _, such as ordersUrl.',
+    );
   });
 });

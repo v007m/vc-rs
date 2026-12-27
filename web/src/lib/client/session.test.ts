@@ -302,6 +302,36 @@ describe('ClientSession tabs', () => {
     ]);
   });
 
+  it('is loaded only once the apis read, so kept tabs wait for them', async () => {
+    let fail = true;
+    const port = fakePort({
+      apis: () => (fail ? Promise.reject(new Error('engine down')) : Promise.resolve(apis)),
+    });
+    const session = new ClientSession(port);
+    await session.load();
+    expect([session.loaded, session.error]).toEqual([false, 'engine down']);
+    fail = false;
+    await session.load();
+    expect([session.loaded, session.error]).toEqual([true, undefined]);
+  });
+
+  it('opens kept tabs ahead of the ones opened while the apis could not load', async () => {
+    const session = new ClientSession(fakePort());
+    const meanwhile = session.scratch();
+    await session.load();
+    const kept = {
+      active: 0,
+      tabs: [
+        { kind: 'api', api: 'users#listUsers' },
+        { kind: 'api', api: 'users#gone' },
+      ] as const,
+    };
+    await session.restore(kept);
+    expect(session.tabs.map((tab) => tab.title)).toEqual(['List users', 'Untitled request']);
+    expect(session.activeId).toBe(meanwhile.id);
+    expect(session.snapshot().tabs[0]).toEqual({ kind: 'api', api: 'users#listUsers' });
+  });
+
   it('opens closed tabs again, last first, a scratch tab with its values (D1701)', async () => {
     const session = await opened(fakePort(), 'users#listUsers');
     const scratch = session.scratch();

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RunSession } from '#lib/run/session.svelte.ts';
@@ -12,6 +12,7 @@ import { ClientLayout } from './layout.svelte.ts';
 import type { CallInput, ClientPort, HarInput, SaveCallInput } from './port.ts';
 import { noSeams } from './seams.ts';
 import { ClientSession } from './session.svelte.ts';
+import { TabStore } from './tabs.ts';
 
 const body = { id: 'u_1', email: 'grace@example.com' };
 const changes = {
@@ -129,7 +130,7 @@ function setup(configured = true, reads = true) {
   };
 }
 
-function show(s: ReturnType<typeof setup>, importing?: string): void {
+function show(s: ReturnType<typeof setup>, importing?: string, tabs?: TabStore): void {
   const layout = new ClientLayout(undefined);
   const { client, port, project, setup: onboarding, toasts } = s;
   const args = {
@@ -141,6 +142,7 @@ function show(s: ReturnType<typeof setup>, importing?: string): void {
     setup: onboarding,
     toasts,
     importing,
+    tabs,
   };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
 }
@@ -358,6 +360,31 @@ describe('ClientScreen', () => {
     await user.click(screen.getByRole('menuitem', { name: /Save as…/ }));
     expect(screen.getByRole('dialog', { name: 'Save as api' })).toBeTruthy();
     expect(inits).toEqual([]);
+  });
+
+  it('keeps the stored tabs as they are while the apis fail to load (D1691)', async () => {
+    const s = setup();
+    let fail = true;
+    const apis = s.port.apis;
+    const client = new ClientSession({
+      ...s.port,
+      apis: () => (fail ? Promise.reject(new Error('engine down')) : apis()),
+    });
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: data.set.bind(data),
+    };
+    const raw = JSON.stringify({ tabs: [{ kind: 'api', api: 'users#listUsers' }], active: 0 });
+    data.set('vc.client.tabs:w', raw);
+    await client.load();
+    show({ ...s, client }, undefined, new TabStore(storage, 'w'));
+    await Promise.resolve();
+    expect([client.tabs.length, data.get('vc.client.tabs:w')]).toEqual([0, raw]);
+    fail = false;
+    await client.load();
+    await waitFor(() => expect(client.tabs.map((tab) => tab.title)).toEqual(['List users']));
+    expect(data.get('vc.client.tabs:w')).toBe(raw);
   });
 
   it('asks for the project setup before a HAR import in a folder without one', async () => {

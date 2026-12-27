@@ -137,6 +137,28 @@ describe('clientKeyAt (D1728)', () => {
   });
 });
 
+describe('clientKeyAt off Apple platforms', () => {
+  function pressIn(target: HTMLElement, init: KeyboardEventInit) {
+    let found: ReturnType<typeof clientKeyAt>;
+    target.addEventListener('keydown', (event) => (found = clientKeyAt(event, 'browser', false)), {
+      once: true,
+    });
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    return found;
+  }
+
+  it('leaves Ctrl+Alt chords, which AltGr sends, to a text field and keeps them outside it', () => {
+    const field = document.body.appendChild(document.createElement('input'));
+    const altGr = { code: 'KeyC', ctrlKey: true, altKey: true };
+    expect(pressIn(field, altGr)).toBeUndefined();
+    expect(pressIn(field, { code: 'KeyS', ctrlKey: true })).toEqual({ action: 'save' });
+    expect(pressIn(field, { code: 'KeyW', altKey: true })).toBeUndefined();
+    const button = document.body.appendChild(document.createElement('button'));
+    expect(pressIn(button, altGr)).toEqual({ action: 'code' });
+    document.body.replaceChildren();
+  });
+});
+
 describe('chordHint', () => {
   it('writes the chord in force, in Apple marks or words', () => {
     expect(chordHint('new', 'browser', true)).toBe('⌥T');

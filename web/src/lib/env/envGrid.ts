@@ -74,17 +74,24 @@ export function addVar(grid: EnvGrid, name: string): EnvGrid {
   return { ...grid, vars: [...grid.vars, name] };
 }
 
-/** Why `grid` cannot be saved, if it cannot: a nameless, bad or taken name. */
-export function gridProblem(grid: EnvGrid): string | undefined {
-  const named = grid.columns.slice(1);
-  for (const column of named) {
+/**
+ * Why `draft` cannot be saved, if it cannot: a nameless, bad or taken name. Only the names
+ * added or changed since `base` was read are held to the rules, so a var or profile the file
+ * already names otherwise (`api-url`, `eu_west`) never blocks a save (D1783).
+ */
+export function gridProblem(base: EnvGrid, draft: EnvGrid): string | undefined {
+  const named = draft.columns.slice(1);
+  const changed = (column: EnvColumn) =>
+    base.columns.find((c) => c.key === column.key)?.id !== column.id || column.at === undefined;
+  for (const column of named.filter(changed)) {
     if (column.at === undefined && column.id === '') return 'Name the new environment.';
     const others = named.filter((c) => c !== column).map(({ id }) => ({ id, isDefault: false }));
     const problem = profileProblem(column.id, others);
     if (problem) return problem;
   }
-  for (const [i, name] of grid.vars.entries()) {
-    const others = Object.fromEntries(grid.vars.filter((_, j) => j !== i).map((n) => [n, '']));
+  for (const [i, name] of draft.vars.entries()) {
+    if (i < base.vars.length) continue;
+    const others = Object.fromEntries(draft.vars.filter((_, j) => j !== i).map((n) => [n, '']));
     const problem = varProblem(name, others);
     if (problem) return problem;
   }

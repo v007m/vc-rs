@@ -51,7 +51,10 @@ export class ClientSession {
   flows: readonly FlowInfo[] = $state([]);
   tabs: ClientTab[] = $state([]);
   activeId: string | undefined = $state();
-  /** Whether the apis have been read once, so kept tabs can open (D1691). */
+  /**
+   * Whether the apis have been read once, so kept tabs can open (D1691). A failed read leaves it
+   * unset, so the kept tabs are neither opened nor written over until one succeeds.
+   */
   loaded = $state(false);
   /** How many sends this session made, so a history view knows to read again. */
   sent = $state(0);
@@ -116,10 +119,10 @@ export class ClientSession {
     try {
       [this.apis, this.flows] = await Promise.all([this.#port.apis(), this.#port.flows()]);
       this.#error = undefined;
+      this.loaded = true;
     } catch (error) {
       this.#error = message(error);
     }
-    this.loaded = true;
   }
 
   /** Brings the api's tab to the front, opening a tab for it when there is none. */
@@ -159,16 +162,23 @@ export class ClientSession {
     };
   }
 
+  /**
+   * Opens the kept tabs once the apis are read, ahead of any opened before then; an api tab
+   * whose api is gone is dropped. A tab already in front stays there.
+   */
   async restore(kept: KeptTabs | undefined): Promise<void> {
-    if (!kept || this.tabs.length > 0) return;
+    if (!kept) return;
+    const meanwhile = this.tabs.splice(0);
     for (const saved of kept.tabs) {
       if (saved.kind === 'scratch') this.#reopen(saved);
       const api = saved.kind === 'api' ? this.apis.find((a) => a.id === saved.api) : undefined;
       if (api) this.tabs.push(new CallTab(this.#port, this.#id(), api));
     }
-    const active = this.tabs[Math.min(kept.active, this.tabs.length - 1)];
-    this.activeId = active?.id;
-    await Promise.all(this.tabs.map((tab) => (tab.kind === 'api' ? tab.load() : undefined)));
+    const restored = this.tabs.slice();
+    this.tabs.push(...meanwhile);
+    const active = restored[Math.min(kept.active, restored.length - 1)];
+    if (meanwhile.length === 0) this.activeId = active?.id;
+    await Promise.all(restored.map((tab) => (tab.kind === 'api' ? tab.load() : undefined)));
   }
 
   #reopen(saved: Extract<KeptTab, { kind: 'scratch' }>): void {

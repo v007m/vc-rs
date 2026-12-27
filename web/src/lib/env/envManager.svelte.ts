@@ -44,7 +44,9 @@ export class EnvManager {
   #base: EnvGrid | undefined = $state.raw();
   #digest = '';
   readonly edits = $derived(this.#base && this.draft ? gridEdits(this.#base, this.draft) : []);
-  readonly problem = $derived(this.draft ? gridProblem(this.draft) : undefined);
+  readonly problem = $derived(
+    this.#base && this.draft ? gridProblem(this.#base, this.draft) : undefined,
+  );
   readonly #port: EnvFilesPort;
 
   constructor(port: EnvFilesPort) {

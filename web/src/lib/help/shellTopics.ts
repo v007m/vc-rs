@@ -77,7 +77,11 @@ export const keyTopics: HelpGroup = {
       'Go to the next or previous request tab, or to the tab at that place.',
       'In the Client in a browser; the desktop app uses ⌃Tab and ⌃⇧Tab for next and previous.',
     ),
-    entry('⌘L, ⌥⌘C', 'Focus the URL; open or close the code panel.', 'In the Client.'),
+    entry(
+      '⌘L, ⌥⌘C',
+      'Focus the URL; open or close the code panel.',
+      'In the Client. Off a Mac, Ctrl+Alt+C works outside a text field, since AltGr sends Ctrl+Alt there.',
+    ),
     entry(
       'F6 and Shift+F6',
       'Move focus to the next or previous region: rail, sidebar, top bar, the screen.',
