@@ -135,3 +135,80 @@ async fn a_file_without_apis_is_invalid() {
     let read = importer().read(&source(&json!({"name": "x"})), &opts(&[])).await;
     assert!(read.is_err_and(|error| error.to_string().contains("no `apis` list")));
 }
+
+#[tokio::test]
+async fn a_graphql_files_type_and_path_go_onto_each_api() {
+    let doc = json!({"type": "graphql", "baseUrl": "https://api.test", "graphql": {"path": "/api/graphql"}, "apis": [
+        {"id": "getUser", "graphql": {"document": "query GetUser { me { id } }", "variables": {"id": "${var.userId}"}}},
+        {"id": "ping", "type": "http", "path": "/ping"}
+    ]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let apis = &draft.groups[0].apis;
+    assert_eq!((apis[0].path.as_str(), apis[0].extra.get("type")), ("/api/graphql", Some(&json!("graphql"))));
+    let request = json!({"document": "query GetUser { me { id } }", "variables": {"id": "${var.userId}"}});
+    assert_eq!(apis[0].extra.get("graphql"), Some(&request));
+    assert_eq!((apis[1].path.as_str(), apis[1].extra.get("type")), ("/ping", Some(&json!("http"))));
+}
+
+#[tokio::test]
+async fn a_files_hooks_run_before_each_apis_own() {
+    let doc = json!({"baseUrl": "https://api.test", "beforeRequest": [{"script": "hooks/sign.ts#sign"}],
+        "afterResponse": [{"script": "hooks/check.ts#check"}], "apis": [
+        {"id": "upload", "path": "/upload", "beforeRequest": [{"script": "hooks/stamp.ts#stamp"}]}
+    ]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let api = &draft.groups[0].apis[0];
+    let before = json!([{"script": "hooks/sign.ts#sign"}, {"script": "hooks/stamp.ts#stamp"}]);
+    assert_eq!(api.extra.get("beforeRequest"), Some(&before));
+    assert_eq!(api.extra.get("afterResponse"), Some(&json!([{"script": "hooks/check.ts#check"}])));
+}
+
+#[tokio::test]
+async fn a_file_key_no_api_can_hold_refuses_the_copy_by_name() {
+    let doc = json!({"baseUrl": "https://api.test", "vars": {"region": "eu"},
+        "profiles": [{"id": "us", "vars": {"region": "us"}}], "apis": [{"id": "ping", "path": "/ping"}]});
+    let read = importer().read(&source(&doc), &opts(&[])).await;
+    let reason = "cannot read services/github/github.api.yaml: it sets `profiles`, which no api can carry into another file: \
+        take it out of the collection, save, then add it to the project by hand";
+    assert!(read.as_ref().is_err_and(|error| error.to_string() == reason), "{read:?}");
+    let doc = json!({"type": "graphql", "graphql": {"schema": {"$file": "s.graphql"}}, "grpc": {"service": "a.B"},
+        "apis": []});
+    let read = importer().read(&source(&doc), &opts(&[])).await;
+    assert!(read.is_err_and(|error| error.to_string().contains("it sets `graphql.schema`, `grpc`, which")));
+}
+
+#[tokio::test]
+async fn an_apis_own_auth_replaces_its_files_whole() {
+    let doc = json!({"baseUrl": "https://api.test", "auth": {"use": "github", "vars": {"scope": "repo"}}, "apis": [
+        {"id": "a", "path": "/a", "auth": {"use": "admin"}}, {"id": "b", "path": "/b"}
+    ]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let apis = &draft.groups[0].apis;
+    assert_eq!(apis[0].extra.get("auth"), Some(&json!({"use": "admin"})));
+    assert_eq!(apis[1].extra.get("auth"), Some(&json!({"use": "github", "vars": {"scope": "repo"}})));
+}
+
+#[tokio::test]
+async fn a_credential_at_any_depth_of_any_key_becomes_a_secret_reference() {
+    let doc = json!({"baseUrl": "https://api.test", "auth": {"use": "basic", "vars": {"user": "ada", "password": "hunter2"}},
+        "apis": [{"id": "me", "path": "/me", "cookies": {"session": "abc123", "theme": "dark"},
+            "body": {"user": {"name": "ada", "pin_code": 4321, "client_secret": "s3cr3t"}},
+            "jsonrpc": {"method": "login", "params": [{"token": "t0k3n", "keep": "${secret.KEPT}"}]}}]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let api = &draft.groups[0].apis[0];
+    let auth = json!({"use": "basic", "vars": {"user": "ada", "password": "${secret.GITHUB_PASSWORD}"}});
+    assert_eq!(api.extra.get("auth"), Some(&auth));
+    assert_eq!(api.extra.get("cookies"), Some(&json!({"session": "${secret.GITHUB_SESSION}", "theme": "dark"})));
+    let body = json!({"user": {"name": "ada", "pin_code": 4321, "client_secret": "${secret.GITHUB_CLIENT_SECRET}"}});
+    assert_eq!(api.body, Some(body));
+    let rpc = json!({"method": "login", "params": [{"token": "${secret.GITHUB_TOKEN}", "keep": "${secret.KEPT}"}]});
+    assert_eq!(api.extra.get("jsonrpc"), Some(&rpc));
+    let names: Vec<&str> = draft.secrets.iter().map(|secret| secret.name.as_str()).collect();
+    assert_eq!(names, ["GITHUB_CLIENT_SECRET", "GITHUB_PASSWORD", "GITHUB_SESSION", "GITHUB_TOKEN", "KEPT"]);
+    let places: Vec<&str> = draft.secrets.iter().map(|secret| secret.found_at.as_str()).collect();
+    let lifted =
+        ["body client_secret", "auth password", "cookies session", "jsonrpc token"].map(|at| format!("GET /me: {at}"));
+    assert_eq!(places[..4], lifted);
+    let shown = format!("{draft:?}");
+    assert!(["hunter2", "abc123", "s3cr3t", "t0k3n"].iter().all(|value| !shown.contains(value)), "{shown}");
+}

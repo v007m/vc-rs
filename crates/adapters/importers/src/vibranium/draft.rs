@@ -1,7 +1,8 @@
-//! A parsed vc api file as a draft. The file's own `auth`, `headers` and `vars` move down onto
-//! each api, so an api keeps what it sent; header, query and var values written out under a
-//! credential's name become `${secret.NAME}`, as do words too random to be anything but a secret,
-//! and every `${secret.NAME}` the apis use is declared in the project.
+//! A parsed vc api file as a draft. The file's own keys move down onto each api the way the file
+//! applies them, so an api keeps what it sent, and a file key no api can hold refuses the copy
+//! (D1751). A value written out under a credential's name, at any depth of any key, becomes
+//! `${secret.NAME}`, as do words too random to be anything but a secret (D1753), and every
+//! `${secret.NAME}` the apis use is declared in the project.
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
@@ -12,19 +13,20 @@ use crate::naming::camel;
 use crate::secret::{Found, Secrets};
 use crate::url::split_origin;
 
+use super::carried::{carried, uncarried};
+
 /// The keys a [`DraftApi`] has a field for; the others are copied as written.
 const OWN: [&str; 8] = ["id", "name", "method", "path", "vars", "query", "body", "save"];
-/// The file's keys each api takes when it has none of its own.
-const INHERITED: [&str; 3] = ["auth", "headers", "vars"];
 
 /// The draft of `doc`, an api file whose config sets `vars`.
 pub fn draft(doc: &Value, vars: &Value, opts: &ImportOptions) -> Result<ImportDraft, String> {
     let apis = doc.get("apis").and_then(Value::as_array).ok_or("it has no `apis` list")?;
+    refuse_uncarried(doc)?;
     let base = Base::of(doc.get("baseUrl").and_then(Value::as_str).unwrap_or_default(), vars, &opts.file_id);
     let mut found = Found::default();
     let mut drafted = Vec::new();
     for item in apis.iter().filter(|item| wanted(item, opts)) {
-        let item = inherited(doc, item);
+        let item = carried(doc, item);
         drafted.push(api(&item, &base.prefix, &mut Secrets { file: &opts.file_id, at: at(&item), found: &mut found }));
         used_secrets(&item, &mut found.secrets);
     }
@@ -76,22 +78,19 @@ fn wanted(item: &Value, opts: &ImportOptions) -> bool {
     opts.only.is_empty() || opts.only.iter().any(|only| *only == id || *only == full)
 }
 
-/// `item` with the file's `auth`, `headers` and `vars` it does not set itself.
-fn inherited(doc: &Value, item: &Value) -> Map<String, Value> {
-    let mut item = item.as_object().cloned().unwrap_or_default();
-    for key in INHERITED {
-        let Some(file) = doc.get(key) else { continue };
-        let own = item.get(key).cloned();
-        let merged = match (file, own) {
-            (Value::Object(file), Some(Value::Object(own))) => {
-                Value::Object(file.clone().into_iter().chain(own).collect())
-            }
-            (_, Some(own)) => own,
-            (file, None) => file.clone(),
-        };
-        item.insert(key.to_owned(), merged);
+/// Refuses a file with a key no api can carry, naming each, so a copy never drops one.
+fn refuse_uncarried(doc: &Value) -> Result<(), String> {
+    let keys = uncarried(doc);
+    if keys.is_empty() {
+        return Ok(());
     }
-    item
+    let named: Vec<String> = keys.iter().map(|key| format!("`{key}`")).collect();
+    let them = if keys.len() == 1 { "it" } else { "them" };
+    Err(format!(
+        "it sets {}, which no api can carry into another file: take {them} out of the collection, save, then \
+         add {them} to the project by hand",
+        named.join(", ")
+    ))
 }
 
 fn at(item: &Map<String, Value>) -> String {
@@ -114,18 +113,19 @@ fn api(item: &Map<String, Value>, prefix: &str, secrets: &mut Secrets<'_>) -> Dr
             .into_iter()
             .map(|(name, value)| (name, scalar(&value)))
             .collect(),
-        body: item.get("body").map(|body| secrets.value("body", body.clone())),
+        body: item.get("body").map(|body| deep("body", body.clone(), secrets)),
         save: object(item.get("save")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
         extra: extra.map(|(key, value)| (key.clone(), scrubbed(key, value, secrets))).collect(),
         ..DraftApi::default()
     }
 }
 
-/// `value` of the key `key` with its secrets replaced: a credential header written out, and any
-/// word too random to be anything but a secret.
+/// `value` of the key `key` with its secrets replaced: a credential header written out, and, at
+/// any depth of any other key, a value written out under a credential's name and any word too
+/// random to be anything but a secret.
 fn scrubbed(key: &str, value: &Value, secrets: &mut Secrets<'_>) -> Value {
     if key != "headers" {
-        return value.clone();
+        return deep(key, value.clone(), secrets);
     }
     Value::Object(fields("header", Some(value), secrets).into_iter().collect())
 }
@@ -134,16 +134,33 @@ fn scrubbed(key: &str, value: &Value, secrets: &mut Secrets<'_>) -> Value {
 /// replaced: a value written out under a credential's name, and any word too random to be
 /// anything but a secret, become `${secret.…}`.
 fn fields(kind: &str, value: Option<&Value>, secrets: &mut Secrets<'_>) -> IndexMap<String, Value> {
-    let scrub = |(name, value): (String, Value), secrets: &mut Secrets<'_>| {
-        let place = format!("{kind} {name}");
-        let scrubbed = match value {
-            Value::String(text) => json!(secrets.named(&place, &name, &text)),
-            Value::Number(_) if credential(&name) => json!(secrets.reference(&place)),
-            other => secrets.value(&place, other),
-        };
-        (name, scrubbed)
+    object(value).into_iter().map(|field| scrubbed_field(kind, field, secrets)).collect()
+}
+
+/// The field `name` of a `kind` with its secrets replaced: written out under a credential's
+/// name it is a reference, and a map or list in it is scrubbed through.
+fn scrubbed_field(kind: &str, (name, value): (String, Value), secrets: &mut Secrets<'_>) -> (String, Value) {
+    let place = format!("{kind} {name}");
+    let scrubbed = match value {
+        Value::String(text) => json!(secrets.named(&place, &name, &text)),
+        Value::Number(_) if credential(&name) => json!(secrets.reference(&place)),
+        other => deep(&place, other, secrets),
     };
-    object(value).into_iter().map(|field| scrub(field, secrets)).collect()
+    (name, scrubbed)
+}
+
+/// `value`, found at `place` (`auth`, `var trace`), with its secrets replaced at any depth: each
+/// field of a map as [`scrubbed_field`] does, named after the place's first word.
+fn deep(place: &str, value: Value, secrets: &mut Secrets<'_>) -> Value {
+    match value {
+        Value::Object(map) => {
+            let kind = place.split(' ').next().unwrap_or(place);
+            Value::Object(map.into_iter().map(|field| scrubbed_field(kind, field, secrets)).collect())
+        }
+        Value::Array(items) => items.into_iter().map(|item| deep(place, item, secrets)).collect(),
+        Value::String(text) => json!(secrets.text(place, &text)),
+        other => other,
+    }
 }
 
 /// Every `${secret.NAME}` `item` uses, as a secret the project must declare.

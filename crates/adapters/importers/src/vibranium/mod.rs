@@ -3,6 +3,7 @@
 //! with `vc-parser`, so this crate reads a parsed document; the config beside the file names
 //! what a `${var.…}` base URL holds.
 
+mod carried;
 mod draft;
 
 use std::sync::Arc;
