@@ -53,6 +53,60 @@ describe('ProjectStatus', () => {
     expect(project.active).toEqual(['dev']);
   });
 
+  it('starts on the profiles `vc ui --profile` named, over the config default (D1729)', async () => {
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({
+          profiles: ['dev', 'staging', 'eu'],
+          defaultProfile: 'dev',
+          activeProfiles: ['staging', 'eu'],
+        }),
+      }),
+    );
+    await project.load();
+    expect([project.profile, project.layers, project.defaultProfile]).toEqual([
+      'staging',
+      ['eu'],
+      'dev',
+    ]);
+    expect(project.active).toEqual(['staging', 'eu']);
+  });
+
+  it('keeps the picked profile and layers over a reload while they exist (D1729)', async () => {
+    let profiles = ['dev', 'qa', 'eu', 'us'];
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles, defaultProfile: 'dev', activeProfiles: ['eu'] }),
+      }),
+    );
+    await project.load();
+    project.useProfile('qa');
+    project.addLayer('eu');
+    project.addLayer('us');
+    profiles = ['dev', 'qa', 'euWest', 'us'];
+    await project.load();
+    expect(project.active).toEqual(['qa', 'us']);
+    profiles = ['dev', 'qaEast', 'us'];
+    await project.load();
+    expect(project.active).toEqual(['dev', 'us']);
+  });
+
+  it('falls back to the default when a renamed profile was picked, and launch layers are gone', async () => {
+    let profiles = ['dev', 'staging', 'eu'];
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({ profiles, defaultProfile: 'dev', activeProfiles: ['staging', 'eu'] }),
+      }),
+    );
+    await project.load();
+    project.removeLayer('eu');
+    await project.load();
+    expect(project.active).toEqual(['staging']);
+    profiles = ['dev', 'stage', 'eu'];
+    await project.load();
+    expect(project.active).toEqual(['dev']);
+  });
+
   it('has no active profiles before it loads', () => {
     expect(new ProjectStatus(fakeEngine({})).active).toEqual([]);
   });

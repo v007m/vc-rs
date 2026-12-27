@@ -47,6 +47,7 @@ pub async fn get_project(
         scratchpad: info.scratchpad,
         shell: shell.kind().into(),
         recent: shell.recent(),
+        active_profiles: api.profiles().to_vec(),
     })
 }
 

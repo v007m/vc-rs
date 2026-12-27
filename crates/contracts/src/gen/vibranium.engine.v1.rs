@@ -391,6 +391,10 @@ pub struct GetProjectResponse {
     /// by its index here.
     #[prost(message, repeated, tag="9")]
     pub recent: ::prost::alloc::vec::Vec<RecentProject>,
+    /// The profiles the server sends under when a request names none (`vc ui --profile`), the
+    /// main one first; empty when none was given (D1729). The UI starts on them.
+    #[prost(string, repeated, tag="10")]
+    pub active_profiles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RecentProject {

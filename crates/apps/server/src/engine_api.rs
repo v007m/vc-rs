@@ -131,6 +131,12 @@ impl EngineApi {
         &self.runs
     }
 
+    /// The profiles a call that names none is sent under (`vc ui --profile`); empty for the
+    /// config's default ones.
+    pub(crate) const fn profiles(&self) -> &[String] {
+        self.profiles.as_slice()
+    }
+
     pub(crate) const fn shell(&self) -> &DesktopShell {
         &self.shell
     }

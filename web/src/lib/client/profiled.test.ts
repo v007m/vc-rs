@@ -6,6 +6,7 @@ import {
   type CallRequest,
   type ExplainApiRequest,
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { ProjectStatus } from '#lib/shell/project.svelte.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
 import { profiled } from './profiled.ts';
 
@@ -53,6 +54,22 @@ describe('profiled', () => {
     await under.call({ api: 'a#b', profiles: ['prod'] });
     await under.call({ api: 'a#b' });
     expect(calls.map((c) => c.profiles)).toEqual([['prod'], []]);
+  });
+
+  it('sends under `vc ui --profile staging`, not the config default dev (D1729)', async () => {
+    const { client, calls } = engine();
+    const project = new ProjectStatus(
+      fakeEngine({
+        getProject: () => ({
+          profiles: ['dev', 'staging'],
+          defaultProfile: 'dev',
+          activeProfiles: ['staging'],
+        }),
+      }),
+    );
+    await project.load();
+    await profiled(client, () => project.active).call({ api: 'users#get' });
+    expect(calls.map((c) => c.profiles)).toEqual([['staging']]);
   });
 
   it('passes the other RPCs through as they are', () => {

@@ -10714,6 +10714,9 @@ impl serde::Serialize for GetProjectResponse {
         if !self.recent.is_empty() {
             len += 1;
         }
+        if !self.active_profiles.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.GetProjectResponse", len)?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
@@ -10744,6 +10747,9 @@ impl serde::Serialize for GetProjectResponse {
         if !self.recent.is_empty() {
             struct_ser.serialize_field("recent", &self.recent)?;
         }
+        if !self.active_profiles.is_empty() {
+            struct_ser.serialize_field("activeProfiles", &self.active_profiles)?;
+        }
         struct_ser.end()
     }
 }
@@ -10765,6 +10771,8 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
             "scratchpad",
             "shell",
             "recent",
+            "active_profiles",
+            "activeProfiles",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -10778,6 +10786,7 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
             Scratchpad,
             Shell,
             Recent,
+            ActiveProfiles,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -10808,6 +10817,7 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
                             "scratchpad" => Ok(GeneratedField::Scratchpad),
                             "shell" => Ok(GeneratedField::Shell),
                             "recent" => Ok(GeneratedField::Recent),
+                            "activeProfiles" | "active_profiles" => Ok(GeneratedField::ActiveProfiles),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -10836,6 +10846,7 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
                 let mut scratchpad__ = None;
                 let mut shell__ = None;
                 let mut recent__ = None;
+                let mut active_profiles__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -10892,6 +10903,12 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
                             }
                             recent__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ActiveProfiles => {
+                            if active_profiles__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("activeProfiles"));
+                            }
+                            active_profiles__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GetProjectResponse {
@@ -10904,6 +10921,7 @@ impl<'de> serde::Deserialize<'de> for GetProjectResponse {
                     scratchpad: scratchpad__.unwrap_or_default(),
                     shell: shell__.unwrap_or_default(),
                     recent: recent__.unwrap_or_default(),
+                    active_profiles: active_profiles__.unwrap_or_default(),
                 })
             }
         }

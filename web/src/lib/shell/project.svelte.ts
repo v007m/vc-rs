@@ -5,7 +5,11 @@ import {
   Severity,
   Shell,
   type EngineService,
+  type GetProjectResponse,
 } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+
+/** What `GetProject` says about the profiles. */
+type ProjectFacts = Pick<GetProjectResponse, 'defaultProfile' | 'profiles' | 'activeProfiles'>;
 
 /** The part of the engine the shell's status line and env pill read, so tests can pass a fake. */
 export type ProjectClient = Pick<
@@ -17,7 +21,7 @@ export type ProjectClient = Pick<
 export type CheckSummary = Readonly<{ errors: number; warnings: number; files: number }>;
 
 /**
- * The project facts the shell shows on every screen: vc's version and the default profile (the
+ * The project facts the shell shows on every screen: vc's version and the session's profiles (the
  * env pill), and the last whole-project `vc check` (the status line). Each loads once; a failure
  * leaves its part blank with the reason, and the screens keep working.
  */
@@ -27,7 +31,7 @@ export class ProjectStatus {
   profile: string | undefined = $state();
   /** The profile the config marks `default: true`, if any. */
   defaultProfile: string | undefined = $state();
-  /** Profiles stacked over `profile`, later ones winning (`--profile dev,eu`, D1699). */
+  /** Profiles stacked over `profile`, later ones winning (`--profile dev,eu`, D1699, D1729). */
   layers: readonly string[] = $state.raw([]);
   /** Every profile the config names, in its order (the Run dialog's picker, D633). */
   profiles: readonly string[] = $state.raw([]);
@@ -89,19 +93,34 @@ export class ProjectStatus {
   async #project(): Promise<void> {
     try {
       const got = await this.#client.getProject({});
-      const { name, vcVersion, defaultProfile, profiles } = got;
+      const { name, vcVersion } = got;
       this.configured = got.configured;
       this.scratchpad = got.scratchpad;
       this.shell = got.shell === Shell.DESKTOP ? 'desktop' : 'browser';
       this.recent = got.recent.map(({ name, path }) => ({ name, path }));
       this.name = name;
       this.version = vcVersion;
-      this.profile = defaultProfile ?? profiles[0];
-      this.defaultProfile = defaultProfile;
-      this.profiles = profiles;
+      this.#profiles(got);
     } catch (error) {
       this.error = ConnectError.from(error).rawMessage;
     }
+  }
+
+  /**
+   * The profiles from `got` (D1729). The first load starts on the ones `vc ui --profile` named,
+   * else the config's default, else its first. A reload keeps the picked profile and layers
+   * that still exist, so a rename falls back to the default rather than sending an unknown one.
+   */
+  #profiles(got: ProjectFacts): void {
+    const { defaultProfile, profiles, activeProfiles } = got;
+    const known = (name: string | undefined) =>
+      name && profiles.includes(name) ? name : undefined;
+    const [launched, ...launchedLayers] = activeProfiles;
+    const layers = this.profile === undefined ? launchedLayers : this.layers;
+    this.profile = known(this.profile) ?? known(launched) ?? defaultProfile ?? profiles[0];
+    this.layers = layers.filter((layer) => profiles.includes(layer) && layer !== this.profile);
+    this.defaultProfile = defaultProfile;
+    this.profiles = profiles;
   }
 
   async #check(): Promise<void> {
