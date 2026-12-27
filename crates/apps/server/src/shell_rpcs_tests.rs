@@ -83,3 +83,21 @@ fn a_view_stays_inside_the_uis_spaces() {
     }
     assert!(!view_allowed(&format!("/client?{}", "a".repeat(520))));
 }
+
+#[test]
+fn a_view_path_never_holds_a_percent_escape_though_its_query_may() {
+    let escaped = [
+        "/client/%2e%2e/admin",
+        "/client/%2E%2E/admin",
+        "/client/%2e%2E/x",
+        "/client%2fadmin",
+        "/client/%2F",
+        "/client/%",
+    ];
+    for bad in escaped {
+        assert!(!view_allowed(bad), "{bad}");
+    }
+    for good in ["/client?only=a.b%23c", "/tests/flows#%2e"] {
+        assert!(view_allowed(good), "{good}");
+    }
+}

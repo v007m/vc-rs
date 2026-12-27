@@ -120,7 +120,8 @@ fn recent_index(index: u32, recent: usize) -> Result<ShellAction, ConnectError> 
         .ok_or_else(|| invalid("`recent` is past the end of the recent projects"))
 }
 
-/// A path inside one of the UI's spaces, with an optional query (D1705).
+/// A path inside one of the UI's spaces, with an optional query (D1705). The path holds no `%`,
+/// so an escaped dot segment or slash (`%2e%2e`, `%2F`) cannot reach past the checks.
 pub fn view_allowed(view: &str) -> bool {
     let printable = view.bytes().all(|byte| (0x21..0x7f).contains(&byte));
     let Some(rest) = view.strip_prefix('/') else { return false };
@@ -132,7 +133,7 @@ pub fn view_allowed(view: &str) -> bool {
         && !view.contains("//")
         && !view.contains("..")
         && !view.contains('\\')
-        && !path.contains(':')
+        && !path.contains([':', '%'])
 }
 
 fn invalid(message: &str) -> ConnectError {
