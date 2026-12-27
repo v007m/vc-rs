@@ -174,17 +174,19 @@ impl Engine {
         let homes = self.homes(&request.profiles);
         let schema = self.secrets_schema()?;
         let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
-        let recording = Recording { project, homes: &homes, schema: schema.as_ref(), file_id };
+        let copies = request.kind == "vibranium" || request.source.starts_with(SCRATCHPAD);
+        let recording = Recording { project, homes: &homes, schema: schema.as_ref(), file_id, copies };
         self.guarded(project, recorded(&recording, &draft, &request.source)?)
     }
 
-    /// `draft` without each api's `auth` that names no auth of the project, with a note.
+    /// `draft` without each api's `auth` that names no auth of the project, as an ID or as the
+    /// `use` of `{use, vars}`, with a note.
     fn known_auth(&self, draft: &mut ImportDraft) {
         let auths = self.project_info().map(|info| info.auths).unwrap_or_default();
         let known = |name: &str| auths.iter().any(|auth| auth == name);
         for group in &mut draft.groups {
             for api in &mut group.apis {
-                let Some(name) = api.extra.get("auth").and_then(serde_json::Value::as_str).map(str::to_owned) else {
+                let Some(name) = api.extra.get("auth").and_then(auth_name).map(str::to_owned) else {
                     continue;
                 };
                 if name != "none" && !known(&name) {
@@ -251,6 +253,11 @@ async fn source(
     }
     let bytes = fetcher.fetch(&location).await.map_err(unread)?;
     Ok(ImportSource { location, bytes })
+}
+
+/// The auth `auth` names: the ID itself, or the `use` of `{use: github, vars: …}`.
+fn auth_name(auth: &serde_json::Value) -> Option<&str> {
+    auth.as_str().or_else(|| auth.get("use").and_then(serde_json::Value::as_str))
 }
 
 /// The file `--id` names for a recording, refused when the recording calls several origins:

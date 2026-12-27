@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use vc_interfaces::SourceProvider;
 use vc_testkit::{FakeTransport, FakeVcs, MemoryEnvironment, MemorySources, status};
 
-use super::{ImportRequest, Keep, options};
+use super::{ImportRequest, Keep, auth_name, options};
 use crate::sample::builder;
 use crate::{Changes, Engine, EngineBuilder, EngineError, FileChange};
 
@@ -418,4 +418,12 @@ async fn a_filter_that_keeps_no_operation_is_refused_naming_it() {
         "no operation in https://specs.test/petstore.json matches the filter `--include nope --operation missingOp`"
     );
     assert!(help.is_some_and(|help| help.contains("operation ID")));
+}
+
+#[test]
+fn an_auth_is_named_by_its_id_or_by_the_use_of_its_object_form() {
+    assert_eq!(auth_name(&serde_json::json!("github")), Some("github"));
+    assert_eq!(auth_name(&serde_json::json!({"use": "github", "vars": {"scope": "repo"}})), Some("github"));
+    assert_eq!(auth_name(&serde_json::json!({"vars": {}})), None);
+    assert_eq!(auth_name(&serde_json::json!(3)), None);
 }

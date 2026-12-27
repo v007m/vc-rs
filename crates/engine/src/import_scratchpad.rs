@@ -16,6 +16,8 @@ use crate::{Engine, EngineError, ImportRequest};
 /// The prefix of a Scratch Pad source.
 pub const SCRATCHPAD: &str = "scratchpad:";
 const HELP: &str = "give `scratchpad:<fileId>` with a Scratch Pad collection's file ID, or `scratchpad:` for all";
+/// The help on a collection the importer refuses to read.
+const READ_HELP: &str = "change the Scratch Pad collection as the reason says, then save again";
 
 impl Engine {
     /// The draft of the Scratch Pad collection `ids` names, or of every one when it is empty,
@@ -42,7 +44,7 @@ impl Engine {
             let file_id = file.path.file_id().unwrap_or_default();
             let opts = ImportOptions { file_id, only: request.only.clone(), ..ImportOptions::default() };
             let source = ImportSource { location: file.path.as_str().to_owned(), bytes: file.text.into_bytes() };
-            let read = importer.read(&source, &opts).await.map_err(|error| refused(error.to_string(), HELP))?;
+            let read = importer.read(&source, &opts).await.map_err(|error| refused(error.to_string(), READ_HELP))?;
             merged(&mut draft, read);
         }
         if draft.groups.is_empty() {

@@ -31,14 +31,22 @@ apis:
 
 /// A project whose user data folder is in `home`, with a Scratch Pad holding [`GITHUB`].
 fn project(home: &Path) -> Engine {
+    builder(FakeVcs::default()).environment(Arc::new(pad(home, &[("github", GITHUB)]))).build().unwrap()
+}
+
+/// The environment whose user data folder is in `home`, with a Scratch Pad holding each
+/// `(fileId, text)` collection of `files`.
+fn pad(home: &Path, files: &[(&str, &str)]) -> MemoryEnvironment {
     let environment = MemoryEnvironment::new(&[("HOME", &home.display().to_string())]);
     let data = UserData::default_path(&environment).unwrap();
     let pad = UserData::scratchpad(&data).unwrap();
     let config = fs::read_to_string(pad.join("vibranium.config.yaml")).unwrap();
     fs::write(pad.join("vibranium.config.yaml"), config + "vars: {githubUrl: 'https://api.github.com'}\n").unwrap();
-    fs::create_dir_all(pad.join("services/github")).unwrap();
-    fs::write(pad.join("services/github/github.api.yaml"), GITHUB).unwrap();
-    builder(FakeVcs::default()).environment(Arc::new(environment)).build().unwrap()
+    for (id, text) in files {
+        fs::create_dir_all(pad.join(format!("services/{id}"))).unwrap();
+        fs::write(pad.join(format!("services/{id}/{id}.api.yaml")), text).unwrap();
+    }
+    environment
 }
 
 fn import(source: &str, only: &[&str]) -> ImportRequest {
@@ -100,6 +108,74 @@ async fn the_scratchpad_cannot_import_from_itself() {
     let refused = engine.import(&import("scratchpad:github", &[])).await;
     assert!(
         matches!(&refused, Err(EngineError::Edit { reason, .. }) if reason.contains("this is the Scratch Pad")),
+        "{refused:?}"
+    );
+}
+
+/// A project whose `github` api file already has `listRepos`, the Scratch Pad's method and path.
+fn project_with_github(home: &Path) -> Engine {
+    let files: [(&str, &[u8]); 2] = [
+        (
+            "vibranium.config.yaml",
+            b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {githubUrl: 'https://api.github.com'}\n",
+        ),
+        ("services/github/github.api.yaml", b"baseUrl: ${var.githubUrl}\napis:\n  - id: listRepos\n    path: /user/repos\n"),
+    ];
+    let sources: Arc<dyn vc_interfaces::SourceProvider> = Arc::new(vc_testkit::MemorySources::new(&files));
+    let environment = Arc::new(pad(home, &[("github", GITHUB)]));
+    builder(FakeVcs::default()).sources(sources).environment(environment).build().unwrap()
+}
+
+#[tokio::test]
+async fn a_copy_beside_an_api_of_its_shape_is_written_under_a_fresh_id_with_a_note() {
+    let home = tempfile::tempdir().unwrap();
+    let changes = project_with_github(home.path()).import(&import("scratchpad:github", &["listRepos"])).await.unwrap();
+    let api = after(&changes, "services/github/github.api.yaml");
+    let copy = api.split("id: listRepos2").nth(1).unwrap_or_default();
+    assert!(copy.contains("accept: application/json") && copy.contains("status: 200"), "{api}");
+    assert!(
+        changes.titles.iter().any(|title| title == "  api.github.com → github (existing)  1 new"),
+        "{:?}",
+        changes.titles
+    );
+    let note = "github#listRepos2: a new api, since a copy keeps its own keys; `github#listRepos` has the same method and path";
+    assert!(changes.titles.iter().any(|title| title == note), "{:?}", changes.titles);
+}
+
+const ACCOUNTS: &str = "type: graphql
+baseUrl: https://accounts.test
+graphql: {path: /api/graphql}
+auth: {use: github, vars: {scope: repo}}
+apis:
+  - id: getMe
+    graphql: {document: 'query GetMe { me { id } }'}
+";
+
+#[tokio::test]
+async fn a_graphql_collection_keeps_its_type_and_path_and_an_unknown_auth_object_is_noted() {
+    let home = tempfile::tempdir().unwrap();
+    let environment = Arc::new(pad(home.path(), &[("accounts", ACCOUNTS)]));
+    let engine = builder(FakeVcs::default()).environment(environment).build().unwrap();
+    let changes = engine.import(&import("scratchpad:accounts", &[])).await.unwrap();
+    let api = after(&changes, "services/accounts/accounts.api.yaml");
+    assert!(api.contains("path: /api/graphql") && api.contains("type: graphql"), "{api}");
+    assert!(!api.contains("use: github"), "an auth the project lacks is dropped: {api}");
+    let note = "accounts#getMe: auth `github` is not in this project's config: add it, or the file's auth applies";
+    assert!(changes.titles.iter().any(|title| title == note), "{:?}", changes.titles);
+}
+
+#[tokio::test]
+async fn a_collection_with_a_key_no_api_can_carry_is_refused_naming_it() {
+    let home = tempfile::tempdir().unwrap();
+    let profiled =
+        "baseUrl: https://x.test\nprofiles: [{id: us, vars: {region: us}}]\napis:\n  - id: ping\n    path: /ping\n";
+    let environment = Arc::new(pad(home.path(), &[("ops", profiled)]));
+    let engine = builder(FakeVcs::default()).environment(environment).build().unwrap();
+    let refused = engine.import(&import("scratchpad:ops", &[])).await;
+    let help = "change the Scratch Pad collection as the reason says, then save again";
+    assert!(
+        matches!(&refused, Err(EngineError::Edit { reason, help: Some(given) })
+            if reason.contains("it sets `profiles`, which no api can carry") && given == help),
         "{refused:?}"
     );
 }
