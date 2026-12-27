@@ -42,6 +42,7 @@ mod prompt_root;
 mod protocol_checks;
 mod protocol_keys;
 mod protocol_needs;
+mod reads;
 mod refs;
 mod reports_dir;
 mod rubrics;
@@ -79,18 +80,19 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use vc_diagnostics::{Code, Diagnostics, Stage, Stages};
-use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, SourcePath, SourceSpan, StringTable};
+use vc_model::{FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, SourcePath, SourceSpan, StringTable};
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
 pub use build::{ProtocolRulesRegistry, ai_blocks, ai_spec, body_path, duration, flag, root_free};
-pub use data::DataWanted;
+pub use data::{DataWanted, allowed_roots, root_of};
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
 pub use project::{
     Item, Project, Source, TEST_BLOCKS, actions, first_key, list, one_or_more, protocol, schedules, text, tls_clients,
     whole_lines,
 };
+pub use reads::{Dated, Listing, Looked, Today};
 pub use scores::{entries as score_entries, subjects as score_subjects};
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
 pub use tls::{host_of, literals as tls_literals, masked};
@@ -123,10 +125,11 @@ pub struct Linked {
 pub struct World<'w> {
     /// The names the units use.
     pub strings: &'w StringTable,
-    /// Today's date in UTC, for the lints that compare dates.
-    pub today: Option<Date>,
-    /// The project's other files, for `$file` paths; `None` leaves them unchecked.
-    pub assets: Option<&'w BTreeSet<SourcePath>>,
+    /// Today's date in UTC, for the lints that compare dates, which record what they read.
+    pub today: &'w Today,
+    /// The project's other files, for `$file` paths, recording what is read of them; `None`
+    /// leaves them unchecked.
+    pub assets: Option<&'w Listing<'w>>,
     /// The secret names `.env.schema` declares; `None` leaves V2106 and V2107 out.
     pub secrets: Option<&'w SchemaNames>,
     /// The files that may hold `callback:<id>` functions (D1071).
@@ -263,7 +266,7 @@ fn ai_checks(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnosti
 }
 
 /// The lifecycle and convention lints over a project whose program was built.
-fn lints((project, documents): (&Project<'_>, &Documents<'_>), program: &Program, today: Option<Date>) -> Diagnostics {
+fn lints((project, documents): (&Project<'_>, &Documents<'_>), program: &Program, today: &Today) -> Diagnostics {
     let rules = ProtocolRulesRegistry::builtin();
     let operations = documents.operations(project);
     let cx = LintCx { project, program, rules: &rules, documents, operations: &operations, today };

@@ -24,6 +24,12 @@ impl AskMemo {
         Self { given: self.given.clone(), collecting: true, asked: Cell::default() }
     }
 
+    /// The same answers, in the same mode, with nothing noted yet.
+    #[must_use]
+    pub fn copied(&self) -> Self {
+        Self { given: self.given.clone(), collecting: self.collecting, asked: Cell::default() }
+    }
+
     /// The same answers, answering only what was given.
     #[must_use]
     pub fn answering(self) -> Self {

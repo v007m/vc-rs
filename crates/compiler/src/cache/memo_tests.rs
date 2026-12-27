@@ -8,6 +8,7 @@ use vc_model::{ContentHash, Date, FileKind, SourceFile, SourcePath};
 
 use super::LinkKey;
 use crate::cache::{BUILD, Body, MAGIC, Recall, SUM_AT, SUMMED, seal};
+use crate::link::Dated;
 use crate::{
     CompileCache, CompileInput, Compiled, PluginFormatInput, PluginScorerInput, PluginScorers, PluginTypeInput,
     PluginTypes, TypeState, compile,
@@ -38,13 +39,14 @@ fn source(path: &str, text: &str, byte: u8) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([byte; 32]) }
 }
 
+/// The key of a compile of `input` that read nothing piece by piece.
 fn key(input: &CompileInput) -> LinkKey {
-    LinkKey::of(input)
+    LinkKey::of(input, (None, Dated::Unread))
 }
 
-/// Whether `cache` would give back its output for `compiled`'s files under `input`'s key.
+/// Whether `cache` would give back its output for `compiled`'s files in `input`'s world.
 fn hits(cache: &CompileCache, compiled: &Compiled, input: &CompileInput) -> bool {
-    matches!(cache.replay(&compiled.files, &key(input)), Recall::Hit(_))
+    matches!(cache.replay(&compiled.files, input), Recall::Hit(..))
 }
 
 /// `compiled` in serialized form, to compare one compile with another.
@@ -92,7 +94,7 @@ fn replays_a_fresh_link(dir: &Path) -> Replayed {
     let read = CompileCache::from_bytes(&fresh.cache.to_bytes());
     let name = dir.display();
     if fresh.program.is_none() {
-        assert!(matches!(fresh.cache.replay(&fresh.files, &key(&input)), Recall::Miss), "{name} has errors");
+        assert!(matches!(fresh.cache.replay(&fresh.files, &input), Recall::Miss), "{name} has errors");
         return Ok(false);
     }
     for previous in [fresh.cache.clone(), read] {
@@ -186,18 +188,6 @@ fn a_removed_file_misses() {
 }
 
 #[test]
-fn another_day_misses() {
-    misses(|input| input.today = Date::parse("2026-11-04"));
-    misses(|input| input.today = None);
-}
-
-#[test]
-fn other_assets_miss() {
-    misses(|input| input.assets = Some(BTreeSet::new()));
-    misses(|input| input.assets = None);
-}
-
-#[test]
 fn another_plugin_type_misses() {
     let kv =
         || PluginTypeInput { plugin: "acme".into(), schema: None, state: TypeState::NotInstalled, secrets: Vec::new() };
@@ -278,7 +268,7 @@ fn a_damaged_output_is_a_silent_miss_that_is_saved_again() {
     seal(&mut bytes);
     let damaged = CompileCache::from_bytes(&bytes);
     let fresh = compile(base());
-    assert!(matches!(damaged.replay(&fresh.files, &key(&base())), Recall::Damaged));
+    assert!(matches!(damaged.replay(&fresh.files, &base()), Recall::Damaged));
     let healed = compile(CompileInput { previous: damaged.clone(), ..base() });
     assert_eq!(serialized(&healed), serialized(&fresh));
     assert_ne!(healed.cache, damaged, "so it is saved");
@@ -362,7 +352,7 @@ fn a_compile_with_errors_is_not_memoized() {
     let input = CompileInput { files: vec![source(API, "nme: x\n", 2)], ..base() };
     let compiled = compile(input.clone());
     assert!(compiled.program.is_none());
-    assert!(matches!(compiled.cache.replay(&compiled.files, &key(&input)), Recall::Miss));
+    assert!(matches!(compiled.cache.replay(&compiled.files, &input), Recall::Miss));
 }
 
 #[test]
@@ -384,3 +374,6 @@ fn a_hit_hands_out_the_program_it_made_or_one_holding_the_files_it_was_given() {
     let read = compile(CompileInput { previous, ..base() });
     assert_eq!(read.program.map(|program| program.files.clone()), Some(read.files));
 }
+
+#[path = "memo_reads_tests.rs"]
+mod reads;

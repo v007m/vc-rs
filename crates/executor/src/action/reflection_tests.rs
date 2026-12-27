@@ -250,3 +250,119 @@ fn the_reflection_service_is_at_the_rpc_s_base_path() {
         assert_eq!(at(&Uri::from_static(rpc), &call, "v1").unwrap(), Uri::from_static(expected));
     }
 }
+
+/// The `.proto` the server `us.test` reflects: the same service, but its `GetOrderRequest` reads
+/// `ref` (field 2) and its `Order` is `code` (field 1).
+fn other_file() -> FileDescriptorProto {
+    let mut file = file();
+    for (message, (name, number)) in file.message_type.iter_mut().zip([("ref", 2), ("code", 1)]) {
+        let field = &mut message.field[0];
+        (field.name, field.json_name, field.number) = (Some(name.to_owned()), Some(name.to_owned()), Some(number));
+    }
+    file
+}
+
+/// The rpc's answer from `us.test`: one of its `Order`s `{code}`.
+fn other_order(code: &str) -> HttpResponse {
+    let mut pool = DescriptorPool::new();
+    pool.add_file_descriptor_protos([other_file()]).unwrap();
+    let order = pool.get_message_by_name("orders.v1.Order").unwrap();
+    let message = DynamicMessage::deserialize(order, json!({ "code": code })).unwrap().encode_to_vec();
+    HttpResponse { body: Bytes::from(framed(&message).unwrap()), trailers: trailers("0"), ..vc_testkit::status(200) }
+}
+
+/// Two servers of `orders.v1.OrderService`: `eu.test` with the mock's `.proto`, `us.test` with
+/// [`other_file`]; each answers its reflection and the rpc by its own descriptors.
+fn two_servers(request: &vc_model::RenderedRequest) -> HttpResponse {
+    let us = request.uri.host() == Some("us.test");
+    match (us, request.uri.path().starts_with("/grpc.reflection.")) {
+        (false, true) => reflection(&[files(&[&file()])]),
+        (true, true) => reflection(&[files(&[&other_file()])]),
+        (false, false) => order("o-1"),
+        (true, false) => other_order("r-1"),
+    }
+}
+
+/// One reflected api whose `baseUrl` is `http://${var.region}.test`, called once per entry of
+/// `calls`, each with its `region` and body, in one run.
+async fn on_two_servers(calls: &[(&str, Value)]) -> (Vec<ActionReport>, Vec<Recorded>) {
+    let (mut fixture, first) = reflected("GetOrder", &json!({}));
+    fixture.group_mut().base_url = Some(fixture.template("http://${var.region}.test"));
+    let api = fixture.action_mut(first).kind.clone();
+    let mut actions = Vec::new();
+    for (region, body) in calls {
+        let action = fixture.action(api.clone());
+        let fields = body.as_object().into_iter().flatten();
+        let body = fields.map(|(name, value)| (name.clone(), fixture.value(value.as_str().unwrap_or_default())));
+        fixture.action_mut(action).body = Some(BodySpec::Json(TemplateValue::Map(body.collect())));
+        fixture.action_mut(action).vars.values = fixture.vars(&[("region", region)]);
+        actions.push(action);
+    }
+    let fake = FakeTransport::new(|request, _| Ok(two_servers(request)));
+    let (transport, recordings) = RecordingTransport::new(Arc::new(fake));
+    let cx = fixture.cx(ActionExecutors::standard(PipelineParts::new(Arc::new(transport), HostLimits::spawn(8))));
+    let mut reports = Vec::new();
+    for action in actions {
+        let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+        reports.push(cx.executors.execute(request).await);
+    }
+    (reports, recordings.take())
+}
+
+#[tokio::test]
+async fn two_servers_of_one_service_each_encode_and_check_calls_by_their_own_reflection() {
+    let calls = [
+        ("eu", json!({ "orderId": "o-1" })),
+        ("us", json!({ "ref": "r-1" })),
+        ("eu", json!({ "orderId": "o-1" })),
+        ("us", json!({ "orderId": "o-1" })),
+    ];
+    let (reports, sent) = on_two_servers(&calls).await;
+    let failures: Vec<_> = reports.iter().take(3).map(failure).collect();
+    assert_eq!(failures, [None, None, None]);
+    let (code, why) = failure(&reports[3]).unwrap();
+    assert_eq!(code, "V5135");
+    assert!(why.contains("not a `orders.v1.GetOrderRequest` message"), "{why}");
+    let rpc = "/orders.v1.OrderService/GetOrder";
+    let to = |recorded: &Recorded| {
+        (recorded.request.uri.host().unwrap_or_default().to_owned(), recorded.request.uri.path().to_owned())
+    };
+    let expected = [("eu.test", V1), ("eu.test", rpc), ("us.test", V1), ("us.test", rpc), ("eu.test", rpc)];
+    assert_eq!(
+        sent.iter().map(to).collect::<Vec<_>>(),
+        expected.map(|(host, path)| (host.to_owned(), path.to_owned()))
+    );
+    assert_eq!(sent[1].request.body, Bytes::from_static(&[0, 0, 0, 0, 5, 0x0a, 3, b'o', b'-', b'1']));
+    assert_eq!(sent[3].request.body, Bytes::from_static(&[0, 0, 0, 0, 5, 0x12, 3, b'r', b'-', b'1']));
+    let body = |report: &ActionReport| report.response.as_ref().unwrap()["body"].clone();
+    assert_eq!(body(&reports[0]), json!({ "id": "o-1", "state": "STATE_UNSPECIFIED", "totalCents": "0" }));
+    assert_eq!(body(&reports[1]), json!({ "code": "r-1", "state": "STATE_UNSPECIFIED", "totalCents": "0" }));
+}
+
+#[tokio::test]
+async fn only_a_reflected_api_s_call_renders_the_url_that_names_its_server() {
+    let (mut fixture, reflecting) = reflected("GetOrder", &json!({}));
+    let compiled = grpc_call(&mut fixture, "WatchOrder");
+    let plain = fixture.call("/users/1");
+    let transport = Arc::new(FakeTransport::scripted(Vec::new()));
+    let cx = fixture.cx(ActionExecutors::standard(PipelineParts::new(transport, HostLimits::spawn(8))));
+    let expected =
+        [(reflecting, Some("http://api.test/orders.v1.OrderService/GetOrder")), (compiled, None), (plain, None)];
+    for (action, url) in expected {
+        let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+        let render = crate::Render::new(&request).unwrap();
+        let written = cx.action(action).unwrap();
+        let api = super::called(&cx.program, written).unwrap();
+        let rendered = super::url(&render, (api, written), None).unwrap();
+        assert_eq!(rendered.map(|uri| uri.to_string()), url.map(str::to_owned));
+        let pinned = Uri::from_static("http://pinned.test/orders.v1.OrderService/GetOrder");
+        let kept = super::url(&render, (api, written), Some(&pinned)).unwrap();
+        assert_eq!(kept.map(|uri| uri.to_string()), url.map(|_| pinned.to_string()), "a pinned URL is kept");
+    }
+}
+
+#[path = "reflection_pin_tests.rs"]
+mod pin;
+
+#[path = "reflection_held_tests.rs"]
+mod held;
