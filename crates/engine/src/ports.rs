@@ -227,14 +227,23 @@ impl Engine {
         if config.declared.is_empty() {
             return Ok(Secrets::new());
         }
-        let profile = source.profile.map(str::to_owned);
-        let varlock = VarlockSecrets::new(Arc::clone(&self.commands), self.root().to_path_buf()).for_profile(profile);
-        let keychain = KeychainSecrets::new(self.keychain.clone(), SCRATCHPAD_SERVICE);
-        let providers =
-            SecretProviders::standard(Arc::clone(source.environment), varlock).with(KEYCHAIN, Arc::new(keychain));
-        let provider = providers.get(self.provider_name(config)).map_err(|error| secret_error(&error))?;
+        let provider =
+            self.secret_providers(source).get(self.provider_name(config)).map_err(|error| secret_error(&error))?;
         let loaded = provider.load(&SecretQuery::new(config.declared.iter().cloned())).await;
         Ok(without_blanks(&loaded.map_err(|error| secret_error(&error))?))
+    }
+
+    /// The secrets providers `source` can name: `env` and `varlock`, and in the Scratch Pad only
+    /// `keychain`, so a project's config can never read the Scratch Pad's keychain entries
+    /// (D1786).
+    pub(crate) fn secret_providers(&self, source: &SecretSource<'_>) -> SecretProviders {
+        let profile = source.profile.map(str::to_owned);
+        let varlock = VarlockSecrets::new(Arc::clone(&self.commands), self.root().to_path_buf()).for_profile(profile);
+        let providers = SecretProviders::standard(Arc::clone(source.environment), varlock);
+        if !self.is_scratchpad() {
+            return providers;
+        }
+        providers.with(KEYCHAIN, Arc::new(KeychainSecrets::new(self.keychain.clone(), SCRATCHPAD_SERVICE)))
     }
 }
 

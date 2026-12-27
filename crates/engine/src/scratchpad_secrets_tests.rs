@@ -3,12 +3,14 @@
 use std::fs;
 use std::sync::Arc;
 
-use vc_interfaces::Keychain as _;
+use vc_interfaces::{Keychain as _, SecretError};
+use vc_model::SecretsConfig;
 use vc_testkit::{
     FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
 };
 
 use super::{ScratchSecret, SecretsRemoved, lifetime, still_declared};
+use crate::ports::SecretSource;
 use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
 
 const SERVICE: &str = "io.github.v007m.vibranium.scratchpad";
@@ -140,4 +142,62 @@ fn a_refusal_to_undeclare_says_the_value_is_gone_and_why_the_name_stays() {
     );
     let other = still_declared("A", EngineError::NoFilesMatch { path: "x".into() });
     assert!(matches!(other, EngineError::NoFilesMatch { .. }), "{other:?}");
+}
+
+#[tokio::test]
+async fn only_the_scratch_pad_has_the_keychain_provider() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    keychain.set(SERVICE, "API_KEY", &vc_interfaces::Secret::new("k-pad")).unwrap();
+    let (engine, _) = pad(data.path(), &keychain);
+    let config =
+        SecretsConfig { provider: "keychain".into(), declared: vec!["API_KEY".into()], ..SecretsConfig::default() };
+    let environment: Arc<dyn vc_interfaces::Environment> = Arc::new(MemoryEnvironment::new(&[]));
+    let source = SecretSource { config: &config, environment: &environment, profile: None };
+    assert!(engine.secret_providers(&source).get("keychain").is_ok());
+    let project = crate::sample::builder(FakeVcs::default()).keychain(keychain).build().unwrap();
+    let unknown = SecretError::Unknown { provider: "keychain".into() };
+    assert_eq!(project.secret_providers(&source).get("keychain").err(), Some(unknown));
+    assert!(
+        project.secret_providers(&source).get("env").is_ok()
+            && project.secret_providers(&source).get("varlock").is_ok()
+    );
+    let refused = project.loaded_secrets(&source).await.unwrap_err();
+    let want = EngineError::Setting {
+        origin: "secrets".into(),
+        reason: "unknown secrets provider `keychain`".into(),
+        help: None,
+    };
+    assert_eq!(refused, want, "a project never reads the Scratch Pad's keychain");
+}
+
+#[test]
+fn a_project_config_naming_the_keychain_provider_is_refused() {
+    let files: [(&str, &[u8]); 1] = [("vibranium.config.yaml", b"syntaxVersion: 2\nsecrets: {provider: keychain}\n")];
+    let project = crate::sample::builder(FakeVcs::default())
+        .sources(Arc::new(vc_testkit::MemorySources::new(&files)))
+        .keychain(Arc::new(MemoryKeychain::new()))
+        .build()
+        .unwrap();
+    let report = project.check(&crate::CheckRequest::default()).unwrap();
+    let found: Vec<(String, String)> =
+        report.diagnostics.iter().map(|found| (found.code.to_string(), found.message.clone())).collect();
+    assert_eq!(found, [("V2302".to_owned(), "expected one of `env`, `varlock`, found `keychain`".to_owned())]);
+}
+
+#[test]
+fn a_secret_whose_name_cannot_be_declared_is_never_stored() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    let schema = engine.root().join(".env.schema");
+    fs::write(&schema, "").unwrap();
+    let mut permissions = fs::metadata(&schema).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&schema, permissions.clone()).unwrap();
+    let refused = engine.set_scratchpad_secret("API_KEY", "k-never".into());
+    #[expect(clippy::permissions_set_readonly_false, reason = "gives the temporary folder back to be removed")]
+    permissions.set_readonly(false);
+    fs::set_permissions(&schema, permissions).unwrap();
+    assert!(matches!(&refused, Err(EngineError::Sources { reason }) if reason.contains(".env.schema")), "{refused:?}");
+    assert!(keychain.get(SERVICE, "API_KEY").unwrap().is_none(), "the value is not kept when its name is not");
+    assert_eq!(fs::read_to_string(&schema).unwrap(), "");
 }

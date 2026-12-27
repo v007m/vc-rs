@@ -56,8 +56,10 @@ impl Engine {
             .collect()
     }
 
-    /// Stores `value` as the secret `name` in the keychain, replacing any value it had, and
-    /// declares `name` in the Scratch Pad's `.env.schema`.
+    /// Declares `name` in the Scratch Pad's `.env.schema`, then stores `value` as the secret
+    /// `name` in the keychain, replacing any value it had: a name that cannot be declared never
+    /// leaves a value no list shows, and a value the keychain refuses leaves the name shown as
+    /// missing (D1788).
     ///
     /// # Errors
     ///
@@ -70,7 +72,6 @@ impl Engine {
         if value.trim().is_empty() {
             return Err(setting("a secret's value cannot be blank", "type the value, or remove the secret"));
         }
-        keychain.set(SCRATCHPAD_SERVICE, name, &Secret::new(value)).map_err(|error| keychain_error(&error))?;
         let schema = match self.secrets_schema()? {
             Some(schema) => schema,
             None => empty_schema()?,
@@ -78,7 +79,7 @@ impl Engine {
         if let Some((change, _)) = declaring(&schema, &[name]) {
             self.write_each(&Changes { files: vec![change], titles: Vec::new() }, false)?;
         }
-        Ok(())
+        keychain.set(SCRATCHPAD_SERVICE, name, &Secret::new(value)).map_err(|error| keychain_error(&error))
     }
 
     /// Deletes each of `names` from the keychain, then its declaration, unless a Scratch Pad
