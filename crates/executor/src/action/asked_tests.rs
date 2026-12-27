@@ -244,3 +244,39 @@ async fn the_report_notes_each_rewrite_and_a_cached_one_keeps_its_hash() {
     let (second, _) = run(asking(&vars, true), &[json!({})], Some(scoring())).await;
     assert_eq!(second.asked, [AskedNote { cached: true, ..note }]);
 }
+
+#[tokio::test]
+async fn a_render_of_a_rewritten_call_reads_its_answers_and_fakes_and_it_keeps_what_the_render_drew() {
+    let vars = [
+        ("greeting", "${var.name | paraphrase('users#n1', 2)}"),
+        ("name", "Hello there"),
+        ("userId", "${fake.string.uuid}"),
+        ("email", "${fake.string.uuid}"),
+    ];
+    let (fixture, call) = asking(&vars, true);
+    let transport = Arc::new(FakeTransport::scripted(Vec::new()));
+    let cx = fixture.cx(ActionExecutors::standard(PipelineParts::new(transport, HostLimits::spawn(1))));
+    let request = ActionRequest { action: call, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    let mut rewritten = super::Rewritten::default();
+    let asked = vc_template::Ask::new("paraphrase", &[json!("users#n1"), json!(2)], json!("Hello there"));
+    rewritten.answers.give(asked, json!("Hi 2"));
+    drop(rewritten.fakes.insert("userId".to_owned(), json!("u-1")));
+    let render = rewritten.render(&request).unwrap();
+    assert_eq!(
+        (render.var_value("greeting").unwrap(), render.var_value("userId").unwrap()),
+        (json!("Hi 2"), json!("u-1"))
+    );
+    let email = render.var_value("email").unwrap();
+    let url = http::Uri::from_static("http://api.test/u-1/orders.v1.OrderService/GetOrder");
+    rewritten.keep(render, url.clone());
+    let drawn = serde_json::Map::from_iter([("email".to_owned(), email.clone()), ("userId".to_owned(), json!("u-1"))]);
+    assert_eq!((&rewritten.fakes, rewritten.url.as_ref()), (&drawn, Some(&url)));
+    let again = rewritten.render(&request).unwrap();
+    assert_eq!(
+        (again.var_value("greeting").unwrap(), again.var_value("email").unwrap()),
+        (json!("Hi 2"), email.clone())
+    );
+    let mut fresh = crate::Render::new(&request).unwrap();
+    super::Rewritten { fakes: drawn, ..super::Rewritten::default() }.apply(&mut fresh);
+    assert_eq!(fresh.var_value("email").unwrap(), email, "the fakes apply with no answers");
+}

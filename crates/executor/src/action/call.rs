@@ -123,9 +123,8 @@ impl CallExecutor {
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
-        let url = self.reflected(request).await?;
-        let mut rewritten = self.rewritten(request).await?;
-        rewritten.url = url;
+        let mut rewritten = self.prepared(request).await?;
+        let reflected_at = rewritten.url.clone();
         let notes = std::mem::take(&mut rewritten.notes);
         let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request, rewritten)?;
         let asked = Asked { action: (request.action, action), api };
@@ -155,6 +154,7 @@ impl CallExecutor {
             looped,
             cleanups,
             asked: notes,
+            reflected_at,
             ..report
         })
     }
@@ -382,7 +382,7 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
 #[path = "asked.rs"]
 mod asked;
 
-use asked::Rewritten;
+pub(super) use asked::Rewritten;
 
 #[path = "nested.rs"]
 mod nested;

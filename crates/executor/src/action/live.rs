@@ -73,9 +73,7 @@ impl CallExecutor {
     /// `beforeRequest` hooks. An answer that opened no stream its type reads still opens: its
     /// first read ends it, failed.
     pub(super) async fn live(&self, request: &ActionRequest) -> Result<LiveStream, Failure> {
-        let url = self.reflected(request).await?;
-        let mut rewritten = self.rewritten(request).await?;
-        rewritten.url = url;
+        let rewritten = self.prepared(request).await?;
         let Begun { runtime, call, trip, .. } = self.begin(request, rewritten)?;
         let decoder = streaming(&*runtime)?.decoder();
         let opening = trip.open(call).await?;

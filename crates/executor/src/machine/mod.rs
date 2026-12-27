@@ -130,6 +130,10 @@ pub struct ActionReport {
     pub looped: Option<Box<LoopReport>>,
     /// What its asking pipes got (D1468), published on its first exchange.
     pub asked: Vec<AskedNote>,
+    /// The URL its call was bound and sent to before any hook, when its api reflects its gRPC
+    /// rpc (D1770): it names the server whose descriptors read the response (D1773). Not masked;
+    /// `None` for any other action.
+    pub reflected_at: Option<http::Uri>,
 }
 
 /// What a looped call's report adds.
@@ -206,6 +210,7 @@ impl ActionReport {
             attempts: 1,
             looped: None,
             asked: Vec::new(),
+            reflected_at: None,
         }
     }
 

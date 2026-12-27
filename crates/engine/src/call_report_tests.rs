@@ -212,3 +212,30 @@ async fn a_reflected_call_whose_url_holds_a_secret_is_decoded_and_its_report_nev
     assert_eq!(path.as_deref(), Some(masked_whole), "the exchange's URL is masked, the server read at the sent one");
     assert!(!format!("{report:?}").contains(TENANT), "the tenant leaks: {report:?}");
 }
+
+const MOVED: (&str, &[u8]) = (
+    "services/orders/orders.api.yaml",
+    b"type: grpc\nbaseUrl: https://h/${secret.TENANT}\ngrpc:\n  service: orders.v1.OrderService\n  reflection: true\nbeforeRequest:\n  - script: ../../hooks/move.ts#move\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: o-1}\n    expect: {body: {match: {id: o-1}}}\n",
+);
+/// A `beforeRequest` hook that sends the call to the host `moved`.
+const MOVE: (&str, &[u8]) = (
+    "hooks/move.ts",
+    b"export function move({ request }) { return { ...request, url: request.url.replace('//h/', '//moved/') }; }\n",
+);
+
+#[tokio::test]
+async fn a_reflected_call_a_hook_moves_to_another_host_reports_the_body_its_checks_saw() {
+    let engine = builder(FakeVcs::default())
+        .sources(Arc::new(MemorySources::new(&[TENANT_CONFIG, (".env.schema", b"TENANT=\n"), MOVED, MOVE])))
+        .environment(Arc::new(vc_testkit::MemoryEnvironment::new(&[("TENANT", TENANT)])))
+        .transport(Arc::new(FakeTransport::new(|request, _| Ok(reflecting(request)))))
+        .build()
+        .unwrap();
+    let report = engine.call(&CallRequest { api: "orders#getOrder".into(), ..CallRequest::default() }).await.unwrap();
+    assert_eq!(report.exit, 0, "the checks saw the order decoded: {}", report.text);
+    let host = report.exchange.as_ref().and_then(|exchange| exchange.request.uri.host().map(str::to_owned));
+    assert_eq!(host.as_deref(), Some("moved"), "the hook moved the call");
+    let body = report.response.as_ref().map(|response| response["body"].clone());
+    assert_eq!(body, Some(json!({"id": "o-1", "state": "STATE_UNSPECIFIED", "totalCents": "0"})));
+    assert!(!format!("{report:?}").contains(TENANT), "the tenant leaks: {report:?}");
+}

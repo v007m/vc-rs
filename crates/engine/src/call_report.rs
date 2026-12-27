@@ -64,7 +64,7 @@ impl CallReport {
             checks.push(redactor.checked(check).await);
         }
         let api = called_api(names.program(), action).map(|api| (names.program(), api));
-        let sent = report.exchanges.last().map(|sent| &sent.request.uri);
+        let sent = report.reflected_at.as_ref().or_else(|| report.exchanges.last().map(|sent| &sent.request.uri));
         let read =
             |(exchange, (_, api))| ProtocolRuntimes::standard().response((api, (cx.descriptors(), sent)), exchange);
         let viewed = exchange.as_ref().zip(api).and_then(read);

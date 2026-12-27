@@ -3,12 +3,19 @@
 
 use std::sync::Arc;
 
+use indexmap::IndexMap;
 use serde_json::json;
-use vc_model::{OwnerKey, TemplateValue};
+use vc_model::{ActionId, AiFormatName, AiSpec, BodySpec, Method, OwnerKey, PoolBudget, TemplateValue};
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use super::{V1, failure, file, files, order, reflected, reflection};
-use crate::{ActionExecutors, ActionRequest, Frame, HostLimits, PipelineParts};
+use crate::action::grpc_wire::unframed;
+use crate::ask::Desk;
+use crate::fixture::{Fixture, json_response};
+use crate::grpc_fixture::descriptors;
+use crate::loop_fixture::saying;
+use crate::score::{Budget, ModelScoring};
+use crate::{ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts};
 
 /// How many calls the run makes.
 const CALLS: usize = 24;
@@ -65,4 +72,104 @@ fn a_request_is_sent_to_the_url_its_call_rendered_once_as_the_grpc_url() {
     assert_eq!(sent.uri.to_string(), "grpc://eu.test/api/orders.v1.OrderService/GetOrder?a=1");
     assert_eq!((sent.method, sent.body), (rendered.method.clone(), rendered.body.clone()));
     assert_eq!(super::super::sent_to(rendered, None).unwrap().uri.to_string(), "grpc://drawn.test/x");
+}
+
+/// A reflected `GetOrder` whose path starts with `${var.userId}`, a `${fake.string.uuid}`, and
+/// whose body sends `order` as `orderId`; with `asks`, its query's `q` is `${var.greeting}`,
+/// `Hello there` paraphrased by `users#n1`, an `openai-chat` api, and the call is marked `asks`.
+fn drawing(order: &str, asks: bool) -> (Fixture, ActionId) {
+    let (mut fixture, call) = reflected("GetOrder", &json!({ "orderId": order }));
+    let rewriter = fixture.call("/v1/rewrite");
+    let messages = [("model", fixture.value("rw")), ("messages", fixture.value("${prompt.messages}"))];
+    let api = fixture.api_mut(rewriter);
+    api.method = Method::Post;
+    api.ai = Some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None });
+    api.body = BodySpec::Json(TemplateValue::Map(messages.map(|(key, value)| (key.to_owned(), value)).into()));
+    let path = fixture.template("/${var.userId}/orders.v1.OrderService/GetOrder");
+    let query = if asks { fixture.templates(&[("q", "${var.greeting}")]) } else { IndexMap::new() };
+    let vars = fixture.vars(&[
+        ("userId", "${fake.string.uuid}"),
+        ("greeting", "${var.name | paraphrase('users#n1', 2)}"),
+        ("name", "Hello there"),
+    ]);
+    let api = fixture.api_mut(call);
+    (api.path, api.query) = (path, query);
+    let action = fixture.action_mut(call);
+    (action.vars.values, action.asks) = (vars, asks);
+    (fixture, call)
+}
+
+/// Runs the call once: the rewriter answers five rewrites `Hi <n>`, the server its reflection,
+/// and the rpc the order `o-1`.
+async fn drawn((fixture, call): (Fixture, ActionId)) -> (ActionReport, Vec<Recorded>) {
+    let answer = |request: &vc_model::RenderedRequest| {
+        let path = request.uri.path();
+        if path.ends_with("/v1/rewrite") {
+            let tags: Vec<String> = (1..=5).map(|n| format!("<r{n}>Hi {n}</r{n}>")).collect();
+            json_response(200, &saying(&tags.concat()))
+        } else if path.ends_with(V1) {
+            reflection(&[files(&[&file()])])
+        } else {
+            order("o-1")
+        }
+    };
+    let (transport, recordings) =
+        RecordingTransport::new(Arc::new(FakeTransport::new(move |request, _| Ok(answer(request)))));
+    let budget = Budget::paraphrase(PoolBudget { cost: None, calls: 10 });
+    let scoring = ModelScoring::standard().with_paraphrase(budget, Desk::spawn());
+    let parts = PipelineParts::new(Arc::new(transport), HostLimits::spawn(8)).with_models(scoring);
+    let cx = fixture.cx(ActionExecutors::standard(parts));
+    let request = ActionRequest { action: call, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    (cx.executors.execute(request).await, recordings.take())
+}
+
+/// The `orderId` the rpc `recorded` sent.
+fn order_id(recorded: &Recorded) -> String {
+    let pool = prost_reflect::DescriptorPool::decode(descriptors().as_slice()).unwrap();
+    let input = pool.get_message_by_name("orders.v1.GetOrderRequest").unwrap();
+    let frames = unframed(&recorded.request.body).unwrap();
+    let message = prost_reflect::DynamicMessage::decode(input, frames[0]).unwrap();
+    serde_json::to_value(&message).unwrap()["orderId"].as_str().unwrap_or_default().to_owned()
+}
+
+#[tokio::test]
+async fn an_asking_call_asks_binds_and_sends_the_answered_url_with_the_fake_its_body_sends() {
+    let (report, sent) = drawn(drawing("${var.userId}", true)).await;
+    assert_eq!(failure(&report), None);
+    let paths: Vec<&str> = sent.iter().map(|recorded| recorded.request.uri.path()).collect();
+    assert_eq!(paths.len(), 3, "the rewriter, the reflection and the rpc: {paths:?}");
+    let user = order_id(&sent[2]);
+    assert_eq!(user.len(), 36, "a uuid: {user}");
+    assert_eq!(sent[0].request.uri.to_string(), "http://api.test/v1/rewrite");
+    let asked = format!("grpc://api.test/{user}/grpc.reflection.v1.ServerReflection/ServerReflectionInfo");
+    assert_eq!(sent[1].request.uri.to_string(), asked, "the server at the answered URL is asked");
+    let called = format!("grpc://api.test/{user}/orders.v1.OrderService/GetOrder?q=Hi%202");
+    assert_eq!(sent[2].request.uri.to_string(), called, "the rpc goes to the answered URL");
+    let reflected_at = report.reflected_at.as_ref().map(ToString::to_string);
+    let pinned = format!("http://api.test/{user}/orders.v1.OrderService/GetOrder?q=Hi%202");
+    assert_eq!(reflected_at, Some(pinned), "the report keeps the URL the call was bound at");
+}
+
+#[tokio::test]
+async fn a_call_that_does_not_ask_sends_its_url_with_the_fake_its_body_sends() {
+    let (report, sent) = drawn(drawing("${var.userId}", false)).await;
+    assert_eq!(failure(&report), None);
+    assert_eq!(sent.len(), 2, "the reflection and the rpc");
+    let user = order_id(&sent[1]);
+    assert_eq!(user.len(), 36, "a uuid: {user}");
+    let asked = format!("grpc://api.test/{user}/grpc.reflection.v1.ServerReflection/ServerReflectionInfo");
+    assert_eq!(sent[0].request.uri.to_string(), asked);
+    assert_eq!(sent[1].request.uri.to_string(), format!("grpc://api.test/{user}/orders.v1.OrderService/GetOrder"));
+    assert_eq!(report.fakes.get("userId"), Some(&json!(user)), "the frame keeps the draw the call sent");
+}
+
+#[tokio::test]
+async fn a_reflected_call_whose_body_asks_sends_the_answer_on_its_first_call() {
+    let (report, sent) = drawn(drawing("${var.greeting}", true)).await;
+    assert_eq!(failure(&report), None);
+    let paths: Vec<&str> = sent.iter().map(|recorded| recorded.request.uri.path()).collect();
+    assert_eq!(paths.len(), 3, "the rewriter, the reflection and the rpc: {paths:?}");
+    assert!(paths[0].ends_with("/v1/rewrite") && paths[1].ends_with(V1), "{paths:?}");
+    assert_eq!(order_id(&sent[2]), "Hi 2");
+    assert_eq!(report.asked.len(), 1, "one rewrite, asked once");
 }
