@@ -76,3 +76,43 @@ fn reads_the_data_files_the_project_names() {
     let codes: Vec<Code> = report.diagnostics.iter().map(|found| found.code).collect();
     assert_eq!(codes, [Code::V1012], "{:?}", report.diagnostics);
 }
+
+/// A compile cache store that counts its saves.
+#[derive(Clone, Default)]
+struct Counting {
+    held: MemoryCompileCache,
+    saves: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl vc_interfaces::CompileCacheStore for Counting {
+    fn load(&self) -> Result<Option<Vec<u8>>, vc_interfaces::CompileCacheError> {
+        self.held.load()
+    }
+
+    fn save(&self, bytes: &[u8]) -> Result<(), vc_interfaces::CompileCacheError> {
+        self.saves.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.held.save(bytes)
+    }
+}
+
+#[test]
+fn a_warm_check_of_a_project_with_data_and_hooks_reads_its_rounds_and_saves_nothing() {
+    let mut files: Vec<(&str, &[u8])> = vec![CONFIG, APIS, TESTS, ("datasets/users.csv", b"id\n1\n")];
+    let hooks = chain(1);
+    files.extend(hooks.iter().map(|(path, text)| (path.as_str(), text.as_slice())));
+    for files in [&files[..2], &files[..]] {
+        let store = Counting::default();
+        for _ in 0..2 {
+            let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(files));
+            let built = EngineBuilder::new(PathBuf::from("/project")).sources(sources);
+            let report = built.compile_cache(Arc::new(store.clone())).build().unwrap().check(&CheckRequest::default());
+            assert!(!report.unwrap().has_errors());
+        }
+        assert_eq!(
+            store.saves.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "{} files: only the cold check saves",
+            files.len()
+        );
+    }
+}

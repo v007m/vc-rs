@@ -66,18 +66,23 @@ impl<E: fmt::Display> fmt::Display for WantedError<E> {
 
 impl<E: fmt::Debug + fmt::Display> std::error::Error for WantedError<E> {}
 
-/// The compile input as files are read into it, and the rounds read so far.
+/// The compile input as files are read into it, and the rounds read so far; none until the
+/// first is read, so a loop that reads nothing records nothing.
 struct Reading<P> {
     input: CompileInput,
     asked: BTreeSet<SourcePath>,
     problems: Vec<P>,
-    rounds: Rounds,
+    rounds: Option<Rounds>,
 }
 
 impl<P> Reading<P> {
-    fn new(input: CompileInput) -> Self {
-        let rounds = Rounds::new(&input.files);
-        Self { input, asked: BTreeSet::new(), problems: Vec::new(), rounds }
+    const fn new(input: CompileInput) -> Self {
+        Self { input, asked: BTreeSet::new(), problems: Vec::new(), rounds: None }
+    }
+
+    /// How many rounds were read.
+    fn read(&self) -> usize {
+        self.rounds.as_ref().map_or(0, Rounds::len)
     }
 
     /// The files `compiled` wants that have not been asked for yet, in path order.
@@ -91,7 +96,8 @@ impl<P> Reading<P> {
 
     /// Adds what reading `wanted`, which the compile `key` describes wanted, found, as a round.
     fn add(&mut self, (key, wanted): (LinkKey, Vec<Wanted>), (files, problems): WantedRead<P>) {
-        self.rounds.push(Round::new(key, &wanted, &files));
+        let rounds = self.rounds.get_or_insert_with(|| Rounds::new(&self.input.files));
+        rounds.push(Round::new(key, &wanted, &files));
         self.asked.extend(wanted.into_iter().map(|(path, _)| path));
         self.input.files.extend(files);
         self.problems.extend(problems);
@@ -104,8 +110,11 @@ impl<P> Reading<P> {
         &mut self,
         read: &mut impl FnMut(&[Wanted]) -> Result<WantedRead<P>, E>,
     ) -> Result<(Compiled, LinkKey), WantedError<E>> {
-        let recorded = self.input.previous.rounds().and_then(|rounds| rounds.following(&self.rounds));
-        for round in recorded.map(<[Round]>::to_vec).unwrap_or_default() {
+        let Some(recorded) = self.input.previous.rounds() else { return Ok(keyed(self.input.clone())) };
+        let fresh = Rounds::new(&self.input.files);
+        let recorded = recorded.following(&fresh).map(<[Round]>::to_vec).unwrap_or_default();
+        self.rounds = Some(fresh);
+        for round in recorded {
             let Some(wanted) = round.wanted(&self.input) else { break };
             let found = read(&wanted).map_err(WantedError::Read)?;
             let same = round.read_again(&found.0);
@@ -119,7 +128,9 @@ impl<P> Reading<P> {
 
     /// The loop's result: `compiled`, its memo holding the rounds that settled on it.
     fn settled(self, mut compiled: Compiled) -> Settled<P> {
-        compiled.cache = compiled.cache.settled(self.rounds);
+        if let Some(rounds) = self.rounds {
+            compiled.cache = compiled.cache.settled(rounds);
+        }
         (compiled, self.problems)
     }
 }
@@ -141,7 +152,7 @@ pub fn compile_wanted<P, E>(
 ) -> Result<Settled<P>, WantedError<E>> {
     let mut reading = Reading::new(input);
     let (mut compiled, mut key) = reading.start(&mut read)?;
-    while reading.rounds.len() < ROUNDS {
+    while reading.read() < ROUNDS {
         let wanted = reading.fresh(&compiled);
         if wanted.is_empty() {
             return Ok(reading.settled(compiled));

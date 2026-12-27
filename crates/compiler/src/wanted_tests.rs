@@ -112,6 +112,7 @@ fn a_project_that_wants_nothing_is_compiled_once_without_reading() {
     let read = |_: &[Wanted]| -> Result<WantedRead<String>, String> { Err("asked".to_owned()) };
     let (compiled, problems) = compile_wanted(CompileInput { files, ..CompileInput::default() }, read).unwrap();
     assert!(compiled.program.is_some() && problems.is_empty());
+    assert_eq!(compiled.cache.rounds(), None, "a loop that reads nothing records no rounds");
 }
 
 /// [`input`] with a dataset `datasets/users.csv` beside the hook, listed with `extra`.
@@ -167,6 +168,7 @@ fn a_loop_from_the_files_and_world_of_the_last_reads_its_rounds_again_and_links_
     let files = project(0, "1");
     let (first, asks) = settle(with_dataset(&[]), &files, crate::CompileCache::new());
     assert_eq!(asks.len(), 1, "one round reads the dataset and the hook");
+    assert_eq!(first.cache.rounds().map(crate::cache::Rounds::len), Some(1));
     let (again, asked_again) = settle(with_dataset(&["reports/run.html"]), &files, first.cache.clone());
     assert_eq!(asked_again, asks, "the same files are read, in one round");
     let (made, replayed) = (first.program.clone().unwrap(), again.program.clone().unwrap());
