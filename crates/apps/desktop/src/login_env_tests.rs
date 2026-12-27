@@ -1,10 +1,10 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use super::{MARK, output, parsed};
+use super::{END, MARK, output, parsed};
 
 fn between(entries: &str) -> String {
-    format!("Last login: today\nwelcome{MARK}{entries}{MARK}")
+    format!("Last login: today\nwelcome{MARK}{entries}{END}")
 }
 
 #[test]
@@ -30,6 +30,7 @@ fn the_shells_own_bookkeeping_is_left_out() {
 fn output_with_no_marks_or_no_variables_gives_nothing() {
     assert_eq!(parsed("PATH=/usr/bin\0"), None);
     assert_eq!(parsed(&format!("{MARK}PATH=/usr/bin")), None);
+    assert_eq!(parsed(&format!("{MARK}PATH=/usr/bin\0{MARK}")), None, "the end is its own mark");
     assert_eq!(parsed(&between("")), None);
     assert_eq!(parsed(&between("=nameless\0")), None);
 }
@@ -56,4 +57,27 @@ fn a_shell_that_outlasts_the_limit_is_killed_and_gives_nothing() {
 fn a_program_that_cannot_start_gives_nothing() {
     let command = Command::new("/no/such/shell-for-vc-desktop");
     assert_eq!(output(command, Duration::from_secs(1)), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_a_startup_file_leaves_holding_the_output_neither_holds_the_read_nor_outlives_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let pid = dir.path().join("pid");
+    let script = format!("sleep 30 & echo $! > '{}'; printf 'hi{MARK}PATH=/x\\0{END}'", pid.display());
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", &script]);
+    let started = Instant::now();
+    let read = output(command, Duration::from_secs(10)).unwrap();
+    assert!(started.elapsed() < Duration::from_secs(5), "not held up by the program left running");
+    assert_eq!(parsed(&read).unwrap(), [("PATH".to_owned(), "/x".to_owned())]);
+    let left = std::fs::read_to_string(&pid).unwrap();
+    let alive = || Command::new("kill").args(["-0", left.trim()]).status().is_ok_and(|status| status.success());
+    for _ in 0..50 {
+        if !alive() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    panic!("the program left running was not killed");
 }

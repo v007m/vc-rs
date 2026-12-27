@@ -22,7 +22,7 @@ use crate::prompts::{self, Prompt};
 use crate::serve::{self, Binding, Serving};
 use crate::state::{self, Place, State};
 use crate::window::{self, MAIN, Wiring};
-use crate::{links, menu, requests, tray};
+use crate::{links, menu, paths, requests, tray, unsaved};
 
 /// This app's version, which Check for Updates… compares with the latest release.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -57,38 +57,57 @@ pub struct Shell {
 }
 
 impl Shell {
-    /// Serves the first place (D1684) on the remembered port (else a free one), opens the window,
-    /// puts up the tray and listens for links and the page's requests; the lifecycle then starts
-    /// from that first bind.
+    /// Serves the first place (D1684) on the remembered port (else a free one), or the Scratch
+    /// Pad when it cannot be served (D1822), opens the window, puts up the tray and listens for
+    /// links and the page's requests; the lifecycle then starts from that first bind.
     ///
     /// # Errors
     ///
-    /// [`DesktopError`] when the place cannot be served or the window cannot open.
+    /// [`DesktopError`] when neither place can be served or the window cannot open.
     pub fn start(app: &App, runtime: &Runtime, start: Start) -> Result<(Self, Lifecycle), DesktopError> {
         let data = app.path().app_data_dir()?;
         let mut state = state::load(&data);
-        let engine = serve::engine(&state::first(start.folder, state.last.clone()), &data, start.login.clone())?;
-        let place = serve::placed(&engine);
+        let given =
+            start.folder.map(|folder| std::fs::canonicalize(&folder).map_or(folder, |real| paths::plain(&real)));
+        state.held.retain(|held| Some(held) != given.as_ref());
+        let first = state::first(given, state.last.clone());
+        let schedules = Schedules::at(&first, &state.held);
         let (requests, asked) = mpsc::channel(requests::QUEUE);
-        let binding = binding(&state, &place, requests.clone());
-        let (serving, notices) = runtime.block_on(serve::start(runtime.handle(), engine, binding))?;
-        runtime.spawn(requests::forward(asked, start.inputs.clone()));
-        // Bound goes first, before the window's page loads and before any run notice (D1812, D1814).
-        let counter = Counter { inputs: start.inputs.clone(), generation: 1 };
-        drop(start.inputs.send(counter.bound(place.clone())));
-        let (port, locked) = watch::channel(serving.port);
-        window::open(app.handle(), &serving.launch, &Wiring { inputs: start.inputs.clone(), port: locked })?;
+        let (port, locked) = watch::channel(0);
+        let (app, inputs, login) = (app, start.inputs, start.login);
+        let held = state.held.clone();
+        let parts = (app.handle().clone(), runtime.handle().clone(), inputs.clone());
+        let mut shell = Self::new(parts, (state, data, login), (port, requests));
+        let served = runtime.block_on(shell.first(&first, schedules))?;
+        runtime.spawn(requests::forward(asked, inputs.clone()));
+        let (launch, bound) =
+            shell.serving.as_ref().map(|s| (s.launch.clone(), s.port)).ok_or(DesktopError::BadLaunch)?;
+        shell.port.send_replace(bound);
+        window::open(app.handle(), &launch, &Wiring { inputs: inputs.clone(), port: locked })?;
         if let Err(error) = tray::show(app.handle()) {
             eprintln!("vc-desktop: no tray icon: {error}");
         }
-        links::listen(app, &start.inputs);
-        notify::post(app.handle().clone(), notices, counter);
-        let lifecycle = Lifecycle::new(state.recent.clone(), cfg!(target_os = "macos"));
-        (state.port, state.last) = (Some(serving.port), Some(place));
-        let (app, runtime, inputs, login) = (app.handle().clone(), runtime.handle().clone(), start.inputs, start.login);
-        let serving = Some(serving);
-        let shell = Self { app, runtime, inputs, serving, state, data, login, generation: 1, runs: 0, port, requests };
+        links::listen(app, &inputs);
+        let lifecycle = Lifecycle::new(shell.state.recent.clone(), cfg!(target_os = "macos")).holding(held, served);
         Ok((shell, lifecycle))
+    }
+
+    /// The shell, serving nothing yet.
+    fn new(
+        (app, runtime, inputs): (AppHandle, Handle, UnboundedSender<Input>),
+        (state, data, login): (State, PathBuf, Option<LoginVars>),
+        (port, requests): (watch::Sender<u16>, mpsc::Sender<ShellRequest>),
+    ) -> Self {
+        Self { app, runtime, inputs, serving: None, state, data, login, generation: 0, runs: 0, port, requests }
+    }
+
+    /// Serves `first` with `schedules`, else the Scratch Pad, saying why `first` could not be
+    /// served; the schedules it serves with (D1822).
+    async fn first(&mut self, first: &Place, schedules: Schedules) -> Result<Schedules, DesktopError> {
+        let Err(error) = self.serve(first, schedules).await else { return Ok(schedules) };
+        let Some(instead) = state::fallback(first) else { return Err(error) };
+        notify::note(&self.app, "Cannot open the project", &format!("{error}. The Scratch Pad is open instead."));
+        self.serve(&instead, Schedules::Run).await.map(|()| Schedules::Run)
     }
 
     /// Feeds every input to the lifecycle and carries out its commands, until the app exits.
@@ -114,16 +133,20 @@ impl Shell {
         match command {
             Command::Bind(place, schedules) => self.bind(place, schedules).await,
             Command::Load => self.load(),
-            Command::Navigate(view) => self.navigate(view).await,
+            Command::Navigate(view) => self.navigate_unless_kept(view).await,
             Command::Ask(question) => self.ask(&question),
             Command::Show => window::focus(&self.app),
             Command::Hide => window::hide(&self.app),
             Command::Remember(recent) => self.remember(recent),
+            Command::Hold(held) => {
+                self.state.held = held;
+                self.save();
+            }
             Command::Runs(runs) => {
                 self.runs = runs;
                 drop(tray::update(&self.app, &self.state.recent, runs));
             }
-            Command::Stop => self.stop().await,
+            Command::Stop => self.stop_unless_kept().await,
             Command::CheckUpdates => self.check_updates(),
             Command::Exit => self.app.exit(0),
         }
@@ -187,11 +210,51 @@ impl Shell {
 
     fn remember(&mut self, recent: Vec<PathBuf>) {
         self.state.recent = recent;
-        if let Err(error) = state::save(&self.data, &self.state) {
-            eprintln!("vc-desktop: cannot save the recent projects: {error}");
-        }
+        self.save();
         drop(menu::bar(&self.app, &self.state.recent).and_then(|bar| self.app.set_menu(bar)));
         drop(tray::update(&self.app, &self.state.recent, self.runs));
+    }
+
+    fn save(&self) {
+        if let Err(error) = state::save(&self.data, &self.state) {
+            eprintln!("vc-desktop: cannot save the app's state: {error}");
+        }
+    }
+
+    /// Shows `view`, unless the page holds unsaved edits the person keeps (D1823).
+    async fn navigate_unless_kept(&self, view: View) {
+        if !self.keeps_edits().await {
+            self.navigate(view).await;
+        }
+    }
+
+    /// Stops the server, unless the page holds unsaved edits the person keeps: the lifecycle is
+    /// then told the stop is off (D1823).
+    async fn stop_unless_kept(&mut self) {
+        if self.keeps_edits().await {
+            drop(self.inputs.send(Input::Kept));
+        } else {
+            self.stop().await;
+        }
+    }
+
+    /// Whether the page holds unsaved edits and the person keeps them; when they discard them,
+    /// the page is told, so it does not ask again as it unloads.
+    async fn keeps_edits(&self) -> bool {
+        let Some(window) = self.app.get_webview_window(MAIN) else { return false };
+        let (sender, mut reply) = mpsc::unbounded_channel();
+        if window.eval_with_callback(unsaved::ASK, move |answer| drop(sender.send(answer))).is_err() {
+            return false;
+        }
+        let answer = tokio::time::timeout(unsaved::WAIT, reply.recv()).await;
+        if !answer.is_ok_and(|answer| answer.is_some_and(|answer| unsaved::unsaved(&answer))) {
+            return false;
+        }
+        let discard = dialog(&prompts::discard()).await;
+        if discard {
+            drop(window.eval(unsaved::DISCARDED));
+        }
+        !discard
     }
 
     /// Stops the server and waits for its cleanups, then says so.

@@ -34,6 +34,9 @@ pub struct Lifecycle {
     quit_after: bool,
     /// The schedules of the place served, and of the place being bound.
     schedules: (Schedules, Schedules),
+    /// The projects a link opened that the person has not opened themselves since: their
+    /// schedules stay held, across starts too (D1819).
+    held: Vec<PathBuf>,
 }
 
 impl Lifecycle {
@@ -51,7 +54,15 @@ impl Lifecycle {
             loading: false,
             quit_after: false,
             schedules: (Schedules::Run, Schedules::Run),
+            held: Vec::new(),
         }
+    }
+
+    /// The same app, with `held` from the state file, the projects whose schedules are held,
+    /// and the schedules its first place is served with.
+    #[must_use]
+    pub fn holding(self, held: Vec<PathBuf>, first: Schedules) -> Self {
+        Self { held, schedules: (first, first), ..self }
     }
 
     fn open(&mut self, request: Request) -> Vec<Command> {
@@ -104,18 +115,31 @@ impl Lifecycle {
         self.generation = generation;
         self.loading = true;
         self.schedules.0 = self.schedules.1;
-        if let Place::Folder(folder) = &project {
-            state::opened(&mut self.recent, folder);
-        }
+        let hold = self.held_with(&project);
         self.project = Some(project);
         if self.phase == Phase::Quitting {
             return vec![Command::Stop];
         }
         self.phase = Phase::Serving;
         let load = (!first).then_some(Command::Load);
-        let mut commands: Vec<Command> = load.into_iter().chain([Command::Remember(self.recent.clone())]).collect();
+        let mut commands: Vec<Command> =
+            load.into_iter().chain([Command::Remember(self.recent.clone())]).chain(hold).collect();
         commands.extend(self.next());
         commands
+    }
+
+    /// Puts `project` first in the recent list and holds its schedules or not, as it is bound;
+    /// the held list, when that changed it. A held project that left the recent list is held no
+    /// more, as a link for it asks again (D1819).
+    fn held_with(&mut self, project: &Place) -> Option<Command> {
+        let Place::Folder(folder) = project else { return None };
+        state::opened(&mut self.recent, folder);
+        let before = self.held.clone();
+        self.held.retain(|held| held != folder && self.recent.contains(held));
+        if self.schedules.0 == Schedules::Held {
+            self.held.insert(0, folder.clone());
+        }
+        (self.held != before).then(|| Command::Hold(self.held.clone()))
     }
 
     /// The place could not be served: serve the one before it again, without the view the
@@ -220,8 +244,8 @@ impl Lifecycle {
         self.runs = 0;
         match std::mem::replace(&mut self.phase, Phase::Starting) {
             Phase::Switching(request) => {
+                self.schedules.1 = Schedules::of(&request, &self.held);
                 self.view = request.view;
-                self.schedules.1 = Schedules::of(request.origin);
                 vec![Command::Runs(0), Command::Bind(request.project, self.schedules.1)]
             }
             Phase::Quitting => {
@@ -233,6 +257,16 @@ impl Lifecycle {
                 Vec::new()
             }
         }
+    }
+
+    /// The person kept the page's unsaved edits: a switch or a quit waiting for the stop is
+    /// called off, and the app goes on serving (D1823).
+    fn kept(&mut self) -> Vec<Command> {
+        if matches!(self.phase, Phase::Switching(_) | Phase::Quitting) && self.project.is_some() {
+            self.phase = Phase::Serving;
+            self.waiting = None;
+        }
+        Vec::new()
     }
 
     /// The view that waited for the page, once the app is serving.
@@ -264,6 +298,7 @@ pub fn transition(mut state: Lifecycle, input: Input) -> (Lifecycle, Vec<Command
         Input::QuitRequested => state.quit(),
         Input::Answered(yes) => state.answered(yes),
         Input::Stopped => state.stopped(),
+        Input::Kept => state.kept(),
         Input::Show => vec![Command::Show],
         Input::CheckUpdates if state.phase == Phase::Serving => vec![Command::CheckUpdates],
         Input::CheckUpdates => Vec::new(),

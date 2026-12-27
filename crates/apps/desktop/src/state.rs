@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::paths;
+
 /// The file's name in the app data folder.
 const FILE: &str = "state.json";
 
@@ -49,32 +51,40 @@ pub struct State {
     pub port: Option<u16>,
     /// The window's last frame.
     pub frame: Option<Frame>,
+    /// The recent projects a link opened and the person has not opened since, whose schedules
+    /// stay held (D1819).
+    pub held: Vec<PathBuf>,
 }
 
 impl State {
     /// The state in `text`; the defaults for whatever is missing or malformed.
     pub fn parse(text: &str) -> Self {
         let Ok(value) = serde_json::from_str::<Value>(text) else { return Self::default() };
+        let held = value["held"].as_array().map_or_else(Vec::new, |list| recent(list));
         let recent = value["recent"].as_array().map_or_else(Vec::new, |list| recent(list));
         let port = value["port"].as_u64().and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
-        Self { recent, last: last(&value["last"]), port, frame: frame(&value["frame"]) }
+        Self { recent, last: last(&value["last"]), port, frame: frame(&value["frame"]), held }
     }
 
     /// The state as `state.json` holds it.
     pub fn to_json(&self) -> String {
-        let recent: Vec<_> = self.recent.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let texts =
+            |paths: &[PathBuf]| paths.iter().map(|path| path.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let (recent, held) = (texts(&self.recent), texts(&self.held));
         let frame = self.frame.map(|f| json!({"x": f.x, "y": f.y, "width": f.width, "height": f.height}));
         let last = self.last.as_ref().map(|place| match place {
             Place::Scratchpad => SCRATCHPAD.to_owned(),
             Place::Folder(path) => path.to_string_lossy().into_owned(),
         });
-        let value = json!({"recent": recent, "last": last, "port": self.port, "frame": frame});
+        let value = json!({"recent": recent, "last": last, "port": self.port, "frame": frame, "held": held});
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// The recent list, and the last place, without the folders `exists` says are gone.
+    /// The recent list, and the last place, without the folders `exists` says are gone; the held
+    /// list keeps only the projects still in the recent list.
     pub fn pruned(&mut self, exists: impl Fn(&Path) -> bool) {
         self.recent.retain(|path| exists(path));
+        self.held.retain(|path| self.recent.contains(path));
         if let Some(Place::Folder(path)) = &self.last
             && !exists(path)
         {
@@ -117,11 +127,17 @@ pub fn first(given: Option<PathBuf>, last: Option<Place>) -> Place {
     given.map(Place::Folder).or(last).unwrap_or(Place::Scratchpad)
 }
 
+/// Where the app opens when `first` cannot be served at start: the Scratch Pad, unless that is
+/// what failed (D1822).
+pub fn fallback(first: &Place) -> Option<Place> {
+    (*first != Place::Scratchpad).then_some(Place::Scratchpad)
+}
+
 /// The last place in `value`: the Scratch Pad's name or an absolute folder.
 fn last(value: &Value) -> Option<Place> {
     match value.as_str()? {
         SCRATCHPAD => Some(Place::Scratchpad),
-        path if Path::new(path).is_absolute() => Some(Place::Folder(PathBuf::from(path))),
+        path if Path::new(path).is_absolute() => Some(Place::Folder(paths::plain(Path::new(path)))),
         _ => None,
     }
 }
@@ -129,7 +145,8 @@ fn last(value: &Value) -> Option<Place> {
 /// The absolute paths in `list`, deduplicated, at most [`RECENT`].
 fn recent(list: &[Value]) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = Vec::new();
-    for path in list.iter().filter_map(Value::as_str).map(PathBuf::from).filter(|path| path.is_absolute()) {
+    let read = list.iter().filter_map(Value::as_str).map(|path| paths::plain(Path::new(path)));
+    for path in read.filter(|path| path.is_absolute()) {
         if !paths.contains(&path) && paths.len() < RECENT {
             paths.push(path);
         }

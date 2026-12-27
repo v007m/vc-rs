@@ -13,12 +13,14 @@ mod login_env;
 mod menu;
 mod navigation;
 mod notify;
+mod paths;
 mod prompts;
 mod requests;
 mod serve;
 mod shell;
 mod state;
 mod tray;
+mod unsaved;
 mod window;
 
 use std::path::PathBuf;
@@ -37,6 +39,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("vc-desktop: {error}");
+            cannot_start(&error);
             ExitCode::FAILURE
         }
     }
@@ -59,6 +62,20 @@ fn run() -> Result<(), DesktopError> {
     runtime.spawn(shell.run(lifecycle, received));
     app.run(move |_, event| window::on_event(&event, &inputs));
     Ok(())
+}
+
+/// Says why the app cannot start in a native dialog, as an app started from the Dock has no
+/// terminal to print to (D1822).
+fn cannot_start(error: &DesktopError) {
+    let prompt = prompts::cannot_start(&error.to_string());
+    drop(
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title(&prompt.title)
+            .set_description(&prompt.description)
+            .set_buttons(rfd::MessageButtons::OkCustom(prompt.yes.to_owned()))
+            .show(),
+    );
 }
 
 /// The first of `args` that is a folder: the project the app was started with, if any.

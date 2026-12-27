@@ -11,6 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::deep_link::{self, Opened};
 use crate::lifecycle::{Input, Origin, Request};
 use crate::notify;
+use crate::paths;
 use crate::state::Place;
 
 /// The notice's title for a link that is dropped.
@@ -39,7 +40,9 @@ pub fn second_launch(args: &[String], cwd: &str) -> Input {
 }
 
 fn opened(app: &AppHandle, inputs: &UnboundedSender<Input>, url: &Url) {
-    match request(url, |path| std::fs::canonicalize(path).ok().filter(|path| path.is_dir())) {
+    let real =
+        |path: &Path| std::fs::canonicalize(path).ok().filter(|path| path.is_dir()).map(|path| paths::plain(&path));
+    match request(url, real) {
         Ok(Some(request)) => drop(inputs.send(Input::Open(request))),
         Ok(None) => {}
         Err(reason) => notify::note(app, DROPPED, &reason),
@@ -53,7 +56,8 @@ fn opened(app: &AppHandle, inputs: &UnboundedSender<Input>, url: &Url) {
 pub fn request(url: &Url, folder: impl Fn(&Path) -> Option<PathBuf>) -> Result<Option<Request>, String> {
     match deep_link::opened(url).map_err(|refusal| refusal.to_string())? {
         Opened::Link(link) => {
-            Ok(Some(Request { project: Place::Folder(link.project), view: link.view, origin: Origin::Link }))
+            let project = Place::Folder(paths::lexical(&link.project));
+            Ok(Some(Request { project, view: link.view, origin: Origin::Link }))
         }
         Opened::Folder(path) => Ok(folder(&path).map(Request::chosen)),
     }
@@ -103,6 +107,15 @@ mod tests {
         let file = Url::from_file_path(absolute("notes.txt")).unwrap();
         assert_eq!(request(&file, |_| None), Ok(None));
         assert_eq!(request(&file, real), Ok(Some(Request::chosen(absolute("real-notes.txt")))));
+    }
+
+    #[test]
+    fn a_link_s_path_is_written_as_the_app_writes_its_folders() {
+        let written = if cfg!(windows) { r"c:\work\.\shop\" } else { "/work/./shop/" };
+        let mut url = Url::parse("vibranium://open").unwrap();
+        url.query_pairs_mut().append_pair("project", written);
+        let opened = request(&url, |_| None).unwrap().unwrap();
+        assert_eq!(opened.project, Place::Folder(absolute("shop")));
     }
 
     #[test]

@@ -349,8 +349,59 @@ fn a_held_project_that_cannot_be_served_again_goes_back_holding_its_schedules() 
 }
 
 #[test]
-fn only_a_confirmed_link_holds_schedules() {
-    assert_eq!(Schedules::of(Origin::Confirmed), Schedules::Held);
-    assert_eq!(Schedules::of(Origin::Chosen), Schedules::Run);
-    assert_eq!(Schedules::of(Origin::Link), Schedules::Run);
+fn a_link_holds_schedules_when_confirmed_or_for_a_held_project_and_the_person_never_does() {
+    let held = [path("stranger")];
+    let request = |name: &str, origin| Request { project: place(name), view: None, origin };
+    assert_eq!(Schedules::of(&request("shop", Origin::Confirmed), &held), Schedules::Held);
+    assert_eq!(Schedules::of(&request("stranger", Origin::Link), &held), Schedules::Held);
+    assert_eq!(Schedules::of(&request("shop", Origin::Link), &held), Schedules::Run);
+    assert_eq!(Schedules::of(&request("stranger", Origin::Chosen), &held), Schedules::Run);
+    assert_eq!(Schedules::at(&place("stranger"), &held), Schedules::Held);
+    assert_eq!(Schedules::at(&Place::Scratchpad, &held), Schedules::Run);
+}
+
+#[test]
+fn a_held_project_is_remembered_and_a_later_link_for_it_binds_it_held_without_asking() {
+    let state = run(serving(false), [link("stranger", None), Input::Answered(true), Input::Stopped]).0;
+    let (state, commands) = transition(state, bound("stranger", 2));
+    let remembered = Command::Remember(vec![path("stranger"), path("shop"), path("users")]);
+    assert_eq!(commands, [Command::Load, remembered, Command::Hold(vec![path("stranger")])]);
+    let state = run(state, [Input::PageLoaded, chosen("shop"), Input::Stopped, bound("shop", 3), Input::PageLoaded]).0;
+    let (state, commands) = transition(state, link("stranger", None));
+    assert_eq!(commands, [Command::Stop], "no question: it was opened before");
+    let (state, commands) = transition(state, Input::Stopped);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Held)]);
+    let state = run(state, [bound("stranger", 4), Input::PageLoaded, chosen("stranger"), Input::Stopped]).0;
+    let (_, commands) = transition(state, bound("stranger", 5));
+    let remembered = Command::Remember(vec![path("stranger"), path("shop"), path("users")]);
+    assert_eq!(commands, [Command::Load, remembered, Command::Hold(Vec::new())], "opened by the person: held no more");
+}
+
+#[test]
+fn the_first_place_is_held_when_the_state_file_holds_it() {
+    let start = Lifecycle::new(vec![path("stranger")], false).holding(vec![path("stranger")], Schedules::Held);
+    let state = run(start, [bound("stranger", 1), Input::PageLoaded]).0;
+    assert_eq!(transition(state.clone(), link("stranger", None)).1, [Command::Show]);
+    assert_eq!(transition(state, chosen("stranger")).1, [Command::Stop], "held: the person's open serves it again");
+    let plain = run(Lifecycle::new(vec![path("shop")], false), [bound("shop", 1), Input::PageLoaded]).0;
+    assert_eq!(transition(plain, chosen("shop")).1, [Command::Show]);
+}
+
+#[test]
+fn a_held_project_that_falls_off_the_recent_list_is_held_no_more() {
+    let recent: Vec<PathBuf> = (0..RECENT).map(|n| path(&format!("p{n}"))).collect();
+    let start = Lifecycle::new(recent, false).holding(vec![path("p9")], Schedules::Run);
+    let (_, commands) = transition(start, bound("fresh", 1));
+    assert_eq!(commands.last(), Some(&Command::Hold(Vec::new())));
+}
+
+#[test]
+fn keeping_unsaved_edits_calls_the_switch_or_the_quit_off() {
+    let (state, commands) = run(serving(false), [chosen("users"), Input::Kept]);
+    assert_eq!((state.phase.clone(), commands), (Phase::Serving, Vec::new()));
+    assert_eq!(transition(state, chosen("users")).1, [Command::Stop], "it can be asked again");
+    let (state, _) = run(serving(false), [Input::QuitRequested, Input::Kept]);
+    assert_eq!(state.phase, Phase::Serving);
+    let (state, _) = run(Lifecycle::new(Vec::new(), false), [Input::QuitRequested, Input::Kept]);
+    assert_eq!(state.phase, Phase::Quitting, "nothing served yet: the quit stands");
 }

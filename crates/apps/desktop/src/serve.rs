@@ -21,6 +21,7 @@ use vc_server::{
 use crate::error::DesktopError;
 use crate::lifecycle::Schedules;
 use crate::login_env::LoginVars;
+use crate::paths;
 use crate::state::Place;
 
 /// The server, serving until it is stopped. It has no `Debug`: the launch URL holds the token.
@@ -66,8 +67,8 @@ pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<En
     let builder = match place {
         Place::Scratchpad => EngineBuilder::scratchpad_at(data)?,
         Place::Folder(folder) => {
-            let folder =
-                std::fs::canonicalize(folder).ok().filter(|path| path.is_dir()).ok_or(DesktopError::NoFolder)?;
+            let real = std::fs::canonicalize(folder).ok().filter(|path| path.is_dir()).ok_or(DesktopError::NoFolder)?;
+            let folder = paths::plain(&real);
             EngineBuilder::for_project(&folder).unwrap_or_else(|_| EngineBuilder::new(folder))
         }
     };
@@ -82,9 +83,9 @@ pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<En
     Ok(builder.build()?)
 }
 
-/// The place `engine` serves: the Scratch Pad, or its root.
+/// The place `engine` serves: the Scratch Pad, or its root in the plain form (D1820).
 pub fn placed(engine: &Engine) -> Place {
-    if engine.is_scratchpad() { Place::Scratchpad } else { Place::Folder(engine.root().to_path_buf()) }
+    if engine.is_scratchpad() { Place::Scratchpad } else { Place::Folder(paths::plain(engine.root())) }
 }
 
 /// What a server is bound with besides its engine.
@@ -163,6 +164,7 @@ mod tests {
 
     use super::{engine, free, placed};
     use crate::error::DesktopError;
+    use crate::paths;
     use crate::state::Place;
 
     #[test]
@@ -179,7 +181,7 @@ mod tests {
     fn a_folder_with_no_project_is_served_as_it_is_for_the_onboarding() {
         let folder = tempfile::tempdir().unwrap();
         let built = engine(&Place::Folder(folder.path().to_path_buf()), folder.path(), None).unwrap();
-        let real = folder.path().canonicalize().unwrap();
+        let real = paths::plain(&folder.path().canonicalize().unwrap());
         assert_eq!(built.root(), real);
         assert_eq!(placed(&built), Place::Folder(real));
     }
@@ -212,7 +214,8 @@ mod tests {
         fs::create_dir_all(project.path().join("services/users")).unwrap();
         let folder = Place::Folder(project.path().join("services/users"));
         let built = engine(&folder, project.path(), None).unwrap();
-        assert_eq!(built.root(), project.path().canonicalize().unwrap());
-        assert_eq!(placed(&built), Place::Folder(project.path().canonicalize().unwrap()));
+        let real = paths::plain(&project.path().canonicalize().unwrap());
+        assert_eq!(built.root(), real);
+        assert_eq!(placed(&built), Place::Folder(real));
     }
 }

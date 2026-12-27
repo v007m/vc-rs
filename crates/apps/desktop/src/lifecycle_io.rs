@@ -29,11 +29,22 @@ pub enum Schedules {
 }
 
 impl Schedules {
-    /// The schedules of a place `origin` opened.
-    pub const fn of(origin: Origin) -> Self {
-        match origin {
+    /// The schedules of `place`: held while it is one of `held`, the projects a link opened and
+    /// the person has not opened themselves since (D1813, D1819).
+    pub fn at(place: &Place, held: &[PathBuf]) -> Self {
+        match place {
+            Place::Folder(folder) if held.contains(folder) => Self::Held,
+            Place::Folder(_) | Place::Scratchpad => Self::Run,
+        }
+    }
+
+    /// The schedules `request` opens its place with: held for a link the person just confirmed
+    /// or a link for a held project, run when the person opens it themselves.
+    pub fn of(request: &Request, held: &[PathBuf]) -> Self {
+        match request.origin {
             Origin::Confirmed => Self::Held,
-            Origin::Chosen | Origin::Link => Self::Run,
+            Origin::Link => Self::at(&request.project, held),
+            Origin::Chosen => Self::Run,
         }
     }
 }
@@ -135,6 +146,8 @@ pub enum Input {
     Answered(bool),
     /// The server stopped.
     Stopped,
+    /// The person kept the page's unsaved edits, so the stop it asked about is called off (D1823).
+    Kept,
     /// Show the window: the Dock icon, the tray, or a second launch with no folder.
     Show,
     /// Help › Check for Updates….
@@ -159,6 +172,8 @@ pub enum Command {
     Hide,
     /// Save the recent projects (and the port) and show them in the menus.
     Remember(Vec<PathBuf>),
+    /// Save the projects whose schedules are held (D1819).
+    Hold(Vec<PathBuf>),
     /// Show how many runs are in flight.
     Runs(usize),
     /// Stop the server gracefully: streams end, runs are interrupted and their cleanups run.

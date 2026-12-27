@@ -80,6 +80,27 @@ pub fn accepted(answer: &MessageDialogResult, yes: &str) -> bool {
     }
 }
 
+/// Asked before the window leaves a page that holds unsaved edits (D1823).
+pub fn discard() -> Prompt {
+    Prompt {
+        title: "Discard unsaved changes?".to_owned(),
+        description: "The editor has changes that are not saved. Leaving the page now loses them.".to_owned(),
+        yes: "Discard",
+        no: Some("Keep Editing"),
+    }
+}
+
+/// Why the app cannot start, `reason`, before it exits: the project and the Scratch Pad could
+/// not be opened, or the window could not (D1822).
+pub fn cannot_start(reason: &str) -> Prompt {
+    Prompt {
+        title: "Vibranium cannot start".to_owned(),
+        description: format!("{reason}. Quit, fix what it names, and open the app again."),
+        yes: "Quit",
+        no: None,
+    }
+}
+
 /// The page of the release `version`.
 pub fn release_page(version: &str) -> String {
     format!("{RELEASES}{version}")
@@ -154,5 +175,22 @@ mod tests {
     #[test]
     fn the_release_page_is_the_tags_page_on_github() {
         assert_eq!(release_page("0.4.0"), "https://github.com/v007m/vc-rs/releases/tag/v0.4.0");
+    }
+
+    #[test]
+    fn leaving_unsaved_edits_asks_with_keep_editing_as_the_way_back() {
+        let prompt = super::discard();
+        assert_eq!(prompt.title, "Discard unsaved changes?");
+        assert_eq!(prompt.description, "The editor has changes that are not saved. Leaving the page now loses them.");
+        assert_eq!((prompt.yes, prompt.no), ("Discard", Some("Keep Editing")));
+    }
+
+    #[test]
+    fn an_app_that_cannot_start_says_why_and_only_quits() {
+        let prompt = super::cannot_start("cannot open the project: the Scratch Pad folder is read-only");
+        assert_eq!(prompt.title, "Vibranium cannot start");
+        let said = "cannot open the project: the Scratch Pad folder is read-only. Quit, fix what it names, and open the app again.";
+        assert_eq!(prompt.description, said);
+        assert_eq!((prompt.yes, prompt.no), ("Quit", None));
     }
 }

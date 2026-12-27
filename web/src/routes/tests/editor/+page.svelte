@@ -7,11 +7,13 @@
   import { EditorSession } from '#lib/editor/session.svelte.ts';
   import { getRunSession } from '#lib/run/context.ts';
   import Screen from '#lib/Screen.svelte';
+  import { guardUnsaved } from '#lib/shell/unsaved.ts';
   import { getFileWatch } from '#lib/shell/watch.svelte.ts';
   import { getVcsSession } from '#lib/vcs/context.ts';
 
   const session = getRunSession();
   const editor = new EditorSession(engine);
+  $effect(() => guardUnsaved(() => editor.dirty));
   const seams = engineEditorSeams(engine);
   void editor.loadFiles();
   const file = page.url.searchParams.get('file');

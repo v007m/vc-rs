@@ -1,6 +1,7 @@
 //! Where the window may go (D1596): only the server it bound. An `https:` link opens in the
 //! system browser instead, and anything else is refused, so the window never shows remote
-//! content. Pure, so the whole table is tested without a webview.
+//! content. The page's own frames may also be `about:srcdoc` (the HTML preview's iframe) and
+//! `about:blank`, which hold no remote content either (D1825). Pure, so the whole table is tested without a webview.
 
 use tauri::Url;
 
@@ -19,7 +20,8 @@ pub enum Navigation {
 /// the `127.0.0.1` literal, never `localhost`, which a hosts file can point elsewhere.
 pub fn decide(url: &Url, port: u16) -> Navigation {
     let bound = url.scheme() == "http" && url.host_str() == Some("127.0.0.1") && url.port() == Some(port);
-    if bound && url.username().is_empty() && url.password().is_none() {
+    let empty = matches!(url.as_str(), "about:srcdoc" | "about:blank");
+    if (bound && url.username().is_empty() && url.password().is_none()) || empty {
         Navigation::Allow
     } else if url.scheme() == "https" && url.host_str().is_some() {
         Navigation::OpenOutside
@@ -42,8 +44,9 @@ mod tests {
 
     #[test]
     fn only_the_bound_server_is_shown_in_the_window() {
-        for url in ["http://127.0.0.1:7431/", "http://127.0.0.1:7431/runs/4?x=1#top", "http://127.0.0.1:7431/?token=a"]
-        {
+        let shown =
+            ["http://127.0.0.1:7431/", "http://127.0.0.1:7431/runs/4?x=1#top", "http://127.0.0.1:7431/?token=a"];
+        for url in shown {
             assert_eq!(decided(url), Navigation::Allow, "{url}");
         }
     }
@@ -70,11 +73,19 @@ mod tests {
             "data:text/html,<b>x</b>",
             "vibranium://open?project=/tmp",
             "tauri://localhost/",
-            "about:blank",
+            "about:config",
+            "about:srcdoc?x=1",
+            "about:blank#top",
             "ftp://127.0.0.1:7431/",
         ];
         for url in refused {
             assert_eq!(decided(url), Navigation::Refuse, "{url}");
         }
+    }
+
+    #[test]
+    fn the_preview_frame_and_a_blank_frame_are_shown() {
+        assert_eq!(decided("about:srcdoc"), Navigation::Allow);
+        assert_eq!(decided("about:blank"), Navigation::Allow);
     }
 }
