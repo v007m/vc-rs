@@ -356,7 +356,7 @@ Hard rules check:
 
 **Gone from the request pane:** the Options tab (its one checkbox is Send and keep) and the Expect label.
 
-As built (D1717): the api and scratch cards stay two files sharing the sub-tab parts; Vars shows once used; a scratch body has None, JSON, Text, Form and GraphQL, with Multipart and Binary disabled; a scratch tab's Checks says to save first. The header lock and New auth… come later.
+As built (D1717): the api and scratch cards stay two files sharing the sub-tab parts; Vars shows once used; a scratch body has None, JSON, Text, Form and GraphQL, with Multipart and Binary disabled; a scratch tab's Checks says to save first. The header lock and New auth… come later (D1726, follow-ups on #193).
 
 ### 3.5 Response pane
 
