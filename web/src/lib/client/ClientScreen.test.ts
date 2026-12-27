@@ -170,7 +170,9 @@ describe('ClientScreen', () => {
       { api: 'users#createUser', vars: ['email=grace@example.com'], keep: false },
     ]);
     const response = screen.getByRole('region', { name: 'Response' });
-    expect(within(response).getByText('Created · 9 ms · api expect passed')).toBeTruthy();
+    expect(within(response).getByText('Created · 9 ms')).toBeTruthy();
+    expect(within(response).getByText('checks pass')).toBeTruthy();
+    expect(within(response).queryByText(/api expect/)).toBeNull();
     expect(within(response).getByText(/"u_1"/)).toBeTruthy();
     await user.click(within(response).getByRole('tab', { name: /^Headers/ }));
     expect(within(response).getByText('x-id')).toBeTruthy();

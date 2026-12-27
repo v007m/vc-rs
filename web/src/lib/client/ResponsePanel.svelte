@@ -10,7 +10,7 @@
   import { bodyFile, download } from './bar.ts';
   import BodyView from './BodyView.svelte';
   import type { CallOutput } from './port.ts';
-  import { headline, parseResponse } from './response.ts';
+  import { parseResponse, statusRest } from './response.ts';
   import { cookies, size, statusClass } from './wire.ts';
 
   /**
@@ -75,14 +75,6 @@
     const all = output?.checks.length ?? 0;
     return all ? { count: `${all - failed}/${all}`, bad: failed > 0 } : {};
   }
-
-  /** The headline after its status code, which the chip shows: `Created · 9 ms · …`. */
-  function rest(text: string, status: number | undefined): string {
-    const line = headline(text);
-    return status !== undefined && line.startsWith(`${status} `)
-      ? line.slice(String(status).length + 1)
-      : line;
-  }
 </script>
 
 <section class="st-card st-card--glass" aria-label="Response">
@@ -100,7 +92,7 @@
         {#if response}<span class="hs" data-class={statusClass(response.status)}
             >{response.status}</span
           >{/if}
-        <span>{rest(output.text, response?.status)}</span>
+        <span>{statusRest(output.text, response?.status, output.checks.length > 0)}</span>
         {#if output.wire}
           <span><b>{size(output.wire.size)}</b></span>
           {#if output.wire.protocol}<span class="vc-mono">{output.wire.protocol}</span>{/if}

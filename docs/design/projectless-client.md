@@ -375,6 +375,7 @@ As built (D1717): the api and scratch cards stay two files sharing the sub-tab p
   - **Checks.** n/m passed, and the saved values. It shows only when the request has checks or saves. This absorbs today's Checks and Saved tabs.
 - **Before the first send:** the empty state "Send the request to see the response", with ⌘↵ shown as text (D501).
 - As built (D1718): ⋯ holds Copy body and Save body to file…; Timeline carries vc's own text; View raw exchange and Show last response come later.
+- As built (D1725): when the call ran checks, the header line says their verdict once, in the checks chip (`checks pass` or `n failed`), and leaves off the engine's `api expect passed` (or `failed`). A call with no written `expect` still has the api's default `status: 2xx` check, so its chip reads `checks pass`.
 
 ### 3.6 Environment picker
 
