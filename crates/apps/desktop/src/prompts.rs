@@ -35,7 +35,8 @@ pub fn question(question: &Question) -> Prompt {
         Question::OpenUnknown(project) => Prompt {
             title: "Open a project from a link?".to_owned(),
             description: format!(
-                "A link asks to open {}, which this app has not opened before. Open it only if you trust the link.",
+                "A link asks to open {}, which this app has not opened before. Open it only if you trust the \
+                 link. Its schedules do not run until you open it from the app yourself.",
                 shown(project)
             ),
             yes: "Open",
@@ -116,7 +117,9 @@ mod tests {
     fn a_link_for_a_new_project_shows_its_whole_path() {
         let prompt = question(&Question::OpenUnknown(PathBuf::from("/work/shop")));
         assert_eq!(prompt.title, "Open a project from a link?");
-        assert!(prompt.description.contains("\u{201c}/work/shop\u{201d}"), "{}", prompt.description);
+        let said = "A link asks to open \u{201c}/work/shop\u{201d}, which this app has not opened before. Open it only if \
+                    you trust the link. Its schedules do not run until you open it from the app yourself.";
+        assert_eq!(prompt.description, said);
         assert_eq!((prompt.yes, prompt.no), ("Open", Some("Cancel")));
     }
 

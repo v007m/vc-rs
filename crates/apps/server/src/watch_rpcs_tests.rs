@@ -65,3 +65,44 @@ async fn the_servers_shutdown_ends_the_watch() {
     });
     assert!(ended.await.unwrap());
 }
+
+fn watch_request() -> Request<Body> {
+    Request::post(WATCH)
+        .header(header::CONTENT_TYPE, "application/connect+proto")
+        .body(Body::from(envelope::message(&wire::WatchFilesRequest::default().encode_to_vec())))
+        .unwrap()
+}
+
+/// Whether the stream ends with `resource_exhausted` within a second; `false` while it stays open.
+async fn refused(body: &mut Body) -> bool {
+    let Ok(Some((flags, payload))) = tokio::time::timeout(Duration::from_secs(1), frame(body)).await else {
+        return false;
+    };
+    let end: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    flags == 2 && end["error"]["code"] == "resource_exhausted"
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fifth_watch_is_refused_until_one_of_four_ends() {
+    let (_stop, stop) = watch::channel(false);
+    let (_dir, api) = project();
+    let router = Arc::into_inner(api).unwrap().into_service().stopped_by(stop).into_router();
+    let mut open = Vec::new();
+    for _ in 0..4 {
+        let mut body = router.clone().oneshot(watch_request()).await.unwrap().into_body();
+        assert!(!refused(&mut body).await, "four watches are kept");
+        open.push(body);
+    }
+    let mut fifth = router.clone().oneshot(watch_request()).await.unwrap().into_body();
+    assert!(refused(&mut fifth).await, "the fifth is refused while four are open");
+    drop(open.pop());
+    let mut kept = false;
+    for _ in 0..10 {
+        let mut body = router.clone().oneshot(watch_request()).await.unwrap().into_body();
+        if !refused(&mut body).await {
+            kept = true;
+            break;
+        }
+    }
+    assert!(kept, "an ended watch's place is free again");
+}

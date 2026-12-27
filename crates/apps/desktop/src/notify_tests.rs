@@ -4,6 +4,7 @@ use vc_server::{RunKind, RunNotice, RunOutcome};
 
 use super::{Counter, Message, message, took};
 use crate::lifecycle::Input;
+use crate::state::Place;
 
 fn ended(kind: RunKind, label: &str, outcome: RunOutcome, millis: u64) -> RunNotice {
     RunNotice::Ended { kind, label: label.to_owned(), outcome, run: Some(7), duration: Duration::from_millis(millis) }
@@ -69,4 +70,11 @@ fn every_notice_is_counted_for_its_server() {
     let started = RunNotice::Started { kind: RunKind::Load, label: "checkout".to_owned() };
     assert_eq!(counter.input(&started), Input::RunStarted(3));
     assert_eq!(counter.input(&ended(RunKind::Scheduled, "nightly", RunOutcome::Error, 1)), Input::RunEnded(3));
+}
+
+#[test]
+fn a_counter_says_its_server_is_bound_with_its_generation() {
+    let (inputs, _received) = tokio::sync::mpsc::unbounded_channel();
+    let counter = Counter { inputs, generation: 3 };
+    assert_eq!(counter.bound(Place::Scratchpad), Input::Bound { project: Place::Scratchpad, generation: 3 });
 }

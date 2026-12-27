@@ -27,12 +27,14 @@
   });
   const watch = getFileWatch();
   // A save by anything else: list the files again, and read the open one again or ask (D1601).
+  // Back from a hidden tab, the open file may have changed too (D1818).
   $effect(() => {
     if (watch.revision === 0) return;
-    const changed = watch.changed;
+    const [changed, missed] = [watch.changed, watch.missed];
     untrack(() => {
       void editor.loadFiles();
-      void editor.changedOnDisk(changed);
+      const open = editor.buffer?.path;
+      void editor.changedOnDisk(missed && open ? [open] : changed);
     });
   });
 </script>

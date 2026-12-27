@@ -25,14 +25,14 @@ async fn streamed(api: EngineApi, (method, request): (&str, Vec<u8>)) {
     drop(answer.into_body().collect().await.unwrap());
 }
 
-/// `api` telling a channel with room for `room` notices, and its receiver.
-fn telling(api: Arc<EngineApi>, room: usize) -> (EngineApi, mpsc::Receiver<RunNotice>) {
-    let (sender, notices) = mpsc::channel(room);
+/// `api` telling a channel, and its receiver.
+fn telling(api: Arc<EngineApi>) -> (EngineApi, mpsc::UnboundedReceiver<RunNotice>) {
+    let (sender, notices) = mpsc::unbounded_channel();
     (Arc::into_inner(api).unwrap().run_notices(sender), notices)
 }
 
 /// The next two notices, waiting for each.
-async fn two(notices: &mut mpsc::Receiver<RunNotice>) -> [RunNotice; 2] {
+async fn two(notices: &mut mpsc::UnboundedReceiver<RunNotice>) -> [RunNotice; 2] {
     let mut next = async || tokio::time::timeout(Duration::from_secs(30), notices.recv()).await.unwrap().unwrap();
     [next().await, next().await]
 }
@@ -73,7 +73,7 @@ fn a_selection_is_labelled_by_its_ids_paths_and_tags_never_its_grep() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_run_says_it_started_then_how_it_ended() {
     let (_dir, api) = project();
-    let (api, mut notices) = telling(api, 8);
+    let (api, mut notices) = telling(api);
     streamed(api, ("Run", run_of(&["users.crud"]))).await;
     let [started, ended] = two(&mut notices).await;
     assert_eq!(started, RunNotice::Started { kind: RunKind::Run, label: "users.crud".into() });
@@ -85,7 +85,7 @@ async fn a_run_says_it_started_then_how_it_ended() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_load_run_says_it_started_then_how_it_ended() {
     let (_dir, api) = loaded();
-    let (api, mut notices) = telling(api, 8);
+    let (api, mut notices) = telling(api);
     let request = wire::RunLoadRequest { scenario: "users.peak".into(), seed: Some(7), ..Default::default() };
     streamed(api, ("RunLoad", prost::Message::encode_to_vec(&request))).await;
     let [started, ended] = two(&mut notices).await;
@@ -100,7 +100,7 @@ async fn a_scheduled_run_says_it_started_then_how_it_ended() {
     let (dir, api) = project();
     let schedule = "schedules:\n  - id: nightly\n    cron: 0 2 * * *\n    selectors: [users.crud]\n";
     fs::write(dir.path().join("vibranium.config.yaml"), format!("{CONFIG}{schedule}")).unwrap();
-    let (api, mut notices) = telling(api, 8);
+    let (api, mut notices) = telling(api);
     assert_eq!(fire(&Arc::new(api), 7_200_000, &mut Fired::default()).await, ["nightly"]);
     let [started, ended] = two(&mut notices).await;
     assert_eq!(started, RunNotice::Started { kind: RunKind::Scheduled, label: "nightly".into() });
@@ -109,14 +109,15 @@ async fn a_scheduled_run_says_it_started_then_how_it_ended() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_full_or_closed_channel_never_holds_a_run_back() {
-    let (_full_dir, api) = project();
-    let (api, mut notices) = telling(api, 1);
+async fn an_unread_channel_drops_no_notice_and_a_closed_one_never_holds_a_run_back() {
+    let (_unread_dir, api) = project();
+    let (api, mut notices) = telling(api);
     let ran = tokio::time::timeout(Duration::from_secs(30), streamed(api, ("Run", run_of(&[])))).await;
     assert!(ran.is_ok(), "the run ended though nobody read the notices");
-    assert!(matches!(notices.recv().await, Some(RunNotice::Started { .. })), "the rest were dropped");
+    assert!(matches!(notices.recv().await, Some(RunNotice::Started { .. })));
+    assert!(matches!(notices.recv().await, Some(RunNotice::Ended { .. })), "the end is kept for the count");
     let (_closed_dir, api) = project();
-    let (api, notices) = telling(api, 8);
+    let (api, notices) = telling(api);
     drop(notices);
     let ran = tokio::time::timeout(Duration::from_secs(30), streamed(api, ("Run", run_of(&[])))).await;
     assert!(ran.is_ok(), "the run ended though nobody listens");

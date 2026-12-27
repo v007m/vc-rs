@@ -3,7 +3,8 @@
 //! `.env.schema`, 200 ms after the last save of a burst), so the web UI reads the tree, the
 //! check and an open file again. The engine's watch hands batches over a blocking channel; a
 //! thread of the blocking pool forwards them and stops, ending the watch, within a poll of the
-//! stream closing or the server shutting down.
+//! stream closing or the server shutting down. A server keeps at most four watches open; one
+//! more is refused with `resource_exhausted` until one ends (D1818).
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -14,7 +15,7 @@ use vc_contracts::engine::v1 as wire;
 use vc_engine::SourcePath;
 
 use crate::engine_api::{EngineApi, Rpcs};
-use crate::{ConnectError, Sink};
+use crate::{Code, ConnectError, Sink};
 
 /// How often the forwarding thread looks whether the stream is still open.
 const POLL: Duration = Duration::from_millis(250);
@@ -32,6 +33,9 @@ async fn watch_files(
     _: wire::WatchFilesRequest,
     sink: Sink<wire::WatchFilesResponse>,
 ) -> Result<(), ConnectError> {
+    let Some(_slot) = api.watchers().take().await else {
+        return Err(ConnectError::new(Code::ResourceExhausted, "four file watches are open, the most a server keeps"));
+    };
     let saved = api.blocking(vc_engine::Engine::watch).await?;
     let (sender, mut batches) = mpsc::channel(BATCHES);
     drop(tokio::task::spawn_blocking(move || forward(&saved, &sender)));

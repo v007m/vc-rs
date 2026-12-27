@@ -1,0 +1,170 @@
+//! What the lifecycle takes and gives: the inputs, the commands and the requests, questions and
+//! phases they name.
+
+use std::path::PathBuf;
+
+use crate::deep_link::View;
+use crate::state::Place;
+
+/// Where a request to open a project came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// The person chose it: a folder picker, Open Recent, the Scratch Pad, a file-open, a second
+    /// launch or a button of the page (`RequestShell`, D1687).
+    Chosen,
+    /// A `vibranium://` link: a project the app has not opened asks first (D1602).
+    Link,
+    /// A link for a project not opened before, which the person agreed to open: its schedules
+    /// wait until they open it themselves (D1813).
+    Confirmed,
+}
+
+/// Whether a server runs its project's schedules (D1813).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schedules {
+    /// The scheduler runs the project's schedules.
+    Run,
+    /// No schedule fires: the project came from a link, and the person has not opened it.
+    Held,
+}
+
+impl Schedules {
+    /// The schedules of a place `origin` opened.
+    pub const fn of(origin: Origin) -> Self {
+        match origin {
+            Origin::Confirmed => Self::Held,
+            Origin::Chosen | Origin::Link => Self::Run,
+        }
+    }
+}
+
+/// A request to show a place, and maybe a view in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    /// The Scratch Pad or the project folder.
+    pub project: Place,
+    /// The view to show once it is open.
+    pub view: Option<View>,
+    /// Where the request came from.
+    pub origin: Origin,
+}
+
+impl Request {
+    /// A request the person made for `project`, with no view.
+    pub const fn chosen(project: PathBuf) -> Self {
+        Self { project: Place::Folder(project), view: None, origin: Origin::Chosen }
+    }
+
+    /// A request the person made for the Scratch Pad, then `view` in it.
+    pub const fn scratchpad(view: Option<View>) -> Self {
+        Self { project: Place::Scratchpad, view, origin: Origin::Chosen }
+    }
+}
+
+/// What the app is doing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Phase {
+    /// The server is binding: the first project, or the next one.
+    Starting,
+    /// The server is serving the project.
+    Serving,
+    /// A question is up, and a yes goes on to [`After`].
+    Asking(After),
+    /// The server is stopping, to serve the request's project next.
+    Switching(Request),
+    /// The server is stopping, or binding, and then the app exits.
+    Quitting,
+}
+
+/// What a yes to the question goes on to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum After {
+    /// Open the request, as if the person had chosen it.
+    Open(Request),
+    /// Stop the runs and switch to the request's project.
+    Switch(Request),
+    /// Stop the runs and quit.
+    Quit,
+}
+
+/// A question the shell asks before it acts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Question {
+    /// This many runs are in flight: stop them, running their cleanups?
+    StopRuns(usize),
+    /// A link asks for a project the app has not opened.
+    OpenUnknown(PathBuf),
+}
+
+/// What happened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Input {
+    /// Open a project: a picker, a link, a file-open or a second launch.
+    Open(Request),
+    /// Open Recent's project at this index, then the view the page asked for, if any.
+    Recent {
+        /// The index in the recent list.
+        index: usize,
+        /// The view to show once it is open.
+        view: Option<View>,
+    },
+    /// The server serves `project` (the Scratch Pad, or the engine's root); its notices carry
+    /// `generation`.
+    Bound {
+        /// The place it serves.
+        project: Place,
+        /// The number of this bind; notices of older servers are not counted.
+        generation: u64,
+    },
+    /// The place could not be served.
+    Unbound(Place),
+    /// The window finished loading a page.
+    PageLoaded,
+    /// A run of the server with this generation started.
+    RunStarted(u64),
+    /// A run of the server with this generation ended.
+    RunEnded(u64),
+    /// The window's close button, or Close Window; `schedules` when the project has some that fire.
+    CloseRequested {
+        /// Whether the project has schedules that fire.
+        schedules: bool,
+    },
+    /// Quit, from the menu, the tray or the system.
+    QuitRequested,
+    /// The answer to the question that is up.
+    Answered(bool),
+    /// The server stopped.
+    Stopped,
+    /// Show the window: the Dock icon, the tray, or a second launch with no folder.
+    Show,
+    /// Help › Check for Updates….
+    CheckUpdates,
+}
+
+/// What the shell does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Build the engine for the place and bind on the same port, with new secrets, running or
+    /// holding its schedules.
+    Bind(Place, Schedules),
+    /// Show the window on the new server's launch URL.
+    Load,
+    /// Show a view of the open project.
+    Navigate(View),
+    /// Ask; the answer comes back as [`Input::Answered`].
+    Ask(Question),
+    /// Show and focus the window.
+    Show,
+    /// Hide the window; the app keeps running in the tray or the Dock.
+    Hide,
+    /// Save the recent projects (and the port) and show them in the menus.
+    Remember(Vec<PathBuf>),
+    /// Show how many runs are in flight.
+    Runs(usize),
+    /// Stop the server gracefully: streams end, runs are interrupted and their cleanups run.
+    Stop,
+    /// Ask GitHub for a newer release and say what it answered.
+    CheckUpdates,
+    /// Exit the app.
+    Exit,
+}

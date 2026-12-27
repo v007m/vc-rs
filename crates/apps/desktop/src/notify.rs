@@ -7,10 +7,11 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Manager as _};
 use tauri_plugin_notification::NotificationExt as _;
-use tokio::sync::mpsc::{Receiver, UnboundedSender};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use vc_server::{RunKind, RunNotice, RunOutcome};
 
 use crate::lifecycle::Input;
+use crate::state::Place;
 use crate::window::MAIN;
 
 /// Where the notices of one server are counted.
@@ -29,6 +30,12 @@ impl Counter {
             RunNotice::Ended { .. } => Input::RunEnded(self.generation),
         }
     }
+
+    /// The input that says this server serves `project`. The shell sends it before the
+    /// notices are posted, so the lifecycle counts this server's first run (D1812).
+    pub const fn bound(&self, project: Place) -> Input {
+        Input::Bound { project, generation: self.generation }
+    }
 }
 
 /// A notification's text.
@@ -42,7 +49,7 @@ pub struct Message {
 
 /// Counts the notices on `notices` and posts the ones a person should see, until the server
 /// stops sending them.
-pub fn post(app: AppHandle, mut notices: Receiver<RunNotice>, counter: Counter) {
+pub fn post(app: AppHandle, mut notices: UnboundedReceiver<RunNotice>, counter: Counter) {
     tauri::async_runtime::spawn(async move {
         while let Some(notice) = notices.recv().await {
             drop(counter.inputs.send(counter.input(&notice)));

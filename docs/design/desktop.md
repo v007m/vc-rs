@@ -55,10 +55,10 @@ Startup order in `main`:
 The lifecycle (`lifecycle.rs`) is a pure state machine, `transition(state, input) -> (state, commands)`, as the project rules require (D1731):
 
 - **Phases:** `Starting` (binding), `Serving`, `Asking(after)` (a question is up; a yes goes on to open, switch or quit), `Switching(request)` (stopping, then binding the request's place: the Scratch Pad or a folder) and `Quitting`.
-- **Inputs:** open (a place, with where it came from: chosen, or a link), open recent n (with a view the page asked for), bound (the Scratch Pad or the root, and the bind number), unbound, page loaded, run started or ended (with the bind number), close requested (with whether a schedule fires), quit requested, answered, stopped, show, check for updates.
-- **Commands:** bind, load the launch URL, navigate to a view, ask, show, hide, remember the recent list, show the run count, stop the server, check for updates, exit.
+- **Inputs:** open (a place, with where it came from: chosen, a link, or a link the person confirmed), open recent n (with a view the page asked for), bound (the Scratch Pad or the root, and the bind number), unbound, page loaded, run started or ended (with the bind number), close requested (with whether a schedule fires), quit requested, answered, stopped, show, check for updates.
+- **Commands:** bind (with the place's schedules run or held, D1813), load the launch URL, navigate to a view, ask, show, hide, remember the recent list, show the run count, stop the server, check for updates, exit.
 
-One shell task (`shell.rs`) owns the server, the state file and the menus. The window, the menus, the tray and the plugins only send inputs over one channel; the shell feeds each to the machine and carries out the commands, so nothing is shared and nothing is locked. A request that comes while the app asks, binds or stops waits, and the newest wins. A folder that cannot be served shows a notice, and the project before it is served again. The machine is unit-tested without a webview.
+One shell task (`shell.rs`) owns the server, the state file and the menus. The window, the menus, the tray and the plugins only send inputs over one channel; the shell feeds each to the machine and carries out the commands, so nothing is shared and nothing is locked. A request that comes while the app asks, binds or stops waits, and the newest wins. A view for the open project waits while its launch page loads, so the token exchange is never cut off (D1814). A quit while a question is up is carried out once it is answered (D1815). A folder that cannot be served shows a notice, and the project before it is served again. The machine is unit-tested without a webview.
 
 ## Window features
 
@@ -88,16 +88,18 @@ The shell's own items map from menu ID to an action through one table that the m
 
 Watching belongs to the server, so `vc ui` gets it too. `EngineService.WatchFiles` is a server stream over `Engine::watch()` (the `FileWatcher` port, notify per D190, 200 ms debounce). It streams batches of changed definition paths. The web UI refreshes the tree and the diagnostics, and an open editor whose file changed shows the existing Reload / Keep mine choice (D475). There is no desktop-only watcher.
 
+A page follows the stream only while it is shown: a hidden tab closes it, and on its return opens it again and reads the files again, the open editor's file included. A server keeps at most four watches open; one more is refused with `resource_exhausted`, and that tab watches nothing until it is next shown (D1818).
+
 ### Run notices and notifications (D1600)
 
-`EngineApi::run_notices(mpsc::Sender<RunNotice>)` is the seam. The server sends `Started` and `Ended { kind, outcome, run, duration, label }` for every `Run`, `RunLoad` and scheduled run, with `try_send`, so a full or closed channel never holds a run back. `kind` is run, load or scheduled; `label` is the selector, the scenario or the schedule ID.
+`EngineApi::run_notices(mpsc::UnboundedSender<RunNotice>)` is the seam. The server sends `Started` and `Ended { kind, outcome, run, duration, label }` for every `Run`, `RunLoad` and scheduled run. The channel is unbounded, so a send never holds a run back and no notice is dropped (D1812). `kind` is run, load or scheduled; `label` is the selector, the scenario or the schedule ID.
 
 The desktop posts a native notification through `tauri-plugin-notification`, from Rust only:
 
 - when a person's run ends while the window is not focused;
 - always, for a scheduled run.
 
-The text is the outcome, the duration and the label, never a value: "Run failed" over "users.crud · 4.2 s", with "All tests" for an empty selection. The notices wait in a channel of 64 (D1619). The same channel feeds the "runs in progress" count that quit, switch and the tray use. Runs an agent starts over `/mcp` do not pass through `EngineApi`, so they are not counted.
+The text is the outcome, the duration and the label, never a value: "Run failed" over "users.crud · 4.2 s", with "All tests" for an empty selection. The same channel feeds the "runs in progress" count that quit, switch and the tray use; the shell says a server is bound before it posts that server's notices, so the first run is counted (D1812). Runs an agent starts over `/mcp` do not pass through `EngineApi`, so they are not counted.
 
 ### Deep links (D1602)
 
@@ -105,8 +107,8 @@ The scheme is `vibranium://`, since `vc` is short enough to collide with another
 
 - `vibranium://open?project=<absolute path>`, optionally with `&view=` one of `/runs/<id>`, `/tests/<fileId>` or `/client`.
 - A deep link only navigates. It never runs, writes or sends anything.
-- A project not in the recent list asks first, showing its whole path.
-- The parser (`deep_link.rs`) is strict (D1736): host `open`, path empty or `/`, no user, port or fragment, at most 2048 bytes, and only the keys `project` and `view`, each once. The project is absolute with no `..` and no NUL; it is made canonical and must be a folder. The views are a registry: `/runs/<n>` follows the page route's integer rule, `/tests/<fileId>` takes dotted words of letters, digits, `-` and `_` (at most 200), and `/client` takes nothing after it.
+- A project not in the recent list asks first, showing its whole path, and the disk is not looked at before the person says yes (D1816). Once opened, its schedules wait until the person opens it from the app themselves, which the dialog says (D1813).
+- The parser (`deep_link.rs`) is strict (D1736): host `open`, path empty or `/`, no user, port or fragment, at most 2048 bytes, and only the keys `project` and `view`, each once. The project is absolute with no `..`, no prefix but a drive letter, and no control, line separator or bidi formatting character; a network share or device path (`\\host\share`, `//host/share`, `\\?\`, `\\.\`, `/net/…`) and a `file:` URL with a host are refused as not on this computer (D1817). It is made canonical, and must be a folder, only when it is served. The views are a registry: `/runs/<n>` follows the page route's integer rule, `/tests/<fileId>` takes dotted words of letters, digits, `-` and `_` (at most 200), and `/client` takes nothing after it.
 - Anything else is dropped with a notice, "Link not opened", that gives the reason and never the link.
 - `/tests/<fileId>` opens the editor on the file `Engine::list` gives for that ID (`/tests/editor?file=<path>`), or the Tests space when the project has errors or no such file (D1737). No view URL carries the launch token.
 - A folder dropped on the Dock icon arrives as a `file:` URL and opens as if chosen. `tauri.macos.conf.json` declares the app a viewer of `public.folder` (rank Alternate), so Finder lets a folder drop on it.
@@ -115,7 +117,7 @@ The scheme is `vibranium://`, since `vc` is short enough to collide with another
 
 - The tray menu: Show Vibranium, Open Recent (the Scratch Pad first), "N runs in progress" (a disabled label), Quit Vibranium (D1739).
 - Closing the window hides it to the tray while the project has a schedule that fires (`Engine::schedules`) or runs are in flight, so D520's schedules keep firing. Otherwise the app quits on Windows and Linux. On macOS it always hides and stays in the Dock; the Dock icon shows it again (D1734).
-- Quit with runs in flight asks, then stops gracefully. A quit the system asks for is held and goes the same way (D1733). Every run notice is counted with its server's bind number, so a stopped server's late notices do not count (D1732).
+- Quit with runs in flight asks, then stops gracefully: the server's runs and the scheduled runs are interrupted, and their cleanups waited for (scheduled runs at most 10 s, D1811). A quit the system asks for is held and goes the same way (D1733). Every run notice is counted with its server's bind number, so a stopped server's late notices do not count (D1732).
 - On Linux the tray needs libayatana-appindicator. Without it there is no tray.
 
 ### Title bar (D1599)
@@ -222,21 +224,22 @@ The Apple Development and Apple Distribution certificates on this Mac are for th
 
 - Windows: NSIS `.exe` (x64, arm64) and `.msi` (x64), WebView2 bootstrapper embedded, Windows 10 1809 or later. Signing through Azure Trusted Signing when Sarath sets it up.
 - Linux: `.deb` and AppImage (x64, arm64) on webkit2gtk-4.1 (Ubuntu 22.04+, Debian 12+, Fedora 38+). The AppImage bundles WebKitGTK (LGPL-2.1), so it carries a notice and a source pointer.
-- The CI `gates` job and the nightly mutants job install the WebKitGTK development packages, since `vc-desktop` is a workspace member: `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev` (D1741).
+- The CI `gates` and `selftest` jobs and the nightly mutants job install the WebKitGTK development packages, since `vc-desktop` is a workspace member: `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev` (D1741, D1750). dist builds only the packages it ships (`precise-builds = true`), so the release's Linux and musl runners never build `vc-desktop` (D1750).
 
 ### Release job (D1608, D1609)
 
 A reusable `.github/workflows/build-desktop.yml`, added as a cargo-dist custom global-artifacts job (`global-artifacts-jobs = ["./build-sdk-packages", "./build-desktop"]`); `release.yml` is regenerated with `dist generate`, never edited by hand. It uploads `artifacts-desktop-<target>` with SHA-256 checksums and attestations. Signing runs only when its secrets exist.
 
-What it builds (D1742): macOS arm64 (`macos-15`) and x64 (`macos-15-intel`) with `scripts/desktop-bundle-mac.sh`, signed and notarised when the Apple secrets exist and then uploaded as `artifacts-desktop-<target>` (`Vibranium-<target>.dmg`, its `.sha256` and an attestation), which the GitHub Release takes. Windows (NSIS on x64 and arm64, MSI on x64, the WebView2 bootstrapper embedded) and Linux (deb and AppImage on x64 and arm64) build with `cargo tauri build` and stay unsigned `desktop-unsigned-<target>` workflow artifacts, as does an unsigned macOS build; the release never takes them.
+What it builds (D1742): macOS arm64 (`macos-15`) and x64 (`macos-15-intel`) with `scripts/desktop-bundle-mac.sh`, signed and notarised when the Apple secrets exist and then uploaded as `artifacts-desktop-<target>` (`Vibranium-<target>.dmg`, its `.sha256` and an attestation), which the GitHub Release takes. Windows (NSIS on x64 and arm64, MSI on x64, the WebView2 bootstrapper embedded) and Linux (deb and AppImage on x64 and arm64) build with `cargo tauri build` and stay unsigned `desktop-unsigned-<target>` workflow artifacts, as does an unsigned macOS build; the release never takes them. The Windows and Linux jobs are `continue-on-error`, so only the macOS bundle can hold the release back (D1750).
 
 Budgets (D1609): binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40 MB; MSI at most 45 MB; deb at most 35 MB; AppImage at most 120 MB; idle RSS at most 200 MiB; first paint within 1.5 s. `scripts/desktop-budgets.sh` checks the sizes in each build, with `vc` from the same release's build artifact; idle RSS and first paint need the app running and wait for the e2e smoke (D1743).
 
 ## Testing (D1610)
 
 - **Unit, in the crate:** lifecycle transitions (switching or quitting with runs in flight asks; cleanups are awaited; a deep link while switching waits), the `navigation::decide` table, the deep-link parser (3 accepted forms, at least 8 refusals), the recent list (dedupe, cap 10, newest first, prune), a tolerant `state.json`, notice text that holds no value, the menu model (no accelerator takes a page chord; every page item names a palette ID), and the login-env parser and timeout.
-- **Server:** `RunNotice` (Started then Ended for `Run`, `RunLoad` and scheduled runs; a full channel never stalls a run) and `WatchFiles` (an edit arrives within the debounce; closing the stream or shutting down ends the watch).
-- **Web:** vitest for the `vc:command` listener and the watch-driven refresh.
+- **Server:** `RunNotice` (Started then Ended for `Run`, `RunLoad` and scheduled runs; an unread channel keeps every notice and a closed one never stalls a run), `WatchFiles` (an edit arrives within the debounce; closing the stream or shutting down ends the watch; a fifth watch is refused until one ends) and the scheduler's stop (it waits for a scheduled run's cleanup, and gives up after its grace).
+- **Config:** `crates/apps/desktop/tests/release_config.rs` pins dist's `precise-builds`, the `selftest` job's WebKitGTK step and the `continue-on-error` of the Windows and Linux bundle jobs (D1750).
+- **Web:** vitest for the `vc:command` listener, the watch-driven refresh (`reloadOnChange`) and the watch's visibility and refusal handling.
 - **Smoke e2e (D1745):** `.github/workflows/desktop-e2e.yml`, for a pull request that touches the app, nightly and on demand. `tauri-driver` launches a debug `vc-desktop` on a new project on Linux (WebKitWebDriver, xvfb) and Windows (the WebView2 version's msedgedriver); `scripts/desktop-e2e.mjs` passes when the window shows `/client` on `127.0.0.1` with no token in the URL, the title `API client · Vibranium` and the Spaces rail. macOS has no WKWebView WebDriver: it gets a build, the unit tests and a manual release checklist.
 
 ## PR plan

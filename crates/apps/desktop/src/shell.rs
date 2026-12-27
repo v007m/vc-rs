@@ -15,7 +15,7 @@ use vc_server::ShellRequest;
 
 use crate::deep_link::View;
 use crate::error::DesktopError;
-use crate::lifecycle::{Command, Input, Lifecycle, Question, transition};
+use crate::lifecycle::{Command, Input, Lifecycle, Question, Schedules, transition};
 use crate::login_env::LoginVars;
 use crate::notify::{self, Counter};
 use crate::prompts::{self, Prompt};
@@ -73,14 +73,16 @@ impl Shell {
         let binding = binding(&state, &place, requests.clone());
         let (serving, notices) = runtime.block_on(serve::start(runtime.handle(), engine, binding))?;
         runtime.spawn(requests::forward(asked, start.inputs.clone()));
+        // Bound goes first, before the window's page loads and before any run notice (D1812, D1814).
+        let counter = Counter { inputs: start.inputs.clone(), generation: 1 };
+        drop(start.inputs.send(counter.bound(place.clone())));
         let (port, locked) = watch::channel(serving.port);
         window::open(app.handle(), &serving.launch, &Wiring { inputs: start.inputs.clone(), port: locked })?;
         if let Err(error) = tray::show(app.handle()) {
             eprintln!("vc-desktop: no tray icon: {error}");
         }
         links::listen(app, &start.inputs);
-        notify::post(app.handle().clone(), notices, Counter { inputs: start.inputs.clone(), generation: 1 });
-        drop(start.inputs.send(Input::Bound { project: place.clone(), generation: 1 }));
+        notify::post(app.handle().clone(), notices, counter);
         let lifecycle = Lifecycle::new(state.recent.clone(), cfg!(target_os = "macos"));
         (state.port, state.last) = (Some(serving.port), Some(place));
         let (app, runtime, inputs, login) = (app.handle().clone(), runtime.handle().clone(), start.inputs, start.login);
@@ -110,7 +112,7 @@ impl Shell {
 
     async fn carry_out(&mut self, command: Command) {
         match command {
-            Command::Bind(place) => self.bind(place).await,
+            Command::Bind(place, schedules) => self.bind(place, schedules).await,
             Command::Load => self.load(),
             Command::Navigate(view) => self.navigate(view).await,
             Command::Ask(question) => self.ask(&question),
@@ -127,29 +129,29 @@ impl Shell {
         }
     }
 
-    /// Serves `place`, with new secrets, on the port it used (else a free one).
-    async fn bind(&mut self, place: Place) {
-        let input = match self.serve(&place).await {
-            Ok(served) => Input::Bound { project: served, generation: self.generation },
-            Err(error) => {
-                notify::note(&self.app, "Cannot open the project", &error.to_string());
-                Input::Unbound(place)
-            }
-        };
-        drop(self.inputs.send(input));
+    /// Serves `place`, with new secrets, on the port it used (else a free one), running or
+    /// holding its schedules.
+    async fn bind(&mut self, place: Place, schedules: Schedules) {
+        if let Err(error) = self.serve(&place, schedules).await {
+            notify::note(&self.app, "Cannot open the project", &error.to_string());
+            drop(self.inputs.send(Input::Unbound(place)));
+        }
     }
 
-    async fn serve(&mut self, place: &Place) -> Result<Place, DesktopError> {
+    /// Serves `place` and says so before its run notices are posted, so none is counted as an
+    /// older server's (D1812).
+    async fn serve(&mut self, place: &Place, schedules: Schedules) -> Result<(), DesktopError> {
         let engine = serve::engine(place, &self.data, self.login.clone())?;
         let served = serve::placed(&engine);
-        let binding = binding(&self.state, &served, self.requests.clone());
+        let binding = Binding { schedules, ..binding(&self.state, &served, self.requests.clone()) };
         let (serving, notices) = serve::start(&self.runtime, engine, binding).await?;
         self.generation += 1;
         let counter = Counter { inputs: self.inputs.clone(), generation: self.generation };
+        drop(self.inputs.send(counter.bound(served.clone())));
         notify::post(self.app.clone(), notices, counter);
-        (self.state.port, self.state.last) = (Some(serving.port), Some(served.clone()));
+        (self.state.port, self.state.last) = (Some(serving.port), Some(served));
         self.serving = Some(serving);
-        Ok(served)
+        Ok(())
     }
 
     /// Shows the new server's launch URL, once the window's lock allows its port.
@@ -222,7 +224,7 @@ fn binding(state: &State, place: &Place, requests: mpsc::Sender<ShellRequest>) -
         state::opened(&mut recent, root);
     }
     let recent = requests::listed(&recent, std::env::home_dir().as_deref());
-    Binding { port: serve::free(state.port), requests, recent }
+    Binding { port: serve::free(state.port), requests, recent, schedules: Schedules::Run }
 }
 
 /// Whether the project has a schedule that fires, so closing the window must not stop it.

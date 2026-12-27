@@ -46,13 +46,14 @@ fn opened(app: &AppHandle, inputs: &UnboundedSender<Input>, url: &Url) {
     }
 }
 
-/// The request `url` makes, with `folder` giving the real folder a path names, if it is one.
-/// `None` for a `file:` URL that is not a folder; `Err` holds why a link is dropped.
+/// The request `url` makes. A link's folder is taken as written and not looked at: the disk is
+/// touched only once the person said yes, or for a folder they opened before (D1816). A `file:`
+/// URL, a folder the person dropped on the app, goes through `folder`, which gives the real
+/// folder it names, if it is one; `None` when it is not. `Err` holds why a link is dropped.
 pub fn request(url: &Url, folder: impl Fn(&Path) -> Option<PathBuf>) -> Result<Option<Request>, String> {
     match deep_link::opened(url).map_err(|refusal| refusal.to_string())? {
         Opened::Link(link) => {
-            let project = folder(&link.project).ok_or_else(|| "its project folder does not exist".to_owned())?;
-            Ok(Some(Request { project: Place::Folder(project), view: link.view, origin: Origin::Link }))
+            Ok(Some(Request { project: Place::Folder(link.project), view: link.view, origin: Origin::Link }))
         }
         Opened::Folder(path) => Ok(folder(&path).map(Request::chosen)),
     }
@@ -79,15 +80,20 @@ mod tests {
     }
 
     #[test]
-    fn a_link_asks_for_its_real_folder_as_a_link() {
+    fn a_link_asks_for_its_folder_as_written_without_touching_the_disk() {
         let mut url = Url::parse("vibranium://open").unwrap();
         url.query_pairs_mut()
             .append_pair("project", &absolute("shop").to_string_lossy())
             .append_pair("view", "/client");
-        let project = Place::Folder(absolute("real-shop"));
+        let project = Place::Folder(absolute("shop"));
         let expected = Request { project, view: Some(View::Client), origin: Origin::Link };
-        assert_eq!(request(&url, real), Ok(Some(expected)));
-        assert_eq!(request(&url, |_| None), Err("its project folder does not exist".to_owned()));
+        let looked = std::cell::Cell::new(false);
+        let folder = |path: &Path| {
+            looked.set(true);
+            real(path)
+        };
+        assert_eq!(request(&url, folder), Ok(Some(expected)));
+        assert!(!looked.get(), "the folder is looked at only once the person said yes (D1816)");
     }
 
     #[test]

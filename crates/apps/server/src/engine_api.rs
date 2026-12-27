@@ -8,14 +8,16 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
-use tokio::sync::mpsc::{self, Sender};
+use tokio::sync::mpsc::{self, UnboundedSender};
 use vc_contracts::engine::v1 as wire;
 use vc_engine::{Callbacks, Engine, EngineError};
 
 use crate::cancel_rpcs::Runs;
 use crate::live_rpcs::LiveStreams;
 use crate::run_notice::Notices;
+use crate::scheduler::Scheduler;
 use crate::shell_rpcs::{DesktopShell, RecentProject, ShellRequest};
+use crate::watchers::Watchers;
 use crate::{
     Code, ConnectError, ConnectService, McpAccess, RunNotice, Sink, authoring_rpcs, cancel_rpcs, client_rpcs,
     compare_rpcs, edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs,
@@ -36,6 +38,7 @@ pub struct EngineApi {
     runtime: Handle,
     notices: Notices,
     shell: DesktopShell,
+    watchers: Watchers,
 }
 
 impl EngineApi {
@@ -54,6 +57,7 @@ impl EngineApi {
             runtime: runtime.clone(),
             notices: Notices::default(),
             shell: DesktopShell::default(),
+            watchers: Watchers::spawn(runtime),
         }
     }
 
@@ -65,9 +69,10 @@ impl EngineApi {
     }
 
     /// The API telling `notices` as each `Run`, `RunLoad` and scheduled run starts and ends
-    /// (D1600). A notice that does not fit is dropped, so a slow reader never holds a run back.
+    /// (D1600). The channel is unbounded: no notice is dropped, and a slow reader never holds a
+    /// run back (D1812).
     #[must_use]
-    pub fn run_notices(self, notices: Sender<RunNotice>) -> Self {
+    pub fn run_notices(self, notices: UnboundedSender<RunNotice>) -> Self {
         Self { notices: Notices::to(notices), ..self }
     }
 
@@ -93,12 +98,13 @@ impl EngineApi {
     }
 
     /// The Connect service, with `vc ui`'s scheduler running the config's schedules beside it
-    /// until the service is dropped (D703).
+    /// until the service is dropped (D703) or the [`Scheduler`] is stopped, which interrupts the
+    /// scheduled runs and waits for their cleanups (D1811).
     #[must_use]
-    pub fn into_scheduled_service(self) -> ConnectService {
+    pub fn into_scheduled_service(self) -> (ConnectService, Scheduler) {
         let api = Arc::new(self);
-        scheduler::spawn(Arc::downgrade(&api), &api.runtime);
-        Self::serving(api)
+        let scheduler = scheduler::spawn(Arc::downgrade(&api), &api.runtime);
+        (Self::serving(api), scheduler)
     }
 
     /// The service `vc sdk serve` serves (D334): every RPC [`EngineApi::into_service`] has, with
@@ -134,6 +140,11 @@ impl EngineApi {
     /// The open live streams.
     pub(crate) const fn live(&self) -> &LiveStreams {
         &self.live
+    }
+
+    /// The keeper of the open file watches (D1818).
+    pub(crate) const fn watchers(&self) -> &Watchers {
+        &self.watchers
     }
 
     /// Where the runs' notices go.

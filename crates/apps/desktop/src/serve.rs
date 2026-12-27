@@ -11,11 +11,15 @@ use tauri::Url;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
-use vc_engine::{Engine, EngineBuilder, EngineError};
+use vc_engine::{Engine, EngineBuilder};
 use vc_mcp::VcServer;
-use vc_server::{EmbeddedUi, EngineApi, RecentProject, RunNotice, ServerBuilder, ServerError, ShellRequest};
+use vc_server::{
+    ConnectService, EmbeddedUi, EngineApi, RecentProject, RunNotice, Scheduler, ServerBuilder, ServerError,
+    ShellRequest,
+};
 
 use crate::error::DesktopError;
+use crate::lifecycle::Schedules;
 use crate::login_env::LoginVars;
 use crate::state::Place;
 
@@ -29,30 +33,42 @@ pub struct Serving {
     pub engine: Arc<Engine>,
     stop: oneshot::Sender<()>,
     served: JoinHandle<Result<(), ServerError>>,
+    scheduler: Option<Scheduler>,
 }
 
 impl Serving {
     /// Stops the server and waits for it: open streams end, runs are interrupted so their
-    /// cleanups run, and the requests in flight get the server's grace (D485, D551).
+    /// cleanups run, and the requests in flight get the server's grace (D485, D551); the
+    /// scheduled runs are interrupted too, and their cleanups waited for (D1811).
     pub async fn stop(self) {
         let _ = self.stop.send(());
-        drop(self.served.await);
+        let scheduled = async {
+            if let Some(scheduler) = self.scheduler {
+                scheduler.stop().await;
+            }
+        };
+        let (served, ()) = tokio::join!(self.served, scheduled);
+        drop(served);
     }
 }
 
 /// The engine for `place`: the Scratch Pad in the app data folder `data` (D1681, D1682), made
 /// when missing; else the project at or above the folder, else the folder itself, where the
 /// onboarding writes one (D716). The login shell's variables `login` go over the process's
-/// (D1605), and plugins on Linux are confined through this program (D1606).
+/// (D1605), and plugins on Linux are confined through this program (D1606). The folder is
+/// first looked at here, so a link's folder is touched only once the person said yes (D1816).
 ///
 /// # Errors
 ///
-/// [`EngineError`] when the folder or the Scratch Pad cannot be opened.
-pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<Engine, EngineError> {
+/// [`DesktopError::NoFolder`] when the folder is not one, [`DesktopError::Engine`] when the
+/// folder or the Scratch Pad cannot be opened.
+pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<Engine, DesktopError> {
     let builder = match place {
         Place::Scratchpad => EngineBuilder::scratchpad_at(data)?,
         Place::Folder(folder) => {
-            EngineBuilder::for_project(folder).unwrap_or_else(|_| EngineBuilder::new(folder.clone()))
+            let folder =
+                std::fs::canonicalize(folder).ok().filter(|path| path.is_dir()).ok_or(DesktopError::NoFolder)?;
+            EngineBuilder::for_project(&folder).unwrap_or_else(|_| EngineBuilder::new(folder))
         }
     };
     let builder = match login {
@@ -63,7 +79,7 @@ pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<En
         Ok(program) => builder.plugin_launcher(program),
         Err(_) => builder,
     };
-    builder.build()
+    Ok(builder.build()?)
 }
 
 /// The place `engine` serves: the Scratch Pad, or its root.
@@ -80,15 +96,14 @@ pub struct Binding {
     /// The recent projects `GetProject` lists, in Open Recent's order, so an index names the
     /// same project in both.
     pub recent: Vec<RecentProject>,
+    /// Whether its scheduler runs the project's schedules (D1813).
+    pub schedules: Schedules,
 }
 
 /// `preferred` when it is free on loopback, else 0, for any free port (D1595).
 pub fn free(preferred: Option<u16>) -> u16 {
     preferred.filter(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok()).unwrap_or(0)
 }
-
-/// How many run notices may wait for the notifier before the newest are dropped (D1600).
-const NOTICES: usize = 64;
 
 /// Serves `engine` on `127.0.0.1` at `binding`'s port (a free port when 0) with tasks on
 /// `runtime`, wired to the shell as `binding` says, and the notices of the runs it starts.
@@ -101,19 +116,19 @@ pub async fn start(
     runtime: &Handle,
     engine: Engine,
     binding: Binding,
-) -> Result<(Serving, mpsc::Receiver<RunNotice>), DesktopError> {
+) -> Result<(Serving, mpsc::UnboundedReceiver<RunNotice>), DesktopError> {
     let ui = EmbeddedUi::default();
     if ui.is_empty() {
         return Err(DesktopError::NoUi);
     }
     let mcp = VcServer::new(engine, Vec::new(), Vec::new());
-    let (sender, receiver) = mpsc::channel(NOTICES);
+    let (sender, receiver) = mpsc::unbounded_channel();
     let engine = mcp.engine();
     let api = EngineApi::new(Arc::clone(&engine), runtime)
         .run_notices(sender)
         .shell_requests(binding.requests)
-        .recent(binding.recent)
-        .into_scheduled_service();
+        .recent(binding.recent);
+    let (api, scheduler) = service(api, binding.schedules);
     let (service, stop_mcp) = mcp.into_http();
     let builder = ServerBuilder::new(binding.port).service(api).mcp(service).files(Arc::new(ui));
     let bound = builder.bind().await?;
@@ -127,7 +142,18 @@ pub async fn start(
         drop(stopped.await);
         stop_mcp();
     }));
-    Ok((Serving { launch, port, engine, stop, served }, receiver))
+    Ok((Serving { launch, port, engine, stop, served, scheduler }, receiver))
+}
+
+/// `api`'s service, with a scheduler running the project's schedules unless they are held.
+fn service(api: EngineApi, schedules: Schedules) -> (ConnectService, Option<Scheduler>) {
+    match schedules {
+        Schedules::Run => {
+            let (connect, runner) = api.into_scheduled_service();
+            (connect, Some(runner))
+        }
+        Schedules::Held => (api.into_service(), None),
+    }
 }
 
 #[cfg(test)]
@@ -136,6 +162,7 @@ mod tests {
     use std::net::{Ipv4Addr, TcpListener};
 
     use super::{engine, free, placed};
+    use crate::error::DesktopError;
     use crate::state::Place;
 
     #[test]
@@ -152,8 +179,20 @@ mod tests {
     fn a_folder_with_no_project_is_served_as_it_is_for_the_onboarding() {
         let folder = tempfile::tempdir().unwrap();
         let built = engine(&Place::Folder(folder.path().to_path_buf()), folder.path(), None).unwrap();
-        assert_eq!(built.root(), folder.path());
-        assert_eq!(placed(&built), Place::Folder(folder.path().to_path_buf()));
+        let real = folder.path().canonicalize().unwrap();
+        assert_eq!(built.root(), real);
+        assert_eq!(placed(&built), Place::Folder(real));
+    }
+
+    #[test]
+    fn a_folder_that_is_not_there_or_is_a_file_is_not_served() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("notes.txt");
+        fs::write(&file, "").unwrap();
+        for place in [Place::Folder(folder.path().join("gone")), Place::Folder(file)] {
+            let refused = engine(&place, folder.path(), None).map(|_| ());
+            assert!(matches!(refused, Err(DesktopError::NoFolder)), "{refused:?}");
+        }
     }
 
     #[test]

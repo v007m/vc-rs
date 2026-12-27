@@ -11,6 +11,9 @@ pub enum DesktopError {
     /// The engine could not be built for the folder.
     #[error("cannot open the project: {0}")]
     Engine(#[from] vc_engine::EngineError),
+    /// The project folder is not there, or is not a folder.
+    #[error("the project folder does not exist")]
+    NoFolder,
     /// The server could not listen on loopback.
     #[error("cannot serve the project: {0}")]
     Server(#[from] vc_server::ServerError),

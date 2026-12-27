@@ -2,7 +2,7 @@
 //! view to show in it: it never runs, writes or sends anything. Anything the parser does not know
 //! is refused with the reason the notice shows. Pure, so every form is tested without a webview.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use tauri::Url;
 
@@ -82,9 +82,13 @@ pub enum Refusal {
     /// No `project` key.
     #[error("the link names no project")]
     NoProject,
-    /// A relative path, or one with `..`.
+    /// A relative path, or one with `..`, a device or verbatim prefix, or a character a dialog
+    /// would not show as it is (D1817).
     #[error("the project must be an absolute path with no ..")]
     BadProject,
+    /// A network share (`\\host\share`, `//host/share`, `/net/host`) or a file URL with a host.
+    #[error("the project must be a folder on this computer")]
+    Remote,
     /// A view the registry does not have.
     #[error("the link names a view the app does not have")]
     BadView,
@@ -108,6 +112,9 @@ const VIEWS: [(&str, ViewParser); 3] = [("/runs/", run), ("/tests/", tests), ("/
 ///
 /// The [`Refusal`] that says why the URL is dropped.
 pub fn opened(url: &Url) -> Result<Opened, Refusal> {
+    if url.scheme() == "file" && url.host().is_some() {
+        return Err(Refusal::Remote);
+    }
     if url.scheme() == "file" {
         return url.to_file_path().map(Opened::Folder).map_err(|()| Refusal::NotOpen);
     }
@@ -162,15 +169,43 @@ fn keys(url: &Url) -> Result<Keys, Refusal> {
     Ok((project, view))
 }
 
-/// `text` as a path, when it is absolute and has no `..` and no NUL.
+/// `text` as a path, when it is a plain absolute path on this computer: no `..`, no prefix but
+/// a drive letter, no control or bidi formatting character, and no network share (D1817).
 fn absolute(text: &str) -> Result<PathBuf, Refusal> {
     let path = Path::new(text);
-    let climbs = path.components().any(|part| part == Component::ParentDir);
-    if path.is_absolute() && !climbs && !text.contains('\0') {
+    if remote(text) {
+        return Err(Refusal::Remote);
+    }
+    if path.is_absolute() && path.components().all(plain) && !text.chars().any(hidden) {
         Ok(path.to_path_buf())
     } else {
         Err(Refusal::BadProject)
     }
+}
+
+/// Whether `part` may be in a project path: not `..`, and no prefix but a drive letter.
+fn plain(part: Component<'_>) -> bool {
+    match part {
+        Component::Prefix(prefix) => matches!(prefix.kind(), Prefix::Disk(_)),
+        Component::ParentDir => false,
+        Component::RootDir | Component::CurDir | Component::Normal(_) => true,
+    }
+}
+
+/// Whether `text` names a network share on some platform: two leading separators (UNC, and
+/// the verbatim and device forms) or macOS's automounted `/net`.
+fn remote(text: &str) -> bool {
+    let separator = |c: char| c == '/' || c == '\\';
+    let mut start = text.chars();
+    let shared = start.next().is_some_and(separator) && start.next().is_some_and(separator);
+    shared || text == "/net" || text.starts_with("/net/")
+}
+
+/// Whether a dialog would not show `c` as it is: a control character (NUL among them), a line
+/// or paragraph separator, or a bidi formatting mark that can reorder a path's text.
+const fn hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 /// A run's number, as the page's route takes it: from 1, no leading zero, at most 15 digits.

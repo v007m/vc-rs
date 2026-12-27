@@ -1,12 +1,13 @@
 //! Run notices (D1600): a launcher that hands [`crate::EngineApi::run_notices`] a channel is told
 //! when each `Run`, `RunLoad` and scheduled run starts and how it ended, for the desktop's
 //! notifications and its count of runs in progress. A notice names the run by its selector,
-//! scenario or schedule, never a value. It is sent with `try_send`, so a full or closed channel
-//! drops it and never holds a run back.
+//! scenario or schedule, never a value. The channel is unbounded, so no notice is ever dropped and
+//! the count of runs in progress never sticks, and a send never waits, so a slow reader never
+//! holds a run back; a closed channel drops the notice (D1812).
 
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc::Sender;
+use tokio::sync::mpsc::UnboundedSender;
 
 /// What started a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,12 +68,12 @@ pub enum RunNotice {
 /// Where the API's notices go: nowhere until a launcher asks for them.
 #[derive(Clone, Default)]
 pub struct Notices {
-    sender: Option<Sender<RunNotice>>,
+    sender: Option<UnboundedSender<RunNotice>>,
 }
 
 impl Notices {
     /// Notices sent to `sender`.
-    pub const fn to(sender: Sender<RunNotice>) -> Self {
+    pub const fn to(sender: UnboundedSender<RunNotice>) -> Self {
         Self { sender: Some(sender) }
     }
 
@@ -84,7 +85,7 @@ impl Notices {
 
     fn send(&self, notice: RunNotice) {
         if let Some(sender) = &self.sender {
-            drop(sender.try_send(notice));
+            drop(sender.send(notice));
         }
     }
 }

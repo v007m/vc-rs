@@ -87,7 +87,7 @@ mod serve {
         let layers = args.layers.request();
         let api =
             EngineApi::new(mcp.engine(), &tokio::runtime::Handle::current()).layered(layers.profiles, layers.sets);
-        let engine = api.into_scheduled_service();
+        let (engine, scheduler) = api.into_scheduled_service();
         let (service, stop_mcp) = mcp.into_http();
         let ui = EmbeddedUi::default();
         if ui.is_empty() {
@@ -114,6 +114,8 @@ mod serve {
             stop_mcp();
         };
         server.serve(stop).await?;
+        // The scheduled runs are interrupted and their cleanups waited for, as a client's are (D1811).
+        scheduler.stop().await;
         Ok(Outcome::Done)
     }
 

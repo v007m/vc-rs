@@ -115,10 +115,12 @@ fn each_refusal_says_why_without_echoing_the_link() {
         Refusal::BadProject,
         Refusal::BadView,
         Refusal::BadKey,
+        Refusal::Remote,
     ];
     let texts: Vec<String> = reasons.iter().map(ToString::to_string).collect();
     assert_eq!(texts[0], "the link is too long");
     assert_eq!(texts[3], "the project must be an absolute path with no ..");
+    assert_eq!(texts[6], "the project must be a folder on this computer");
     for text in &texts {
         assert!(!text.contains("work"), "{text}");
     }
@@ -146,4 +148,53 @@ fn a_view_opens_its_page_on_the_bound_server_without_the_launch_token() {
     for (view, file, page) in pages {
         assert_eq!(view.page(&base, file).as_str(), page);
     }
+}
+
+#[test]
+fn a_network_share_or_device_path_is_refused_on_every_platform() {
+    let shares = [
+        r"\\host\share\shop",
+        "//host/share/shop",
+        r"\\?\UNC\host\share\shop",
+        r"\\?\C:\work\shop",
+        r"\\.\pipe\shop",
+        r"/\host\share",
+        "/net/host/shop",
+        "/net",
+    ];
+    for share in shares {
+        assert_eq!(parse(&link(&[("project", share)])), Err(Refusal::Remote), "{share}");
+    }
+    let network = if cfg!(windows) { r"C:\network\shop" } else { "/network/shop" };
+    assert!(parse(&link(&[("project", network)])).is_ok(), "only /net itself is a share");
+}
+
+#[test]
+fn a_file_url_with_a_host_is_refused() {
+    for url in ["file://host/share/shop", "file://192.168.1.4/shop"] {
+        assert_eq!(opened(&Url::parse(url).unwrap()), Err(Refusal::Remote), "{url}");
+    }
+    let local = Url::from_directory_path(project()).unwrap();
+    assert!(opened(&local).is_ok());
+}
+
+#[test]
+fn a_path_a_dialog_would_not_show_as_it_is_is_refused() {
+    let marks =
+        ['\n', '\r', '\t', '\u{1b}', '\u{7f}', '\u{85}', '\u{61c}', '\u{200e}', '\u{200f}', '\u{2028}', '\u{2029}'];
+    let bidi =
+        ['\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'];
+    for mark in marks.into_iter().chain(bidi) {
+        let project = format!("{}shop{mark}txt", folder());
+        assert_eq!(parse(&link(&[("project", &project)])), Err(Refusal::BadProject), "{mark:?}");
+    }
+    let accented = format!("{}café é 東京", folder());
+    assert!(parse(&link(&[("project", &accented)])).is_ok(), "letters of any script are kept");
+}
+
+#[cfg(windows)]
+#[test]
+fn only_a_drive_letter_prefix_is_kept_on_windows() {
+    assert!(parse(&link(&[("project", r"C:\work\shop")])).is_ok());
+    assert_eq!(parse(&link(&[("project", r"C:work\shop")])), Err(Refusal::BadProject));
 }

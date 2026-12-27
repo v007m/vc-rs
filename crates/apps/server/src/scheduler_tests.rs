@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use vc_contracts::engine::v1 as wire;
 
-use super::{Fired, fire};
+use super::{Fired, fire, settle, spawn};
 use crate::engine_fixture::{CONFIG, project};
 use crate::history_rpcs::list_runs;
 
@@ -70,4 +70,37 @@ async fn a_minute_is_never_fired_twice_on_an_early_wake_or_a_clock_stepped_back(
     assert_eq!(tick(&mut fired).await, Vec::<String>::new(), "woken early, the same minute again");
     assert_eq!(tick(&mut fired).await, Vec::<String>::new(), "the wall clock stepped back a day");
     assert_eq!(tick(&mut fired).await, ["nightly"], "the next day's minute");
+}
+
+#[tokio::test]
+async fn a_stop_interrupts_the_scheduled_runs_and_waits_for_their_cleanups() {
+    let (interrupter, interrupts) = vc_engine::interrupts();
+    let (cleaned, done) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        drop(interrupts);
+        let _ = cleaned.send(());
+    });
+    let held = interrupter.clone();
+    let fired = Fired { running: [("nightly".to_owned(), interrupter)].into(), tasks: vec![task], ..Fired::default() };
+    settle(fired, Duration::from_secs(10)).await;
+    let mut done = done;
+    assert_eq!(done.try_recv(), Ok(()), "the run's cleanup finished before the stop returned");
+    assert!(held.is_finished());
+}
+
+#[tokio::test]
+async fn a_run_that_will_not_end_is_left_after_the_grace() {
+    let task = tokio::spawn(std::future::pending::<()>());
+    let fired = Fired { tasks: vec![task], ..Fired::default() };
+    let settled = tokio::time::timeout(Duration::from_secs(5), settle(fired, Duration::from_millis(50))).await;
+    assert!(settled.is_ok(), "the stop gave up on the run after its grace");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_scheduler_answers_once_it_has_settled() {
+    let (_dir, api) = scheduled();
+    let scheduler = spawn(std::sync::Arc::downgrade(&api), &tokio::runtime::Handle::current());
+    let stopped = tokio::time::timeout(Duration::from_secs(5), scheduler.stop()).await;
+    assert!(stopped.is_ok());
 }
