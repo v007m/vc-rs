@@ -84,6 +84,7 @@ impl Engine {
 
     /// Deletes each of `names` from the keychain, then its declaration, unless a Scratch Pad
     /// file still reads it as `${secret.NAME}` (D1760), whatever else in the Scratch Pad is broken.
+    /// Every name is checked before the first is deleted, so a bad one deletes nothing (D1789).
     ///
     /// # Errors
     ///
@@ -91,11 +92,12 @@ impl Engine {
     /// to take out a declaration no file reads, saying the value is gone and why the name stays.
     pub fn remove_scratchpad_secrets(&self, names: &[String]) -> Result<SecretsRemoved, EngineError> {
         let keychain = self.scratch_keychain()?;
+        names.iter().try_for_each(|name| checked_name(name))?;
         let mut done = SecretsRemoved::default();
         for name in names {
-            checked_name(name)?;
-            keychain.delete(SCRATCHPAD_SERVICE, name).map_err(|error| keychain_error(&error))?;
-            if self.undeclared(name)? { done.removed.push(name.clone()) } else { done.kept.push(name.clone()) }
+            keychain.delete(SCRATCHPAD_SERVICE, name).map_err(|error| partial(&done, keychain_error(&error)))?;
+            let gone = self.undeclared(name).map_err(|error| partial(&done, error))?;
+            if gone { done.removed.push(name.clone()) } else { done.kept.push(name.clone()) }
         }
         Ok(done)
     }
@@ -180,9 +182,27 @@ fn still_declared(name: &str, error: EngineError) -> EngineError {
     }
 }
 
-/// Whether the schema line `line` declares `name`.
+/// `error`, met part way through a removal, said with the names whose values `done` already
+/// took out of the keychain, so none goes unsaid (D1789).
+fn partial(done: &SecretsRemoved, error: EngineError) -> EngineError {
+    let names: Vec<&str> = done.removed.iter().chain(&done.kept).map(String::as_str).collect();
+    if names.is_empty() {
+        return error;
+    }
+    let first = format!("removed the values of {} first", names.join(", "));
+    match error {
+        EngineError::Edit { reason, help } => EngineError::Edit { reason: format!("{first}; then {reason}"), help },
+        EngineError::Setting { origin, reason, help } => {
+            EngineError::Setting { origin, reason: format!("{first}; then {reason}"), help }
+        }
+        other => other,
+    }
+}
+
+/// Whether the schema line `line` declares `name`, read as [`schema_names`] reads it, so an
+/// `export NAME=` line declares `NAME` (D1790).
 fn declares(line: &str, name: &str) -> bool {
-    line.trim_start().split_once('=').is_some_and(|(declared, _)| declared.trim() == name)
+    schema_names(line).declared.iter().any(|declared| declared == name)
 }
 
 /// The Scratch Pad's `.env.schema` before it has one.

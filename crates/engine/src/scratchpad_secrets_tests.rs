@@ -9,7 +9,7 @@ use vc_testkit::{
     FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
 };
 
-use super::{ScratchSecret, SecretsRemoved, lifetime, still_declared};
+use super::{ScratchSecret, SecretsRemoved, declares, lifetime, partial, still_declared};
 use crate::ports::SecretSource;
 use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
 
@@ -200,4 +200,62 @@ fn a_secret_whose_name_cannot_be_declared_is_never_stored() {
     assert!(matches!(&refused, Err(EngineError::Sources { reason }) if reason.contains(".env.schema")), "{refused:?}");
     assert!(keychain.get(SERVICE, "API_KEY").unwrap().is_none(), "the value is not kept when its name is not");
     assert_eq!(fs::read_to_string(&schema).unwrap(), "");
+}
+
+#[test]
+fn a_bad_name_anywhere_in_a_removal_deletes_nothing() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    engine.set_scratchpad_secret("GITHUB_TOKEN", "ghp-kept".into()).unwrap();
+    let refused = engine.remove_scratchpad_secrets(&["GITHUB_TOKEN".into(), "bad name".into()]).unwrap_err();
+    let want = EngineError::Setting {
+        origin: "Scratch Pad".into(),
+        reason: "`bad name` is not a secret name".into(),
+        help: Some("use letters, digits and `_`, such as GITHUB_TOKEN".into()),
+    };
+    assert_eq!(refused, want);
+    assert_eq!(keychain.get(SERVICE, "GITHUB_TOKEN").unwrap().unwrap().expose(), "ghp-kept");
+    assert_eq!(fs::read_to_string(engine.root().join(".env.schema")).unwrap(), "GITHUB_TOKEN=\n");
+}
+
+#[test]
+fn an_export_declaration_is_removed_with_its_value() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    fs::write(engine.root().join(".env.schema"), "# @optional\nexport API_KEY=\nKEEP=\n").unwrap();
+    engine.set_scratchpad_secret("API_KEY", "k-1".into()).unwrap();
+    let removed = engine.remove_scratchpad_secrets(&["API_KEY".into()]).unwrap();
+    assert_eq!(removed, SecretsRemoved { removed: vec!["API_KEY".into()], kept: Vec::new() });
+    assert_eq!(fs::read_to_string(engine.root().join(".env.schema")).unwrap(), "# @optional\nKEEP=\n");
+    assert_eq!(engine.scratchpad_secrets().unwrap(), [secret("KEEP", false)]);
+}
+
+#[test]
+fn a_line_declares_a_name_as_the_schema_reads_it() {
+    let lines = [("A=\n", true), ("  export A=x\n", true), ("A = 1", true), ("# A=\n", false), ("AB=\n", false)];
+    for (line, want) in lines {
+        assert_eq!(declares(line, "A"), want, "{line:?}");
+    }
+    assert!(!declares("exportA=\n", "A") && declares("exportA=\n", "exportA"));
+}
+
+#[test]
+fn an_error_part_way_through_a_removal_names_the_values_already_gone() {
+    let done = SecretsRemoved { removed: vec!["A".into()], kept: vec!["B".into()] };
+    let edit = partial(&done, EngineError::Edit { reason: "x".into(), help: Some("h".into()) });
+    assert_eq!(
+        edit,
+        EngineError::Edit { reason: "removed the values of A, B first; then x".into(), help: Some("h".into()) }
+    );
+    let keychain = partial(&done, super::keychain_error(&vc_interfaces::KeychainError::new("locked")));
+    let want = EngineError::Setting {
+        origin: "Scratch Pad".into(),
+        reason: "removed the values of A, B first; then the OS keychain: the keychain is unavailable: locked".into(),
+        help: Some("unlock the keychain and try again".into()),
+    };
+    assert_eq!(keychain, want);
+    let none = partial(&SecretsRemoved::default(), EngineError::Edit { reason: "x".into(), help: None });
+    assert_eq!(none, EngineError::Edit { reason: "x".into(), help: None });
+    let other = partial(&done, EngineError::NoFilesMatch { path: "p".into() });
+    assert_eq!(other, EngineError::NoFilesMatch { path: "p".into() });
 }
