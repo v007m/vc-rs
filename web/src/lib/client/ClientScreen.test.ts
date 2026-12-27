@@ -259,6 +259,18 @@ describe('ClientScreen', () => {
     ]);
   });
 
+  it('copies only the request Save to project was picked on (D1690)', async () => {
+    const s = setup();
+    await s.client.load();
+    show(s, 'github#listRepos');
+    const dialog = await screen.findByRole('dialog', { name: 'Import from the Scratch Pad' });
+    expect(dialog.textContent).toContain('github#listRepos');
+    await s.user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(s.sent.imports.map((i) => [i.source, i.only])).toEqual([
+      ['scratchpad:github', ['github#listRepos']],
+    ]);
+  });
+
   it('previews a HAR import, shows a file diff and writes it', async () => {
     const { user, sent } = await rendered();
     await user.click(screen.getByRole('button', { name: 'New request, collection or import' }));

@@ -34,8 +34,8 @@ describe('HarImport', () => {
     await har.write();
     expect(har.written).toEqual(['Add users.recorded#replaysSession']);
     expect(sent).toEqual([
-      { source: '{"log":{}}', flow, write: false, hosts: [], kind: 'har' },
-      { source: '{"log":{}}', flow, write: true, hosts: [], kind: 'har' },
+      { source: '{"log":{}}', flow, write: false, hosts: [], kind: 'har', only: [] },
+      { source: '{"log":{}}', flow, write: true, hosts: [], kind: 'har', only: [] },
     ]);
   });
 
@@ -47,6 +47,23 @@ describe('HarImport', () => {
     await har.write();
     expect(har.preview).toBeUndefined();
     expect(sent).toHaveLength(1);
+  });
+
+  it('copies one Scratch Pad request by full ID, a collection by file ID, or all (D1690)', async () => {
+    const sent: HarInput[] = [];
+    const names: (string | undefined)[] = [];
+    for (const copied of ['payments.refunds#partial', 'github', '']) {
+      const { har, sent: one } = setup();
+      await har.fromScratchpad(copied).showPreview();
+      sent.push(...one);
+      names.push(har.fileName);
+    }
+    expect(sent.map(({ source, only, kind }) => [source, only, kind])).toEqual([
+      ['scratchpad:payments.refunds', ['payments.refunds#partial'], 'vibranium'],
+      ['scratchpad:github', [], 'vibranium'],
+      ['scratchpad:', [], 'vibranium'],
+    ]);
+    expect(names).toEqual(['payments.refunds#partial', 'github', 'every Scratch Pad collection']);
   });
 
   it('refuses a file the server could not take whole and shows engine errors', async () => {

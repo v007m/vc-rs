@@ -1,14 +1,9 @@
 import type { CallOutput } from './port.ts';
 import { parseResponse } from './response.ts';
 
-/** The file ID of `api` (`<fileId>#<id>`, D138): what `scratchpad:<fileId>` imports (D1690). */
-export function fileIdOf(api: string): string {
-  return api.split('#', 1)[0] ?? api;
-}
-
-/** Where Save to project… lands once the shell has opened the project (D1690). */
+/** Where Save to project… lands once the shell has opened the project: the import of `api` alone (D1690). */
 export function toProjectView(api: string): string {
-  return `/client?import=scratchpad&only=${encodeURIComponent(fileIdOf(api))}`;
+  return `/client?import=scratchpad&only=${encodeURIComponent(api)}`;
 }
 
 /** The response body of `output` as a file: JSON pretty-printed, text as it came. */

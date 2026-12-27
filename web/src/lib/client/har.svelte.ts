@@ -23,6 +23,8 @@ export class HarImport {
   /** Hosts kept though the project has no api file for them: a saved request's own. */
   #hosts: readonly string[] = [];
   #kind: 'har' | 'vibranium' = 'har';
+  /** The full IDs of the requests a Scratch Pad import copies; all when empty. */
+  #only: readonly string[] = [];
   readonly #port: Pick<ClientPort, 'importHar'>;
 
   constructor(port: Pick<ClientPort, 'importHar'>) {
@@ -55,15 +57,20 @@ export class HarImport {
     return this;
   }
 
-  /** Changes the flow test ID; the preview no longer matches, so it is dropped. */
-  /** Copies the Scratch Pad's `fileId` collection, or all of them, into the project (D1690). */
-  fromScratchpad(fileId = ''): this {
-    this.fileName = fileId || 'every Scratch Pad collection';
+  /**
+   * Copies into the project the Scratch Pad request `copied` names by full ID
+   * (`github#listRepos`), its collection by file ID (`github`), or every collection (D1690).
+   */
+  fromScratchpad(copied = ''): this {
+    const [fileId = '', api] = copied.split('#', 2);
+    this.fileName = copied || 'every Scratch Pad collection';
     this.#source = `scratchpad:${fileId}`;
+    this.#only = api ? [copied] : [];
     this.#kind = 'vibranium';
     return this;
   }
 
+  /** Changes the flow test ID; the preview no longer matches, so it is dropped. */
   setFlow(flow: string): void {
     this.flow = flow;
     this.preview = undefined;
@@ -92,7 +99,15 @@ export class HarImport {
     try {
       const flow = this.flow.trim() || undefined;
       const hosts = this.#hosts;
-      const changes = await this.#port.importHar({ source, flow, write, hosts, kind: this.#kind });
+      const only = this.#only;
+      const changes = await this.#port.importHar({
+        source,
+        flow,
+        write,
+        hosts,
+        kind: this.#kind,
+        only,
+      });
       this.error = undefined;
       return changes;
     } catch (error) {

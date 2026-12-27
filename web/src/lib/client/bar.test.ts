@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyFile, fileIdOf, toProjectView } from './bar.ts';
+import { bodyFile, toProjectView } from './bar.ts';
 
 const output = (body: unknown) => ({
   exit: 0,
@@ -11,9 +11,11 @@ const output = (body: unknown) => ({
 });
 
 describe('the request bar helpers', () => {
-  it('names the file an api is in, and the view Save to project opens (D1690)', () => {
-    expect(fileIdOf('payments.refunds#partial')).toBe('payments.refunds');
-    expect(toProjectView('github#listRepos')).toBe('/client?import=scratchpad&only=github');
+  it('names the view Save to project opens: the import of that one request (D1690)', () => {
+    expect(toProjectView('github#listRepos')).toBe(
+      '/client?import=scratchpad&only=github%23listRepos',
+    );
+    expect(new URL(toProjectView('a.b#c'), 'http://x').searchParams.get('only')).toBe('a.b#c');
   });
 
   it('downloads a JSON body pretty-printed, and text as it came', () => {

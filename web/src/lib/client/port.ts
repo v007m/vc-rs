@@ -123,6 +123,8 @@ export type HarInput = Readonly<{
   hosts?: readonly string[];
   /** The importer: `har` unless said; `vibranium` reads `scratchpad:<fileId>` (D1690). */
   kind?: 'har' | 'vibranium';
+  /** The full IDs of the apis to copy (`github#listRepos`); all when empty. */
+  only?: readonly string[];
 }>;
 
 /** What the API client asks of the engine; `enginePort` serves it from the engine client. */
@@ -245,9 +247,16 @@ export function enginePort(client: EngineClient): ClientPort {
       });
       return { id, path, titles };
     },
-    async importHar({ source, flow, write, hosts = [], kind = 'har' }) {
+    async importHar({ source, flow, write, hosts = [], kind = 'har', only = [] }) {
       const keep = { hosts: [...hosts], assets: false };
-      const { files, titles } = await client.import({ kind, source, flow, write, keep });
+      const { files, titles } = await client.import({
+        kind,
+        source,
+        flow,
+        write,
+        keep,
+        only: [...only],
+      });
       return { files: files.map(fileChange), titles };
     },
     async createCollection(id) {
