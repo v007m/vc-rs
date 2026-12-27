@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::json;
-use vc_interfaces::{Environment, Secrets};
+use vc_interfaces::{Environment, Secret, Secrets};
 use vc_model::{ActionId, AuthDef, AuthId, AuthRef, OwnerKey, VarDefs};
 use vc_testkit::{FakeAuth, FakeTransport, Recorded, RecordingTransport, ScriptedRandom};
 
@@ -117,4 +117,22 @@ async fn a_held_call_renders_its_body_only_to_send_it() {
     let paths: Vec<&str> = sent.iter().map(|recorded| recorded.request.uri.path()).collect();
     let rpc = "/orders.v1.OrderService/GetOrder";
     assert_eq!(paths, [V1, rpc, rpc], "no call after the first asks the server again");
+}
+
+#[tokio::test]
+async fn a_reflected_report_s_debug_never_shows_the_secret_its_url_holds() {
+    let (mut fixture, call) = counted();
+    fixture.group_mut().base_url = Some(fixture.template("https://h/${secret.TENANT}"));
+    let mut secrets = Secrets::new();
+    secrets.insert("TENANT", Secret::new("t3nant-q8z"));
+    let (reports, _) = run((fixture, call), (Arc::new(Counted::new(usize::MAX)), secrets), 1).await;
+    let (report, _) = &reports[0];
+    assert_eq!(failure(report), None);
+    let url = report.reflected_at.as_ref().map(|at| at.url().to_string());
+    assert_eq!(url.as_deref(), Some("https://h/t3nant-q8z/orders.v1.OrderService/GetOrder"));
+    let at = format!("{:?}", report.reflected_at);
+    assert_eq!(at, "Some(ReflectedAt(••••))");
+    assert!(!format!("{report:?}").contains("t3nant-q8z"), "the tenant leaks: {report:?}");
+    let body = report.response.as_ref().map(|response| response["body"]["id"].clone());
+    assert_eq!(body, Some(json!("o-1")), "the response still decodes");
 }

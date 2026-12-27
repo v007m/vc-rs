@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use serde_json::Value;
-use vc_executor::{ActionCx, ActionReport, MASKED, ProtocolRuntimes, Redactor};
+use vc_executor::{ActionCx, ActionReport, MASKED, ProtocolRuntimes, Redactor, ReflectedAt};
 use vc_model::{
     ActionId, ActionKind, ActionOutcome, Api, CheckResult, Exchange, Names, Namespace, Program, TemplateValue,
 };
@@ -64,7 +64,8 @@ impl CallReport {
             checks.push(redactor.checked(check).await);
         }
         let api = called_api(names.program(), action).map(|api| (names.program(), api));
-        let sent = report.reflected_at.as_ref().or_else(|| report.exchanges.last().map(|sent| &sent.request.uri));
+        let reflected = report.reflected_at.as_ref().map(ReflectedAt::url);
+        let sent = reflected.or_else(|| report.exchanges.last().map(|sent| &sent.request.uri));
         let read =
             |(exchange, (_, api))| ProtocolRuntimes::standard().response((api, (cx.descriptors(), sent)), exchange);
         let viewed = exchange.as_ref().zip(api).and_then(read);

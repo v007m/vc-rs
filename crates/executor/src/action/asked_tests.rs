@@ -13,7 +13,7 @@ use crate::ask::{Desk, REWRITE_OPENING};
 use crate::fixture::{self, Fixture, json_response};
 use crate::loop_fixture::saying;
 use crate::score::{Budget, ModelScoring};
-use crate::{ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts};
+use crate::{ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts, ReflectedAt};
 
 const SECRET: &str = "Kd4R-8wNq-Yb6T-2hVz-Jc5M";
 
@@ -270,7 +270,7 @@ async fn a_render_of_a_rewritten_call_reads_its_answers_and_fakes_and_it_keeps_w
     let url = http::Uri::from_static("http://api.test/u-1/orders.v1.OrderService/GetOrder");
     rewritten.keep(render, url.clone());
     let drawn = serde_json::Map::from_iter([("email".to_owned(), email.clone()), ("userId".to_owned(), json!("u-1"))]);
-    assert_eq!((&rewritten.fakes, rewritten.url.as_ref()), (&drawn, Some(&url)));
+    assert_eq!((&rewritten.fakes, rewritten.url.as_ref().map(ReflectedAt::url)), (&drawn, Some(&url)));
     let again = rewritten.render(&request).unwrap();
     assert_eq!(
         (again.var_value("greeting").unwrap(), again.var_value("email").unwrap()),

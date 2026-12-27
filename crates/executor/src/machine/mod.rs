@@ -21,7 +21,7 @@ use vc_model::{
     Transcript,
 };
 
-use crate::AiStats;
+use crate::{AiStats, ReflectedAt};
 
 pub use conversation::{
     Called, ConversationCommand, ConversationInput, ConversationScript, ConversationWorkflow, Ending, Heard, Prompting,
@@ -131,9 +131,9 @@ pub struct ActionReport {
     /// What its asking pipes got (D1468), published on its first exchange.
     pub asked: Vec<AskedNote>,
     /// The URL its call was bound and sent to before any hook, when its api reflects its gRPC
-    /// rpc (D1770): it names the server whose descriptors read the response (D1773). Not masked;
-    /// `None` for any other action.
-    pub reflected_at: Option<http::Uri>,
+    /// rpc (D1770): it names the server whose descriptors read the response (D1773). Not masked,
+    /// and never shown by `Debug` (D1807); `None` for any other action.
+    pub reflected_at: Option<ReflectedAt>,
 }
 
 /// What a looped call's report adds.

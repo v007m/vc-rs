@@ -51,8 +51,9 @@ mod values;
 pub use action::{
     ActionCx, ActionExecutor, ActionExecutors, ActionKindTag, ActionRequest, AuthKey, CacheEvent, CachedExecutor,
     CallExecutor, CleanupSink, ClientCerts, CommandExecutor, CommandShell, Descriptors, DescriptorsAt, InlineExecutor,
-    Lease, LiveEnd, LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache, ScriptExecutor,
-    TestExecutor, TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
+    Lease, LiveEnd, LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, ReflectedAt, RuleHooks, RunCache,
+    ScriptExecutor, TestExecutor, TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin,
+    reflected_descriptors,
 };
 use action::{CleanupCollector, Nested, called, own_limit};
 pub use ai::{

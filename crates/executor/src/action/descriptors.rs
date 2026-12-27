@@ -12,9 +12,37 @@ use tokio::sync::{OnceCell, SetError};
 use vc_diagnostics::Code;
 use vc_model::{Api, ApiId, Failure, GrpcCall, Part, Program, Reference};
 
+use crate::MASKED;
+
 /// The run's descriptors as one call reads them: with the URL its rpc goes to, whose server's
 /// reflection a `reflection: true` api reads (D1761); `None` reads only compiled ones.
 pub type DescriptorsAt<'d> = (&'d Descriptors, Option<&'d Uri>);
+
+/// The URL a reflected call was asked, bound and sent at, before any hook and unmasked (D1773):
+/// it names the server whose descriptors read the call's response. A `${secret.…}` may have
+/// rendered into any part of it, so `Debug` shows none of it and there is no `Display` (D1807).
+#[derive(Clone, PartialEq, Eq)]
+pub struct ReflectedAt(Uri);
+
+impl ReflectedAt {
+    /// The URL a reflected call was asked, bound and sent at.
+    #[must_use]
+    pub const fn url(&self) -> &Uri {
+        &self.0
+    }
+}
+
+impl From<Uri> for ReflectedAt {
+    fn from(url: Uri) -> Self {
+        Self(url)
+    }
+}
+
+impl fmt::Debug for ReflectedAt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ReflectedAt").field(&format_args!("{MASKED}")).finish()
+    }
+}
 
 /// The most servers one service is asked for its reflection in a run (D1775).
 pub(super) const MAX_SERVERS: usize = 64;

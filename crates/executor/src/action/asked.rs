@@ -10,7 +10,7 @@ use vc_diagnostics::Code;
 use vc_model::{AskedNote, Failure};
 use vc_template::Ask;
 
-use super::{CallExecutor, Nested, called, request};
+use super::{CallExecutor, Nested, ReflectedAt, called, request};
 use crate::ask::{self, AskMemo};
 use crate::{ActionRequest, Render, Saved};
 
@@ -22,9 +22,9 @@ pub(in crate::action) struct Rewritten {
     fakes: Saved,
     /// What reports keep of each answer (D1468).
     pub(in crate::action) notes: Vec<AskedNote>,
-    /// The call's URL, when its api reflects: rendered once, to ask the server, and bound and
-    /// sent to as it is (D1770).
-    pub(in crate::action) url: Option<http::Uri>,
+    /// The call's URL, when its api reflects: rendered once, to find its server's reflection,
+    /// and bound and sent to as it is (D1770); `Debug` does not show it (D1807).
+    pub(in crate::action) url: Option<ReflectedAt>,
 }
 
 impl Rewritten {
@@ -51,7 +51,7 @@ impl Rewritten {
     /// Keeps the fake values `render` drew, and `url`, the call's URL it rendered (D1771).
     pub(in crate::action) fn keep(&mut self, render: Render<'_>, url: http::Uri) {
         self.fakes = render.into_memo();
-        self.url = Some(url);
+        self.url = Some(url.into());
     }
 }
 
@@ -83,7 +83,7 @@ impl CallExecutor {
         }
         let nested = Nested::new(Arc::clone(&request.cx), self.clone(), request.action);
         let Rewritten { answers, mut fakes, mut notes, url } = prior;
-        let collect = |memo| self.collect((request, url.as_ref()), memo, &mut fakes);
+        let collect = |memo| self.collect((request, url.as_ref().map(ReflectedAt::url)), memo, &mut fakes);
         let (answers, more) = ask::rounds(&nested, answers, collect).await.map_err(|why| unmade(&why))?;
         notes.extend(more);
         Ok(Rewritten { answers, fakes, notes, url })

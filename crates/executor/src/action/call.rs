@@ -19,7 +19,7 @@ use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
 use super::reflection;
 use super::request;
 use super::stream_call::{self, Asked};
-use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
+use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream, ReflectedAt};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
@@ -89,7 +89,7 @@ impl CallExecutor {
         let pinned = rewritten.url.take();
         rewritten.apply(&mut render);
         let Ready { call, trip, runtime, pricing } =
-            self.ready(&request.cx, &mut render, (request.action, action, api, pinned.as_ref()))?;
+            self.ready(&request.cx, &mut render, (request.action, action, api, pinned.as_ref().map(ReflectedAt::url)))?;
         let trip = trip.nesting(Nested::new(Arc::clone(&request.cx), self.clone(), request.action));
         Ok(Begun { action, api, render, runtime, call, trip, pricing })
     }

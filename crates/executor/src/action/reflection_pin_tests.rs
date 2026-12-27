@@ -145,7 +145,7 @@ async fn an_asking_call_asks_binds_and_sends_the_answered_url_with_the_fake_its_
     assert_eq!(sent[1].request.uri.to_string(), asked, "the server at the answered URL is asked");
     let called = format!("grpc://api.test/{user}/orders.v1.OrderService/GetOrder?q=Hi%202");
     assert_eq!(sent[2].request.uri.to_string(), called, "the rpc goes to the answered URL");
-    let reflected_at = report.reflected_at.as_ref().map(ToString::to_string);
+    let reflected_at = report.reflected_at.as_ref().map(|at| at.url().to_string());
     let pinned = format!("http://api.test/{user}/orders.v1.OrderService/GetOrder?q=Hi%202");
     assert_eq!(reflected_at, Some(pinned), "the report keeps the URL the call was bound at");
 }
