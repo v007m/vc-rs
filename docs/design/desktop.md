@@ -161,7 +161,7 @@ No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` 
   - `base64@0.21` (swift-rs, Tauri's macOS build helper), `hashbrown@0.12` and `indexmap@1` (schemars 0.8), `schemars@0.8`, `schemars_derive@0.8` and `serde_derive_internals@0.29` (tauri-utils and tauri-plugin; rmcp is on schemars 1);
   - `libloading@0.8` (rfd via wayland-sys and dlib), `quick-xml@0.41` (rfd via wayland-scanner), `system-deps@7` (soup3-sys), `miniz_oxide@0.8` (png, the icons);
   - `zbus@5` and `zbus_macros@5` (the notification, opener and single-instance plugins on Linux; notify-rust is on zbus 6), `windows-sys@0.101` and `windows-link@0.101` (zbus 6, async-io and polling).
-- `[advisories] ignore`: RUSTSEC-2026-0370 (`zvariant` 5), RUSTSEC-2026-0371 (`zbus_names` 4) and RUSTSEC-2026-0372 (`zvariant_derive` 5), unmaintained since zbus 6 took them in, and reached only through zbus 5 on Linux. They go when the plugins move to zbus 6.
+- `[advisories] ignore`: RUSTSEC-2026-0370 (`zvariant` 5), RUSTSEC-2026-0371 (`zbus_names` 4) and RUSTSEC-2026-0372 (`zvariant_derive` 5), unmaintained since zbus 6 took them in, and reached only through zbus 5 on Linux; and RUSTSEC-2026-0724 (`zbus` 5 stops reading at an unknown header field; only zbus 6.9 has the fix, D1746). They all go when the plugins move to zbus 6.
 - `openssl-sys` stays banned: there is no updater and no native-tls.
 
 ## Packaging and signing

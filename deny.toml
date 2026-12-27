@@ -9,6 +9,7 @@ ignore = [
   { id = "RUSTSEC-2026-0370", reason = "zvariant 5 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names 4 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive 5 is unmaintained (merged into zbus 6); Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance (D1615)" },
+  { id = "RUSTSEC-2026-0724", reason = "zbus 5 is vulnerable; Linux only, via zbus 5 in tauri-plugin-notification, -opener and -single-instance, which have no zbus 6 release yet; no 5.x fix (D1746)" },
 ]
 
 [licenses]
