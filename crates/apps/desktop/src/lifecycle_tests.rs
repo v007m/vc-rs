@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{After, Command, Input, Lifecycle, Origin, Phase, Question, Request, Schedules, transition};
+use super::{After, Command, Grant, Input, Lifecycle, Origin, Phase, Question, Request, Schedules, transition};
 use crate::deep_link::View;
 use crate::state::{Place, RECENT};
 
@@ -26,6 +26,11 @@ fn link(name: &str, view: Option<View>) -> Input {
     Input::Open(Request { project: place(name), view, origin: Origin::Link })
 }
 
+/// A link to `folder`, which can be inside a project.
+fn link_to(folder: PathBuf, view: Option<View>) -> Input {
+    Input::Open(Request { project: Place::Folder(folder), view, origin: Origin::Link })
+}
+
 fn chosen(name: &str) -> Input {
     Input::Open(Request::chosen(path(name)))
 }
@@ -48,7 +53,7 @@ fn opening_another_project_stops_the_server_then_binds_it_and_loads_the_window()
     assert_eq!(commands, [Command::Stop]);
     assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("users"), Schedules::Run)]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("users"), Grant::any(Schedules::Run))]);
     assert_eq!(state.phase, Phase::Starting);
     let (state, commands) = transition(state, bound("users", 2));
     assert_eq!(commands, [Command::Load, Command::Remember(vec![path("users"), path("shop")])]);
@@ -199,18 +204,22 @@ fn the_recent_list_keeps_the_newest_first_once_and_at_most_ten() {
 fn a_project_that_cannot_be_served_goes_back_to_the_one_before_else_the_scratch_pad_else_exits() {
     let state = run(serving(false), [chosen("broken"), Input::Stopped]).0;
     let (state, commands) = transition(state, Input::Unbound(place("broken")));
-    assert_eq!(commands, [Command::Bind(place("shop"), Schedules::Run)]);
+    assert_eq!(commands, [Command::Bind(place("shop"), Grant::any(Schedules::Run))]);
     let (state, commands) = transition(state, Input::Unbound(place("shop")));
-    assert_eq!(commands, [Command::Bind(Place::Scratchpad, Schedules::Run)], "the one before cannot be served again");
+    assert_eq!(
+        commands,
+        [Command::Bind(Place::Scratchpad, Grant::any(Schedules::Run))],
+        "the one before cannot be served again"
+    );
     let (state, commands) = transition(state, Input::Unbound(Place::Scratchpad));
     assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]), "nor can the Scratch Pad");
     let (state, commands) = transition(serving(false), Input::Unbound(place("shop")));
-    assert_eq!(commands, [Command::Bind(place("shop"), Schedules::Run)], "tried once more");
+    assert_eq!(commands, [Command::Bind(place("shop"), Grant::any(Schedules::Run))], "tried once more");
     let state = run(state, [Input::Bound { project: Place::Scratchpad, generation: 2 }]).0;
     let state = run(state, [chosen("broken"), Input::Stopped]).0;
     assert_eq!(
         transition(state, Input::Unbound(place("broken"))).1,
-        [Command::Bind(Place::Scratchpad, Schedules::Run)],
+        [Command::Bind(Place::Scratchpad, Grant::any(Schedules::Run))],
         "a Scratch Pad that was served is served again"
     );
 }
@@ -222,13 +231,17 @@ fn releasing_a_held_project_that_cannot_be_served_serves_it_held_again() {
     let (state, commands) = transition(state, Input::Stopped);
     assert_eq!(
         commands,
-        [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Run)],
+        [Command::Runs(0), Command::Bind(place("stranger"), Grant::any(Schedules::Run))],
         "the person releases its schedules"
     );
     let (state, commands) = transition(state, Input::Unbound(place("stranger")));
-    assert_eq!(commands, [Command::Bind(place("stranger"), Schedules::Held)], "it is served again, still held");
+    assert_eq!(
+        commands,
+        [Command::Bind(place("stranger"), Grant::any(Schedules::Held))],
+        "it is served again, still held"
+    );
     let (state, commands) = transition(state, Input::Unbound(place("stranger")));
-    assert_eq!(commands, [Command::Bind(Place::Scratchpad, Schedules::Run)]);
+    assert_eq!(commands, [Command::Bind(Place::Scratchpad, Grant::any(Schedules::Run))]);
     let (state, commands) = transition(state, Input::Unbound(Place::Scratchpad));
     assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]));
 }
@@ -272,7 +285,7 @@ fn a_link_with_a_view_shows_it_once_the_new_page_has_loaded() {
 fn a_view_for_a_project_that_cannot_be_served_is_dropped_with_it() {
     let state = run(serving(false), [link("users", Some(View::Client)), Input::Stopped]).0;
     let (state, commands) = transition(state, Input::Unbound(place("users")));
-    assert_eq!(commands, [Command::Bind(place("shop"), Schedules::Run)]);
+    assert_eq!(commands, [Command::Bind(place("shop"), Grant::any(Schedules::Run))]);
     let state = run(state, [bound("shop", 3)]).0;
     assert_eq!(transition(state, Input::PageLoaded).1, []);
 }
@@ -287,9 +300,9 @@ fn the_scratch_pad_is_served_like_a_project_but_never_listed_as_recent() {
     let (state, commands) = transition(state, Input::Open(Request::scratchpad(None)));
     assert_eq!(commands, [Command::Show]);
     let (state, commands) = run(state, [chosen("shop"), Input::Stopped]);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("shop"), Schedules::Run)]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("shop"), Grant::any(Schedules::Run))]);
     let (state, commands) = run(state, [bound("shop", 2), Input::Open(Request::scratchpad(None)), Input::Stopped]);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(Place::Scratchpad, Schedules::Run)]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(Place::Scratchpad, Grant::any(Schedules::Run))]);
     let (_, commands) = transition(state, Input::Bound { project: Place::Scratchpad, generation: 3 });
     assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])]);
 }
@@ -309,7 +322,10 @@ fn a_page_request_opens_its_view_once_the_place_has_loaded() {
 #[test]
 fn a_scratch_pad_that_cannot_be_served_goes_back_to_the_project() {
     let state = run(serving(false), [Input::Open(Request::scratchpad(None)), Input::Stopped]).0;
-    assert_eq!(transition(state, Input::Unbound(Place::Scratchpad)).1, [Command::Bind(place("shop"), Schedules::Run)]);
+    assert_eq!(
+        transition(state, Input::Unbound(Place::Scratchpad)).1,
+        [Command::Bind(place("shop"), Grant::any(Schedules::Run))]
+    );
 }
 
 #[test]
@@ -359,13 +375,14 @@ fn a_quit_during_a_question_is_carried_out_once_it_is_answered() {
 fn a_project_first_opened_from_a_link_holds_its_schedules_until_the_person_opens_it() {
     let state = run(serving(false), [link("stranger", None), Input::Answered(true)]).0;
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Held)]);
+    let confirmed = Grant { schedules: Schedules::Held, roots: Some(vec![path("stranger")]) };
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), confirmed)]);
     let state = run(state, [bound("stranger", 2), Input::PageLoaded]).0;
     assert_eq!(transition(state.clone(), link("stranger", None)).1, [Command::Show], "a link does not release them");
     let (state, commands) = transition(state, chosen("stranger"));
     assert_eq!(commands, [Command::Stop], "the person's own open serves it again");
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Run)]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), Grant::any(Schedules::Run))]);
     let state = run(state, [bound("stranger", 3), Input::PageLoaded]).0;
     assert_eq!(transition(state, chosen("stranger")).1, [Command::Show]);
 }
@@ -375,7 +392,7 @@ fn a_held_project_that_cannot_be_served_again_goes_back_holding_its_schedules() 
     let state = run(serving(false), [link("stranger", None), Input::Answered(true), Input::Stopped]).0;
     let state = run(state, [bound("stranger", 2), Input::PageLoaded, chosen("users"), Input::Stopped]).0;
     let (_, commands) = transition(state, Input::Unbound(place("users")));
-    assert_eq!(commands, [Command::Bind(place("stranger"), Schedules::Held)]);
+    assert_eq!(commands, [Command::Bind(place("stranger"), Grant::any(Schedules::Held))]);
 }
 
 #[test]
@@ -400,7 +417,11 @@ fn a_held_project_is_remembered_and_a_later_link_for_it_binds_it_held_without_as
     let (state, commands) = transition(state, link("stranger", None));
     assert_eq!(commands, [Command::Stop], "no question: it was opened before");
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("stranger"), Schedules::Held)]);
+    let roots = Some(vec![path("shop"), path("stranger"), path("users")]);
+    assert_eq!(
+        commands,
+        [Command::Runs(0), Command::Bind(place("stranger"), Grant { schedules: Schedules::Held, roots })]
+    );
     let state = run(state, [bound("stranger", 4), Input::PageLoaded, chosen("stranger"), Input::Stopped]).0;
     let (_, commands) = transition(state, bound("stranger", 5));
     let remembered = Command::Remember(vec![path("stranger"), path("shop"), path("users")]);
@@ -475,7 +496,8 @@ fn a_link_inside_a_recent_project_opens_it_without_asking_and_never_holds_a_rece
     let (state, commands) = transition(serving(false), request(inside.clone(), Origin::Link));
     assert_eq!(commands, [Command::Stop], "inside a recent project, so known");
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(inside, Schedules::Run)]);
+    let roots = Some(vec![path("shop"), path("users")]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(inside, Grant { schedules: Schedules::Run, roots })]);
     let commands = transition(state, bound("users", 2)).1;
     assert!(!commands.iter().any(|command| matches!(command, Command::Hold(_))), "{commands:?}");
     let open = Place::Folder(path("shop").join("services"));
@@ -483,10 +505,74 @@ fn a_link_inside_a_recent_project_opens_it_without_asking_and_never_holds_a_rece
         serving(false),
         Input::Open(Request { project: open, view: Some(View::Client), origin: Origin::Link }),
     );
-    assert_eq!(shown.1, [Command::Show, Command::Navigate(View::Client)], "inside the open project");
+    assert_eq!(shown.1, [Command::Stop], "inside the open project: it may be a project nested in it");
     let state = run(serving(false), [request(place("users"), Origin::Confirmed), Input::Stopped]).0;
     let commands = transition(state, bound("users", 2)).1;
     assert!(!commands.iter().any(|command| matches!(command, Command::Hold(_))), "recent and not held: {commands:?}");
     let held = [path("stranger")];
     assert_eq!(Schedules::at(&Place::Folder(path("stranger").join("api")), &held), Schedules::Held);
+}
+
+#[test]
+fn a_link_to_a_project_nested_in_a_recent_one_serves_it_held_and_never_remembers_it() {
+    let nested = path("users").join("vendor/lib");
+    let (state, commands) = run(serving(false), [link_to(nested.join("api"), None), Input::Stopped]);
+    let link = Grant { schedules: Schedules::Run, roots: Some(vec![path("shop"), path("users")]) };
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(Place::Folder(nested.join("api")), link)]);
+    let (state, commands) = transition(state, Input::Bound { project: Place::Folder(nested.clone()), generation: 2 });
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])], "nor held");
+    assert_eq!(state.schedules.0, Schedules::Held);
+    let state = run(state, [Input::PageLoaded]).0;
+    assert_eq!(transition(state.clone(), link_to(nested.clone(), None)).1, [Command::Show], "a link keeps them held");
+    let (state, commands) = run(state, [Input::Open(Request::chosen(nested.clone())), Input::Stopped]);
+    let chosen = Command::Bind(Place::Folder(nested.clone()), Grant::any(Schedules::Run));
+    assert_eq!(commands, [Command::Runs(0), chosen], "the person's own open releases them");
+    let (state, commands) = transition(state, Input::Bound { project: Place::Folder(nested.clone()), generation: 3 });
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![nested, path("shop"), path("users")])]);
+    assert_eq!(state.schedules.0, Schedules::Run);
+}
+
+#[test]
+fn a_link_into_the_open_project_is_bound_and_a_project_nested_in_it_is_served_held() {
+    let nested = path("shop").join("node_modules/kit");
+    let (state, commands) = transition(serving(false), link_to(nested.join("api"), Some(View::Client)));
+    assert_eq!(commands, [Command::Stop], "not a view of the open project");
+    let state = run(state, [Input::Stopped]).0;
+    let (state, commands) = transition(state, Input::Bound { project: Place::Folder(nested), generation: 2 });
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])]);
+    assert_eq!(state.schedules.0, Schedules::Held);
+    assert_eq!(transition(state, Input::PageLoaded).1, [Command::Navigate(View::Client)]);
+    let state = run(serving(false), [link_to(path("shop").join("services"), None), Input::Stopped]).0;
+    let (state, commands) = transition(state, bound("shop", 2));
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])]);
+    assert_eq!(state.schedules.0, Schedules::Run, "the open project's own folder");
+}
+
+#[test]
+fn a_confirmed_link_that_opens_a_folder_above_the_one_agreed_to_serves_it_held_unremembered() {
+    let asked = path("stranger").join("api");
+    let state = run(serving(false), [link_to(asked, None), Input::Answered(true), Input::Stopped]).0;
+    let (state, commands) = transition(state, bound("stranger", 2));
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])]);
+    assert_eq!(state.schedules.0, Schedules::Held);
+}
+
+#[test]
+fn a_grant_runs_the_schedules_asked_for_only_at_a_root_it_vouches_for() {
+    let link = Grant { schedules: Schedules::Run, roots: Some(vec![path("users")]) };
+    assert_eq!((link.at(&place("users")), link.vouches(&place("users"))), (Schedules::Run, true));
+    assert_eq!((link.at(&place("lib")), link.vouches(&place("lib"))), (Schedules::Held, false));
+    assert_eq!((link.at(&Place::Scratchpad), link.vouches(&Place::Scratchpad)), (Schedules::Run, true));
+    assert_eq!(Grant::any(Schedules::Run).at(&place("lib")), Schedules::Run);
+    assert_eq!(Grant::any(Schedules::Held).at(&place("users")), Schedules::Held);
+    let request = |project, origin| Request { project, view: None, origin };
+    let (held, recent) = ([path("users")], [path("users"), path("shop")]);
+    let of = |project, origin| Grant::of(&request(project, origin), &held, &recent);
+    assert_eq!(of(place("lib"), Origin::Chosen), Grant::any(Schedules::Run));
+    let linked = Grant { schedules: Schedules::Held, roots: Some(recent.to_vec()) };
+    assert_eq!(of(Place::Folder(path("users").join("api")), Origin::Link), linked);
+    let confirmed = Grant { schedules: Schedules::Held, roots: Some(vec![path("lib")]) };
+    assert_eq!(of(place("lib"), Origin::Confirmed), confirmed);
+    let scratch = Grant { schedules: Schedules::Held, roots: Some(Vec::new()) };
+    assert_eq!(of(Place::Scratchpad, Origin::Confirmed), scratch);
 }

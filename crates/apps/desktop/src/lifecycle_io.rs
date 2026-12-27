@@ -55,6 +55,52 @@ impl Schedules {
     }
 }
 
+/// What a bind may run (D1836). The engine opens the project whose config is nearest above the
+/// folder asked for, which a link cannot know beforehand: a vendored project, a submodule, a
+/// link's target or a folder above. So a link's bind names the roots it vouches for, and any
+/// other root is served held and not remembered, until the person opens it themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Grant {
+    /// The schedules asked for.
+    pub schedules: Schedules,
+    /// The roots that may have them; `None` for any, as for a place the person chose.
+    pub roots: Option<Vec<PathBuf>>,
+}
+
+impl Grant {
+    /// `schedules`, whatever the root: a place the person chose, or one served before.
+    pub const fn any(schedules: Schedules) -> Self {
+        Self { schedules, roots: None }
+    }
+
+    /// The grant `request` binds with: a link vouches for the `recent` projects only, and a
+    /// link the person confirmed for the folder they said yes to only.
+    pub fn of(request: &Request, held: &[PathBuf], recent: &[PathBuf]) -> Self {
+        let roots = match (request.origin, &request.project) {
+            (Origin::Chosen, _) => None,
+            (Origin::Link, _) => Some(recent.to_vec()),
+            (Origin::Confirmed, Place::Folder(folder)) => Some(vec![folder.clone()]),
+            (Origin::Confirmed, Place::Scratchpad) => Some(Vec::new()),
+        };
+        Self { schedules: Schedules::of(request, held), roots }
+    }
+
+    /// Whether the bind vouches for `root`, the place the engine opened. The Scratch Pad is the
+    /// app's own, so always.
+    pub fn vouches(&self, root: &Place) -> bool {
+        match (&self.roots, root) {
+            (Some(roots), Place::Folder(root)) => roots.contains(root),
+            (None, _) | (_, Place::Scratchpad) => true,
+        }
+    }
+
+    /// The schedules a server for `root` runs: the ones asked for when the bind vouches for it,
+    /// else held.
+    pub fn at(&self, root: &Place) -> Schedules {
+        if self.vouches(root) { self.schedules } else { Schedules::Held }
+    }
+}
+
 /// A request to show a place, and maybe a view in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
@@ -164,8 +210,8 @@ pub enum Input {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Build the engine for the place and bind on the same port, with new secrets, running or
-    /// holding its schedules.
-    Bind(Place, Schedules),
+    /// holding its schedules as the grant says for the root the engine opened.
+    Bind(Place, Grant),
     /// Show the window on the new server's launch URL.
     Load,
     /// Show a view of the open project.

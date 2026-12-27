@@ -15,7 +15,7 @@ use vc_server::ShellRequest;
 
 use crate::deep_link::View;
 use crate::error::DesktopError;
-use crate::lifecycle::{Command, Input, Lifecycle, Question, Schedules, transition};
+use crate::lifecycle::{Command, Grant, Input, Lifecycle, Question, Schedules, transition};
 use crate::login_env::LoginVars;
 use crate::notify::{self, Counter};
 use crate::prompts::{self, Prompt};
@@ -108,10 +108,10 @@ impl Shell {
     /// Serves `first` with `schedules`, else the Scratch Pad, saying why `first` could not be
     /// served; the schedules it serves with (D1822).
     async fn first(&mut self, first: &Place, schedules: Schedules) -> Result<Schedules, DesktopError> {
-        let Err(error) = self.serve(first, schedules).await else { return Ok(schedules) };
+        let Err(error) = self.serve(first, &Grant::any(schedules)).await else { return Ok(schedules) };
         let Some(instead) = state::fallback(first) else { return Err(error) };
         notify::note(&self.app, "Cannot open the project", &format!("{error}. The Scratch Pad is open instead."));
-        self.serve(&instead, Schedules::Run).await.map(|()| Schedules::Run)
+        self.serve(&instead, &Grant::any(Schedules::Run)).await.map(|()| Schedules::Run)
     }
 
     /// Feeds every input to the lifecycle and carries out its commands, until the app exits.
@@ -135,7 +135,7 @@ impl Shell {
 
     async fn carry_out(&mut self, command: Command) {
         match command {
-            Command::Bind(place, schedules) => self.bind(place, schedules).await,
+            Command::Bind(place, grant) => self.bind(place, &grant).await,
             Command::Load => self.load(),
             Command::Navigate(view) => self.navigate_unless_kept(view).await,
             Command::Ask(question) => self.ask(&question),
@@ -157,20 +157,22 @@ impl Shell {
     }
 
     /// Serves `place`, with new secrets, on the port it used (else a free one), running or
-    /// holding its schedules.
-    async fn bind(&mut self, place: Place, schedules: Schedules) {
-        if let Err(error) = self.serve(&place, schedules).await {
+    /// holding its schedules as `grant` says.
+    async fn bind(&mut self, place: Place, grant: &Grant) {
+        if let Err(error) = self.serve(&place, grant).await {
             notify::note(&self.app, "Cannot open the project", &error.to_string());
             drop(self.inputs.send(Input::Unbound(place)));
         }
     }
 
     /// Serves `place` and says so before its run notices are posted, so none is counted as an
-    /// older server's (D1812).
-    async fn serve(&mut self, place: &Place, schedules: Schedules) -> Result<(), DesktopError> {
+    /// older server's (D1812). Its schedules are settled from the root the engine opened before
+    /// the scheduler starts, so a root `grant` does not vouch for never runs one (D1836).
+    async fn serve(&mut self, place: &Place, grant: &Grant) -> Result<(), DesktopError> {
         let engine = serve::engine(place, &self.data, self.login.clone())?;
         let served = serve::placed(&engine);
-        let binding = Binding { schedules, ..binding(&self.state, &served, self.requests.clone()) };
+        let listed = grant.vouches(&served).then_some(&served);
+        let binding = Binding { schedules: grant.at(&served), ..binding(&self.state, listed, self.requests.clone()) };
         let (serving, notices) = serve::start(&self.runtime, engine, binding).await?;
         self.generation += 1;
         let counter = Counter { inputs: self.inputs.clone(), generation: self.generation };
@@ -288,11 +290,12 @@ impl Shell {
     }
 }
 
-/// How a server for `place` is bound: on the remembered port, else a free one, sending the page's
-/// requests to `requests`, and listing the recent projects as they will be once `place` is open.
-fn binding(state: &State, place: &Place, requests: mpsc::Sender<ShellRequest>) -> Binding {
+/// How a server is bound: on the remembered port, else a free one, sending the page's requests
+/// to `requests`, and listing the recent projects as they will be once `listed` is open, the
+/// place served when it is remembered (D1836).
+fn binding(state: &State, listed: Option<&Place>, requests: mpsc::Sender<ShellRequest>) -> Binding {
     let mut recent = state.recent.clone();
-    if let Place::Folder(root) = place {
+    if let Some(Place::Folder(root)) = listed {
         state::opened(&mut recent, root);
     }
     let recent = requests::listed(&recent, std::env::home_dir().as_deref());

@@ -10,7 +10,7 @@ use crate::state::{self, Place};
 #[path = "lifecycle_io.rs"]
 mod io;
 
-pub use io::{After, Command, Input, Origin, Phase, Question, Request, Schedules};
+pub use io::{After, Command, Grant, Input, Origin, Phase, Question, Request, Schedules};
 
 /// The state: the phase, the open project, the recent list and the runs in flight.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,8 +32,8 @@ pub struct Lifecycle {
     loading: bool,
     /// A quit that came while a question was up, carried out once it is answered (D1815).
     quit_after: bool,
-    /// The schedules of the place served, and of the place being bound.
-    schedules: (Schedules, Schedules),
+    /// The schedules of the place served, and what the place being bound may run (D1836).
+    schedules: (Schedules, Grant),
     /// The projects a link opened that the person has not opened themselves since: their
     /// schedules stay held, across starts too (D1819).
     held: Vec<PathBuf>,
@@ -67,7 +67,7 @@ impl Lifecycle {
             dock,
             loading: false,
             quit_after: false,
-            schedules: (Schedules::Run, Schedules::Run),
+            schedules: (Schedules::Run, Grant::any(Schedules::Run)),
             held: Vec::new(),
             retry: Retry::Asked,
         }
@@ -77,7 +77,7 @@ impl Lifecycle {
     /// and the schedules its first place is served with.
     #[must_use]
     pub fn holding(self, held: Vec<PathBuf>, first: Schedules) -> Self {
-        Self { held, schedules: (first, first), ..self }
+        Self { held, schedules: (first, Grant::any(first)), ..self }
     }
 
     fn open(&mut self, request: Request) -> Vec<Command> {
@@ -114,13 +114,10 @@ impl Lifecycle {
         vec![Command::Stop]
     }
 
-    /// Whether `place` is the open project, or a folder inside it, which the engine opens as the
-    /// project (D1831).
+    /// Whether `place` is the open project. A folder inside it may be another project, nested in
+    /// it, so a link to one is bound like any other, and the root it opens decides (D1836).
     fn serves(&self, place: &Place) -> bool {
-        match (&self.project, place) {
-            (Some(Place::Folder(root)), Place::Folder(folder)) => folder.starts_with(root),
-            (project, place) => project.as_ref() == Some(place),
-        }
+        self.project.as_ref() == Some(place)
     }
 
     /// Shows the window and `view`; while the launch page loads, the view waits for it.
@@ -139,7 +136,7 @@ impl Lifecycle {
         self.generation = generation;
         self.loading = true;
         self.retry = Retry::Asked;
-        self.schedules.0 = self.schedules.1;
+        self.schedules.0 = self.schedules.1.at(&project);
         let hold = self.held_with(&project);
         self.project = Some(project);
         if self.phase == Phase::Quitting {
@@ -157,9 +154,12 @@ impl Lifecycle {
     /// the held list, when that changed it. A held project that left the recent list is held no
     /// more, as a link for it asks again (D1819).
     /// A project already in the recent list and not held is never held: its schedules wait for
-    /// this one server only (D1831).
+    /// this one server only (D1831). A root the bind did not vouch for is neither (D1836).
     fn held_with(&mut self, project: &Place) -> Option<Command> {
         let Place::Folder(folder) = project else { return None };
+        if !self.schedules.1.vouches(project) {
+            return None;
+        }
         let holds = self.held.contains(folder) || !self.recent.contains(folder);
         state::opened(&mut self.recent, folder);
         let before = self.held.clone();
@@ -178,19 +178,19 @@ impl Lifecycle {
         self.view = None;
         let next = match (self.retry, self.project.clone()) {
             _ if self.phase == Phase::Quitting => None,
-            (Retry::Asked, Some(previous)) => Some((previous, self.schedules.0, Retry::Again)),
+            (Retry::Asked, Some(previous)) => Some((previous, Grant::any(self.schedules.0), Retry::Again)),
             (Retry::Asked | Retry::Again, _) if *project != Place::Scratchpad => {
-                Some((Place::Scratchpad, Schedules::Run, Retry::LastResort))
+                Some((Place::Scratchpad, Grant::any(Schedules::Run), Retry::LastResort))
             }
             _ => None,
         };
-        let Some((place, schedules, retry)) = next else {
+        let Some((place, grant, retry)) = next else {
             self.phase = Phase::Quitting;
             return vec![Command::Exit];
         };
         self.retry = retry;
-        self.schedules.1 = schedules;
-        vec![Command::Bind(place, schedules)]
+        self.schedules.1 = grant.clone();
+        vec![Command::Bind(place, grant)]
     }
 
     /// The request that waited, now that the app is serving.
@@ -281,9 +281,9 @@ impl Lifecycle {
         self.runs = 0;
         match std::mem::replace(&mut self.phase, Phase::Starting) {
             Phase::Switching(request) => {
-                self.schedules.1 = Schedules::of(&request, &self.held);
+                self.schedules.1 = Grant::of(&request, &self.held, &self.recent);
                 self.view = request.view;
-                vec![Command::Runs(0), Command::Bind(request.project, self.schedules.1)]
+                vec![Command::Runs(0), Command::Bind(request.project, self.schedules.1.clone())]
             }
             Phase::Quitting => {
                 self.phase = Phase::Quitting;
