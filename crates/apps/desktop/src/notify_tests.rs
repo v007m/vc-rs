@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use vc_server::{RunKind, RunNotice, RunOutcome};
 
-use super::{Message, message, took};
+use super::{Counter, Message, message, took};
+use crate::lifecycle::Input;
 
 fn ended(kind: RunKind, label: &str, outcome: RunOutcome, millis: u64) -> RunNotice {
     RunNotice::Ended { kind, label: label.to_owned(), outcome, run: Some(7), duration: Duration::from_millis(millis) }
@@ -59,4 +60,13 @@ fn durations_read_in_the_largest_fitting_unit() {
     assert_eq!(took(Duration::from_millis(1_000)), "1.0 s");
     assert_eq!(took(Duration::from_millis(59_999)), "59.9 s");
     assert_eq!(took(Duration::from_secs(192)), "3 min 12 s");
+}
+
+#[test]
+fn every_notice_is_counted_for_its_server() {
+    let (inputs, _received) = tokio::sync::mpsc::unbounded_channel();
+    let counter = Counter { inputs, generation: 3 };
+    let started = RunNotice::Started { kind: RunKind::Load, label: "checkout".to_owned() };
+    assert_eq!(counter.input(&started), Input::RunStarted(3));
+    assert_eq!(counter.input(&ended(RunKind::Scheduled, "nightly", RunOutcome::Error, 1)), Input::RunEnded(3));
 }

@@ -54,17 +54,17 @@ impl State {
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// `project` first in the recent list, once, keeping at most [`RECENT`].
-    pub fn opened(&mut self, project: &Path) {
-        self.recent.retain(|path| path != project);
-        self.recent.insert(0, project.to_path_buf());
-        self.recent.truncate(RECENT);
-    }
-
     /// The recent list without the folders `exists` says are gone.
     pub fn pruned(&mut self, exists: impl Fn(&Path) -> bool) {
         self.recent.retain(|path| exists(path));
     }
+}
+
+/// `project` first in `recent`, once, keeping at most [`RECENT`].
+pub fn opened(recent: &mut Vec<PathBuf>, project: &Path) {
+    recent.retain(|path| path != project);
+    recent.insert(0, project.to_path_buf());
+    recent.truncate(RECENT);
 }
 
 /// The state saved in `folder`, with the projects that are gone pruned; the defaults when there

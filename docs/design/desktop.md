@@ -1,6 +1,6 @@
 # The desktop app: `vc-desktop` on Tauri 2 (#98)
 
-Status: approved by Sarath on 22 December 2026 (Round 164, D1590–D1619), with every recommendation of the design draft. It supersedes D744's deferral. macOS comes first: a signed and notarised dmg for arm64 and x64. Windows and Linux builds follow later.
+Status: approved by Sarath on 22 December 2026 (Round 164, D1590–D1619), with every recommendation of the design draft; the lifecycle, deep links, tray and release job were refined in Round 172 (D1731–D1744). It supersedes D744's deferral. macOS comes first: a signed and notarised dmg for arm64 and x64. Windows and Linux builds follow later.
 
 ## Goal and scope
 
@@ -49,15 +49,16 @@ Startup order in `main`:
 3. Read the state file.
 4. Build the engine with `plugin_launcher(current_exe)` and the login environment (D1605). The login shell (`$SHELL -i -l -c`, 3 s limit, then killed) is asked while the folder is picked. Its variables are printed with `env -0` between two marks, so whatever the startup files print is skipped. `_`, `PWD`, `OLDPWD` and `SHLVL` are left out. A shell that fails or is late gives none (D1617).
 5. Bind.
-6. Open the window.
+6. Open the window, put up the tray and listen for links.
+7. Hand the server to the shell task and run the event loop.
 
-The lifecycle is a pure state machine, `transition(state, input) -> (state, commands)`, as the project rules require:
+The lifecycle (`lifecycle.rs`) is a pure state machine, `transition(state, input) -> (state, commands)`, as the project rules require (D1731):
 
-- **States:** `Starting`, `Serving { project, port }`, `Switching`, `Quitting { runs }`.
-- **Inputs:** open project, deep link, run started or ended, close requested, quit requested, confirm answered, server stopped.
-- **Commands:** bind, open window, navigate, show dialog, notify, stop server, exit.
+- **Phases:** `Starting` (binding), `Serving`, `Asking(after)` (a question is up; a yes goes on to open, switch or quit), `Switching(request)` (stopping, then binding the request's folder) and `Quitting`.
+- **Inputs:** open (with where it came from: chosen, or a link), open recent n, bound (the root and the bind number), unbound, page loaded, run started or ended (with the bind number), close requested (with whether a schedule fires), quit requested, answered, stopped, show, check for updates.
+- **Commands:** bind, load the launch URL, navigate to a view, ask, show, hide, remember the recent list, show the run count, stop the server, check for updates, exit.
 
-Workers carry out the commands. All of it is unit-tested without a webview.
+One shell task (`shell.rs`) owns the server, the state file and the menus. The window, the menus, the tray and the plugins only send inputs over one channel; the shell feeds each to the machine and carries out the commands, so nothing is shared and nothing is locked. A request that comes while the app asks, binds or stops waits, and the newest wins. A folder that cannot be served shows a notice, and the project before it is served again. The machine is unit-tested without a webview.
 
 ## Window features
 
@@ -65,21 +66,21 @@ Workers carry out the commands. All of it is unit-tested without a webview.
 
 - File › Open Project… (⌘O) shows a native folder picker (`rfd`, not `tauri-plugin-dialog`, which pulls in `tauri-plugin-fs`).
 - New Project… is a folder pick, after which onboarding's Init runs (D716).
-- File › Open Recent lists up to 10 projects, newest first. Missing folders are greyed and pruned.
-- One window and one engine per running app. Open Project, a deep link, a macOS file-open and a second launch all go to the running instance (`tauri-plugin-single-instance`).
-- Switching projects asks first when runs are in flight ("Stop 2 runs and run their cleanups?"). It then stops the server gracefully, builds a new engine and binds again, with new secrets, on the same port.
+- File › Open Recent lists up to 10 projects, newest first, as "name — parent folder", or a disabled "No Recent Projects". Missing folders are pruned when the app starts.
+- One window and one engine per running app. Open Project, a deep link, a macOS file-open and a second launch all go to the running instance (`tauri-plugin-single-instance`). A second launch's first folder argument, read against its working folder, opens; with none, the window comes to the front (D1738).
+- Switching projects asks first when runs are in flight ("Stop 2 runs?"; their cleanups run). It then stops the server gracefully, builds a new engine and binds again, with new secrets, on the same port, or a free one if that is taken. The shell sends the bound port to the window's navigation lock over a `watch` channel before it loads the new launch URL. The window is never made again: destroying the only window reads as a quit to the event loop. A view the request names opens once the new launch page has loaded: the launch token is used once, and its 303 goes to `/` (D1735).
 - `<app data dir>/state.json` keeps the recent projects, the last port and the window frame. One task owns it, because locks are banned. It is not part of the user config. A file that does not parse gives the defaults, and so does each field of the wrong shape on its own: a relative path, port 0 or past 65535, a frame with no size (D1618). At start the app loads it, prunes the folders that are gone, puts the project's root first, binds the last port if it is still free (else any free port) and saves it back through a temporary file and a rename.
 
 ### Menus (D1597, D1598)
 
-- **App:** About, Settings… (⌘,), Quit.
-- **File:** Open Project… (⌘O), New Project…, Open Recent, Close Window (⇧⌘W, because ⌘W is the page's tab close, D493).
+- **App:** About, Settings… (⌘,), Quit Vibranium (⌘Q, the shell's own item, so a quit with runs in flight can ask, D1733).
+- **File:** Open Project… (⌘O), New Project… (a folder picker that can make a folder), Open Recent, Close Window (⇧⌘W, because ⌘W is the page's tab close, D493).
 - **Edit:** the standard roles, which WKWebView needs for copy and paste.
 - **View:** the four spaces of the rail (⌘1–⌘4, the page's own keys) and Command Palette (⌘K); Settings is App › Settings… (⌘,) (D1619). Reload (debug builds only).
 - **Window**, and **Help** (Documentation, Report an Issue, Check for Updates…).
 - The page's own chords (⌘T, ⌘W, ⌘↵) are never menu accelerators.
 
-A menu item that acts on the page is sent one way: the shell runs a fixed `window.dispatchEvent(new CustomEvent('vc:command', {detail: '<id>'}))` through the webview's native eval, which page CSP does not govern. The IDs come from the palette registry (`web/src/lib/shell/commands.ts`). The page ignores IDs it does not know, and it still has no way to call the shell.
+The shell's own items map from menu ID to an action through one table that the menu bar and the tray share; the menu bar is made again when the recent list changes (D1739). A menu item that acts on the page is sent one way: the shell runs a fixed `window.dispatchEvent(new CustomEvent('vc:command', {detail: '<id>'}))` through the webview's native eval, which page CSP does not govern. The IDs come from the palette registry (`web/src/lib/shell/commands.ts`). The page ignores IDs it does not know, and it still has no way to call the shell.
 
 ### File watching (D1601)
 
@@ -102,14 +103,17 @@ The scheme is `vibranium://`, since `vc` is short enough to collide with another
 
 - `vibranium://open?project=<absolute path>`, optionally with `&view=` one of `/runs/<id>`, `/tests/<fileId>` or `/client`.
 - A deep link only navigates. It never runs, writes or sends anything.
-- A project not in the recent list asks first.
-- Relative paths, `..`, unknown views, extra keys, over-long input and malformed URLs are dropped with a notice.
+- A project not in the recent list asks first, showing its whole path.
+- The parser (`deep_link.rs`) is strict (D1736): host `open`, path empty or `/`, no user, port or fragment, at most 2048 bytes, and only the keys `project` and `view`, each once. The project is absolute with no `..` and no NUL; it is made canonical and must be a folder. The views are a registry: `/runs/<n>` follows the page route's integer rule, `/tests/<fileId>` takes dotted words of letters, digits, `-` and `_` (at most 200), and `/client` takes nothing after it.
+- Anything else is dropped with a notice, "Link not opened", that gives the reason and never the link.
+- `/tests/<fileId>` opens the editor on the file `Engine::list` gives for that ID (`/tests/editor?file=<path>`), or the Tests space when the project has errors or no such file (D1737). No view URL carries the launch token.
+- A folder dropped on the Dock icon arrives as a `file:` URL and opens as if chosen. `tauri.macos.conf.json` declares the app a viewer of `public.folder` (rank Alternate), so Finder lets a folder drop on it.
 
 ### Tray and close (D1603)
 
-- The tray menu: Show Vibranium, Open Recent, "N runs in progress" (a disabled label), Quit.
-- Closing the window hides it to the tray while the project has schedules or runs are in flight, so D520's schedules keep firing. Otherwise the app quits on Windows and Linux, and stays in the Dock on macOS.
-- Quit with runs in flight asks, then stops gracefully.
+- The tray menu: Show Vibranium, Open Recent, "N runs in progress" (a disabled label), Quit Vibranium (D1739).
+- Closing the window hides it to the tray while the project has a schedule that fires (`Engine::schedules`) or runs are in flight, so D520's schedules keep firing. Otherwise the app quits on Windows and Linux. On macOS it always hides and stays in the Dock; the Dock icon shows it again (D1734).
+- Quit with runs in flight asks, then stops gracefully. A quit the system asks for is held and goes the same way (D1733). Every run notice is counted with its server's bind number, so a stopped server's late notices do not count (D1732).
 - On Linux the tray needs libayatana-appindicator. Without it there is no tray.
 
 ### Title bar (D1599)
@@ -118,7 +122,7 @@ A custom drag region needs `data-tauri-drag-region`, which works through IPC, an
 
 ### Updates (D1604)
 
-No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` and signed builds, and it would check in the background, against D1021. Help › Check for Updates… asks GitHub on demand through `Engine::newer_release`, as `vc version --check` does, and opens the release page.
+No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` and signed builds, and it would check in the background, against D1021. Help › Check for Updates… asks GitHub on demand through `Engine::newer_release`, as `vc version --check` does. A newer release offers "Open the Release Page" (`/releases/tag/v<version>`) or Later; otherwise the dialog says the app is up to date, or why GitHub could not tell (D1740).
 
 ## Security (D1593, D1596)
 
@@ -135,7 +139,7 @@ No auto-updater in v1. It would need an updater keypair, a hosted `latest.json` 
 
 - `crates/apps/desktop`, package and binary `vc-desktop`, `publish = false`, `[package.metadata.dist] dist = false`, `[lints] workspace = true`.
 - `build.rs` runs `tauri-build`. `tauri.conf.json` and `icons/` sit beside it.
-- Modules, each at most 400 lines: `main.rs` (thin), `lifecycle.rs` (the pure state machine), `state_file.rs`, `recent.rs`, `navigation.rs` (pure: allow, open outside or refuse), `deep_link.rs` (a pure parser), `menu_model.rs` (menus as data, then a thin muda adapter), `notices.rs` (a `RunNotice` as text), `login_env.rs`, `tray.rs` and `error.rs` (a `thiserror` `DesktopError`; no `anyhow`).
+- Modules, each at most 400 lines: `main.rs` (thin), `shell.rs` (the task that carries out the commands), `lifecycle.rs` (the pure state machine), `state.rs` (the state file and the recent list), `serve.rs` (the engine and the server), `window.rs` (the app, the window and its lock), `navigation.rs` (pure: allow, open outside or refuse), `deep_link.rs` (a pure parser), `links.rs` (links, file-opens and second launches as inputs), `menu.rs` (the menus and their action table), `tray.rs`, `notify.rs` (a `RunNotice` as text, and its count), `prompts.rs` (the dialogs' text), `login_env.rs` and `error.rs` (a `thiserror` `DesktopError`; no `anyhow`).
 - No `static`, no `Mutex` or `RwLock` (state lives in owner tasks reached through channels), at most 3 parameters, and no string `match` of 3 or more arms: menu IDs and deep-link views are registry tables.
 - Layer L7, beside `vc-cli`. It may depend on `vc-engine`, `vc-server` and `vc-mcp`. No crate depends on it, and it never depends on `vc-cli` or `vc-tui`. Its arch-tests row (D1615):
 
@@ -205,25 +209,26 @@ The Apple Development and Apple Distribution certificates on this Mac are for th
    ```sh
    base64 -i DeveloperID.p12 | gh secret set APPLE_CERTIFICATE
    gh secret set APPLE_CERTIFICATE_PASSWORD
-   gh secret set APPLE_SIGNING_IDENTITY --body "Developer ID Application: <Name> (<TEAMID>)"
    gh secret set APPLE_API_ISSUER --body "<ISSUER-UUID>"
    gh secret set APPLE_API_KEY --body "<KEYID>"
    gh secret set APPLE_API_KEY_P8 < AuthKey_<KEYID>.p8
    ```
 
-   The desktop release job imports the `.p12` into a temporary keychain and runs the same script. Until these secrets exist, CI artifacts are named `-unsigned` and are not published for macOS.
+   The desktop release job's `scripts/desktop-ci-keychain-mac.sh` imports the `.p12` and stores the notary profile in a temporary keychain made the default, then runs the same scripts; it prints no secret and removes the decoded files. No `APPLE_SIGNING_IDENTITY` is needed: the sign script finds the one Developer ID identity. Until these secrets exist, the macOS dmgs are `desktop-unsigned-<target>` workflow artifacts and are not published (D1742).
 
 ### Windows and Linux, later (D1607)
 
 - Windows: NSIS `.exe` (x64, arm64) and `.msi` (x64), WebView2 bootstrapper embedded, Windows 10 1809 or later. Signing through Azure Trusted Signing when Sarath sets it up.
 - Linux: `.deb` and AppImage (x64, arm64) on webkit2gtk-4.1 (Ubuntu 22.04+, Debian 12+, Fedora 38+). The AppImage bundles WebKitGTK (LGPL-2.1), so it carries a notice and a source pointer.
-- The CI `gates` job then needs the WebKitGTK development packages: `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`. Sarath approves that step.
+- The CI `gates` job and the nightly mutants job install the WebKitGTK development packages, since `vc-desktop` is a workspace member: `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev` (D1741).
 
 ### Release job (D1608, D1609)
 
 A reusable `.github/workflows/build-desktop.yml`, added as a cargo-dist custom global-artifacts job (`global-artifacts-jobs = ["./build-sdk-packages", "./build-desktop"]`); `release.yml` is regenerated with `dist generate`, never edited by hand. It uploads `artifacts-desktop-<target>` with SHA-256 checksums and attestations. Signing runs only when its secrets exist.
 
-Budgets, checked in that job: binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40 MB; MSI at most 45 MB; deb at most 35 MB; AppImage at most 120 MB; idle RSS at most 200 MiB; first paint within 1.5 s.
+What it builds (D1742): macOS arm64 (`macos-15`) and x64 (`macos-15-intel`) with `scripts/desktop-bundle-mac.sh`, signed and notarised when the Apple secrets exist and then uploaded as `artifacts-desktop-<target>` (`Vibranium-<target>.dmg`, its `.sha256` and an attestation), which the GitHub Release takes. Windows (NSIS on x64 and arm64, MSI on x64, the WebView2 bootstrapper embedded) and Linux (deb and AppImage on x64 and arm64) build with `cargo tauri build` and stay unsigned `desktop-unsigned-<target>` workflow artifacts, as does an unsigned macOS build; the release never takes them.
+
+Budgets (D1609): binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40 MB; MSI at most 45 MB; deb at most 35 MB; AppImage at most 120 MB; idle RSS at most 200 MiB; first paint within 1.5 s. `scripts/desktop-budgets.sh` checks the sizes in each build, with `vc` from the same release's build artifact; idle RSS and first paint need the app running and wait for the e2e smoke (D1743).
 
 ## Testing (D1610)
 
@@ -241,9 +246,9 @@ Budgets, checked in that job: binary at most `vc` + 12 MB; dmg at most 40 MB; NS
 4. Engine: `EngineBuilder::login_environment`.
 5. The desktop skeleton: crate, `tauri.conf.json`, bind, window, navigation lock, graceful close, `launch_plugin`. With the arch-tests row and `deny.toml` entries Sarath approved (D1615).
 6. macOS packaging and signing: bundle config, icons, `scripts/desktop-bundle-mac.sh` and `scripts/desktop-sign-mac.sh`, a signed and notarised dmg (D1616).
-7. Lifecycle, state and projects.
-8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates.
-9. Notifications and deep links.
-10. The release job, Windows and Linux bundles.
+7. Lifecycle, state and projects. Done (D1618, D1731–D1735, D1738); start-up without a picker and the Scratch Pad wait for #193 (its PR 12).
+8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates. Done (D1619, D1739, D1740).
+9. Notifications and deep links. Done (D1619, D1736, D1737).
+10. The release job, Windows and Linux bundles. Done (D1741–D1744); the first tagged release runs it.
 11. E2E smoke and its CI job.
 12. Docs site, help pages and changelog.

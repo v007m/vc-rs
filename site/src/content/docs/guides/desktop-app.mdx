@@ -1,6 +1,6 @@
 ---
 title: "Desktop app"
-description: "Vibranium as a Mac app: the web UI in its own window with the engine inside, native menus, notifications when a run ends, and how to build and sign it."
+description: "Vibranium as a Mac app: the web UI in its own window with the engine inside, projects, native menus, a tray icon, notifications, vibranium:// links, and how to build and sign it."
 sidebar: { order: 4.4, label: "Desktop app (preview)" }
 ---
 
@@ -24,13 +24,42 @@ $ open -a Vibranium --args ~/work/shop-api
 
 The app serves the project on `127.0.0.1` only and signs its window in for you. It remembers the last 10 projects and reuses the same port next time while that port is free, so the page keeps your settings between launches.
 
+## Switch projects
+
+**File › Open Project…** (⌘O) picks another project, and **File › Open Recent** lists the last 10. **File › New Project…** picks or makes an empty folder, and the onboarding sets it up. One window shows one project: dropping a folder on the Dock icon, or starting the app again with a folder, switches the open window to it.
+
+If runs are in progress, the app asks before it switches. Stopping them runs their cleanups first, then the app opens the new project with a fresh sign-in.
+
+## Closing and quitting
+
+On macOS, closing the window keeps the app running in the Dock; click the Dock icon to bring it back. Scheduled runs keep firing while the window is closed. **Vibranium › Quit Vibranium** (⌘Q) stops the server and quits. If runs are in progress, it asks first and runs their cleanups before it quits.
+
+The tray icon shows **Show Vibranium**, **Open Recent**, how many runs are in progress, and **Quit Vibranium**.
+
+## Links into the app
+
+A `vibranium://` link opens a project in the app, and can open one view in it:
+
+```text
+vibranium://open?project=/Users/me/work/shop-api
+vibranium://open?project=/Users/me/work/shop-api&view=/runs/12
+vibranium://open?project=/Users/me/work/shop-api&view=/tests/users.crud
+vibranium://open?project=/Users/me/work/shop-api&view=/client
+```
+
+- `project` is the project's absolute path, URL-encoded.
+- `view` is optional: one run (`/runs/<number>`), a test file in the editor (`/tests/<fileId>`), or the Client (`/client`).
+- A link only opens things. It never runs a test, writes a file or sends a request.
+- A project you haven't opened in the app before asks first and shows its full path.
+- Any other form is dropped with a **Link not opened** notification that says why.
+
 ## What the app adds
 
-- **Menus.** **View** switches between Client (⌘1), Tests (⌘2), Runs (⌘3) and Agents (⌘4) and opens the command palette (⌘K). **Vibranium › Settings…** (⌘,) opens Settings. **Help** opens these docs and the issue tracker in your browser. The page's own keys, such as ⌘T, ⌘W and ⌘↵, still work as in the browser.
+- **Menus.** **View** switches between Client (⌘1), Tests (⌘2), Runs (⌘3) and Agents (⌘4) and opens the command palette (⌘K). **Vibranium › Settings…** (⌘,) opens Settings. **Help** opens these docs and the issue tracker in your browser, and **Help › Check for Updates…** asks GitHub for a newer release and offers its page. The app never checks on its own. The page's own keys, such as ⌘T, ⌘W and ⌘↵, still work as in the browser.
 - **Notifications.** When a run you started ends while the window is in the background, the app posts a notification with the outcome, the selection and how long it took, such as **Run failed** with `users.crud · 4.2 s`. A scheduled run always posts one. A notification never shows a value from a request or a response.
 - **Live files.** When a test file changes on disk, the tree and the diagnostics refresh. An open editor whose file changed offers **Reload** or **Keep mine**. `vc ui` does this too.
 - **Your shell's environment.** An app started from the Dock doesn't see what your shell exports. The app asks your login shell once at start (for up to 3 seconds), so `${env.X}`, env secrets and the programs your tests start see the same `PATH` and variables as in a terminal.
-- **One window.** Starting the app again brings the open window to the front. Links to other sites open in your browser. The window never leaves the app's own server.
+- **One window.** Starting the app again with no folder brings the open window to the front. Links to other sites open in your browser. The window never leaves the app's own server.
 
 ## Build it from source
 

@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use super::{Frame, RECENT, State, load, save};
+use super::{Frame, RECENT, State, load, opened, save};
+
+/// What makes `/name` absolute on this platform: a drive on Windows, nothing elsewhere.
+const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
-    names.iter().map(PathBuf::from).collect()
+    names.iter().map(|name| PathBuf::from(format!("{ROOT}{name}"))).collect()
 }
 
 #[test]
@@ -25,9 +28,9 @@ fn a_file_that_does_not_parse_gives_the_defaults() {
 
 #[test]
 fn each_malformed_field_falls_back_on_its_own() {
-    let text =
-        r#"{"recent": ["/ok", 3, "relative/path"], "port": 70000, "frame": {"x": 1, "y": 2, "width": 0, "height": 5}}"#;
-    let state = State::parse(text);
+    let frame = r#"{"x": 1, "y": 2, "width": 0, "height": 5}"#;
+    let text = format!(r#"{{"recent": ["{ROOT}/ok", 3, "relative/path"], "port": 70000, "frame": {frame}}}"#);
+    let state = State::parse(&text);
     assert_eq!(state.recent, paths(&["/ok"]));
     assert_eq!(state.port, None);
     assert_eq!(state.frame, None);
@@ -37,32 +40,31 @@ fn each_malformed_field_falls_back_on_its_own() {
 
 #[test]
 fn a_read_list_is_deduplicated_and_capped() {
-    let many: Vec<String> = (0..15).map(|n| format!("\"/p{n}\"")).collect();
-    let text = format!(r#"{{"recent": ["/p0", {}]}}"#, many.join(", "));
+    let many: Vec<String> = (0..15).map(|n| format!("\"{ROOT}/p{n}\"")).collect();
+    let text = format!(r#"{{"recent": ["{ROOT}/p0", {}]}}"#, many.join(", "));
     let state = State::parse(&text);
     assert_eq!(state.recent.len(), RECENT);
-    assert_eq!(state.recent[0], PathBuf::from("/p0"));
-    assert_eq!(state.recent[1], PathBuf::from("/p1"));
+    assert_eq!(state.recent[..2], paths(&["/p0", "/p1"]));
 }
 
 #[test]
 fn an_opened_project_goes_first_once() {
     let mut state = State { recent: paths(&["/a", "/b", "/c"]), ..State::default() };
-    state.opened(Path::new("/c"));
+    opened(&mut state.recent, Path::new("/c"));
     assert_eq!(state.recent, paths(&["/c", "/a", "/b"]));
-    state.opened(Path::new("/d"));
+    opened(&mut state.recent, Path::new("/d"));
     assert_eq!(state.recent, paths(&["/d", "/c", "/a", "/b"]));
 }
 
 #[test]
 fn the_list_keeps_the_newest_ten() {
-    let mut state = State::default();
+    let mut recent = Vec::new();
     for n in 0..12 {
-        state.opened(&PathBuf::from(format!("/p{n}")));
+        opened(&mut recent, &PathBuf::from(format!("/p{n}")));
     }
-    assert_eq!(state.recent.len(), RECENT);
-    assert_eq!(state.recent[0], PathBuf::from("/p11"));
-    assert_eq!(state.recent[RECENT - 1], PathBuf::from("/p2"));
+    assert_eq!(recent.len(), RECENT);
+    assert_eq!(recent[0], PathBuf::from("/p11"));
+    assert_eq!(recent[RECENT - 1], PathBuf::from("/p2"));
 }
 
 #[test]

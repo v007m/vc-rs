@@ -1,0 +1,244 @@
+use std::path::PathBuf;
+
+use super::{After, Command, Input, Lifecycle, Origin, Phase, Question, Request, transition};
+use crate::deep_link::View;
+use crate::state::RECENT;
+
+fn path(name: &str) -> PathBuf {
+    PathBuf::from(format!("/work/{name}"))
+}
+
+/// The app serving `shop`, after its first bind (generation 1), with `users` opened before.
+fn serving(dock: bool) -> Lifecycle {
+    let (state, _) = run(Lifecycle::new(vec![path("users")], dock), [bound("shop", 1)]);
+    state
+}
+
+fn bound(name: &str, generation: u64) -> Input {
+    Input::Bound { project: path(name), generation }
+}
+
+fn link(name: &str, view: Option<View>) -> Input {
+    Input::Open(Request { project: path(name), view, origin: Origin::Link })
+}
+
+fn chosen(name: &str) -> Input {
+    Input::Open(Request::chosen(path(name)))
+}
+
+/// Feeds `inputs` in order; the commands of the last one.
+fn run(state: Lifecycle, inputs: impl IntoIterator<Item = Input>) -> (Lifecycle, Vec<Command>) {
+    inputs.into_iter().fold((state, Vec::new()), |(state, _), input| transition(state, input))
+}
+
+#[test]
+fn the_first_bind_remembers_the_project_without_loading_the_open_window() {
+    let (state, commands) = transition(Lifecycle::new(vec![path("users")], false), bound("shop", 1));
+    assert_eq!(state.phase, Phase::Serving);
+    assert_eq!(commands, [Command::Remember(vec![path("shop"), path("users")])]);
+}
+
+#[test]
+fn opening_another_project_stops_the_server_then_binds_it_and_loads_the_window() {
+    let (state, commands) = transition(serving(false), chosen("users"));
+    assert_eq!(commands, [Command::Stop]);
+    assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
+    let (state, commands) = transition(state, Input::Stopped);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(path("users"))]);
+    assert_eq!(state.phase, Phase::Starting);
+    let (state, commands) = transition(state, bound("users", 2));
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("users"), path("shop")])]);
+    assert_eq!(state.phase, Phase::Serving);
+}
+
+#[test]
+fn switching_with_runs_in_flight_asks_first_and_a_no_keeps_the_project() {
+    let state = run(serving(false), [Input::RunStarted(1), Input::RunStarted(1)]).0;
+    let (state, commands) = transition(state, chosen("users"));
+    assert_eq!(commands, [Command::Show, Command::Ask(Question::StopRuns(2))]);
+    let (state, commands) = transition(state, Input::Answered(false));
+    assert_eq!((state.phase, commands), (Phase::Serving, Vec::new()));
+    let asked = run(serving(false), [Input::RunStarted(1), chosen("users")]).0;
+    let (state, commands) = transition(asked, Input::Answered(true));
+    assert_eq!(commands, [Command::Stop]);
+    assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
+    assert_eq!(transition(state, Input::Stopped).0.runs, 0);
+}
+
+#[test]
+fn the_open_project_only_shows_the_window_and_the_view() {
+    let (_, commands) = transition(serving(false), link("shop", Some(View::Run(4))));
+    assert_eq!(commands, [Command::Show, Command::Navigate(View::Run(4))]);
+    let (state, commands) = transition(serving(false), chosen("shop"));
+    assert_eq!((state.phase, commands), (Phase::Serving, vec![Command::Show]));
+}
+
+#[test]
+fn a_link_for_a_project_never_opened_asks_and_a_yes_switches_to_it() {
+    let (state, commands) = transition(serving(false), link("stranger", Some(View::Client)));
+    assert_eq!(commands, [Command::Show, Command::Ask(Question::OpenUnknown(path("stranger")))]);
+    let request = Request { project: path("stranger"), view: Some(View::Client), origin: Origin::Chosen };
+    assert_eq!(state.phase, Phase::Asking(After::Open(request.clone())));
+    let (state, commands) = transition(state, Input::Answered(true));
+    assert_eq!((state.phase.clone(), commands), (Phase::Switching(request), vec![Command::Stop]));
+    let (state, _) = run(state, [Input::Stopped, bound("stranger", 2)]);
+    let (_, commands) = transition(state, Input::PageLoaded);
+    assert_eq!(commands, [Command::Navigate(View::Client)]);
+}
+
+#[test]
+fn a_link_for_a_recent_project_switches_without_asking() {
+    let (state, commands) = transition(serving(false), link("users", None));
+    assert_eq!(commands, [Command::Stop]);
+    assert!(matches!(state.phase, Phase::Switching(_)));
+}
+
+#[test]
+fn a_request_while_switching_waits_and_runs_once_the_app_serves() {
+    let state = run(serving(false), [chosen("users"), link("shop", Some(View::Run(2)))]).0;
+    assert!(matches!(state.phase, Phase::Switching(_)));
+    let (state, commands) = run(state, [Input::Stopped, bound("users", 2)]);
+    assert_eq!(commands.last(), Some(&Command::Stop), "{commands:?}");
+    assert_eq!(
+        state.phase,
+        Phase::Switching(Request { project: path("shop"), view: Some(View::Run(2)), origin: Origin::Link })
+    );
+}
+
+#[test]
+fn a_no_to_one_question_takes_the_request_that_waited() {
+    let state = run(serving(false), [link("stranger", None), chosen("users")]).0;
+    let (state, commands) = transition(state, Input::Answered(false));
+    assert_eq!(commands, [Command::Stop]);
+    assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
+}
+
+#[test]
+fn quitting_stops_the_server_then_exits() {
+    let (state, commands) = transition(serving(false), Input::QuitRequested);
+    assert_eq!((state.phase.clone(), commands), (Phase::Quitting, vec![Command::Stop]));
+    assert_eq!(transition(state.clone(), Input::QuitRequested).1, []);
+    assert_eq!(transition(state.clone(), chosen("users")).1, []);
+    assert_eq!(transition(state, Input::Stopped).1, [Command::Exit]);
+}
+
+#[test]
+fn quitting_with_runs_in_flight_asks_and_a_no_keeps_serving() {
+    let state = run(serving(false), [Input::RunStarted(1)]).0;
+    let (state, commands) = transition(state, Input::QuitRequested);
+    assert_eq!(commands, [Command::Show, Command::Ask(Question::StopRuns(1))]);
+    assert_eq!(transition(state.clone(), Input::Answered(false)).0.phase, Phase::Serving);
+    let (state, commands) = transition(state, Input::Answered(true));
+    assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Stop]));
+}
+
+#[test]
+fn quitting_while_switching_exits_once_the_stop_is_done() {
+    let state = run(serving(false), [chosen("users"), Input::QuitRequested]).0;
+    assert_eq!(state.phase, Phase::Quitting);
+    assert_eq!(transition(state, Input::Stopped).1, [Command::Exit]);
+    let binding = run(serving(false), [chosen("users"), Input::Stopped, Input::QuitRequested]).0;
+    assert_eq!(binding.phase, Phase::Quitting);
+    let (state, commands) = transition(binding, bound("users", 2));
+    assert_eq!((state.phase.clone(), commands), (Phase::Quitting, vec![Command::Stop]));
+    assert_eq!(transition(state, Input::Stopped).1, [Command::Exit]);
+}
+
+#[test]
+fn closing_hides_while_runs_or_schedules_would_stop_and_quits_otherwise() {
+    assert_eq!(transition(serving(false), Input::CloseRequested { schedules: true }).1, [Command::Hide]);
+    let running = run(serving(false), [Input::RunStarted(1)]).0;
+    assert_eq!(transition(running, Input::CloseRequested { schedules: false }).1, [Command::Hide]);
+    let (state, commands) = transition(serving(false), Input::CloseRequested { schedules: false });
+    assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Stop]));
+}
+
+#[test]
+fn on_macos_closing_always_keeps_the_app_in_the_dock() {
+    let (state, commands) = transition(serving(true), Input::CloseRequested { schedules: false });
+    assert_eq!((state.phase, commands), (Phase::Serving, vec![Command::Hide]));
+    assert_eq!(transition(serving(true), Input::Show).1, [Command::Show]);
+}
+
+#[test]
+fn runs_are_counted_only_for_the_server_that_serves_now() {
+    let (state, commands) = run(serving(false), [Input::RunStarted(1), Input::RunStarted(1)]);
+    assert_eq!(commands, [Command::Runs(2)]);
+    let (state, commands) = transition(state, Input::RunEnded(1));
+    assert_eq!((state.runs, commands), (1, vec![Command::Runs(1)]));
+    assert_eq!(transition(state.clone(), Input::RunEnded(7)).1, []);
+    assert_eq!(transition(state.clone(), Input::RunStarted(0)).0.runs, 1);
+    let (state, _) = run(state, [Input::RunEnded(1), Input::RunEnded(1)]);
+    assert_eq!(state.runs, 0);
+}
+
+#[test]
+fn open_recent_opens_the_nth_remembered_project() {
+    let (state, commands) = transition(serving(false), Input::Recent(1));
+    assert_eq!(commands, [Command::Stop]);
+    assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
+    assert_eq!(transition(serving(false), Input::Recent(0)).1, [Command::Show]);
+    assert_eq!(transition(serving(false), Input::Recent(9)).1, []);
+}
+
+#[test]
+fn the_recent_list_keeps_the_newest_first_once_and_at_most_ten() {
+    let many: Vec<PathBuf> = (0..RECENT).map(|n| path(&format!("p{n}"))).collect();
+    let (state, _) = transition(Lifecycle::new(many, false), bound("p3", 1));
+    let (_, commands) = run(state, [chosen("new"), Input::Stopped, bound("new", 2)]);
+    let Some(Command::Remember(recent)) = commands.get(1) else { panic!("{commands:?}") };
+    assert_eq!(recent.len(), RECENT);
+    assert_eq!(recent[..3], [path("new"), path("p3"), path("p0")]);
+}
+
+#[test]
+fn a_project_that_cannot_be_served_goes_back_to_the_one_before_else_exits() {
+    let state = run(serving(false), [chosen("broken"), Input::Stopped]).0;
+    assert_eq!(transition(state, Input::Unbound(path("broken"))).1, [Command::Bind(path("shop"))]);
+    let (state, commands) = transition(serving(false), Input::Unbound(path("shop")));
+    assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]));
+}
+
+#[test]
+fn a_page_load_shows_the_waiting_view_once_and_only_while_serving() {
+    assert_eq!(transition(serving(false), Input::PageLoaded).1, []);
+    let state = run(serving(false), [chosen("users")]).0;
+    let state = run(state, [Input::Stopped]).0;
+    assert_eq!(transition(state.clone(), Input::PageLoaded).1, []);
+    let (state, commands) = run(state, [bound("users", 2), Input::PageLoaded]);
+    assert_eq!((commands, transition(state, Input::PageLoaded).1), (vec![], vec![]));
+}
+
+#[test]
+fn an_answer_with_no_question_up_and_a_stray_stop_change_nothing() {
+    let state = serving(false);
+    assert_eq!(transition(state.clone(), Input::Answered(true)), (state.clone(), Vec::new()));
+    assert_eq!(transition(state.clone(), Input::Stopped).0.phase, Phase::Serving);
+    let switching = run(state, [chosen("users")]).0;
+    assert_eq!(transition(switching.clone(), Input::Answered(true)), (switching, Vec::new()));
+}
+
+#[test]
+fn updates_are_checked_only_while_serving() {
+    assert_eq!(transition(serving(false), Input::CheckUpdates).1, [Command::CheckUpdates]);
+    let quitting = run(serving(false), [Input::QuitRequested]).0;
+    assert_eq!(transition(quitting, Input::CheckUpdates).1, []);
+}
+
+#[test]
+fn a_link_with_a_view_shows_it_once_the_new_page_has_loaded() {
+    let view = View::Run(7);
+    let state = run(serving(false), [link("users", Some(view.clone())), Input::Stopped, bound("users", 2)]).0;
+    let (state, commands) = transition(state, Input::PageLoaded);
+    assert_eq!(commands, [Command::Navigate(view)]);
+    assert_eq!(transition(state, Input::PageLoaded).1, []);
+}
+
+#[test]
+fn a_view_for_a_project_that_cannot_be_served_is_dropped_with_it() {
+    let state = run(serving(false), [link("users", Some(View::Client)), Input::Stopped]).0;
+    let (state, commands) = transition(state, Input::Unbound(path("users")));
+    assert_eq!(commands, [Command::Bind(path("shop"))]);
+    let state = run(state, [bound("shop", 3)]).0;
+    assert_eq!(transition(state, Input::PageLoaded).1, []);
+}

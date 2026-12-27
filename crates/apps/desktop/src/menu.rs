@@ -1,10 +1,15 @@
 //! The native menus (D1597, D1598). An item that acts on the page sends it one palette ID as a
 //! `vc:command` event through the webview's native eval; the page ignores IDs it does not know
-//! and still has no way to call the shell. The page's own chords are never accelerators.
+//! and still has no way to call the shell. The page's own chords are never accelerators. The
+//! shell's own items are a table from menu ID to [`Action`], shared with the tray.
 
-use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use std::path::{Path, PathBuf};
+
+use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager as _, Wry};
+use tokio::sync::mpsc::UnboundedSender;
 
+use crate::lifecycle::{Input, Request};
 use crate::window::MAIN;
 
 /// An item that sends the page a palette ID.
@@ -31,26 +36,112 @@ pub const VIEW: [PageItem; 5] = [
 pub const SETTINGS: PageItem =
     PageItem { label: "Settings…", accelerator: Some("CmdOrCtrl+,"), command: "settings:/settings" };
 
+/// Which folder picker an item shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    /// File › Open Project….
+    Open,
+    /// File › New Project…: a folder to set up, which the onboarding then initialises (D716).
+    New,
+}
+
+/// What a chosen menu item does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action<'a> {
+    /// Sends the page this palette ID.
+    Page(&'a str),
+    /// Opens the recent project at this index.
+    Recent(usize),
+    /// Shows a folder picker, then opens the folder.
+    Pick(Pick),
+    /// Closes the window, which hides or quits as the lifecycle says.
+    Close,
+    /// Quits, asking first when runs are in flight.
+    Quit,
+    /// Asks GitHub for a newer release.
+    Updates,
+    /// Shows the window.
+    Show,
+    /// Opens this page in the system browser.
+    Browse(&'static str),
+}
+
 /// A menu ID that is a page item's, by prefix.
 const PAGE: &str = "page:";
+/// A menu ID that is a recent project's, by prefix, then its index.
+pub const RECENT: &str = "recent:";
+/// File › Open Project….
+pub const OPEN: (&str, &str) = ("file:open", "CmdOrCtrl+O");
+/// File › New Project….
+const NEW: &str = "file:new";
 /// File › Close Window, on ⇧⌘W: ⌘W is the page's tab close (D493), and the standard item takes it.
-const CLOSE: (&str, &str) = ("file:close", "CmdOrCtrl+Shift+W");
+pub const CLOSE: (&str, &str) = ("file:close", "CmdOrCtrl+Shift+W");
+/// Quit, the shell's own item, so a quit with runs in flight can ask first.
+pub const QUIT: (&str, &str) = ("app:quit", "CmdOrCtrl+Q");
+/// Help › Check for Updates….
+const UPDATES: &str = "help:updates";
+/// The tray's Show Vibranium.
+pub const SHOW: &str = "tray:show";
 /// Help › Documentation.
 const DOCS: (&str, &str) = ("help:docs", "https://v007m.github.io/vc-rs/");
 /// Help › Report an Issue.
 const ISSUES: (&str, &str) = ("help:issue", "https://github.com/v007m/vc-rs/issues/new");
 
-/// The app's menu bar.
+/// The shell's own items, by menu ID: a registry, not a string `match`.
+const SHELL: [(&str, Action<'static>); 8] = [
+    (OPEN.0, Action::Pick(Pick::Open)),
+    (NEW, Action::Pick(Pick::New)),
+    (CLOSE.0, Action::Close),
+    (QUIT.0, Action::Quit),
+    (UPDATES, Action::Updates),
+    (SHOW, Action::Show),
+    (DOCS.0, Action::Browse(DOCS.1)),
+    (ISSUES.0, Action::Browse(ISSUES.1)),
+];
+
+/// What the item with menu ID `id` does; `None` for an item with no action of the shell's.
+pub fn action(id: &str) -> Option<Action<'_>> {
+    if let Some(command) = id.strip_prefix(PAGE) {
+        return Some(Action::Page(command));
+    }
+    if let Some(index) = id.strip_prefix(RECENT) {
+        return index.parse().ok().map(Action::Recent);
+    }
+    SHELL.iter().find(|(known, _)| *known == id).map(|(_, action)| *action)
+}
+
+/// The app's menu bar, with `recent` in File › Open Recent.
 ///
 /// # Errors
 ///
 /// [`tauri::Error`] when a menu cannot be made.
-pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let close = MenuItem::with_id(app, CLOSE.0, "Close Window", true, Some(CLOSE.1))?;
-    let file = Submenu::with_items(app, "File", true, &[&close])?;
+pub fn bar(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Menu<Wry>> {
     let minimize = PredefinedMenuItem::minimize(app, None)?;
     let window = Submenu::with_items(app, "Window", true, &[&minimize, &PredefinedMenuItem::maximize(app, None)?])?;
-    Menu::with_items(app, &[&main(app)?, &file, &edit(app)?, &view(app)?, &window, &help(app)?])
+    Menu::with_items(app, &[&main(app)?, &file(app, recent)?, &edit(app)?, &view(app)?, &window, &help(app)?])
+}
+
+/// File › Open Recent: `recent`, newest first, or one disabled line when there is none.
+///
+/// # Errors
+///
+/// [`tauri::Error`] when the menu cannot be made.
+pub fn recent_menu(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Submenu<Wry>> {
+    let mut items = Vec::new();
+    for (index, path) in recent.iter().enumerate() {
+        items.push(MenuItem::with_id(app, format!("{RECENT}{index}"), recent_label(path), true, None::<&str>)?);
+    }
+    if items.is_empty() {
+        items.push(MenuItem::with_id(app, "recent:none", "No Recent Projects", false, None::<&str>)?);
+    }
+    let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item as &dyn IsMenuItem<Wry>).collect();
+    Submenu::with_items(app, "Open Recent", true, &refs)
+}
+
+/// A recent project as Open Recent lists it: its folder's name, then the folder it is in.
+pub fn recent_label(path: &Path) -> String {
+    let name = path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned());
+    path.parent().map_or_else(|| name.clone(), |parent| format!("{name} \u{2014} {}", parent.display()))
 }
 
 /// The app menu: About, Settings…, Quit.
@@ -58,8 +149,17 @@ fn main(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
     let about = PredefinedMenuItem::about(app, None, Some(AboutMetadata::default()))?;
     let settings = page(app, SETTINGS)?;
     let (first, second) = (PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?);
-    let quit = PredefinedMenuItem::quit(app, None)?;
+    let quit = MenuItem::with_id(app, QUIT.0, "Quit Vibranium", true, Some(QUIT.1))?;
     Submenu::with_items(app, "Vibranium", true, &[&about, &first, &settings, &second, &quit])
+}
+
+/// File: Open Project…, New Project…, Open Recent, Close Window.
+fn file(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Submenu<Wry>> {
+    let open = MenuItem::with_id(app, OPEN.0, "Open Project…", true, Some(OPEN.1))?;
+    let new = MenuItem::with_id(app, NEW, "New Project…", true, None::<&str>)?;
+    let gap = PredefinedMenuItem::separator(app)?;
+    let close = MenuItem::with_id(app, CLOSE.0, "Close Window", true, Some(CLOSE.1))?;
+    Submenu::with_items(app, "File", true, &[&open, &new, &recent_menu(app, recent)?, &gap, &close])
 }
 
 /// View: the spaces, then the palette.
@@ -69,11 +169,13 @@ fn view(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
     Submenu::with_items(app, "View", true, &[&items[0], &items[1], &items[2], &items[3], &gap, &items[4]])
 }
 
-/// Help: the docs and the issue tracker, in the system browser.
+/// Help: the docs and the issue tracker in the system browser, and Check for Updates….
 fn help(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
     let docs = MenuItem::with_id(app, DOCS.0, "Documentation", true, None::<&str>)?;
     let issue = MenuItem::with_id(app, ISSUES.0, "Report an Issue", true, None::<&str>)?;
-    Submenu::with_items(app, "Help", true, &[&docs, &issue])
+    let gap = PredefinedMenuItem::separator(app)?;
+    let updates = MenuItem::with_id(app, UPDATES, "Check for Updates…", true, None::<&str>)?;
+    Submenu::with_items(app, "Help", true, &[&docs, &issue, &gap, &updates])
 }
 
 /// Edit's standard roles, which `WKWebView` needs for copy and paste.
@@ -87,33 +189,54 @@ fn edit(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
         PredefinedMenuItem::paste(app, None)?,
         PredefinedMenuItem::select_all(app, None)?,
     ];
-    Submenu::with_items(
-        app,
-        "Edit",
-        true,
-        &[&items[0], &items[1], &items[2], &items[3], &items[4], &items[5], &items[6]],
-    )
+    let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item as &dyn IsMenuItem<Wry>).collect();
+    Submenu::with_items(app, "Edit", true, &refs)
 }
 
 fn page(app: &AppHandle, item: PageItem) -> tauri::Result<MenuItem<Wry>> {
     MenuItem::with_id(app, format!("{PAGE}{}", item.command), item.label, true, item.accelerator)
 }
 
-/// Carries out the menu item `event` names.
-pub fn chosen(app: &AppHandle, event: &MenuEvent) {
-    let id = event.id().as_ref();
+/// Carries out the menu item `event` names, sending the lifecycle what it must decide.
+pub fn chosen(app: &AppHandle, event: &MenuEvent, inputs: &UnboundedSender<Input>) {
+    let Some(action) = action(event.id().as_ref()) else { return };
     let window = app.get_webview_window(MAIN);
-    if let Some(command) = id.strip_prefix(PAGE) {
-        if let Some(window) = window {
-            drop(window.eval(script(command)));
+    let input = match action {
+        Action::Page(command) => {
+            drop(window.map(|window| window.eval(script(command))));
+            None
         }
-    } else if id == CLOSE.0 {
-        if let Some(window) = window {
-            drop(window.close());
+        Action::Close => {
+            drop(window.map(|window| window.close()));
+            None
         }
-    } else if let Some((_, url)) = [DOCS, ISSUES].into_iter().find(|(known, _)| *known == id) {
-        drop(tauri_plugin_opener::open_url(url, None::<&str>));
+        Action::Browse(url) => {
+            drop(tauri_plugin_opener::open_url(url, None::<&str>));
+            None
+        }
+        Action::Pick(pick) => {
+            picked(inputs.clone(), pick);
+            None
+        }
+        Action::Recent(index) => Some(Input::Recent(index)),
+        Action::Quit => Some(Input::QuitRequested),
+        Action::Updates => Some(Input::CheckUpdates),
+        Action::Show => Some(Input::Show),
+    };
+    if let Some(input) = input {
+        drop(inputs.send(input));
     }
+}
+
+/// Shows the folder picker for `pick` and opens the folder chosen, if any.
+fn picked(inputs: UnboundedSender<Input>, pick: Pick) {
+    let title = if pick == Pick::Open { "Open a Vibranium project" } else { "Choose a folder for the new project" };
+    tauri::async_runtime::spawn(async move {
+        let dialog = rfd::AsyncFileDialog::new().set_title(title).set_can_create_directories(true);
+        if let Some(folder) = dialog.pick_folder().await {
+            drop(inputs.send(Input::Open(Request::chosen(folder.path().to_path_buf()))));
+        }
+    });
 }
 
 /// The fixed script that hands the page `command`; the ID is written as a JSON string.

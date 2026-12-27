@@ -1,24 +1,30 @@
 //! `vc-desktop` (#98, D1590–D1612): the web UI in a native window, with the engine, its
 //! scheduler, MCP and the web server in this process on one runtime, served on `127.0.0.1`
-//! only. The window shows the page `vc ui` serves; the shell has no IPC with it.
+//! only. The window shows the page `vc ui` serves; the shell has no IPC with it. One shell task
+//! owns the server and carries out the lifecycle's commands (D1594).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod deep_link;
 mod error;
+mod lifecycle;
+mod links;
 mod login_env;
 mod menu;
 mod navigation;
 mod notify;
+mod prompts;
 mod serve;
+mod shell;
 mod state;
+mod tray;
 mod window;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tauri::{Manager as _, RunEvent};
-
 use crate::error::DesktopError;
+use crate::shell::{Shell, Start};
 
 fn main() -> ExitCode {
     // Started as the Linux plugin launcher, it is one and nothing else (D1606).
@@ -35,7 +41,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// Serves the project and shows it until the app quits, then stops the server gracefully.
+/// Serves the project and shows it until the app quits; the shell stops the server gracefully
+/// before the app exits.
 fn run() -> Result<(), DesktopError> {
     // The login shell is asked while the folder is picked: it may take up to its limit (D1605).
     let login = std::thread::spawn(|| login_env::read(login_env::LIMIT));
@@ -43,26 +50,11 @@ fn run() -> Result<(), DesktopError> {
     let login = login.join().ok().flatten();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().map_err(DesktopError::Runtime)?;
     tauri::async_runtime::set(runtime.handle().clone());
-    let app = window::app()?;
-    let data = app.path().app_data_dir()?;
-    let mut remembered = state::load(&data);
-    let engine = serve::engine(&folder, login)?;
-    remembered.opened(engine.root());
-    let (serving, notices) = serve::start(&runtime, engine, serve::free(remembered.port))?;
-    remembered.port = Some(serving.port);
-    if let Err(error) = state::save(&data, &remembered) {
-        eprintln!("vc-desktop: cannot save the recent projects: {error}");
-    }
-    window::open(&app, &serving)?;
-    notify::post(app.handle().clone(), notices);
-    let mut serving = Some(serving);
-    app.run(move |_, event| {
-        if matches!(event, RunEvent::Exit)
-            && let Some(serving) = serving.take()
-        {
-            serving.stop(&runtime);
-        }
-    });
+    let (inputs, received) = tokio::sync::mpsc::unbounded_channel();
+    let app = window::app(&inputs)?;
+    let (shell, lifecycle) = Shell::start(&app, &runtime, Start { folder, login, inputs: inputs.clone() })?;
+    runtime.spawn(shell.run(lifecycle, received));
+    app.run(move |_, event| window::on_event(&event, &inputs));
     Ok(())
 }
 

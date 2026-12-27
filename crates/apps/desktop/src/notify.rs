@@ -1,15 +1,35 @@
 //! Run notices as native notifications (D1600). A person's run that ends while the window is
 //! not focused is posted, and a scheduled run always is. The text is the outcome, the label and
-//! the duration: the label is a selector, a scenario or a schedule ID, never a value.
+//! the duration: the label is a selector, a scenario or a schedule ID, never a value. Every
+//! notice is also counted, so the tray, quit and switch know how many runs are in flight.
 
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager as _};
 use tauri_plugin_notification::NotificationExt as _;
-use tokio::sync::mpsc::Receiver;
+use tokio::sync::mpsc::{Receiver, UnboundedSender};
 use vc_server::{RunKind, RunNotice, RunOutcome};
 
+use crate::lifecycle::Input;
 use crate::window::MAIN;
+
+/// Where the notices of one server are counted.
+pub struct Counter {
+    /// The lifecycle's inputs.
+    pub inputs: UnboundedSender<Input>,
+    /// The server's bind number, so a stopped server's late notices are not counted.
+    pub generation: u64,
+}
+
+impl Counter {
+    /// The input that counts `notice`.
+    pub const fn input(&self, notice: &RunNotice) -> Input {
+        match notice {
+            RunNotice::Started { .. } => Input::RunStarted(self.generation),
+            RunNotice::Ended { .. } => Input::RunEnded(self.generation),
+        }
+    }
+}
 
 /// A notification's text.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,16 +40,23 @@ pub struct Message {
     pub body: String,
 }
 
-/// Posts the notices on `notices` until the server stops sending them.
-pub fn post(app: AppHandle, mut notices: Receiver<RunNotice>) {
+/// Counts the notices on `notices` and posts the ones a person should see, until the server
+/// stops sending them.
+pub fn post(app: AppHandle, mut notices: Receiver<RunNotice>, counter: Counter) {
     tauri::async_runtime::spawn(async move {
         while let Some(notice) = notices.recv().await {
+            drop(counter.inputs.send(counter.input(&notice)));
             let focused = app.get_webview_window(MAIN).and_then(|window| window.is_focused().ok()).unwrap_or(false);
             if let Some(message) = message(&notice, focused) {
                 drop(app.notification().builder().title(message.title).body(message.body).show());
             }
         }
     });
+}
+
+/// Posts a notice of the shell's own, such as a link it dropped; `body` never holds a value.
+pub fn note(app: &AppHandle, title: &str, body: &str) {
+    drop(app.notification().builder().title(title).body(body).show());
 }
 
 /// What to post for `notice`, if anything, with the window `focused` or not.

@@ -5,9 +5,9 @@
 #
 # Builds the web UI, then Vibranium.app with `cargo tauri build --bundles app`, then
 # Vibranium_<version>_<arch>.dmg (the app beside a link to /Applications) with hdiutil, both under
-# target/release/bundle. With --profile, scripts/desktop-sign-mac.sh signs, notarises and staples
-# the app before the image is made from it, then the image. Without it both stay unsigned, for
-# local use only.
+# target/release/bundle (CARGO_TARGET_DIR's, when it is set). With --profile,
+# scripts/desktop-sign-mac.sh signs, notarises and staples the app before the image is made from
+# it, then the image. Without it both stay unsigned, for local use only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -36,7 +36,7 @@ fi
 command -v cargo-tauri >/dev/null || die 'cargo tauri is missing; run mise install (tauri-cli is pinned in mise.toml)'
 
 root=$(pwd)
-bundle=$root/target/release/bundle
+bundle=${CARGO_TARGET_DIR:-$root/target}/release/bundle
 app=$bundle/macos/Vibranium.app
 
 pnpm --dir web build

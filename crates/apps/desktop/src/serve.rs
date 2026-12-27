@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tauri::Url;
-use tokio::runtime::Runtime;
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use vc_engine::{Engine, EngineBuilder, EngineError};
@@ -24,6 +24,8 @@ pub struct Serving {
     pub launch: Url,
     /// The port it listens on.
     pub port: u16,
+    /// The engine it serves, for what the shell asks of the project itself.
+    pub engine: Arc<Engine>,
     stop: oneshot::Sender<()>,
     served: JoinHandle<Result<(), ServerError>>,
 }
@@ -31,9 +33,9 @@ pub struct Serving {
 impl Serving {
     /// Stops the server and waits for it: open streams end, runs are interrupted so their
     /// cleanups run, and the requests in flight get the server's grace (D485, D551).
-    pub fn stop(self, runtime: &Runtime) {
+    pub async fn stop(self) {
         let _ = self.stop.send(());
-        drop(runtime.block_on(self.served));
+        drop(self.served.await);
     }
 }
 
@@ -72,8 +74,8 @@ const NOTICES: usize = 64;
 ///
 /// [`DesktopError::NoUi`] when the web UI was not built in, [`DesktopError::Server`] when the
 /// port cannot be listened on, [`DesktopError::BadLaunch`] when the page cannot load.
-pub fn start(
-    runtime: &Runtime,
+pub async fn start(
+    runtime: &Handle,
     engine: Engine,
     port: u16,
 ) -> Result<(Serving, mpsc::Receiver<RunNotice>), DesktopError> {
@@ -83,10 +85,11 @@ pub fn start(
     }
     let mcp = VcServer::new(engine, Vec::new(), Vec::new());
     let (sender, receiver) = mpsc::channel(NOTICES);
-    let api = EngineApi::new(mcp.engine(), runtime.handle()).run_notices(sender).into_scheduled_service();
+    let engine = mcp.engine();
+    let api = EngineApi::new(Arc::clone(&engine), runtime).run_notices(sender).into_scheduled_service();
     let (service, stop_mcp) = mcp.into_http();
     let builder = ServerBuilder::new(port).service(api).mcp(service).files(Arc::new(ui));
-    let bound = runtime.block_on(builder.bind())?;
+    let bound = builder.bind().await?;
     if bound.csp_problem().is_some() {
         return Err(DesktopError::BadLaunch);
     }
@@ -97,7 +100,7 @@ pub fn start(
         drop(stopped.await);
         stop_mcp();
     }));
-    Ok((Serving { launch, port, stop, served }, receiver))
+    Ok((Serving { launch, port, engine, stop, served }, receiver))
 }
 
 #[cfg(test)]
