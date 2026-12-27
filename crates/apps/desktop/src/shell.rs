@@ -178,7 +178,8 @@ impl Shell {
         let counter = Counter { inputs: self.inputs.clone(), generation: self.generation };
         drop(self.inputs.send(counter.bound(served.clone())));
         notify::post(self.app.clone(), notices, counter);
-        (self.state.port, self.state.last) = (Some(serving.port), Some(served));
+        self.state.port = Some(serving.port);
+        self.state.last = grant.last(served, self.state.last.take());
         self.serving = Some(serving);
         Ok(())
     }

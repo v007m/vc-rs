@@ -94,6 +94,14 @@ impl Grant {
         }
     }
 
+    /// The place the next start opens once `root` is served, `last` being the one it would
+    /// have opened: `root` when the bind vouches for it, else `last` as it was (D1838). A root
+    /// served held without being remembered never becomes the last place, which would start
+    /// with its schedules running, as it is in no held list.
+    pub fn last(&self, root: Place, last: Option<Place>) -> Option<Place> {
+        if self.vouches(&root) { Some(root) } else { last }
+    }
+
     /// The schedules a server for `root` runs: the ones asked for when the bind vouches for it,
     /// else held.
     pub fn at(&self, root: &Place) -> Schedules {

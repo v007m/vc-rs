@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::{After, Command, Grant, Input, Lifecycle, Origin, Phase, Question, Request, Schedules, transition};
 use crate::deep_link::View;
-use crate::state::{Place, RECENT};
+use crate::state::{self, Place, RECENT};
 
 fn path(name: &str) -> PathBuf {
     PathBuf::from(format!("/work/{name}"))
@@ -575,4 +575,18 @@ fn a_grant_runs_the_schedules_asked_for_only_at_a_root_it_vouches_for() {
     assert_eq!(of(place("lib"), Origin::Confirmed), confirmed);
     let scratch = Grant { schedules: Schedules::Held, roots: Some(Vec::new()) };
     assert_eq!(of(Place::Scratchpad, Origin::Confirmed), scratch);
+}
+
+#[test]
+fn a_root_served_held_unremembered_never_becomes_the_place_the_next_start_runs() {
+    let link = Grant { schedules: Schedules::Run, roots: Some(vec![path("shop")]) };
+    let nested = Place::Folder(path("shop").join("vendor/lib"));
+    let kept = link.last(nested.clone(), Some(place("users")));
+    assert_eq!(kept, Some(place("users")), "the last place stays as it was");
+    let first = state::first(None, kept);
+    assert_eq!(first, place("users"), "the next start opens the place before, not the held root");
+    assert_eq!(state::first(None, link.last(nested.clone(), None)), Place::Scratchpad);
+    assert_eq!(link.last(place("shop"), Some(place("users"))), Some(place("shop")));
+    assert_eq!(link.last(Place::Scratchpad, None), Some(Place::Scratchpad));
+    assert_eq!(Grant::any(Schedules::Held).last(nested.clone(), None), Some(nested));
 }
