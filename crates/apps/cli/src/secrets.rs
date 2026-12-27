@@ -1,7 +1,7 @@
 //! `vc secrets list|set|remove --scratchpad` (D1704): the Scratch Pad's secrets in the OS
 //! keychain, by name. A value is read from stdin, never from an argument, and never printed.
 
-use std::io::{BufRead as _, IsTerminal as _, Write as _};
+use std::io::{BufRead, IsTerminal as _, Write as _};
 
 use clap::{Args, Subcommand};
 use vc_engine::{Engine, EngineBuilder};
@@ -87,22 +87,45 @@ fn set(engine: &Engine, name: &str) -> anyhow::Result<Result<String, vc_engine::
     if terminal && !HIDES {
         return Ok(Err(not_hidden(name)));
     }
-    if terminal {
-        eprint!("Value for {name} (hidden): ");
-    }
-    let mut value = String::new();
-    hidden(terminal, || stdin.lock().read_line(&mut value))?;
+    let read = || {
+        if terminal {
+            eprint!("Value for {name} (hidden): ");
+        }
+        value_of(&mut stdin.lock(), terminal)
+    };
+    let Some(value) = hidden(terminal, read)? else { return Ok(Err(unhidden(name))) };
     if terminal {
         eprintln!();
     }
-    let value = value.trim_end_matches(['\r', '\n']).to_owned();
     let stored = |()| lasting(format!("stored {name} in the OS keychain\n"), engine.scratchpad_secrets_lifetime());
     Ok(engine.set_scratchpad_secret(name, value).map(stored))
+}
+
+/// The value `reader` holds: one typed line at a terminal; off one, everything piped in, so a
+/// PEM key keeps its lines, less one final newline (`\n` or `\r\n`).
+fn value_of(reader: &mut impl BufRead, terminal: bool) -> std::io::Result<String> {
+    let mut value = String::new();
+    if terminal {
+        reader.read_line(&mut value)?;
+        return Ok(value.trim_end_matches(['\r', '\n']).to_owned());
+    }
+    reader.read_to_string(&mut value)?;
+    let line = value.strip_suffix('\n').map(|rest| rest.strip_suffix('\r').unwrap_or(rest));
+    Ok(line.unwrap_or(&value).to_owned())
 }
 
 /// Whether a value typed at a terminal is read with its echo off: on Unix. Elsewhere the console
 /// would show it, so only a value piped in is read.
 const HIDES: bool = cfg!(unix);
+
+/// The refusal of a value typed at a terminal whose echo could not be turned off (Unix).
+fn unhidden(name: &str) -> vc_engine::EngineError {
+    vc_engine::EngineError::Setting {
+        origin: "Scratch Pad".to_owned(),
+        reason: "the terminal's echo could not be turned off, so it would show the value as it is typed".to_owned(),
+        help: Some(format!("pipe the value in: `<command that prints it> | vc secrets set {name} --scratchpad`")),
+    }
+}
 
 /// The refusal of a value typed at a console that would show it (Windows).
 fn not_hidden(name: &str) -> vc_engine::EngineError {
@@ -126,12 +149,26 @@ fn remove(engine: &Engine, names: &[String], all: bool) -> Result<String, vc_eng
     Ok(if text.is_empty() { "no Scratch Pad secrets\n".to_owned() } else { text })
 }
 
-/// Runs `read` with the terminal's echo off when `terminal` is set (Unix). The echo comes back
-/// however `read` ends, and on a Ctrl-C, which then exits 130 as a cancelled command does.
+/// Runs `read` with the terminal's echo off when `terminal` is set (Unix); `None`, without
+/// reading, when the terminal's state cannot be read, since the value would then show.
 #[cfg(unix)]
-fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
-    use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
-    let Some(saved) = terminal.then(|| tcgetattr(std::io::stdin()).ok()).flatten() else { return read() };
+fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<Option<T>> {
+    if !terminal {
+        return read().map(Some);
+    }
+    quietly(rustix::termios::tcgetattr(std::io::stdin()).ok(), read)
+}
+
+/// Runs `read` with the echo of the terminal state `saved` off; `None` when there is none. The
+/// echo comes back however `read` ends, and on a Ctrl-C, which then exits 130 as a cancelled
+/// command does.
+#[cfg(unix)]
+fn quietly<T>(
+    saved: Option<rustix::termios::Termios>,
+    read: impl FnOnce() -> std::io::Result<T>,
+) -> std::io::Result<Option<T>> {
+    use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
+    let Some(saved) = saved else { return Ok(None) };
     let mut quiet = saved.clone();
     quiet.local_modes.remove(LocalModes::ECHO);
     let restore = move || {
@@ -140,13 +177,13 @@ fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::
     let _restored = Restored(Some(restore.clone()));
     let _listening = interrupted(restore)?;
     let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &quiet);
-    read()
+    read().map(Some)
 }
 
 /// Runs `read`; a console that would show the value is refused before (see [`HIDES`]).
 #[cfg(not(unix))]
-fn hidden<T>(_terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
-    read()
+fn hidden<T>(_terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<Option<T>> {
+    read().map(Some)
 }
 
 /// Runs its function once, when dropped: the terminal comes back however a read ends.
@@ -186,7 +223,7 @@ fn interrupted(restore: impl FnOnce() + Send + 'static) -> std::io::Result<tokio
 mod tests {
     use std::cell::Cell;
 
-    use super::{Restored, lasting, not_hidden};
+    use super::{Restored, lasting, not_hidden, unhidden, value_of};
 
     #[test]
     fn a_lifetime_is_a_note_after_the_text() {
@@ -212,7 +249,50 @@ mod tests {
 
     #[test]
     fn a_read_off_a_terminal_runs_as_it_is() {
-        assert_eq!(super::hidden(false, || Ok::<_, std::io::Error>(7)).unwrap_or_default(), 7);
+        assert_eq!(super::hidden(false, || Ok::<_, std::io::Error>(7)).unwrap_or_default(), Some(7));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_terminal_whose_echo_cannot_be_turned_off_is_never_read() {
+        let read = std::cell::Cell::new(false);
+        let quiet = super::quietly(None, || {
+            read.set(true);
+            Ok::<_, std::io::Error>(7)
+        });
+        assert_eq!(quiet.unwrap_or_default(), None, "no terminal state was read");
+        assert!(!read.get(), "nothing is read with the echo on");
+    }
+
+    #[test]
+    fn a_terminal_that_would_echo_the_value_is_refused_with_how_to_pipe_it() {
+        let refused = format!("{:?}", unhidden("GITHUB_TOKEN"));
+        let reason = "the terminal's echo could not be turned off, so it would show the value as it is typed";
+        assert!(refused.contains(reason), "{refused}");
+        assert!(
+            refused
+                .contains("pipe the value in: `<command that prints it> | vc secrets set GITHUB_TOKEN --scratchpad`"),
+            "{refused}"
+        );
+    }
+
+    #[test]
+    fn a_piped_value_keeps_every_line_but_one_final_newline() {
+        let pem = "-----BEGIN PRIVATE KEY-----\nMIIE\nAQID\n-----END PRIVATE KEY-----\n";
+        let read = |text: &str, terminal: bool| value_of(&mut text.as_bytes(), terminal).unwrap_or_default();
+        assert_eq!(read(pem, false), "-----BEGIN PRIVATE KEY-----\nMIIE\nAQID\n-----END PRIVATE KEY-----");
+        assert_eq!(read("tok\r\n", false), "tok");
+        assert_eq!(read("tok\n\n", false), "tok\n");
+        assert_eq!(read("tok", false), "tok");
+        assert_eq!(read("", false), "");
+    }
+
+    #[test]
+    fn a_value_typed_at_a_terminal_is_its_first_line() {
+        let read = |text: &str| value_of(&mut text.as_bytes(), true).unwrap_or_default();
+        assert_eq!(read("tok\nmore\n"), "tok");
+        assert_eq!(read("tok\r\n"), "tok");
+        assert_eq!(read("tok"), "tok");
     }
 
     #[test]
