@@ -100,6 +100,28 @@ async fn lifts_a_written_credential_and_declares_the_secrets_the_apis_use() {
 }
 
 #[tokio::test]
+async fn a_credential_query_param_or_var_written_out_becomes_a_secret_reference() {
+    let doc = json!({"baseUrl": "https://api.test", "vars": {"token": "abc123"}, "apis": [
+        {"id": "search", "path": "/search", "query": {"api_key": "abc123", "q": "shoes", "limit": 5, "access_token": 987_654},
+         "vars": {"name": "ada", "retries": 3, "password": "${secret.SHOP_PASSWORD}", "trace": "Xk9pQ2mZ7vR4tL8wB3nY6cH1"}}
+    ]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let api = &draft.groups[0].apis[0];
+    let query: Vec<(&str, &str)> = api.query.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+    let lifted = [("access_token", "${secret.GITHUB_ACCESS_TOKEN}"), ("api_key", "${secret.GITHUB_API_KEY}")];
+    assert_eq!(query, [&lifted[..], &[("limit", "5"), ("q", "shoes")]].concat(), "in the file's key order");
+    let vars = json!({"token": "${secret.GITHUB_TOKEN}", "name": "ada", "retries": 3,
+        "password": "${secret.SHOP_PASSWORD}", "trace": "${secret.GITHUB_TRACE}"});
+    assert_eq!(Value::Object(api.vars.clone().into_iter().collect()), vars);
+    let names: Vec<&str> = draft.secrets.iter().map(|secret| secret.name.as_str()).collect();
+    assert_eq!(names, ["GITHUB_TOKEN", "GITHUB_TRACE", "GITHUB_ACCESS_TOKEN", "GITHUB_API_KEY", "SHOP_PASSWORD"]);
+    let places: Vec<&str> = draft.secrets.iter().map(|secret| secret.found_at.as_str()).collect();
+    assert_eq!(places[..3], ["GET /search: var token", "GET /search: var trace", "GET /search: query access_token"]);
+    let shown = format!("{draft:?}");
+    assert!(!shown.contains("abc123") && !shown.contains("987654"), "the value is never kept");
+}
+
+#[tokio::test]
 async fn a_base_url_with_no_value_in_the_config_is_kept_as_written() {
     let doc = json!({"baseUrl": "${var.elsewhere}", "apis": [{"id": "ping", "path": "/ping"}]});
     let draft = importer().read(&source(&doc), &opts(&["ping"])).await.unwrap_or_default();

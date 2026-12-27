@@ -1,6 +1,7 @@
 //! A parsed vc api file as a draft. The file's own `auth`, `headers` and `vars` move down onto
-//! each api, so an api keeps what it sent; credential header values that are written out become
-//! `${secret.NAME}`, and every `${secret.NAME}` the apis use is declared in the project.
+//! each api, so an api keeps what it sent; header, query and var values written out under a
+//! credential's name become `${secret.NAME}`, as do words too random to be anything but a secret,
+//! and every `${secret.NAME}` the apis use is declared in the project.
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
@@ -108,8 +109,11 @@ fn api(item: &Map<String, Value>, prefix: &str, secrets: &mut Secrets<'_>) -> Dr
         name: text("name"),
         method,
         path: format!("{prefix}{}", text("path").unwrap_or_default()),
-        vars: object(item.get("vars")).into_iter().collect(),
-        query: object(item.get("query")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
+        vars: fields("var", item.get("vars"), secrets),
+        query: fields("query", item.get("query"), secrets)
+            .into_iter()
+            .map(|(name, value)| (name, scalar(&value)))
+            .collect(),
         body: item.get("body").map(|body| secrets.value("body", body.clone())),
         save: object(item.get("save")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
         extra: extra.map(|(key, value)| (key.clone(), scrubbed(key, value, secrets))).collect(),
@@ -123,16 +127,23 @@ fn scrubbed(key: &str, value: &Value, secrets: &mut Secrets<'_>) -> Value {
     if key != "headers" {
         return value.clone();
     }
-    let headers = object(Some(value)).into_iter().map(|(name, value)| {
-        let place = format!("header {name}");
+    Value::Object(fields("header", Some(value), secrets).into_iter().collect())
+}
+
+/// The fields of the map `value`, each a `kind` (`header`, `query`, `var`) with its secrets
+/// replaced: a value written out under a credential's name, and any word too random to be
+/// anything but a secret, become `${secret.…}`.
+fn fields(kind: &str, value: Option<&Value>, secrets: &mut Secrets<'_>) -> IndexMap<String, Value> {
+    let scrub = |(name, value): (String, Value), secrets: &mut Secrets<'_>| {
+        let place = format!("{kind} {name}");
         let scrubbed = match value {
-            Value::String(text) if credential(&name) && !text.contains("${") => json!(secrets.reference(&place)),
-            Value::String(text) => json!(secrets.text(&place, &text)),
-            other => other,
+            Value::String(text) => json!(secrets.named(&place, &name, &text)),
+            Value::Number(_) if credential(&name) => json!(secrets.reference(&place)),
+            other => secrets.value(&place, other),
         };
         (name, scrubbed)
-    });
-    Value::Object(headers.collect())
+    };
+    object(value).into_iter().map(|field| scrub(field, secrets)).collect()
 }
 
 /// Every `${secret.NAME}` `item` uses, as a secret the project must declare.
