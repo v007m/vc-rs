@@ -76,18 +76,8 @@ impl Shell {
         let lifecycle = Lifecycle::new(state.recent.clone(), cfg!(target_os = "macos"));
         state.port = Some(serving.port);
         let (app, runtime, inputs, login) = (app.handle().clone(), runtime.handle().clone(), start.inputs, start.login);
-        let shell = Self {
-            app,
-            runtime,
-            inputs,
-            serving: Some(serving),
-            state,
-            data,
-            login,
-            generation: 1,
-            runs: 0,
-            port,
-        };
+        let shell =
+            Self { app, runtime, inputs, serving: Some(serving), state, data, login, generation: 1, runs: 0, port };
         Ok((shell, lifecycle))
     }
 
