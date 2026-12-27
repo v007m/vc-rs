@@ -22,6 +22,9 @@ pub(in crate::action) struct Rewritten {
     fakes: Saved,
     /// What reports keep of each answer (D1468).
     pub(in crate::action) notes: Vec<AskedNote>,
+    /// The call's URL, when its api reflects: rendered once, to ask the server, and bound and
+    /// sent to as it is (D1770).
+    pub(in crate::action) url: Option<http::Uri>,
 }
 
 impl Rewritten {
@@ -49,7 +52,7 @@ impl CallExecutor {
         let mut fakes = Saved::new();
         let (answers, notes) =
             ask::rounds(&nested, |memo| self.collect(request, memo, &mut fakes)).await.map_err(|why| unmade(&why))?;
-        Ok(Rewritten { answers, fakes, notes })
+        Ok(Rewritten { answers, fakes, notes, url: None })
     }
 
     /// What rendering `request`'s call with `memo`, which collects, asks that has no answer; the
@@ -62,7 +65,7 @@ impl CallExecutor {
         let cx = &request.cx;
         let Some(action) = cx.action(request.action) else { return Vec::new() };
         let Some(api) = called(&cx.program, action) else { return Vec::new() };
-        drop(self.ready(cx, &mut render, (request.action, action, api)));
+        drop(self.ready(cx, &mut render, (request.action, action, api, None)));
         let asked = render.answers.take_asked();
         *fakes = render.into_memo();
         asked

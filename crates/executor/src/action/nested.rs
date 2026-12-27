@@ -140,7 +140,7 @@ impl Nested {
         let api = self.api(id)?;
         let action = Action::new(ActionKind::Call(id), api.span);
         let mut render = Render::isolated(&self.cx, api, prompt);
-        let ready = self.calls.ready(&self.cx, &mut render, (self.action, &action, api))?;
+        let ready = self.calls.ready(&self.cx, &mut render, (self.action, &action, api, None))?;
         let body: Option<Value> = serde_json::from_slice(&ready.call.request.body).ok();
         let model = body.as_ref().and_then(|body| body.get("model")).and_then(Value::as_str).map(str::to_owned);
         Ok((ready, model))

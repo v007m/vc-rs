@@ -353,7 +353,13 @@ async fn only_a_reflected_api_s_call_renders_the_url_that_names_its_server() {
         let render = crate::Render::new(&request).unwrap();
         let written = cx.action(action).unwrap();
         let api = super::called(&cx.program, written).unwrap();
-        let rendered = super::url(&render, (api, written)).unwrap();
+        let rendered = super::url(&render, (api, written), None).unwrap();
         assert_eq!(rendered.map(|uri| uri.to_string()), url.map(str::to_owned));
+        let pinned = Uri::from_static("http://pinned.test/orders.v1.OrderService/GetOrder");
+        let kept = super::url(&render, (api, written), Some(&pinned)).unwrap();
+        assert_eq!(kept.map(|uri| uri.to_string()), url.map(|_| pinned.to_string()), "a pinned URL is kept");
     }
 }
+
+#[path = "reflection_pin_tests.rs"]
+mod pin;
