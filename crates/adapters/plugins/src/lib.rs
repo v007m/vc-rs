@@ -25,6 +25,7 @@ mod found;
 mod host;
 mod npm;
 mod owned;
+mod passed;
 mod rpc;
 mod session;
 mod stderr_log;
@@ -32,7 +33,7 @@ mod store;
 
 pub use confine::{Confiner, LAUNCHER_ARG, launch};
 pub use executor::{PluginTransport, SEND_METHOD};
-pub use found::entry_found;
+pub use found::{entry_found, entry_found_on};
 pub use host::{DATA_ENV, PROTOCOL_VERSION, StdioPluginHost};
 pub use stderr_log::{LOG_LIMIT, STDERR_LOG};
 pub use store::FsPluginStore;
