@@ -1,6 +1,6 @@
 # The desktop app: `vc-desktop` on Tauri 2 (#98)
 
-Status: approved by Sarath on 22 December 2026 (Round 164, D1590–D1619), with every recommendation of the design draft; the lifecycle, deep links, tray and release job were refined in Round 172 (D1731–D1744). It supersedes D744's deferral. macOS comes first: a signed and notarised dmg for arm64 and x64. Windows and Linux builds follow later.
+Status: approved by Sarath on 22 December 2026 (Round 164, D1590–D1619), with every recommendation of the design draft; the lifecycle, deep links, tray and release job and the smoke e2e were refined in Round 172 (D1731–D1745). It supersedes D744's deferral. macOS comes first: a signed and notarised dmg for arm64 and x64. Windows and Linux builds follow later.
 
 ## Goal and scope
 
@@ -235,7 +235,7 @@ Budgets (D1609): binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40
 - **Unit, in the crate:** lifecycle transitions (switching or quitting with runs in flight asks; cleanups are awaited; a deep link while switching waits), the `navigation::decide` table, the deep-link parser (3 accepted forms, at least 8 refusals), the recent list (dedupe, cap 10, newest first, prune), a tolerant `state.json`, notice text that holds no value, the menu model (no accelerator takes a page chord; every page item names a palette ID), and the login-env parser and timeout.
 - **Server:** `RunNotice` (Started then Ended for `Run`, `RunLoad` and scheduled runs; a full channel never stalls a run) and `WatchFiles` (an edit arrives within the debounce; closing the stream or shutting down ends the watch).
 - **Web:** vitest for the `vc:command` listener and the watch-driven refresh.
-- **Smoke e2e:** `tauri-driver` on Linux (xvfb) and Windows, path-filtered and nightly. macOS has no WKWebView WebDriver: it gets a build, the unit tests and a manual release checklist.
+- **Smoke e2e (D1745):** `.github/workflows/desktop-e2e.yml`, for a pull request that touches the app, nightly and on demand. `tauri-driver` launches a debug `vc-desktop` on a new project on Linux (WebKitWebDriver, xvfb) and Windows (the WebView2 version's msedgedriver); `scripts/desktop-e2e.mjs` passes when the window shows `/client` on `127.0.0.1` with no token in the URL, the title `API client · Vibranium` and the Spaces rail. macOS has no WKWebView WebDriver: it gets a build, the unit tests and a manual release checklist.
 
 ## PR plan
 
@@ -250,5 +250,5 @@ Budgets (D1609): binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40
 8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates. Done (D1619, D1739, D1740).
 9. Notifications and deep links. Done (D1619, D1736, D1737).
 10. The release job, Windows and Linux bundles. Done (D1741–D1744); the first tagged release runs it.
-11. E2E smoke and its CI job.
+11. E2E smoke and its CI job. Done (D1745).
 12. Docs site, help pages and changelog.
