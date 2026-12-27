@@ -590,3 +590,17 @@ fn a_root_served_held_unremembered_never_becomes_the_place_the_next_start_runs()
     assert_eq!(link.last(Place::Scratchpad, None), Some(Place::Scratchpad));
     assert_eq!(Grant::any(Schedules::Held).last(nested.clone(), None), Some(nested));
 }
+
+#[test]
+fn starting_on_a_folder_inside_a_held_project_runs_it_and_releases_the_root_served() {
+    let api = Place::Folder(path("stranger").join("api"));
+    let held = vec![path("stranger")];
+    assert_eq!(Schedules::starting(&api, true, &held), Schedules::Run, "the person started it there");
+    assert_eq!(Schedules::starting(&api, false, &held), Schedules::Held, "the last place, still held");
+    assert_eq!(Schedules::starting(&place("shop"), false, &held), Schedules::Run);
+    let first = Schedules::starting(&api, true, &held);
+    let start = Lifecycle::new(vec![path("stranger")], false).holding(held, first);
+    let (state, commands) = transition(start, bound("stranger", 1));
+    assert_eq!(commands, [Command::Remember(vec![path("stranger")]), Command::Hold(Vec::new())]);
+    assert_eq!(state.schedules.0, Schedules::Run);
+}

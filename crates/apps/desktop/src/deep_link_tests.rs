@@ -199,6 +199,19 @@ fn a_file_url_with_a_host_is_refused() {
 }
 
 #[test]
+fn a_file_url_s_path_is_checked_as_a_link_s_project_is() {
+    let file = |path: String| opened(&Url::from_file_path(path).unwrap());
+    assert_eq!(file(format!("{}shop\u{202e}txt", folder())), Err(Refusal::BadProject), "a bidi mark");
+    assert_eq!(file(format!("{}shop\nx", folder())), Err(Refusal::BadProject), "a line break");
+    if cfg!(unix) {
+        assert_eq!(opened(&Url::parse("file:///%2Fhost/share").unwrap()), Err(Refusal::Remote), "two separators");
+        assert_eq!(opened(&Url::parse("file:///net/host/shop").unwrap()), Err(Refusal::Remote));
+        assert_eq!(opened(&Url::parse("file:///work/%2e%2e/etc").unwrap()), Ok(Opened::Folder("/etc".into())));
+    }
+    assert_eq!(opened(&Url::from_directory_path(project()).unwrap()), Ok(Opened::Folder(project())));
+}
+
+#[test]
 fn a_path_a_dialog_would_not_show_as_it_is_is_refused() {
     let marks =
         ['\n', '\r', '\t', '\u{1b}', '\u{7f}', '\u{85}', '\u{61c}', '\u{200e}', '\u{200f}', '\u{2028}', '\u{2029}'];

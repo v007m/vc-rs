@@ -68,7 +68,9 @@ impl View {
 pub enum Opened {
     /// A `vibranium://` link.
     Link(Link),
-    /// A `file:` URL, such as a folder dropped on the Dock icon.
+    /// A `file:` URL, such as a folder dropped on the Dock icon, checked as a link's project is
+    /// (D1840). Only the system's open of a file sends one, as the app registers no `file:`
+    /// handler, so it is the person's own act.
     Folder(PathBuf),
 }
 
@@ -118,7 +120,8 @@ pub fn opened(url: &Url) -> Result<Opened, Refusal> {
         return Err(Refusal::Remote);
     }
     if url.scheme() == "file" {
-        return url.to_file_path().map(Opened::Folder).map_err(|()| Refusal::NotOpen);
+        let path = url.to_file_path().map_err(|()| Refusal::NotOpen)?;
+        return path.to_str().ok_or(Refusal::BadProject).and_then(absolute).map(Opened::Folder);
     }
     parse(url).map(Opened::Link)
 }

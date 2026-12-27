@@ -44,6 +44,13 @@ impl Schedules {
         }
     }
 
+    /// The schedules the app's first place starts with (D1839): run for a folder the person
+    /// started it with, even inside a held project, as they opened it themselves; the first bind
+    /// then takes the root served off `held`. Else as `held` says of the last place.
+    pub fn starting(first: &Place, given: bool, held: &[PathBuf]) -> Self {
+        if given { Self::Run } else { Self::at(first, held) }
+    }
+
     /// The schedules `request` opens its place with: held for a link the person just confirmed
     /// or a link for a held project, run when the person opens it themselves.
     pub fn of(request: &Request, held: &[PathBuf]) -> Self {

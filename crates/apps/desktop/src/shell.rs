@@ -68,12 +68,12 @@ impl Shell {
     /// [`DesktopError`] when neither place can be served or the window cannot open.
     pub fn start(app: &App, runtime: &Runtime, start: Start) -> Result<(Self, Lifecycle), DesktopError> {
         let data = app.path().app_data_dir()?;
-        let mut state = state::load(&data);
+        let state = state::load(&data);
         let given =
             start.folder.map(|folder| std::fs::canonicalize(&folder).map_or(folder, |real| paths::plain(&real)));
-        state.held.retain(|held| Some(held) != given.as_ref());
+        let chosen = given.is_some();
         let first = state::first(given, state.last.clone());
-        let schedules = Schedules::at(&first, &state.held);
+        let schedules = Schedules::starting(&first, chosen, &state.held);
         let (requests, asked) = mpsc::channel(requests::QUEUE);
         let (port, locked) = watch::channel(0);
         let (app, inputs, login) = (app, start.inputs, start.login);

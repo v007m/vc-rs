@@ -33,9 +33,12 @@ pub fn listen(app: &App, inputs: &UnboundedSender<Input>) {
     }
 }
 
-/// What a second launch with `args` in `cwd` asks: the first folder among them, else the window.
+/// What a second launch with `args` in `cwd` asks: the first folder among them, as its real
+/// path in the app's plain form, so it compares with the folder served (D1839); else the window.
+/// A second launch is the person's own, so the disk is looked at.
 pub fn second_launch(args: &[String], cwd: &str) -> Input {
-    let folder = args.iter().skip(1).map(|arg| Path::new(cwd).join(arg)).find(|path| path.is_dir());
+    let real = |arg: &String| std::fs::canonicalize(Path::new(cwd).join(arg)).ok().filter(|path| path.is_dir());
+    let folder = args.iter().skip(1).find_map(real).map(|path| paths::plain(&path));
     folder.map_or(Input::Show, |folder| Input::Open(Request::chosen(folder)))
 }
 
@@ -124,7 +127,10 @@ mod tests {
         let cwd = folder.path().to_string_lossy().into_owned();
         std::fs::create_dir(folder.path().join("api")).unwrap();
         let args = ["vc-desktop".to_owned(), "missing".to_owned(), "api".to_owned()];
-        assert_eq!(second_launch(&args, &cwd), Input::Open(Request::chosen(folder.path().join("api"))));
+        let api = crate::paths::plain(&std::fs::canonicalize(folder.path().join("api")).unwrap());
+        assert_eq!(second_launch(&args, &cwd), Input::Open(Request::chosen(api.clone())));
+        let around = ["vc-desktop".to_owned(), "api/../api/.".to_owned()];
+        assert_eq!(second_launch(&around, &cwd), Input::Open(Request::chosen(api)), "as its real path");
         assert_eq!(second_launch(&args[..2], &cwd), Input::Show);
         assert_eq!(second_launch(&["vc-desktop".to_owned(), "vibranium://open".to_owned()], &cwd), Input::Show);
     }

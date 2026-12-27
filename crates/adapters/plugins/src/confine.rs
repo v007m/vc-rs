@@ -203,7 +203,7 @@ fn beneath(path: &Path) -> Option<PathBuf> {
 }
 
 /// `path` with its links resolved, or as given when it does not exist yet.
-fn real(path: &Path) -> PathBuf {
+pub fn real(path: &Path) -> PathBuf {
     canonical(path).unwrap_or_else(|| path.to_path_buf())
 }
 
