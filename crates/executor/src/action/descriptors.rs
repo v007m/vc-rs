@@ -18,8 +18,9 @@ use crate::MASKED;
 /// reflection a `reflection: true` api reads (D1761); `None` reads only compiled ones.
 pub type DescriptorsAt<'d> = (&'d Descriptors, Option<&'d Uri>);
 
-/// The URL a reflected call was asked, bound and sent at, before any hook and unmasked (D1773):
-/// it names the server whose descriptors read the call's response. A `${secret.…}` may have
+/// The URL a reflected call was asked, bound and sent at, before any hook and unmasked (D1773).
+///
+/// It names the server whose descriptors read the call's response. A `${secret.…}` may have
 /// rendered into any part of it, so `Debug` shows none of it and there is no `Display` (D1807).
 #[derive(Clone, PartialEq, Eq)]
 pub struct ReflectedAt(Uri);
