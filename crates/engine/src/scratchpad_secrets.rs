@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use vc_adapter_secrets::SCRATCHPAD_SERVICE;
 use vc_interfaces::{Keychain, Secret};
-use vc_model::{DEFAULT_SECRETS_SCHEMA, schema_names};
+use vc_model::{DEFAULT_SECRETS_SCHEMA, schema_names, template_reads};
+use vc_parser::{Node, Value};
 
+use crate::authoring::Authoring;
 use crate::edit::{Changes, FileChange, declaring, internal};
 use crate::{Engine, EngineError};
 
@@ -79,12 +81,13 @@ impl Engine {
         Ok(())
     }
 
-    /// Deletes each of `names` from the keychain, then its declaration, unless a saved request
-    /// still uses it (the compile guard would refuse the change).
+    /// Deletes each of `names` from the keychain, then its declaration, unless a Scratch Pad
+    /// file still reads it as `${secret.NAME}` (D1760), whatever else in the Scratch Pad is broken.
     ///
     /// # Errors
     ///
-    /// As [`Engine::set_scratchpad_secret`].
+    /// As [`Engine::set_scratchpad_secret`]; [`EngineError::Edit`] when the compile guard refuses
+    /// to take out a declaration no file reads, saying the value is gone and why the name stays.
     pub fn remove_scratchpad_secrets(&self, names: &[String]) -> Result<SecretsRemoved, EngineError> {
         let keychain = self.scratch_keychain()?;
         let mut done = SecretsRemoved::default();
@@ -118,7 +121,7 @@ impl Engine {
         Ok(self.secrets_schema()?.map(|schema| schema_names(&schema.text).declared).unwrap_or_default())
     }
 
-    /// Takes `name`'s line out of `.env.schema` when the guard allows; whether it is gone.
+    /// Takes `name`'s line out of `.env.schema` unless a file reads it; whether it is gone.
     fn undeclared(&self, name: &str) -> Result<bool, EngineError> {
         let Some(schema) = self.secrets_schema()? else { return Ok(true) };
         let kept: Vec<&str> = schema.text.split_inclusive('\n').filter(|line| !declares(line, name)).collect();
@@ -126,13 +129,16 @@ impl Engine {
         if after == schema.text {
             return Ok(true);
         }
+        let project = self.authoring()?;
+        if read_anywhere(&project, name) {
+            return Ok(false);
+        }
         let path = schema.path.to_string();
         let change = FileChange { path, before: Some(schema.text.clone()), after, moved_from: None };
-        match self.guarded(&self.authoring()?, Changes { files: vec![change], titles: Vec::new() }) {
-            Ok(changes) => self.write_each(&changes, false).map(|()| true),
-            Err(EngineError::Edit { .. }) => Ok(false),
-            Err(other) => Err(other),
-        }
+        let changes = self
+            .guarded(&project, Changes { files: vec![change], titles: Vec::new() })
+            .map_err(|error| still_declared(name, error))?;
+        self.write_each(&changes, false).map(|()| true)
     }
 }
 
@@ -140,6 +146,37 @@ impl Engine {
 /// it is removed.
 fn lifetime(os: &str) -> Option<&'static str> {
     (os == "linux").then_some(SESSION_ONLY)
+}
+
+/// Whether a definition file of `project` reads `${secret.<name>}`: in a string of a file that
+/// parses, or anywhere in the text of one that does not, so a broken file keeps what it reads.
+fn read_anywhere(project: &Authoring, name: &str) -> bool {
+    let reads_in = |text: &str| template_reads(text, "secret").iter().any(|read| read == name);
+    project.entries().filter(|(_, file)| file.kind().is_some()).any(|entry| match Authoring::open(entry) {
+        Ok(opened) => reads(opened.document.root(), &reads_in),
+        Err(_) => reads_in(&entry.1.text),
+    })
+}
+
+/// Whether a string at or under `node` is one `reads_in` takes.
+fn reads(node: &Node, reads_in: &dyn Fn(&str) -> bool) -> bool {
+    match &node.value {
+        Value::Scalar(_) => node.as_str().is_some_and(reads_in),
+        Value::Seq(items) => items.iter().any(|item| reads(item, reads_in)),
+        Value::Map(entries) => entries.iter().any(|entry| reads(&entry.value, reads_in)),
+    }
+}
+
+/// The guard's refusal to take `name`, which no file reads, out of `.env.schema`, said as what
+/// happened: its value is gone, its name stays, and why.
+fn still_declared(name: &str, error: EngineError) -> EngineError {
+    match error {
+        EngineError::Edit { reason, help } => EngineError::Edit {
+            reason: format!("removed the value of {name}, but its name stays in {DEFAULT_SECRETS_SCHEMA}: {reason}"),
+            help,
+        },
+        other => other,
+    }
 }
 
 /// Whether the schema line `line` declares `name`.

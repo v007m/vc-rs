@@ -8,7 +8,7 @@ use vc_testkit::{
     FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
 };
 
-use super::{ScratchSecret, SecretsRemoved, lifetime};
+use super::{ScratchSecret, SecretsRemoved, lifetime, still_declared};
 use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
 
 const SERVICE: &str = "io.github.v007m.vibranium.scratchpad";
@@ -107,4 +107,37 @@ fn a_value_lasts_for_the_login_session_on_linux_only() {
     let data = tempfile::tempdir().unwrap();
     let (engine, _) = pad(data.path(), &Arc::new(MemoryKeychain::new()));
     assert_eq!(engine.scratchpad_secrets_lifetime(), lifetime(std::env::consts::OS));
+}
+
+#[test]
+fn a_broken_file_blocks_no_removal_and_still_keeps_the_names_it_reads() {
+    let (data, keychain) = (tempfile::tempdir().unwrap(), Arc::new(MemoryKeychain::new()));
+    let (engine, _) = pad(data.path(), &keychain);
+    for name in ["USED", "LOOSE", "NOTED"] {
+        engine.set_scratchpad_secret(name, "v-1".into()).unwrap();
+    }
+    for dir in ["gh", "ops"] {
+        fs::create_dir_all(engine.root().join(format!("services/{dir}"))).unwrap();
+    }
+    let broken = "baseUrl: http://x\napis:\n  - id: me\n    headers: {X-Key: '${secret.USED}'\n  - [\n";
+    fs::write(engine.root().join("services/gh/gh.api.yaml"), broken).unwrap();
+    let noted = "# reads ${secret.NOTED} once it is set\nbaseUrl: http://x\napis:\n  - id: ping\n    path: /ping\n";
+    fs::write(engine.root().join("services/ops/ops.api.yaml"), noted).unwrap();
+    let removed = engine.remove_scratchpad_secrets(&["USED".into(), "LOOSE".into(), "NOTED".into()]).unwrap();
+    let want = SecretsRemoved { removed: vec!["LOOSE".into(), "NOTED".into()], kept: vec!["USED".into()] };
+    assert_eq!(removed, want, "a comment reads nothing; a file that does not parse is read as text");
+    assert_eq!(engine.scratchpad_secrets().unwrap(), [secret("USED", false)]);
+}
+
+#[test]
+fn a_refusal_to_undeclare_says_the_value_is_gone_and_why_the_name_stays() {
+    let refused = EngineError::Edit { reason: "nothing was written: x".into(), help: Some("run `vc check`".into()) };
+    let said = still_declared("GITHUB_TOKEN", refused);
+    let reason = "removed the value of GITHUB_TOKEN, but its name stays in .env.schema: nothing was written: x";
+    assert!(
+        matches!(&said, EngineError::Edit { reason: given, help: Some(help) } if given == reason && help == "run `vc check`"),
+        "{said:?}"
+    );
+    let other = still_declared("A", EngineError::NoFilesMatch { path: "x".into() });
+    assert!(matches!(other, EngineError::NoFilesMatch { .. }), "{other:?}");
 }
