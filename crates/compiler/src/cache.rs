@@ -5,16 +5,19 @@ use serde::{Deserialize, Serialize};
 use vc_model::{ContentHash, SourceFile, SourceFileId, SourceFiles, SourcePath, StringTable};
 
 pub use memo::{LinkKey, Memo, Replay};
+pub use rounds::{Round, Rounds};
 
+use crate::CompileInput;
 use crate::stage::FileUnit;
 
 mod memo;
+mod rounds;
 
 /// The first bytes of every cache blob.
 const MAGIC: &[u8; 4] = b"VCCC";
 
 /// The layout version; a blob with any other version is ignored.
-const VERSION: u32 = 18;
+const VERSION: u32 = 19;
 
 /// Where the checksum sits: after the magic and the layout version.
 const SUM_AT: usize = MAGIC.len() + 4;
@@ -86,8 +89,8 @@ pub enum Kept {
 
 /// What a cache gives back for a compile's files and key.
 pub enum Recall {
-    /// The output the last clean compile of them made.
-    Hit(Replay),
+    /// The output the last clean compile of them made, and the key it was memoized under.
+    Hit(Replay, Box<LinkKey>),
     /// Nothing: no memo, or one of other files or another key.
     Miss,
     /// A memo of them whose bytes do not read back.
@@ -95,12 +98,12 @@ pub enum Recall {
 }
 
 /// Caches are equal when they remember the same files, would store the same units and hold a
-/// memo under the same key; the units, names and output are a memo of those. A compile that
+/// memo under the same key with the same rounds; the units, names and output are a memo of those. A compile that
 /// found a unit or memo that did not read back makes a cache that differs from the one it was
 /// given, so it is saved again and heals.
 impl PartialEq for CompileCache {
     fn eq(&self, other: &Self) -> bool {
-        let memo = |cache: &Self| cache.memo.as_ref().map(|memo| memo.key.clone());
+        let memo = |cache: &Self| cache.memo.as_ref().map(|memo| (memo.key.clone(), memo.rounds().cloned()));
         self.repaired == other.repaired
             && memo(self) == memo(other)
             && self.entries.iter().map(CacheEntry::key).eq(other.entries.iter().map(CacheEntry::key))
@@ -160,12 +163,22 @@ impl CompileCache {
         }
     }
 
-    /// The output memoized under `key` when the cache remembers exactly `files`, by path, hash
-    /// and number.
-    pub(crate) fn replay(&self, files: &SourceFiles, key: &LinkKey) -> Recall {
-        let memo = self.memo.as_ref().filter(|memo| memo.key == *key && self.holds_exactly(files));
+    /// The output memoized for a compile of `files` in `input`'s world: when the cache remembers
+    /// exactly `files`, by path, hash and number, and the memo's key fits `input` (D1764).
+    pub(crate) fn replay(&self, files: &SourceFiles, input: &CompileInput) -> Recall {
+        let memo = self.memo.as_ref().filter(|memo| self.holds_exactly(files) && memo.key.fits(input));
         let Some(memo) = memo else { return Recall::Miss };
-        memo.replay(files).map_or(Recall::Damaged, Recall::Hit)
+        memo.replay(files).map_or(Recall::Damaged, |replay| Recall::Hit(replay, Box::new(memo.key.clone())))
+    }
+
+    /// The rounds of the compile loop whose last compile the memo holds, if it recorded them.
+    pub(crate) fn rounds(&self) -> Option<&Rounds> {
+        self.memo.as_ref()?.rounds()
+    }
+
+    /// The cache, its memo holding `rounds`, the loop that settled on it (D1763).
+    pub(crate) fn settled(self, rounds: Rounds) -> Self {
+        Self { memo: self.memo.map(|memo| memo.settled(rounds)), ..self }
     }
 
     /// Whether the cache remembers `files` and no others, each at its path, hash and number.
@@ -209,8 +222,10 @@ impl CompileCache {
     pub fn to_bytes(&self) -> Vec<u8> {
         let units: Vec<_> = self.entries.iter().map(unit_bytes).collect();
         let entries = self.entries.iter().zip(&units).map(|(entry, unit)| stored(entry, unit.as_deref())).collect();
-        let output = self.memo.as_ref().and_then(|memo| memo.to_bytes().map(|bytes| (memo.key.clone(), bytes)));
-        let output = output.and_then(|(key, bytes)| Some(((key, u32::try_from(bytes.len()).ok()?), bytes)));
+        let output =
+            self.memo.as_ref().and_then(|memo| Some(((memo.key.clone(), memo.rounds().cloned()), memo.to_bytes()?)));
+        let output =
+            output.and_then(|((key, rounds), bytes)| Some(((key, rounds, u32::try_from(bytes.len()).ok()?), bytes)));
         let (link, output) = output.unzip();
         let strings = self.strings.texts().map(str::to_owned).collect();
         let header = encode(&Body { build: BUILD.to_owned(), strings, entries, link }).unwrap_or_default();
@@ -244,9 +259,13 @@ struct Body {
     strings: Vec<String>,
     /// The files, in the cache's order.
     entries: Vec<Stored>,
-    /// The memo's key and the length of its output, which follows the units.
-    link: Option<(LinkKey, u32)>,
+    /// The memo's key, the rounds of the loop it settled, and the length of its output, which
+    /// follows the units.
+    link: Option<Link>,
 }
+
+/// The memo's key, the rounds of the loop it settled, and the length of its output.
+type Link = (LinkKey, Option<Rounds>, u32);
 
 /// One file in the blob.
 #[derive(Serialize, Deserialize)]
@@ -307,8 +326,8 @@ fn decode(bytes: &[u8]) -> Option<CompileCache> {
     for stored in &body.entries {
         entries.push(entry(stored, &mut units)?);
     }
-    let length = body.link.as_ref().map_or(Some(0), |(_, length)| usize::try_from(*length).ok())?;
-    let memo = body.link.map(|(key, _)| Memo::read(key, units));
+    let length = body.link.as_ref().map_or(Some(0), |(_, _, length)| usize::try_from(*length).ok())?;
+    let memo = body.link.map(|(key, rounds, _)| Memo::read(key, units).settled_by(rounds));
     (units.len() == length).then(|| CompileCache::of(entries, strings).remembering(memo))
 }
 

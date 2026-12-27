@@ -297,7 +297,7 @@ fn a_calls_method_is_the_one_its_api_type_decides() {
         rules: &rules,
         documents: &documents,
         operations: &operations,
-        today: None,
+        today: &crate::link::Today::new(None),
     };
     let source = &project.sources[1];
     let methods: Vec<_> = link::list(source.root, "tests").iter().map(|test| cx.method(source, test)).collect();

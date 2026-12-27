@@ -6,25 +6,46 @@ use std::collections::BTreeSet;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, TextEdit};
 pub use vc_model::resolve_path as resolve;
-use vc_model::{SourceFileId, SourceFiles, SourcePath};
+use vc_model::{SourceFileId, SourceFiles};
 use vc_parser::{Node, Value};
 
 use super::path_rule::{self, PATH_RULE};
 use super::project::{Project, Source};
+use super::reads::Listing;
 use crate::suggest;
 
 /// At most this many paths in a "did you mean one of" help.
 const MAX_SUGGESTIONS: usize = 3;
 
-/// The project's files, and the folder of the file being checked.
+/// The project's files: `paths`, and the others as `listing` lists them, each read recorded
+/// (D1764); and the folder of the file being checked.
 pub struct Known<'k> {
     pub paths: BTreeSet<&'k str>,
+    pub listing: Option<&'k Listing<'k>>,
     pub folder: Vec<&'k str>,
 }
 
+impl<'k> Known<'k> {
+    /// The files `files` holds and those `listing` lists, from no folder yet.
+    pub fn new(files: &'k SourceFiles, listing: &'k Listing<'k>) -> Self {
+        Self { paths: paths(files), listing: Some(listing), folder: Vec::new() }
+    }
+
+    /// Whether `path` is one of the project's files.
+    pub fn has(&self, path: &str) -> bool {
+        self.paths.contains(path) || self.listing.is_some_and(|listing| listing.contains(path))
+    }
+
+    /// Every one of the project's files, in path order.
+    pub fn every(&self) -> BTreeSet<&'k str> {
+        let listed = self.listing.into_iter().flat_map(Listing::every);
+        self.paths.iter().copied().chain(listed).collect()
+    }
+}
+
 /// Checks every `$file` path against the definition files and `assets`.
-pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<SourcePath>) -> Diagnostics {
-    let mut known = Known { paths: paths(files, assets), folder: Vec::new() };
+pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &Listing<'_>) -> Diagnostics {
+    let mut known = Known::new(files, assets);
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
         let Some(file) = files.get(source.file) else { continue };
@@ -37,12 +58,10 @@ pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<Sourc
     diagnostics
 }
 
-/// Every path in the project: the assets listed and the files given.
-pub fn paths<'k>(files: &'k SourceFiles, assets: &'k BTreeSet<SourcePath>) -> BTreeSet<&'k str> {
-    let mut paths: BTreeSet<&str> = assets.iter().map(SourcePath::as_str).collect();
+/// The paths of the files given.
+pub fn paths(files: &SourceFiles) -> BTreeSet<&str> {
     let numbered = (0..).map(SourceFileId::new).map_while(|id| files.get(id));
-    paths.extend(numbered.map(|file| file.path.as_str()));
-    paths
+    numbered.map(|file| file.path.as_str()).collect()
 }
 
 /// The folders `path` is in, outermost first.
@@ -69,7 +88,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
     let text = node.as_str().filter(|text| !text.contains("${"))?;
     let written = text.split('#').next().unwrap_or_default();
     let target = resolve(&known.folder, written);
-    if target.as_deref().is_some_and(|target| known.paths.contains(target)) {
+    if target.as_deref().is_some_and(|target| known.has(target)) {
         return None;
     }
     let label = target.map_or_else(|| "leads out of the project".to_owned(), |target| format!("no file at {target}"));
@@ -142,5 +161,28 @@ mod tests {
         assert_eq!(resolve(&deep, "/./a//b.json").as_deref(), Some("a/b.json"));
         assert_eq!(resolve(&deep, "/../u.json"), None);
         assert_eq!(resolve(&deep, "schemas/user.json").as_deref(), Some("services/users/sub/schemas/user.json"));
+    }
+
+    #[test]
+    fn the_known_files_are_those_given_and_those_listed_and_only_a_listed_one_is_recorded() {
+        let mut files = vc_model::SourceFiles::new();
+        let given = vc_model::SourceFile {
+            path: vc_model::SourcePath::new("a.api.yaml").unwrap(),
+            text: String::new(),
+            hash: vc_model::ContentHash::new([0; 32]),
+        };
+        files.push(given).unwrap();
+        let listed = std::collections::BTreeSet::from([vc_model::SourcePath::new("b.json").unwrap()]);
+        let listing = super::Listing::new(&listed);
+        let known = super::Known::new(&files, &listing);
+        assert_eq!((known.has("a.api.yaml"), known.has("b.json"), known.has("c.json")), (true, true, false));
+        assert_eq!(known.every().into_iter().collect::<Vec<_>>(), ["a.api.yaml", "b.json"]);
+        assert_eq!(known.folder, Vec::<&str>::new());
+        let looked = listing.looked();
+        assert!(looked.holds(&listed));
+        assert!(!looked.holds(&std::collections::BTreeSet::new()), "b.json was looked up");
+        let unlisted = super::Known { paths: super::paths(&files), listing: None, folder: Vec::new() };
+        assert_eq!((unlisted.has("a.api.yaml"), unlisted.has("b.json")), (true, false));
+        assert_eq!(unlisted.every().into_iter().collect::<Vec<_>>(), ["a.api.yaml"]);
     }
 }

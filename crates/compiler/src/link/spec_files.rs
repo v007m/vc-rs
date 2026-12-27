@@ -3,19 +3,18 @@
 //! path holding a template, is not checked. A bare path that names no file beside the api file
 //! but one at the project root is V1019 with the rooted spelling as its fix (D936).
 
-use std::collections::BTreeSet;
-
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FileKind, SourceFiles, SourcePath};
+use vc_model::{FileKind, SourceFiles};
 use vc_parser::Node;
 
 use super::assets::{self, Known};
 use super::path_rule::{self, PATH_RULE};
 use super::project::{Project, Source};
+use super::reads::Listing;
 
 /// Checks the `source.openapi` path of every api file against the definition files and `assets`.
-pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<SourcePath>) -> Diagnostics {
-    let mut known = Known { paths: assets::paths(files, assets), folder: Vec::new() };
+pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &Listing<'_>) -> Diagnostics {
+    let mut known = Known::new(files, assets);
     let apis = project.sources.iter().filter(|source| source.kind == FileKind::Api);
     let specs = apis.filter_map(|source| Some((source, source.root.get("source")?.get("openapi")?)));
     let mut found = Diagnostics::new();
@@ -30,7 +29,7 @@ pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<Sourc
 fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagnostic> {
     let written = node.as_str().filter(|text| !text.contains("${") && !text.contains("://"))?;
     let target = assets::resolve(&assets::folder(source.path), written);
-    if target.as_deref().is_some_and(|target| known.paths.contains(target)) {
+    if target.as_deref().is_some_and(|target| known.has(target)) {
         return None;
     }
     if let Some(old) = at_root((source, node, written), known) {

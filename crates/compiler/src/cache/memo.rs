@@ -6,19 +6,26 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use vc_diagnostics::Diagnostics;
-use vc_model::{Date, Program, SourceFiles, SourcePath, SourceSpan};
+use vc_model::{Program, SourceFiles, SourcePath, SourceSpan};
 
-use super::{encode, read_all};
-use crate::link::DataWanted;
+use super::{Rounds, encode, read_all};
+use crate::link::{DataWanted, Dated, Looked};
 use crate::{CompileInput, PluginFormatInput, PluginScorerInput, PluginTypeInput};
 
-/// What a compile reads besides its files: today's date, the asset paths, the secret schema, the
-/// files that may hold callbacks and the api types and scorers plugins add. Compared whole, so
-/// any difference is a miss.
+/// What a compile reads besides its files: what its date checks read of today and what its link
+/// looked up and scanned among the project's other files (D1764, D1765), then the secret schema,
+/// the files that may hold callbacks and the api types, scorers and formats plugins add. A
+/// compile fits the key when each recorded read answers the same and the rest is equal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkKey {
-    today: Option<Date>,
-    assets: Option<Vec<String>>,
+    dated: Dated,
+    assets: Option<Looked>,
+    given: Given,
+}
+
+/// What a compile is given besides its files and does not read piece by piece: compared whole.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Given {
     schema: Option<(String, [u8; 32])>,
     #[serde(default)]
     callback_files: Vec<String>,
@@ -43,13 +50,30 @@ type AddedScorer = (String, String, String, String, Option<[u8; 32]>);
 type AddedFormat = (String, String, String);
 
 impl LinkKey {
-    /// The key of a compile of `input`.
-    pub fn of(input: &CompileInput) -> Self {
+    /// The key of a compile of `input` whose link read `assets` (`None` when they were not
+    /// listed) and `dated` (D1764).
+    pub fn of(input: &CompileInput, (assets, dated): (Option<Looked>, Dated)) -> Self {
+        Self { dated, assets, given: Given::of(input) }
+    }
+
+    /// Whether a compile of `input` reads what this key's compile read: each recorded read
+    /// answers the same, and the rest of what it is given is equal.
+    #[must_use]
+    pub fn fits(&self, input: &CompileInput) -> bool {
+        let assets = match (&self.assets, &input.assets) {
+            (None, None) => true,
+            (Some(looked), Some(paths)) => looked.holds(paths),
+            _ => false,
+        };
+        assets && self.dated.holds(input.today) && self.given == Given::of(input)
+    }
+}
+
+impl Given {
+    fn of(input: &CompileInput) -> Self {
         let paths = |paths: &BTreeSet<SourcePath>| paths.iter().map(|path| path.as_str().to_owned()).collect();
         let schema = input.secret_schema.as_ref();
         Self {
-            today: input.today,
-            assets: input.assets.as_ref().map(paths),
             schema: schema.map(|schema| (schema.path.as_str().to_owned(), *schema.hash.as_bytes())),
             callback_files: paths(&input.callback_files),
             plugin_types: input.plugin_types.iter().map(added).collect(),
@@ -102,6 +126,8 @@ pub struct Memo {
     /// What the compile read besides its files.
     pub key: LinkKey,
     output: Output,
+    /// The rounds of the compile loop that settled on this compile, when one did (D1763).
+    rounds: Option<Arc<Rounds>>,
 }
 
 #[derive(Clone, Debug)]
@@ -135,12 +161,30 @@ struct In {
 impl Memo {
     /// The memo of a compile in this process.
     pub fn made(key: LinkKey, replay: Replay) -> Self {
-        Self { key, output: Output::Made(Arc::new(replay)) }
+        Self { key, output: Output::Made(Arc::new(replay)), rounds: None }
     }
 
     /// The memo a blob holds, as `bytes`.
     pub fn read(key: LinkKey, bytes: &[u8]) -> Self {
-        Self { key, output: Output::Bytes(Arc::from(bytes)) }
+        Self { key, output: Output::Bytes(Arc::from(bytes)), rounds: None }
+    }
+
+    /// The memo, holding `rounds`, the loop that settled on it.
+    #[must_use]
+    pub fn settled(self, rounds: Rounds) -> Self {
+        self.settled_by(Some(rounds))
+    }
+
+    /// The memo, holding `rounds` when there are any.
+    #[must_use]
+    pub fn settled_by(self, rounds: Option<Rounds>) -> Self {
+        Self { rounds: rounds.map(Arc::new), ..self }
+    }
+
+    /// The rounds of the loop that settled on it, when one did.
+    #[must_use]
+    pub fn rounds(&self) -> Option<&Rounds> {
+        self.rounds.as_deref()
     }
 
     /// The output again, its program holding `files`; `None` when the bytes do not read back.

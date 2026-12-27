@@ -1,5 +1,6 @@
 //! gRPC server reflection (D782, D836, D837): the descriptors of a `reflection: true` api's service,
-//! asked of the server through `grpc.reflection.v1`, else `v1alpha`, once per service per run.
+//! asked of the server through `grpc.reflection.v1`, else `v1alpha`, once per service per server
+//! per run (D1761).
 //! The messages are written by hand, with only the fields vc asks and reads. `vc import grpc`
 //! lists a server's services through the same service (see `reflection_list`).
 
@@ -15,12 +16,12 @@ use prost_reflect::prost_types::FileDescriptorProto;
 use tower::ServiceExt;
 use vc_diagnostics::Code;
 use vc_interfaces::SendContext;
-use vc_model::{Action, Api, Exchange, Failure, GrpcCall, grpc_code_name};
+use vc_model::{Action, Api, Exchange, Failure, GrpcCall, RenderedRequest, grpc_code_name};
 
-use super::call::{CallExecutor, called, timeout};
+use super::call::{CallExecutor, Rewritten, called, timeout};
 use super::grpc::grpc_uri;
 use super::reflection_list::ListServiceResponse;
-use super::{ActionRequest, auth, grpc_wire, request};
+use super::{ActionRequest, auth, descriptors, grpc_wire, request};
 use crate::{Call, Pipeline, Render};
 
 /// The reflection services asked, newest first.
@@ -78,36 +79,49 @@ pub(super) struct ErrorResponse {
 }
 
 impl CallExecutor {
-    /// Asks the server for the descriptors of `request`'s api when it sets `reflection: true`
-    /// and the run has not got them yet. Concurrent calls wait for one ask; a failed ask is
-    /// not kept, so a later call asks again.
+    /// Asks the server `request`'s call goes to for the descriptors of its api when it sets
+    /// `reflection: true` and the run has not got them from that server yet (D1761). Concurrent
+    /// calls to one server wait for one ask; a failed ask is not kept, so a later call asks again.
+    /// The call's URL is rendered once, here, with `rewritten`'s answers and fake values, and
+    /// kept in it with the values the render drew: the call binds and sends to it (D1770, D1771).
+    /// Only the URL is rendered to find the server's slot; the ask's headers, body and auth are
+    /// rendered only when the slot holds no descriptors, from a render that reads the kept URL's
+    /// draws and keeps none of its own (D1806). Nothing is kept for an api that does not reflect.
     ///
     /// # Errors
     ///
     /// V5136 when the server has no reflection service, V5135 when its answer has no such
     /// service or does not load, and the transport's failure when the ask was not answered.
-    pub(super) async fn reflected(&self, request: &ActionRequest) -> Result<(), Failure> {
+    pub(super) async fn reflected(&self, request: &ActionRequest, rewritten: &mut Rewritten) -> Result<(), Failure> {
         let Some(action) = request.cx.action(request.action) else { return Ok(()) };
         let Some(api) = called(&request.cx.program, action) else { return Ok(()) };
         let Some(call) = api.grpc.as_ref().filter(|call| call.proto.is_none()) else { return Ok(()) };
-        let Some(slot) = request.cx.descriptors().slot(&call.service) else { return Ok(()) };
-        let ask = || async {
-            let (pipeline, asking) = self.asking(request, (api, action))?;
-            reflect(&pipeline, asking, call).await
-        };
-        slot.get_or_try_init(ask).await.map(drop)
+        let render = rewritten.render(request)?;
+        let url = request::uri(&render, api, action)?;
+        let server = request.cx.descriptors().server(api, &url);
+        rewritten.keep(render, url.clone());
+        let Some(servers) = request.cx.descriptors().reflected(&call.service) else { return Ok(()) };
+        if servers.get(&server).is_some() {
+            return Ok(());
+        }
+        let (pipeline, asking) = self.asking((request, &mut rewritten.render(request)?), (api, action, &url))?;
+        servers.get_or_ask(&server, || reflect(&pipeline, asking.clone(), call)).await?;
+        Ok(())
     }
 
     /// The pipeline the ask goes through, with the api's auth but not its hooks, and the call
-    /// whose URL and headers it starts from.
-    fn asking(&self, request: &ActionRequest, (api, action): (&Api, &Action)) -> Result<(Pipeline, Call), Failure> {
-        let mut render = Render::new(request).map_err(request::failed)?;
-        let mut rendered = request::rendered(&render, api, (request.action, action))?;
-        rendered.uri = grpc_uri(rendered.uri)?;
+    /// whose headers it starts from, rendered by `render` and sent to `url`, the call's own.
+    fn asking(
+        &self,
+        (request, render): (&ActionRequest, &mut Render<'_>),
+        (api, action, url): (&Api, &Action, &Uri),
+    ) -> Result<(Pipeline, Call), Failure> {
+        let mut rendered = request::rendered(render, api, (request.action, action))?;
+        rendered.uri = grpc_uri(url.clone())?;
         drop(rendered.headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/grpc")));
         drop(rendered.headers.insert(TE, HeaderValue::from_static("trailers")));
         let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
-        let prepared = auth::prepare(&request.cx, &mut render, (api, action))?;
+        let prepared = auth::prepare(&request.cx, render, (api, action))?;
         let parts = auth::added(self.parts.clone(), &request.cx, prepared);
         let ctx = SendContext { client_cert, ..SendContext::default() };
         let call = Call { request: rendered, timeout: timeout(render.program(), api, action), ctx };
@@ -166,7 +180,39 @@ pub(super) async fn files(
 /// The URL of the reflection service `version` on the server `rpc` (an rpc's URL) is on: its
 /// path's `/<service>/<rpc>` replaced, any prefix before it kept.
 fn at(rpc: &Uri, call: &GrpcCall, version: &str) -> Result<Uri, Failure> {
-    reflection_uri(rpc, rpc.path().strip_suffix(&call.path()).unwrap_or_default(), version)
+    reflection_uri(rpc, descriptors::prefix(rpc, call), version)
+}
+
+/// The URL the call `action` makes to `api` goes to, before any hook, when `api` reflects its
+/// rpc: it names the server whose descriptors the call reads (D1761). `pinned`, the one the call
+/// rendered when it asked, when it did, so the URL is rendered once a call (D1770); a call whose
+/// asking pipes are collected before it asks renders its own. `None` for any other api.
+///
+/// # Errors
+///
+/// The URL does not render.
+pub(super) fn url(
+    render: &Render<'_>,
+    (api, action): (&Api, &Action),
+    pinned: Option<&Uri>,
+) -> Result<Option<Uri>, Failure> {
+    let reflects = api.grpc.as_ref().is_some_and(|call| call.proto.is_none());
+    if !reflects {
+        return Ok(None);
+    }
+    pinned.map_or_else(|| request::uri(render, api, action).map(Some), |url| Ok(Some(url.clone())))
+}
+
+/// `request` sent to `url`, when the call has one from [`url`], as the gRPC URL (D1770).
+///
+/// # Errors
+///
+/// The gRPC URL does not build.
+pub(super) fn sent_to(mut request: RenderedRequest, url: Option<&Uri>) -> Result<RenderedRequest, Failure> {
+    if let Some(url) = url {
+        request.uri = grpc_uri(url.clone())?;
+    }
+    Ok(request)
 }
 
 /// The URL of the reflection service `version` on the server `uri` is on, under the path `prefix`.

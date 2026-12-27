@@ -6,7 +6,7 @@ use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath,
 use vc_template::CelMemo;
 
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
-use crate::link::DataWanted;
+use crate::link::{DataWanted, Listing, Today};
 use crate::parts::Tools;
 use crate::{CompileCache, PluginFormats, PluginScorers, PluginTypes, link, stage};
 
@@ -77,34 +77,27 @@ pub struct Compiled {
 ///
 /// Pure: the same input gives the same output, and nothing outside it is read or written.
 /// A file whose path, hash and number match the previous cache is not parsed again, and when
-/// every file and the rest of the input match the previous clean compile, its output is given
-/// back without linking (D333).
+/// every file matches the previous clean compile and its key fits the rest of the input, its
+/// output is given back without linking (D333, D1764).
 #[must_use]
 pub fn compile(input: CompileInput) -> Compiled {
-    let key = LinkKey::of(&input);
-    let mut sources = input.files;
+    keyed(input).0
+}
+
+/// [`compile`], and the key of what its link read besides the files: the memo's, on a hit.
+pub fn keyed(mut input: CompileInput) -> (Compiled, LinkKey) {
+    let mut sources = std::mem::take(&mut input.files);
     sources.sort_by(|a, b| a.path.cmp(&b.path));
     sources.dedup_by(|later, first| later.path == first.path);
     let files = file_table(sources);
-    let damaged_memo = match input.previous.replay(&files, &key) {
-        Recall::Hit(replay) => return replayed_compile(replay, files, input.previous),
+    let damaged_memo = match input.previous.replay(&files, &input) {
+        Recall::Hit(replay, key) => return (replayed_compile(replay, files, input.previous), *key),
         Recall::Miss => false,
         Recall::Damaged => true,
     };
     let (entries, strings, damaged) = units(&files, &input.previous);
     let mut diagnostics = unit_diagnostics(&entries);
-    let declared = input.secret_schema.map(|schema| vc_model::schema_names(&schema.text));
-    let world = link::World {
-        strings: &strings,
-        today: input.today,
-        assets: input.assets.as_ref(),
-        secrets: declared.as_ref(),
-        callback_files: &input.callback_files,
-        plugin_types: &input.plugin_types,
-        plugin_scorers: &input.plugin_scorers,
-        plugin_formats: &input.plugin_formats,
-    };
-    let linked = link::link(&entries, &files, &world);
+    let (linked, key) = linked(&input, (&entries, &files, &strings));
     let stages = linked.stages;
     diagnostics.extend(linked.diagnostics);
     let diagnostics = link::masked(diagnostics, &linked.secrets);
@@ -117,9 +110,32 @@ pub fn compile(input: CompileInput) -> Compiled {
         hooks_wanted: hooks_wanted.clone(),
         secrets: secrets.clone(),
     });
-    let cache = CompileCache::of(entries, strings).remembering(replay.map(|replay| Memo::made(key, replay)));
+    let memo = replay.map(|replay| Memo::made(key.clone(), replay));
+    let cache = CompileCache::of(entries, strings).remembering(memo);
     let cache = cache.repaired(damaged || damaged_memo || input.previous.is_repaired());
-    Compiled { program, diagnostics, files, cache, data_wanted, hooks_wanted, secrets, stages }
+    (Compiled { program, diagnostics, files, cache, data_wanted, hooks_wanted, secrets, stages }, key)
+}
+
+/// Links `entries` in the world `input` describes, and the key of what the link read of it: the
+/// project's other files and today's date, each read recorded as it is made (D1764, D1765).
+fn linked(
+    input: &CompileInput,
+    (entries, files, strings): (&[CacheEntry], &SourceFiles, &StringTable),
+) -> (link::Linked, LinkKey) {
+    let declared = input.secret_schema.as_ref().map(|schema| vc_model::schema_names(&schema.text));
+    let (listing, today) = (input.assets.as_ref().map(Listing::new), Today::new(input.today));
+    let world = link::World {
+        strings,
+        today: &today,
+        assets: listing.as_ref(),
+        secrets: declared.as_ref(),
+        callback_files: &input.callback_files,
+        plugin_types: &input.plugin_types,
+        plugin_scorers: &input.plugin_scorers,
+        plugin_formats: &input.plugin_formats,
+    };
+    let linked = link::link(entries, files, &world);
+    (linked, LinkKey::of(input, (listing.map(Listing::looked), today.dated())))
 }
 
 /// What the per-file stages found, stamped as the unit stage's.
@@ -220,6 +236,16 @@ mod tests {
         assert!(compiled.program.is_none());
         let codes: Vec<_> = compiled.diagnostics.iter().map(|d| d.code).collect();
         assert_eq!(codes, [Code::V1004, Code::V2302]);
+    }
+
+    #[test]
+    fn a_compile_gives_the_key_of_what_it_read_and_a_hit_the_memo_s() {
+        let input = || CompileInput { files: vec![file("x.api.yaml", "name: x\n")], ..CompileInput::default() };
+        let (first, key) = super::keyed(input());
+        assert!(key.fits(&input()));
+        let (again, replayed) = super::keyed(CompileInput { previous: first.cache.clone(), ..input() });
+        assert_eq!(replayed, key);
+        assert_eq!(again.cache, first.cache, "a hit");
     }
 
     #[test]

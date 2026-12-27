@@ -39,9 +39,9 @@ pub struct Rewrites {
     pub cached: bool,
 }
 
-/// The answers to every question `collect` finds, round by round. `collect` renders the call's
-/// request once with the memo it is given, which collects, and gives back what was asked that
-/// had no answer.
+/// The answers to every question `collect` finds, round by round, besides those `memo` holds.
+/// `collect` renders the call's request once with the memo it is given, which collects, and
+/// gives back what was asked that had no answer.
 ///
 /// # Errors
 ///
@@ -49,9 +49,10 @@ pub struct Rewrites {
 /// order asked.
 pub async fn rounds(
     nested: &Nested,
+    mut memo: AskMemo,
     mut collect: impl FnMut(AskMemo) -> Vec<Ask> + Send,
 ) -> Result<(AskMemo, Vec<AskedNote>), String> {
-    let (mut memo, mut notes) = (AskMemo::default(), Vec::new());
+    let mut notes = Vec::new();
     for _ in 0..MAX_ROUNDS {
         let asked = collect(memo.collecting());
         if asked.is_empty() {

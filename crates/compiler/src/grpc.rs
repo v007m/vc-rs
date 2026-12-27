@@ -12,14 +12,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use prost_reflect::DescriptorPool;
-use vc_model::{FileKind, SourceFileId, SourceFiles, SourcePath, SourceSpan};
+use vc_model::{FileKind, SourceFileId, SourceFiles, SourceSpan};
 use vc_parser::Node;
 
 pub use tree::{Broken, Tree, joined};
 
 use crate::compile::numbered;
 use crate::graphql::file_span;
-use crate::link::{Project, Source};
+use crate::link::{Listing, Project, Source};
 
 /// The folder imports are looked up under when the config sets no `grpc.protoRoots`.
 const DEFAULT_ROOT: &str = "proto";
@@ -123,14 +123,20 @@ pub fn named<'n>(source: &Source<'n>) -> Option<(&'n str, &'n Node)> {
 
 /// The `.proto` files the engine should read: every one in `assets` under a root, once an api
 /// file names one.
-pub fn wanted(project: &Project<'_>, assets: &BTreeSet<SourcePath>) -> Vec<String> {
+pub fn wanted(project: &Project<'_>, assets: &Listing<'_>) -> Vec<String> {
     if !api_files(project).any(|source| named(source).is_some()) {
         return Vec::new();
     }
     let roots = roots(project);
     let under = |path: &str| roots.iter().any(|root| tree::inside(root, path).is_some());
-    let protos = assets.iter().map(SourcePath::as_str).filter(|path| is_proto(path) && under(path));
-    protos.map(str::to_owned).collect()
+    let listed: BTreeSet<&str> = roots.iter().flat_map(|root| assets.under(&folder(root))).collect();
+    listed.into_iter().filter(|path| is_proto(path) && under(path)).map(str::to_owned).collect()
+}
+
+/// The prefix of every path under `root`, as [`tree::inside`] reads a root: none for the project root.
+fn folder(root: &str) -> String {
+    let root = root.trim_end_matches('/');
+    if root.is_empty() || root == "." { String::new() } else { format!("{root}/") }
 }
 
 /// The import name of the project path `path`: the part after the first root it is under.
@@ -141,4 +147,13 @@ pub fn import_name(roots: &[String], path: &str) -> Option<String> {
 
 fn api_files<'s, 'a>(project: &'s Project<'a>) -> impl Iterator<Item = &'s Source<'a>> {
     project.sources.iter().filter(|source| source.kind == FileKind::Api)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_root_s_folder_is_its_path_and_a_slash_and_the_project_root_s_is_empty() {
+        let folders = ["proto", "proto/", "a/b//", "", ".", "./"].map(super::folder);
+        assert_eq!(folders, ["proto/", "proto/", "a/b/", "", "", ""]);
+    }
 }

@@ -49,7 +49,7 @@ fn wrong_type(source: &Source<'_>, (node, text): (&Node, &str), known: &Known<'_
     let raw = source.text.get(node.span.byte_range()).unwrap_or(text);
     let edit = TextEdit::replace(node.span, format!("{{$file: {raw}}}"));
     let file = text.split('#').next().unwrap_or_default();
-    let exists = assets::resolve(&known.folder, file).is_some_and(|path| known.paths.contains(path.as_str()));
+    let exists = assets::resolve(&known.folder, file).is_some_and(|path| known.has(path.as_str()));
     let title = format!("Write `{{$file: {text}}}`");
     if exists && !file.contains("${") {
         return diagnostic.fix(Fix::certain(title, vec![edit]));

@@ -313,14 +313,19 @@ fn encodes_the_bytes_postcard_writes() {
 /// The cache the rounds of `compile_wanted` leave from `previous`, over an api file and a config
 /// whose dataset sorts after both, so the files keep their numbers from round to round.
 fn rounds(previous: CompileCache) -> CompileCache {
+    rounds_reading(previous, ("id\n1\n", 3))
+}
+
+/// [`rounds`], the dataset reading `text` with the hash of `byte`s.
+fn rounds_reading(previous: CompileCache, (text, byte): (&str, u8)) -> CompileCache {
     let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\ndatasets:\n  files:\n    - id: users\n      file: work/users.csv\n";
     let files = vec![source(API, API_TEXT, 1), source("vibranium.config.yaml", config, 2)];
-    let read = |_: &[crate::Wanted]| Ok::<_, ()>((vec![source("work/users.csv", "id\n1\n", 3)], Vec::<()>::new()));
+    let read = |_: &[crate::Wanted]| Ok::<_, ()>((vec![source("work/users.csv", text, byte)], Vec::<()>::new()));
     crate::compile_wanted(CompileInput { files, previous, ..CompileInput::default() }, read).unwrap().0.cache
 }
 
 #[test]
-fn a_unit_that_did_not_read_back_is_saved_again_after_the_rounds_a_data_file_adds() {
+fn a_unit_that_did_not_read_back_is_saved_again_once_a_round_of_a_data_file_compiles() {
     let mut bytes = rounds(CompileCache::new()).to_bytes();
     let loaded = CompileCache::from_bytes(&bytes);
     assert_eq!(loaded.len(), 3);
@@ -332,8 +337,9 @@ fn a_unit_that_did_not_read_back_is_saved_again_after_the_rounds_a_data_file_add
     seal(&mut bytes);
     let damaged = CompileCache::from_bytes(&bytes);
     assert_eq!(damaged.len(), 3, "the checksum holds, so only the api unit is damaged");
-    let saved = rounds(damaged.clone());
-    assert_ne!(saved, damaged, "round two keeps the mark round one left, so the check saves it");
+    assert_eq!(rounds(damaged.clone()), damaged, "the rounds hit, and a hit decodes no unit (D1763)");
+    let saved = rounds_reading(damaged.clone(), ("id\n2\n", 4));
+    assert_ne!(saved, damaged, "the compile a changed dataset makes reads the unit, so the check saves it");
     let reloaded = CompileCache::from_bytes(&saved.to_bytes());
-    assert_eq!(rounds(reloaded.clone()), reloaded, "and the saved cache reads back whole");
+    assert_eq!(rounds_reading(reloaded.clone(), ("id\n2\n", 4)), reloaded, "and the saved cache reads back whole");
 }

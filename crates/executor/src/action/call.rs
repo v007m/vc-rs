@@ -16,9 +16,10 @@ use super::format_read;
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
+use super::reflection;
 use super::request;
 use super::stream_call::{self, Asked};
-use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
+use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream, ReflectedAt};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
@@ -79,33 +80,36 @@ impl CallExecutor {
     /// rendered for the api's runtime, and its flight, with the api's auth and hooks, which
     /// sends any model score's calls through [`Nested`] (D1233). Its render reads `rewritten`'s
     /// answers to its asking pipes, and the fake values drawn while they were collected (D1448).
-    pub(super) fn begin<'r>(&self, request: &'r ActionRequest, rewritten: Rewritten) -> Result<Begun<'r>, Failure> {
+    pub(super) fn begin<'r>(&self, request: &'r ActionRequest, mut rewritten: Rewritten) -> Result<Begun<'r>, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
         let api = called(&request.cx.program, action)
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
+        let pinned = rewritten.url.take();
         rewritten.apply(&mut render);
         let Ready { call, trip, runtime, pricing } =
-            self.ready(&request.cx, &mut render, (request.action, action, api))?;
+            self.ready(&request.cx, &mut render, (request.action, action, api, pinned.as_ref().map(ReflectedAt::url)))?;
         let trip = trip.nesting(Nested::new(Arc::clone(&request.cx), self.clone(), request.action));
         Ok(Begun { action, api, render, runtime, call, trip, pricing })
     }
 
     /// The call action `id` makes to `api`, rendered by `render`, and the flight it goes
-    /// through, with the api's runtime and pricing.
+    /// through, with the api's runtime and pricing; bound and sent to `pinned` when the call
+    /// rendered its URL to ask the server's reflection (D1770).
     pub(super) fn ready(
         &self,
         cx: &Arc<ActionCx>,
         render: &mut Render<'_>,
-        (id, action, api): (ActionId, &Action, &Api),
+        (id, action, api, pinned): (ActionId, &Action, &Api, Option<&http::Uri>),
     ) -> Result<Ready, Failure> {
         let program = &cx.program;
         let pricing = self.runtimes.pricing(render, (api, program))?;
-        let runtime = self.runtimes.bound(cx.descriptors(), (api, pricing.clone()))?;
+        let url = reflection::url(render, (api, action), pinned)?;
+        let runtime = self.runtimes.bound((cx.descriptors(), url.as_ref()), (api, pricing.clone()))?;
         let client_cert = auth::cert_choice(program, cx.client_certs(), (api, action))?;
         let call = Call {
-            request: runtime.request(render, api, (id, action))?,
+            request: reflection::sent_to(runtime.request(render, api, (id, action))?, url.as_ref())?,
             timeout: timeout(program, api, action),
             ctx: SendContext { client_cert, ..SendContext::default() },
         };
@@ -119,8 +123,8 @@ impl CallExecutor {
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
-        self.reflected(request).await?;
-        let mut rewritten = self.rewritten(request).await?;
+        let mut rewritten = self.prepared(request).await?;
+        let reflected_at = rewritten.url.clone();
         let notes = std::mem::take(&mut rewritten.notes);
         let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request, rewritten)?;
         let asked = Asked { action: (request.action, action), api };
@@ -150,6 +154,7 @@ impl CallExecutor {
             looped,
             cleanups,
             asked: notes,
+            reflected_at,
             ..report
         })
     }
@@ -377,7 +382,7 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
 #[path = "asked.rs"]
 mod asked;
 
-use asked::Rewritten;
+pub(super) use asked::Rewritten;
 
 #[path = "nested.rs"]
 mod nested;

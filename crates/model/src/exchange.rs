@@ -7,9 +7,9 @@ use http::{HeaderMap, Method, StatusCode, Uri};
 
 /// A request with every template rendered, ready to send (plain data, D111).
 ///
-/// `Debug` prints header names and the body length, never header values or body bytes, and the
-/// URL without its user info or query, because any of them can carry a secret before the
-/// redactor sees it.
+/// `Debug` prints header names and the body length, never header values or body bytes, and of
+/// the URL only its scheme, because any of them can carry a secret before the redactor sees it
+/// (a `${secret.…}` in a `baseUrl`'s host or path, D1808).
 #[derive(Clone, PartialEq, Eq)]
 #[expect(
     clippy::exhaustive_structs,
@@ -129,24 +129,16 @@ impl fmt::Debug for HeaderNames<'_> {
     }
 }
 
-/// Prints a URL's scheme, host, port and path; a query shows only as `?<hidden>`, and user info
-/// never shows.
+/// Prints a URL's scheme and `<hidden>` for the rest: its host, path and query can each hold a
+/// rendered secret (D1808), and user info always can.
 struct UriShown<'a>(&'a Uri);
 
 impl fmt::Debug for UriShown<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let uri = self.0;
-        if let (Some(scheme), Some(host)) = (uri.scheme_str(), uri.host()) {
-            write!(f, "{scheme}://{host}")?;
+        if let Some(scheme) = self.0.scheme_str() {
+            write!(f, "{scheme}://")?;
         }
-        if let Some(port) = uri.port_u16() {
-            write!(f, ":{port}")?;
-        }
-        f.write_str(uri.path())?;
-        if uri.query().is_some() {
-            f.write_str("?<hidden>")?;
-        }
-        Ok(())
+        f.write_str("<hidden>")
     }
 }
 
@@ -303,15 +295,17 @@ mod tests {
     }
 
     #[test]
-    fn debug_shows_the_url_without_its_query_or_user_info() {
-        let uri = Uri::from_static("https://bob:pw-1@api.test:8443/users/7?token=s3cret&x=1");
+    fn debug_shows_only_the_url_s_scheme() {
+        let uri = Uri::from_static("https://bob:pw-1@t3nant.api.test:8443/t3nant-7/users?token=s3cret&x=1");
         let text = format!("{:?}", RenderedRequest::new(Method::GET, uri));
-        assert!(text.contains("uri: https://api.test:8443/users/7?<hidden>,"), "{text}");
-        assert!(!text.contains("s3cret") && !text.contains("pw-1") && !text.contains("bob"), "{text}");
+        assert!(text.contains("uri: https://<hidden>,"), "{text}");
+        for secret in ["s3cret", "pw-1", "bob", "t3nant", "8443", "users"] {
+            assert!(!text.contains(secret), "{secret} shows: {text}");
+        }
         let plain = format!("{:?}", RenderedRequest::new(Method::GET, Uri::from_static("http://h/p")));
-        assert!(plain.contains("uri: http://h/p,"), "{plain}");
+        assert!(plain.contains("uri: http://<hidden>,"), "{plain}");
         let relative = format!("{:?}", RenderedRequest::new(Method::GET, Uri::from_static("/p?q=1")));
-        assert!(relative.contains("uri: /p?<hidden>,"), "{relative}");
+        assert!(relative.contains("uri: <hidden>,"), "{relative}");
     }
 
     #[test]
