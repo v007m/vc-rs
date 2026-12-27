@@ -15,17 +15,25 @@ const driverUrl = 'http://127.0.0.1:4444';
 const startMs = 30_000;
 const loadMs = 90_000;
 const pollMs = 500;
+// Each WebDriver request gets this long, so one that hangs (WebKitWebDriver can, while the page
+// navigates) fails fast and the next poll asks again, rather than waiting out fetch's 300 s.
+const requestMs = 15_000;
 const title = 'API client · Vibranium';
 const page = /^http:\/\/127\.0\.0\.1:\d+\/client$/;
 const rail = 'nav[aria-label="Spaces"]';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function call(method, path, body) {
+async function call(method, path, body, ms = requestMs) {
+  const what = `${method} ${path.replace(/\/session\/[^/]+/, '/session/…')}`;
   const response = await fetch(`${driverUrl}${path}`, {
     method,
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(ms),
+  }).catch((error) => {
+    const late = error.name === 'TimeoutError';
+    throw new Error(late ? `${what} had no answer within ${ms / 1000} s` : `${what}: ${error.cause?.code ?? error.message}`);
   });
   const reply = await response.json().catch(() => ({}));
   return { ok: response.ok, value: reply.value };
@@ -53,12 +61,11 @@ function project() {
   return folder;
 }
 
+// One request at a time: WebKitWebDriver runs a session's commands in turn anyway.
 async function shown(session) {
-  const [url, named, found] = await Promise.all([
-    call('GET', `/session/${session}/url`),
-    call('GET', `/session/${session}/title`),
-    call('POST', `/session/${session}/element`, { using: 'css selector', value: rail }),
-  ]);
+  const url = await call('GET', `/session/${session}/url`);
+  const named = await call('GET', `/session/${session}/title`);
+  const found = await call('POST', `/session/${session}/element`, { using: 'css selector', value: rail });
   const path = typeof url.value === 'string' ? new URL(url.value).pathname : '?';
   const done = page.test(url.value ?? '') && named.value === title && found.ok;
   return { done, seen: `path ${path}, title "${named.value}", rail ${found.ok ? 'shown' : 'missing'}` };
@@ -70,7 +77,8 @@ async function smoke(binary, folder) {
     return { done: status.ok, seen: 'no status' };
   });
   const options = { application: resolve(binary), args: [folder] };
-  const created = await call('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': options } } });
+  const capabilities = { alwaysMatch: { 'tauri:options': options } };
+  const created = await call('POST', '/session', { capabilities }, startMs);
   const session = created.value?.sessionId;
   if (!session) throw new Error(`no session: ${JSON.stringify(created.value?.message ?? created.value)}`);
   try {
