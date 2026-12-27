@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { credentialHeader, TabStore, workspaceOf, type KeptTabs, type TabStorage } from './tabs.ts';
+import {
+  credentialHeader,
+  safeUrl,
+  TabStore,
+  workspaceOf,
+  type KeptTabs,
+  type TabStorage,
+} from './tabs.ts';
 
 function memory(): TabStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -84,6 +91,54 @@ describe('kept tabs (D1691)', () => {
     ]);
     expect(scratch?.kind === 'scratch' && scratch.form.map((row) => row.value)).toEqual([
       'ada',
+      '',
+    ]);
+  });
+
+  it('keeps a credential query param, in its row or the URL, by its name only (D1711)', () => {
+    const storage = memory();
+    const store = new TabStore(storage, 'w');
+    const scratch = kept.tabs[1];
+    if (scratch?.kind !== 'scratch') throw new Error('no scratch tab');
+    const query = [
+      { name: 'api_key', value: 'k-live-51Hx9', on: true },
+      { name: 'page', value: '2', on: true },
+    ];
+    const url = 'https://api.test/me?access_token=at-9f2c&page=2#top';
+    store.write({ active: 0, tabs: [{ ...scratch, url, query }] });
+    const raw = storage.data.get(store.key) ?? '';
+    expect(raw).not.toContain('k-live-51Hx9');
+    expect(raw).not.toContain('at-9f2c');
+    const back = store.read()?.tabs[0];
+    expect(back?.kind === 'scratch' && back.url).toBe(
+      'https://api.test/me?access_token=&page=2#top',
+    );
+    expect(back?.kind === 'scratch' && back.query.map((row) => [row.name, row.value])).toEqual([
+      ['api_key', ''],
+      ['page', '2'],
+    ]);
+  });
+
+  it('drops a credential query value from a URL, however the name is written', () => {
+    expect(safeUrl('https://a.test/x')).toBe('https://a.test/x');
+    expect(safeUrl('https://a.test/x?')).toBe('https://a.test/x?');
+    expect(safeUrl('/x?API_KEY=1&q=a%20b&flag')).toBe('/x?API_KEY=&q=a%20b&flag');
+    expect(safeUrl('/x?api%5Fkey=1&Password=p')).toBe('/x?api%5Fkey=&Password=');
+    expect(safeUrl('/x?client_secret=s#frag?token=t')).toBe('/x?client_secret=#frag?token=');
+    expect(safeUrl('/cb#access_token=a1&state=s')).toBe('/cb#access_token=&state=s');
+    expect(safeUrl('/x?next=/a?key=k&b=1')).toBe('/x?next=/a?key=&b=1');
+    expect(safeUrl('/x?%E0%A4%A=1&token=t')).toBe('/x?%E0%A4%A=1&token=');
+    expect(safeUrl('/x?a+token=1')).toBe('/x?a+token=');
+  });
+
+  it('reads a credential query value slipped in by hand as empty', () => {
+    const storage = memory();
+    const store = new TabStore(storage, 'w');
+    const tab = { kind: 'scratch', url: '/me?token=t1', query: [{ name: 'key', value: 'k1' }] };
+    storage.data.set(store.key, JSON.stringify({ tabs: [tab] }));
+    const read = store.read()?.tabs[0];
+    expect(read?.kind === 'scratch' && [read.url, read.query[0]?.value]).toEqual([
+      '/me?token=',
       '',
     ]);
   });

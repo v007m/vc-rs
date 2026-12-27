@@ -4,7 +4,8 @@ import type { CallType } from './seams.ts';
 
 /**
  * Open Client tabs kept per workspace in `localStorage` (D1691, D1711): an api tab by its full
- * ID, a scratch tab by its request. A header value named like a credential is never kept.
+ * ID, a scratch tab by its request. A header, query param or form field value named like a
+ * credential is never kept, nor is such a param's value in the URL.
  */
 export type KeptScratch = Readonly<{
   kind: 'scratch';
@@ -16,7 +17,7 @@ export type KeptScratch = Readonly<{
   headers: readonly Row[];
   body: string;
   bodyMode: ScratchBodyMode;
-  /** Form fields, credential-like values dropped as headers' are. */
+  /** Form fields, credential-like values dropped as headers' and query params' are. */
   form: readonly Row[];
   gqlQuery: string;
   gqlVariables: string;
@@ -40,13 +41,40 @@ export function credentialHeader(name: string): boolean {
   return CREDENTIAL_NAMES.has(lower) || CREDENTIAL_WORD.test(lower);
 }
 
-/** `rows` as they are kept: a credential header keeps its name, never its value. */
-export function safeHeaders(rows: readonly Row[]): Row[] {
+/** `rows` as they are kept: a header, query param or form field named like a credential keeps its name, never its value. */
+export function safeRows(rows: readonly Row[]): Row[] {
   return rows.map(({ name, value, on }) => ({
     name,
     on,
     value: credentialHeader(name) ? '' : value,
   }));
+}
+
+/** `text` URL-decoded, `+` as a space; as written when it is not valid. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text.replaceAll('+', ' '));
+  } catch {
+    return text;
+  }
+}
+
+/** A `name=value` after `?`, `#`, `&` or another `?`; the value ends at the next of those. */
+const PARAM = /([?#&])([^=?#&]*)=([^?#&]*)/g;
+
+/**
+ * `url` as kept (D1711): in its query and fragment, a param named like a credential
+ * (`access_token`, `api_key`) keeps its name with an empty value.
+ */
+export function safeUrl(url: string): string {
+  const at = url.search(/[?#]/);
+  if (at < 0) return url;
+  const tail = url
+    .slice(at)
+    .replace(PARAM, (whole, mark: string, name: string) =>
+      credentialHeader(decoded(name)) ? `${mark}${name}=` : whole,
+    );
+  return url.slice(0, at) + tail;
 }
 
 /** The workspace a page's tabs belong to: the Scratch Pad, or a project by its name's hash. */
@@ -63,14 +91,14 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function rows(value: unknown, headers: boolean): Row[] {
+function rows(value: unknown): Row[] {
   if (!Array.isArray(value)) return [];
   const read = value.map((row: Record<string, unknown>) => ({
     name: text(row?.name),
     value: text(row?.value),
     on: row?.on !== false,
   }));
-  return headers ? safeHeaders(read) : read;
+  return safeRows(read);
 }
 
 /** One kept tab read back, or undefined when it is not one. */
@@ -85,12 +113,12 @@ function tabOf(value: unknown): KeptTab | undefined {
     title: text(tab.title) || 'Untitled request',
     type,
     method: text(tab.method) || 'GET',
-    url: text(tab.url),
-    query: rows(tab.query, false),
-    headers: rows(tab.headers, true),
+    url: safeUrl(text(tab.url)),
+    query: rows(tab.query),
+    headers: rows(tab.headers),
     body: text(tab.body),
     bodyMode: MODES.find((known) => known === tab.bodyMode) ?? (text(tab.body) ? 'text' : 'none'),
-    form: rows(tab.form, true),
+    form: rows(tab.form),
     gqlQuery: text(tab.gqlQuery),
     gqlVariables: text(tab.gqlVariables),
     auth: text(tab.auth),
@@ -122,7 +150,13 @@ export class TabStore {
   write(kept: KeptTabs): void {
     const safe = kept.tabs.map((tab) =>
       tab.kind === 'scratch'
-        ? { ...tab, headers: safeHeaders(tab.headers), form: safeHeaders(tab.form) }
+        ? {
+            ...tab,
+            url: safeUrl(tab.url),
+            query: safeRows(tab.query),
+            headers: safeRows(tab.headers),
+            form: safeRows(tab.form),
+          }
         : tab,
     );
     try {

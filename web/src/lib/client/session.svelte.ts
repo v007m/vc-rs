@@ -4,7 +4,7 @@ import type { ApiRequest } from './request.svelte.ts';
 import { ScratchTab } from './scratch.svelte.ts';
 import { noSeams, type AdhocPort, type StreamPort } from './seams.ts';
 import { CallTab, message, type CallResult, type VarRow } from './tab.svelte.ts';
-import { safeHeaders, type KeptTab, type KeptTabs } from './tabs.ts';
+import { safeRows, safeUrl, type KeptTab, type KeptTabs } from './tabs.ts';
 
 export type { CallResult, VarRow } from './tab.svelte.ts';
 
@@ -15,25 +15,26 @@ const REOPENABLE = 10;
 
 /**
  * `tab` as kept: an api by ID, or a scratch tab's request. For storage (`safe`) credential-like
- * header values are dropped (D1711); a tab closed in this page keeps them in memory only.
+ * header, query and form values, and such params' values in the URL, are dropped (D1711); a tab
+ * closed in this page keeps them in memory only.
  */
 function keptOf(tab: ClientTab, safe: boolean): KeptTab {
   if (tab.kind === 'api') return { kind: 'api', api: tab.api.id };
   const { title, type, method, url, body, bodyMode, gqlQuery, gqlVariables, auth } = tab;
   const copy = (rows: readonly Row[]): Row[] =>
     rows.map(({ name, value, on }) => ({ name, value, on }));
-  const [headers, form] = [copy(tab.headers), copy(tab.form)];
+  const kept = (rows: readonly Row[]): Row[] => (safe ? safeRows(rows) : copy(rows));
   return {
     kind: 'scratch',
     title,
     type,
     method,
-    url,
-    query: copy(tab.query),
-    headers: safe ? safeHeaders(headers) : headers,
+    url: safe ? safeUrl(url) : url,
+    query: kept(tab.query),
+    headers: kept(tab.headers),
     body,
     bodyMode,
-    form: safe ? safeHeaders(form) : form,
+    form: kept(tab.form),
     gqlQuery,
     gqlVariables,
     auth,
