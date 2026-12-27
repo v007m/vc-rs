@@ -13,6 +13,9 @@ use crate::{Engine, EngineError};
 
 /// The longest secret name the Scratch Pad keeps.
 const NAME_LIMIT: usize = 128;
+/// How long a value lasts on Linux, whose kernel keyring forgets it at a restart (D1755).
+const SESSION_ONLY: &str =
+    "on Linux the kernel keyring keeps a value for the login session only: after a restart, store it again";
 
 /// A Scratch Pad secret, by name: never its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +96,13 @@ impl Engine {
         Ok(done)
     }
 
+    /// How long a stored value lasts when the OS keychain forgets values on its own: on Linux,
+    /// the login session (D1755); none elsewhere, where a value stays until it is removed.
+    #[must_use]
+    pub fn scratchpad_secrets_lifetime(&self) -> Option<&'static str> {
+        lifetime(std::env::consts::OS)
+    }
+
     /// The keychain, in the Scratch Pad only.
     fn scratch_keychain(&self) -> Result<Arc<dyn Keychain>, EngineError> {
         if !self.is_scratchpad() {
@@ -124,6 +134,12 @@ impl Engine {
             Err(other) => Err(other),
         }
     }
+}
+
+/// How long a value lasts in the OS keychain of `os` (`std::env::consts::OS`), when not until
+/// it is removed.
+fn lifetime(os: &str) -> Option<&'static str> {
+    (os == "linux").then_some(SESSION_ONLY)
 }
 
 /// Whether the schema line `line` declares `name`.

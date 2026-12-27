@@ -1,6 +1,6 @@
 <script lang="ts">
   import Dialog from '#lib/ui/Dialog.svelte';
-  import type { ScratchSecrets } from './scratchSecrets.svelte.ts';
+  import { lifetimeLine, type ScratchSecrets } from './scratchSecrets.svelte.ts';
   import SecretValueDialog from './SecretValueDialog.svelte';
 
   /**
@@ -22,6 +22,7 @@
     Kept in your OS keychain under <code>io.github.v007m.vibranium.scratchpad</code>, by name. A
     request reads one as <code>{'${secret.NAME}'}</code>; no screen shows its value.
   </p>
+  {#if secrets.lifetime}<p class="lifetime" role="note">{lifetimeLine(secrets.lifetime)}</p>{/if}
   {#if secrets.error}<p class="error" role="alert">{secrets.error}</p>{/if}
   <table class="vc-table" aria-busy={busy}>
     <caption class="vc-sr">Scratch Pad secrets</caption>
@@ -112,6 +113,7 @@
     gap: 12px;
   }
   .intro,
+  .lifetime,
   .empty,
   .status {
     margin: 0;

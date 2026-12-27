@@ -277,6 +277,9 @@ message ScratchpadSecret {
 
 message ListScratchpadSecretsResponse {
   repeated ScratchpadSecret secrets = 1;
+  // How long a stored value lasts when the OS keychain forgets values on its own: on Linux, the
+  // login session (D1755). Empty elsewhere, where a value stays until it is removed.
+  string lifetime = 2;
 }
 
 message SetSecretRequest {

@@ -435,6 +435,10 @@ pub struct ScratchpadSecret {
 pub struct ListScratchpadSecretsResponse {
     #[prost(message, repeated, tag="1")]
     pub secrets: ::prost::alloc::vec::Vec<ScratchpadSecret>,
+    /// How long a stored value lasts when the OS keychain forgets values on its own: on Linux, the
+    /// login session (D1755). Empty elsewhere, where a value stays until it is removed.
+    #[prost(string, tag="2")]
+    pub lifetime: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetSecretRequest {

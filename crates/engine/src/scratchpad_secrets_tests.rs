@@ -8,7 +8,7 @@ use vc_testkit::{
     FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
 };
 
-use super::{ScratchSecret, SecretsRemoved};
+use super::{ScratchSecret, SecretsRemoved, lifetime};
 use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
 
 const SERVICE: &str = "io.github.v007m.vibranium.scratchpad";
@@ -96,4 +96,15 @@ fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         if path.is_dir() { found.extend(walk(&path)) } else { found.push(path) }
     }
     found
+}
+
+#[test]
+fn a_value_lasts_for_the_login_session_on_linux_only() {
+    let session =
+        "on Linux the kernel keyring keeps a value for the login session only: after a restart, store it again";
+    assert_eq!(lifetime("linux"), Some(session));
+    assert_eq!((lifetime("macos"), lifetime("windows")), (None, None));
+    let data = tempfile::tempdir().unwrap();
+    let (engine, _) = pad(data.path(), &Arc::new(MemoryKeychain::new()));
+    assert_eq!(engine.scratchpad_secrets_lifetime(), lifetime(std::env::consts::OS));
 }

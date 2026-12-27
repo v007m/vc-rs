@@ -1020,6 +1020,7 @@ pub fn vc_engine::Engine::prune_history(&self, core::option::Option<u32>) -> cor
 impl vc_engine::Engine
 pub fn vc_engine::Engine::remove_scratchpad_secrets(&self, &[alloc::string::String]) -> core::result::Result<vc_engine::SecretsRemoved, vc_engine::EngineError>
 pub fn vc_engine::Engine::scratchpad_secrets(&self) -> core::result::Result<alloc::vec::Vec<vc_engine::ScratchSecret>, vc_engine::EngineError>
+pub fn vc_engine::Engine::scratchpad_secrets_lifetime(&self) -> core::option::Option<&'static str>
 pub fn vc_engine::Engine::set_scratchpad_secret(&self, &str, alloc::string::String) -> core::result::Result<(), vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::rename(&self, &str, &str) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
@@ -1086,8 +1087,6 @@ pub fn vc_engine::EngineBuilder::notifiers(self, alloc::rcs::arc::Arc<dyn vc_int
 pub fn vc_engine::EngineBuilder::plugin_launcher(self, std::path::PathBuf) -> Self
 pub const fn vc_engine::EngineBuilder::plugin_stderr(self, vc_interfaces::plugin::PluginStderr) -> Self
 pub fn vc_engine::EngineBuilder::plugins(self, alloc::rcs::arc::Arc<dyn vc_interfaces::plugin_store::PluginStore>) -> Self
-pub fn vc_engine::EngineBuilder::scratchpad() -> core::result::Result<Self, vc_engine::EngineError>
-pub fn vc_engine::EngineBuilder::scratchpad_at(&std::path::Path) -> core::result::Result<Self, vc_engine::EngineError>
 pub fn vc_engine::EngineBuilder::sources(self, alloc::rcs::arc::Arc<dyn vc_interfaces::source::SourceProvider>) -> Self
 pub fn vc_engine::EngineBuilder::stream_transport(self, alloc::rcs::arc::Arc<dyn vc_interfaces::stream::StreamTransport>) -> Self
 pub fn vc_engine::EngineBuilder::transport(self, alloc::rcs::arc::Arc<dyn vc_interfaces::transport::Transport>) -> Self
@@ -1096,6 +1095,9 @@ pub fn vc_engine::EngineBuilder::user_config(self, std::path::PathBuf) -> Self
 pub fn vc_engine::EngineBuilder::vcs(self, alloc::rcs::arc::Arc<dyn vc_interfaces::vcs::Vcs>) -> Self
 pub fn vc_engine::EngineBuilder::watcher(self, alloc::rcs::arc::Arc<dyn vc_interfaces::watch::FileWatcher>) -> Self
 pub fn vc_engine::EngineBuilder::writer(self, alloc::rcs::arc::Arc<dyn vc_interfaces::source::SourceWriter>) -> Self
+impl vc_engine::EngineBuilder
+pub fn vc_engine::EngineBuilder::scratchpad() -> core::result::Result<Self, vc_engine::EngineError>
+pub fn vc_engine::EngineBuilder::scratchpad_at(&std::path::Path) -> core::result::Result<Self, vc_engine::EngineError>
 impl core::fmt::Debug for vc_engine::EngineBuilder
 pub fn vc_engine::EngineBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct vc_engine::ErrorKind

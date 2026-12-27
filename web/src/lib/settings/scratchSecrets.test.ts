@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeEngine } from '#lib/testing/engine.ts';
 import {
+  lifetimeLine,
   removedLine,
   ScratchSecrets,
   scratchSecretsPort,
@@ -22,6 +23,7 @@ function engine() {
         { name: 'API_KEY', stored: true },
         { name: 'USED', stored: false },
       ],
+      lifetime: 'on Linux the kernel keyring keeps a value for the login session only',
     }),
     setSecret,
     removeSecrets,
@@ -33,10 +35,13 @@ describe('scratchSecretsPort', () => {
   it('lists by name, sets a value and removes by name or all', async () => {
     const { client, setSecret, removeSecrets } = engine();
     const port = scratchSecretsPort(client);
-    expect(await port.list()).toEqual([
-      { name: 'API_KEY', stored: true },
-      { name: 'USED', stored: false },
-    ]);
+    expect(await port.list()).toEqual({
+      entries: [
+        { name: 'API_KEY', stored: true },
+        { name: 'USED', stored: false },
+      ],
+      lifetime: 'on Linux the kernel keyring keeps a value for the login session only',
+    });
     await port.set('API_KEY', 'v');
     expect(setSecret.mock.calls[0]?.[0]).toMatchObject({ name: 'API_KEY', value: 'v' });
     expect(await port.remove(['USED'])).toEqual({ removed: [], kept: ['USED'] });
@@ -47,7 +52,7 @@ describe('scratchSecretsPort', () => {
 
 function fake(over: Partial<ScratchSecretsPort> = {}): ScratchSecretsPort {
   return {
-    list: vi.fn(async () => [{ name: 'API_KEY', stored: true }]),
+    list: vi.fn(async () => ({ entries: [{ name: 'API_KEY', stored: true }], lifetime: '' })),
     set: vi.fn(async () => {}),
     remove: vi.fn(async () => ({ removed: ['API_KEY'], kept: [] })),
     ...over,
@@ -60,6 +65,7 @@ describe('ScratchSecrets', () => {
     const secrets = new ScratchSecrets(port);
     await secrets.load();
     expect(secrets.entries).toEqual([{ name: 'API_KEY', stored: true }]);
+    expect(secrets.lifetime).toBe('');
     expect(await secrets.store('API_KEY', 's3cr3t')).toBe(true);
     expect(port.set).toHaveBeenCalledWith('API_KEY', 's3cr3t');
     expect(port.list).toHaveBeenCalledTimes(2);
@@ -90,6 +96,15 @@ describe('ScratchSecrets', () => {
     expect(await secrets.store('1x', 'v')).toBe(false);
     expect(secrets.error).toBe('not an identifier');
     expect(secrets.notice).toBeUndefined();
+  });
+});
+
+describe('lifetimeLine', () => {
+  it('is the lifetime as a sentence, and nothing when there is none', () => {
+    expect(lifetimeLine('on Linux a value lasts for the login session')).toBe(
+      'On Linux a value lasts for the login session.',
+    );
+    expect(lifetimeLine('')).toBe('');
   });
 });
 

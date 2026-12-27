@@ -4,6 +4,12 @@ import type { EngineService } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 /** A Scratch Pad secret by name, and whether the OS keychain holds a value for it. */
 export type ScratchSecret = Readonly<{ name: string; stored: boolean }>;
 
+/**
+ * The secrets, and how long a stored value lasts when the OS keychain forgets values on its own
+ * (on Linux, the login session; D1755); empty where a value stays until it is deleted.
+ */
+export type Listed = Readonly<{ entries: ScratchSecret[]; lifetime: string }>;
+
 /** What a delete did: the names gone, and those kept because a saved request uses them. */
 export type Removed = Readonly<{ removed: readonly string[]; kept: readonly string[] }>;
 
@@ -12,7 +18,7 @@ export type Removed = Readonly<{ removed: readonly string[]; kept: readonly stri
  * way, into the keychain, and no call gives one back.
  */
 export interface ScratchSecretsPort {
-  list(): Promise<ScratchSecret[]>;
+  list(): Promise<Listed>;
   set(name: string, value: string): Promise<void>;
   remove(names: readonly string[] | 'all'): Promise<Removed>;
 }
@@ -26,8 +32,8 @@ type SecretsClient = Pick<
 export function scratchSecretsPort(client: SecretsClient): ScratchSecretsPort {
   return {
     async list() {
-      const { secrets } = await client.listScratchpadSecrets({});
-      return secrets.map(({ name, stored }) => ({ name, stored }));
+      const { secrets, lifetime } = await client.listScratchpadSecrets({});
+      return { entries: secrets.map(({ name, stored }) => ({ name, stored })), lifetime };
     },
     async set(name, value) {
       await client.setSecret({ name, value });
@@ -49,9 +55,16 @@ export function removedLine({ removed, kept }: Removed): string {
   return [...gone, ...stay].join(' ') || 'Nothing to delete.';
 }
 
+/** `lifetime` as a sentence for the screen: `On Linux … again.`; empty when it is. */
+export function lifetimeLine(lifetime: string): string {
+  return lifetime ? `${lifetime.charAt(0).toUpperCase()}${lifetime.slice(1)}.` : '';
+}
+
 /** The secrets list on Your settings in the Scratch Pad; it holds names, never a value. */
 export class ScratchSecrets {
   entries: readonly ScratchSecret[] = $state.raw([]);
+  /** How long a stored value lasts, as [`Listed`] says; empty when until deleted. */
+  lifetime = $state('');
   state: 'loading' | 'idle' | 'busy' = $state('loading');
   error: string | undefined = $state();
   notice: string | undefined = $state();
@@ -63,7 +76,7 @@ export class ScratchSecrets {
 
   async load(): Promise<void> {
     await this.#act(async () => {
-      this.entries = await this.#port.list();
+      this.#show(await this.#port.list());
     });
   }
 
@@ -71,7 +84,7 @@ export class ScratchSecrets {
   async store(name: string, value: string): Promise<boolean> {
     return this.#act(async () => {
       await this.#port.set(name, value);
-      this.entries = await this.#port.list();
+      this.#show(await this.#port.list());
       this.notice = `Stored ${name}.`;
     });
   }
@@ -87,9 +100,14 @@ export class ScratchSecrets {
   async #removing(names: readonly string[] | 'all'): Promise<void> {
     await this.#act(async () => {
       const done = await this.#port.remove(names);
-      this.entries = await this.#port.list();
+      this.#show(await this.#port.list());
       this.notice = removedLine(done);
     });
+  }
+
+  #show({ entries, lifetime }: Listed): void {
+    this.entries = entries;
+    this.lifetime = lifetime;
   }
 
   /** Runs `work`, keeping the engine's reason when it fails; true when it did not. */

@@ -13959,9 +13959,15 @@ impl serde::Serialize for ListScratchpadSecretsResponse {
         if !self.secrets.is_empty() {
             len += 1;
         }
+        if !self.lifetime.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.ListScratchpadSecretsResponse", len)?;
         if !self.secrets.is_empty() {
             struct_ser.serialize_field("secrets", &self.secrets)?;
+        }
+        if !self.lifetime.is_empty() {
+            struct_ser.serialize_field("lifetime", &self.lifetime)?;
         }
         struct_ser.end()
     }
@@ -13974,11 +13980,13 @@ impl<'de> serde::Deserialize<'de> for ListScratchpadSecretsResponse {
     {
         const FIELDS: &[&str] = &[
             "secrets",
+            "lifetime",
         ];
 
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Secrets,
+            Lifetime,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -14001,6 +14009,7 @@ impl<'de> serde::Deserialize<'de> for ListScratchpadSecretsResponse {
                     {
                         match value {
                             "secrets" => Ok(GeneratedField::Secrets),
+                            "lifetime" => Ok(GeneratedField::Lifetime),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -14021,6 +14030,7 @@ impl<'de> serde::Deserialize<'de> for ListScratchpadSecretsResponse {
                     V: serde::de::MapAccess<'de>,
             {
                 let mut secrets__ = None;
+                let mut lifetime__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Secrets => {
@@ -14029,10 +14039,17 @@ impl<'de> serde::Deserialize<'de> for ListScratchpadSecretsResponse {
                             }
                             secrets__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Lifetime => {
+                            if lifetime__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lifetime"));
+                            }
+                            lifetime__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ListScratchpadSecretsResponse {
                     secrets: secrets__.unwrap_or_default(),
+                    lifetime: lifetime__.unwrap_or_default(),
                 })
             }
         }

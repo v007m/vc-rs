@@ -20,8 +20,10 @@ async fn list_secrets(
     api: Arc<EngineApi>,
     _: wire::ListScratchpadSecretsRequest,
 ) -> Result<wire::ListScratchpadSecretsResponse, ConnectError> {
-    let secrets = api.blocking(vc_engine::Engine::scratchpad_secrets).await?;
-    Ok(wire::ListScratchpadSecretsResponse { secrets: secrets.into_iter().map(wired).collect() })
+    let (secrets, lifetime) =
+        api.blocking(|engine| Ok((engine.scratchpad_secrets()?, engine.scratchpad_secrets_lifetime()))).await?;
+    let lifetime = lifetime.unwrap_or_default().to_owned();
+    Ok(wire::ListScratchpadSecretsResponse { secrets: secrets.into_iter().map(wired).collect(), lifetime })
 }
 
 async fn set_secret(

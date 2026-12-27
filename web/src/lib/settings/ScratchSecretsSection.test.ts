@@ -4,13 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { ScratchSecrets, type ScratchSecretsPort } from './scratchSecrets.svelte.ts';
 import ScratchSecretsSection from './ScratchSecretsSection.svelte';
 
-async function setup() {
+async function setup(lifetime = '') {
   let list = [
     { name: 'API_KEY', stored: true },
     { name: 'OLD', stored: false },
   ];
   const port: ScratchSecretsPort = {
-    list: vi.fn(async () => list),
+    list: vi.fn(async () => ({ entries: list, lifetime })),
     set: vi.fn(async (name: string) => {
       if (!list.some((s) => s.name === name)) list = [...list, { name, stored: true }];
     }),
@@ -80,5 +80,17 @@ describe('ScratchSecretsSection', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove all' }));
     expect(port.remove).toHaveBeenLastCalledWith('all');
     expect(within(section()).getByText('No Scratch Pad secrets yet.')).toBeTruthy();
+  });
+
+  it('says how long a value lasts only when the keychain forgets values on its own', async () => {
+    const { view } = await setup(
+      'on Linux the kernel keyring keeps a value for the login session only',
+    );
+    expect(within(section()).getByRole('note').textContent).toBe(
+      'On Linux the kernel keyring keeps a value for the login session only.',
+    );
+    view.unmount();
+    await setup();
+    expect(within(section()).queryByRole('note')).toBeNull();
   });
 });

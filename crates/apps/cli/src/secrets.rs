@@ -62,13 +62,23 @@ pub fn run(args: &SecretsArgs) -> anyhow::Result<Outcome> {
 
 fn list(engine: &Engine) -> Result<String, vc_engine::EngineError> {
     let secrets = engine.scratchpad_secrets()?;
+    let lifetime = engine.scratchpad_secrets_lifetime();
     if secrets.is_empty() {
-        return Ok("no Scratch Pad secrets\n".to_owned());
+        return Ok(lasting("no Scratch Pad secrets\n".to_owned(), lifetime));
     }
     let line = |secret: &vc_engine::ScratchSecret| {
         format!("{}  {}\n", secret.name, if secret.stored { "stored" } else { "missing" })
     };
-    Ok(secrets.iter().map(line).collect())
+    Ok(lasting(secrets.iter().map(line).collect(), lifetime))
+}
+
+/// `text`, then a `note:` line saying how long a value lasts when the keychain forgets it on
+/// its own (Linux, D1755).
+fn lasting(text: String, lifetime: Option<&str>) -> String {
+    match lifetime {
+        Some(lifetime) => format!("{text}note: {lifetime}\n"),
+        None => text,
+    }
 }
 
 fn set(engine: &Engine, name: &str) -> anyhow::Result<Result<String, vc_engine::EngineError>> {
@@ -83,7 +93,8 @@ fn set(engine: &Engine, name: &str) -> anyhow::Result<Result<String, vc_engine::
         eprintln!();
     }
     let value = value.trim_end_matches(['\r', '\n']).to_owned();
-    Ok(engine.set_scratchpad_secret(name, value).map(|()| format!("stored {name} in the OS keychain\n")))
+    let stored = |()| lasting(format!("stored {name} in the OS keychain\n"), engine.scratchpad_secrets_lifetime());
+    Ok(engine.set_scratchpad_secret(name, value).map(stored))
 }
 
 fn remove(engine: &Engine, names: &[String], all: bool) -> Result<String, vc_engine::EngineError> {
@@ -120,4 +131,15 @@ fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::
 #[cfg(not(unix))]
 fn hidden<T>(_terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
     read()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lasting;
+
+    #[test]
+    fn a_lifetime_is_a_note_after_the_text() {
+        assert_eq!(lasting("stored A\n".to_owned(), Some("for the session")), "stored A\nnote: for the session\n");
+        assert_eq!(lasting("stored A\n".to_owned(), None), "stored A\n");
+    }
 }
