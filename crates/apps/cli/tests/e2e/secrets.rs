@@ -17,8 +17,17 @@ fn an_empty_scratchpad_lists_no_secrets_and_a_blank_value_is_refused() {
     let project = Project::new(&[]);
     let listed = project.vc(&["secrets", "list", "--scratchpad"]).output().unwrap();
     assert_eq!(listed.status.code(), Some(0), "{}", said(&listed));
-    assert_eq!(String::from_utf8_lossy(&listed.stdout), "no Scratch Pad secrets\n");
+    assert_eq!(String::from_utf8_lossy(&listed.stdout), format!("no Scratch Pad secrets\n{}", lifetime_note()));
     let blank = project.vc(&["secrets", "set", "TOKEN", "--scratchpad"]).output().unwrap();
     assert_eq!(blank.status.code(), Some(2), "{}", said(&blank));
     assert!(String::from_utf8_lossy(&blank.stderr).contains("cannot be blank"), "{}", said(&blank));
+}
+
+/// The line `list` and `set` end with where the keychain forgets values on its own (D1755).
+fn lifetime_note() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "note: on Linux the kernel keyring keeps a value for the login session only: after a restart, store it again\n"
+    } else {
+        ""
+    }
 }
