@@ -42,7 +42,7 @@ Secrets you use in the Scratch Pad are kept in your OS keychain, never in its fi
 Manage them by name with [`vc secrets`](/vc-rs/reference/cli/secrets/), which never prints a value:
 
 ```sh
-vc secrets set GITHUB_TOKEN --scratchpad    # reads the value from stdin, hidden at a terminal (piped in on Windows)
+vc secrets set GITHUB_TOKEN --scratchpad    # reads the value from stdin, hidden at a terminal (piped in on Windows); a piped PEM key keeps its lines
 vc secrets list --scratchpad
 vc secrets remove --all --scratchpad
 ```

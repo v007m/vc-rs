@@ -35,7 +35,7 @@ Each open request has its own tab, and the tabs are kept for next time, without 
 | Next or previous tab | ⌥] and ⌥[ | ⌃Tab and ⌃⇧Tab |
 | Tab 1 to 9 | ⌥1 to ⌥9 | ⌥1 to ⌥9 |
 
-A browser keeps ⌘T and ⌘W for itself, so `vc ui` uses ⌥ instead. Off a Mac, Ctrl stands for ⌘ and Alt for ⌥. While you type in a field or the body editor, the ⌥ chords type their characters (⌥5 is `[` on a German Mac), so click outside the field first.
+A browser keeps ⌘T and ⌘W for itself, so `vc ui` uses ⌥ instead. Off a Mac, Ctrl stands for ⌘ and Alt for ⌥. While you type in a field or the body editor, the ⌥ chords type their characters (⌥5 is `[` on a German Mac), so click outside the field first. Off a Mac the same goes for Ctrl+Alt+C, the code panel's chord, since AltGr sends Ctrl+Alt on Windows (AltGr+C is `ć` on a Polish layout).
 
 ## Send a request
 
@@ -102,7 +102,7 @@ The **Env** pill at the top shows the environment requests are sent under: the m
 - **Layers**: **Add layer** stacks another profile on top; a later layer wins. **×** drops one.
 - **Globals** counts the vars your own config sets for every project. **Edit in Your settings** opens them.
 - **Explain merged config** lists every setting and var with the layer that set it, as `vc config explain` does.
-- **Manage environments…** opens a grid: variables as rows; **All** (the config's own `vars`) and each environment as columns. Edit a cell, rename an environment in its header, or use **Add variable** and **Add environment**. **Save** writes `vibranium.config.yaml` in one guarded edit. A secret, or a value set elsewhere in the file, shows locked.
+- **Manage environments…** opens a grid: variables as rows; **All** (the config's own `vars`) and each environment as columns. Edit a cell, rename an environment in its header, or use **Add variable** and **Add environment**. **Save** writes `vibranium.config.yaml` in one guarded edit. A secret, or a value set elsewhere in the file, shows locked. Only the names you add or change are checked, so a var or environment the file already names another way never stops a save.
 
 The environment you pick lasts for the session. Every request, Copy as cURL and stream goes under it.
 
