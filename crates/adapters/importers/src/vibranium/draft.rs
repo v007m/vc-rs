@@ -4,12 +4,15 @@
 //! under a credential's name, at any depth of a key that sends it, becomes `${secret.NAME}`, as do
 //! words too random to be anything but a secret (D1753); a check is copied as written (D1759).
 //! Every `${secret.NAME}` the apis and the base URL use is declared in the project, and every
-//! config var they read goes with them (D1758, D1784).
+//! config var they read goes with them (D1758, D1784). With `--operation`, a file none of whose
+//! apis it names is passed over whole: never refused, and none of its notes or secrets (D1791).
+//! A `query` or `save` whose values are not all text is copied as written (D1794), and an api
+//! of a type that takes no `path`, `method` or `query` gets none (D1795).
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{DraftApi, DraftGroup, ImportDraft, ImportNote, ImportOptions, SecretFinding};
-use vc_model::{CONFIG_FILES, Method, credential, template_reads};
+use vc_model::{CONFIG_FILES, Method, Protocol, credential, template_reads};
 
 use crate::naming::camel;
 use crate::secret::{Found, Secrets};
@@ -28,6 +31,9 @@ const CHECKS: [&str; 2] = ["expect", "saveOn"];
 /// The draft of `doc`, an api file whose config sets `vars` (under its default profile).
 pub fn draft(doc: &Value, vars: &Value, opts: &ImportOptions) -> Result<ImportDraft, String> {
     let apis = doc.get("apis").and_then(Value::as_array).ok_or("it has no `apis` list")?;
+    if !opts.only.is_empty() && !apis.iter().any(|item| wanted(item, opts)) {
+        return Ok(ImportDraft::default());
+    }
     refuse_uncarried(doc)?;
     let base = Base::of(doc.get("baseUrl").and_then(Value::as_str).unwrap_or_default(), vars, &opts.file_id);
     let mut found = Found { notes: dropped(doc), ..Found::default() };
@@ -154,25 +160,46 @@ fn at(item: &Map<String, Value>) -> String {
     format!("{method} {}", text("path"))
 }
 
+/// The draft of `item`: its request keys only where its type takes them, so a plugin's type
+/// gets no `path` (D1795), and a `query` or `save` with a value that is not text in `extra`,
+/// as written (D1794).
 fn api(item: &Map<String, Value>, prefix: &str, secrets: &mut Secrets<'_>) -> DraftApi {
     let text = |key: &str| item.get(key).and_then(Value::as_str).map(str::to_owned);
-    let method = text("method").and_then(|name| Method::named(&name.to_ascii_uppercase())).unwrap_or(Method::Get);
-    let extra = item.iter().filter(|(key, _)| !OWN.contains(&key.as_str()));
+    let protocol = Protocol::written(item.get("type").and_then(Value::as_str));
+    let taken = |key: &str| item.get(key).filter(|_| protocol.takes_api_key(key));
+    let method = taken("method").and_then(Value::as_str).and_then(|name| Method::named(&name.to_ascii_uppercase()));
+    let path = taken("path").and_then(Value::as_str).unwrap_or_default();
+    let vars = fields("var", item.get("vars"), secrets);
+    let query = fields("query", taken("query"), secrets);
+    let body = item.get("body").map(|body| deep("body", body.clone(), secrets));
+    let mut extra: IndexMap<String, Value> = item
+        .iter()
+        .filter(|(key, _)| !OWN.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), scrubbed(key, value, secrets)))
+        .collect();
     DraftApi {
         id: text("id").unwrap_or_default(),
         name: text("name"),
-        method,
-        path: format!("{prefix}{}", text("path").unwrap_or_default()),
-        vars: fields("var", item.get("vars"), secrets),
-        query: fields("query", item.get("query"), secrets)
-            .into_iter()
-            .map(|(name, value)| (name, scalar(&value)))
-            .collect(),
-        body: item.get("body").map(|body| deep("body", body.clone(), secrets)),
-        save: object(item.get("save")).into_iter().map(|(name, value)| (name, scalar(&value))).collect(),
-        extra: extra.map(|(key, value)| (key.clone(), scrubbed(key, value, secrets))).collect(),
+        method: method.unwrap_or(Method::Get),
+        path: if protocol.takes_api_key("path") { format!("{prefix}{path}") } else { String::new() },
+        vars,
+        query: texts("query", query, &mut extra),
+        body,
+        save: texts("save", object(item.get("save")), &mut extra),
+        extra,
         ..DraftApi::default()
     }
+}
+
+/// `fields` of the key `key` as text by name when each value is text; else none, and the map
+/// goes into `extra` as written, so a `{$cel: …}`, a list or a number keeps its type (D1794).
+fn texts(key: &str, fields: IndexMap<String, Value>, extra: &mut IndexMap<String, Value>) -> IndexMap<String, String> {
+    let text: Option<IndexMap<String, String>> =
+        fields.iter().map(|(name, value)| value.as_str().map(|text| (name.clone(), text.to_owned()))).collect();
+    text.unwrap_or_else(|| {
+        extra.insert(key.to_owned(), Value::Object(fields.into_iter().collect()));
+        IndexMap::new()
+    })
 }
 
 /// `value` of the key `key` with its secrets replaced: a credential header written out, and, at
@@ -247,8 +274,4 @@ fn used_secrets(item: &Map<String, Value>, place: &str, secrets: &mut Vec<Secret
 
 fn object(value: Option<&Value>) -> IndexMap<String, Value> {
     value.and_then(Value::as_object).map(|map| map.clone().into_iter().collect()).unwrap_or_default()
-}
-
-fn scalar(value: &Value) -> String {
-    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
 }

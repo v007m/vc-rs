@@ -7,7 +7,7 @@ use vc_interfaces::{
 use vc_model::{FileKind, Method};
 use vc_testkit::{FakeVcs, MemorySources};
 
-use super::drafted;
+use super::{api_file, drafted};
 use crate::create::header;
 use crate::sample::{builder, engine};
 use crate::{EngineError, ImportRequest};
@@ -221,4 +221,40 @@ fn the_operations_an_import_took_by_id_are_kept_in_its_source_for_sync() {
     let api = changes.files.iter().find(|file| file.path == "services/pets/pets.api.yaml");
     let source = "  include:\n    - pets\n  operations:\n    - createPet\n\napis:";
     assert!(api.is_some_and(|api| api.after.contains(source)), "{api:?}");
+}
+
+#[test]
+fn a_copied_api_of_a_plugins_type_is_written_without_a_path() {
+    let extra = |pairs: &[(&str, serde_json::Value)]| pairs.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+    let kv = DraftApi {
+        id: "getUser".to_owned(),
+        extra: extra(&[("type", json!("kv")), ("kv", json!({"op": "get"}))]),
+        ..DraftApi::default()
+    };
+    let socket = DraftApi {
+        id: "ws".to_owned(),
+        path: "/ws".to_owned(),
+        extra: extra(&[("type", json!("websocket"))]),
+        ..DraftApi::default()
+    };
+    let group = DraftGroup { file_id: "users".to_owned(), apis: vec![kv, socket], ..DraftGroup::default() };
+    let want = "baseUrl: \"\"\n\napis:\n  - id: getUser\n    name: Get user\n    type: kv\n    kv:\n      op: get\n  - id: ws\n    name: Ws\n    path: /ws\n    type: websocket\n";
+    assert_eq!(api_file(&group, "", None), want);
+}
+
+#[test]
+fn a_copied_save_and_query_that_are_not_text_are_written_as_yaml() {
+    let extra = [
+        ("query".to_owned(), json!({"tags": ["a", "b"], "limit": 5})),
+        ("save".to_owned(), json!({"count": {"$cel": "size(response.body)"}})),
+    ];
+    let api = DraftApi {
+        id: "list".to_owned(),
+        path: "/items".to_owned(),
+        extra: extra.into_iter().collect(),
+        ..DraftApi::default()
+    };
+    let group = DraftGroup { file_id: "shop".to_owned(), apis: vec![api], ..DraftGroup::default() };
+    let want = "baseUrl: https://shop.test\n\napis:\n  - id: list\n    name: List\n    path: /items\n    query:\n      limit: 5\n      tags:\n        - a\n        - b\n    save:\n      count:\n        $cel: size(response.body)\n";
+    assert_eq!(api_file(&group, "https://shop.test", None), want);
 }

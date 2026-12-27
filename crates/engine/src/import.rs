@@ -6,7 +6,7 @@ use std::sync::Arc;
 use vc_adapter_importers::ImporterRegistry;
 use vc_adapter_system::SystemEnvironment;
 use vc_interfaces::{
-    DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportNote, ImportOptions, ImportSource, Importer,
+    DatasetOptions, DraftApi, DraftGroup, FetchError, ImportDraft, ImportNote, ImportOptions, ImportSource, Importer,
     RecordingFilter, SpecFetcher, Transport,
 };
 use vc_model::{FileKind, SourcePath};
@@ -162,12 +162,16 @@ impl Engine {
         ImporterRegistry::builtin().names().map(str::to_owned).collect()
     }
 
-    /// The changes that place a recorded (or copied) `draft`'s apis in the project's api files.
+    /// The changes that place a recorded (or copied) `draft`'s apis in the project's api files;
+    /// a copy (`vibranium`) whose `--operation` names an api it lacks is refused (D1792).
     fn recorded_import(
         &self,
         project: &Authoring,
         (mut draft, request): (ImportDraft, &ImportRequest),
     ) -> Result<Changes, EngineError> {
+        if request.kind == "vibranium" {
+            matched(&draft, request)?;
+        }
         known_auth(project, &mut draft);
         let homes = self.homes(&request.profiles);
         let schema = self.secrets_schema()?;
@@ -282,17 +286,34 @@ fn one_origin<'id>(file_id: Option<&'id str>, groups: &[DraftGroup]) -> Result<O
     ))
 }
 
-/// Refuses a spec import whose `--include` or `--operation` keeps no operation, naming the filter,
-/// so nothing is written.
+/// Refuses an import whose `--include` or `--operation` keeps no operation, naming the filter,
+/// or with an `--operation` that names none of the operations it keeps, naming each such one
+/// (D1792), so nothing is written.
 fn matched(draft: &ImportDraft, request: &ImportRequest) -> Result<(), EngineError> {
     let filtered = !request.include.is_empty() || !request.only.is_empty();
-    if !filtered || draft.groups.iter().any(|group| !group.apis.is_empty()) {
+    let none = draft.groups.iter().all(|group| group.apis.is_empty());
+    let missed = unmatched(draft, &request.only);
+    let filter: Vec<String> = if filtered && none {
+        let include = request.include.iter().map(|value| format!("--include {value}"));
+        include.chain(request.only.iter().map(|value| format!("--operation {value}"))).collect()
+    } else {
+        missed.iter().map(|value| format!("--operation {value}")).collect()
+    };
+    if filter.is_empty() {
         return Ok(());
     }
-    let include = request.include.iter().map(|value| format!("--include {value}"));
-    let filter: Vec<String> = include.chain(request.only.iter().map(|value| format!("--operation {value}"))).collect();
     let reason = format!("no operation in {} matches the filter `{}`", request.source, filter.join(" "));
     Err(refused(reason, "--include takes a tag or a path prefix, --operation an operation ID, as the spec writes them"))
+}
+
+/// The entries of `only` (`--operation`) that name no api `draft` keeps, by its ID, its full
+/// ID or its `operationId`, in the order given.
+pub fn unmatched<'o>(draft: &ImportDraft, only: &'o [String]) -> Vec<&'o str> {
+    let names = |group: &DraftGroup, api: &DraftApi, want: &str| {
+        api.id == want || api.operation_id.as_deref() == Some(want) || format!("{}#{}", group.file_id, api.id) == want
+    };
+    let kept = |want: &str| draft.groups.iter().any(|group| group.apis.iter().any(|api| names(group, api, want)));
+    only.iter().map(String::as_str).filter(|want| !kept(want)).collect()
 }
 
 const FETCH_HELP: &str = "give a URL, or a path inside the project";

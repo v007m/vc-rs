@@ -4,6 +4,7 @@
 //! silently: the two that change nothing an api sends are left out with a note (D1757).
 
 use serde_json::{Map, Value, json};
+use vc_model::Protocol;
 
 /// The keys the copy writes on its group, not on each api.
 const GROUP: [&str; 3] = ["name", "baseUrl", "apis"];
@@ -89,9 +90,8 @@ fn uncarried(doc: &Value) -> Vec<String> {
 
 /// The file's `type` when a plugin adds it and the file writes its block: `kv` for `type: kv`.
 fn plugin_type(doc: &Value) -> Option<&str> {
-    const BUILT_IN: [&str; 6] = ["http", "graphql", "sse", "websocket", "grpc", "jsonrpc"];
     let kind = doc.get("type").and_then(Value::as_str)?;
-    (!BUILT_IN.contains(&kind) && doc.get(kind).is_some()).then_some(kind)
+    (Protocol::from_key(kind).is_none() && doc.get(kind).is_some()).then_some(kind)
 }
 
 /// What the api speaks: its own `type`, which it carries from its file, else `http`.
@@ -159,7 +159,7 @@ fn routed(file: &Value, item: &mut Map<String, Value>, (kind_of, default): (&str
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{carried, dropped, refused, uncarried};
+    use super::{carried, dropped, plugin_type, refused, uncarried};
 
     fn carry(doc: &Value, item: &Value) -> Value {
         Value::Object(carried(doc, item))
@@ -204,6 +204,10 @@ mod tests {
         assert_eq!(carry(&doc, &item), json!({"id": "a", "kv": {"namespace": "s", "op": "put"}, "type": "kv"}));
         assert_eq!(uncarried(&doc), Vec::<String>::new());
         assert_eq!(uncarried(&json!({"type": "http", "http": {}})), ["http"]);
+        let docs = ["kv", "sse", "jsonrpc", "plugin"].map(|kind| json!({"type": kind, kind: {}}));
+        let typed = docs.iter().map(plugin_type).collect::<Vec<_>>();
+        assert_eq!(typed, [Some("kv"), None, None, Some("plugin")], "a built-in type is read from the type table");
+        assert_eq!(plugin_type(&json!({"type": "kv"})), None, "no block, no plugin type to carry");
     }
 
     #[test]

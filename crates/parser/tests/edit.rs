@@ -170,6 +170,26 @@ fn a_flow_map_gets_an_entry_after_its_last() {
     assert_eq!(flow("vars: {}\nname: n\n", "b", "x, y").unwrap(), "vars: {b: \"x, y\"}\nname: n\n");
     assert_eq!(flow("vars: {a: 1}\n", "a", "2").unwrap_err(), ParserError::DuplicateKey("a".into()));
     assert!(matches!(flow("vars:\n  a: 1\n", "b", "2"), Err(ParserError::WrongNode { .. })));
+    assert_eq!(flow("vars: {a: 1}\n", "b", "2").unwrap(), "vars: {a: 1, b: \"2\"}\n", "text stays text");
+}
+
+#[test]
+fn a_flow_map_gets_a_typed_entry_written_as_its_kind() {
+    let typed = |value: &str, kind: ScalarKind| -> Result<String, ParserError> {
+        let before = doc("vars: {a: x}\n")?;
+        let edit = before.insert_flow_typed(before.root().get("vars").unwrap(), "b", (value, kind))?;
+        Ok(before.apply(&[edit])?.text().to_owned())
+    };
+    let written =
+        [("3", ScalarKind::Int), ("true", ScalarKind::Bool), ("1.5", ScalarKind::Float), ("null", ScalarKind::Null)]
+            .map(|(value, kind)| typed(value, kind).unwrap());
+    let want = ["vars: {a: x, b: 3}\n", "vars: {a: x, b: true}\n", "vars: {a: x, b: 1.5}\n", "vars: {a: x, b: null}\n"];
+    assert_eq!(written, want);
+    assert_eq!(typed("3", ScalarKind::String).unwrap(), "vars: {a: x, b: \"3\"}\n");
+    assert_eq!(
+        typed("x", ScalarKind::Int).unwrap_err(),
+        ParserError::NotOfKind { value: "x".into(), kind: "an integer" }
+    );
 }
 
 #[test]

@@ -91,12 +91,12 @@ impl Writing {
         self.copy_vars(recording.project, group)
     }
 
-    /// Each config var `group`'s apis read, added to the config as text unless the config or a
-    /// profile sets it already, when a note says the project's value is the one read (D1758).
+    /// Each config var `group`'s apis read, added to the config as the scalar it is (D1796)
+    /// unless the config or a profile sets it already, when a note says the project's value is
+    /// the one read (D1758).
     fn copy_vars(&mut self, project: &Authoring, group: &DraftGroup) -> Result<(), EngineError> {
         for (name, value) in &group.used_vars {
-            let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
-            if !self.staged.edit(config(project)?, |opened| copied_var_in(opened, (name, &text)))? {
+            if !self.staged.edit(config(project)?, |opened| copied_var_in(opened, (name, value)))? {
                 self.beside.push(kept_var_line(name));
             }
         }

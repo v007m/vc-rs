@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use vc_interfaces::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGroup, DraftGrpc, DraftRpc, DraftTest, ImportDraft,
 };
-use vc_model::{FileKind, Method};
+use vc_model::{FileKind, Method, Protocol};
 
 use crate::authoring::{Authoring, refused};
 use crate::create::{derived_path, header, sentence};
@@ -158,14 +158,17 @@ pub fn all_fields(api: &DraftApi) -> Vec<(&str, Value)> {
     fields
 }
 
-/// The fields of `api`, in that order.
+/// The fields of `api`, in that order; no `path` when its type, a copy's `type`, takes none: an
+/// api of a plugin's type (D1795).
 pub fn api_fields(api: &DraftApi) -> Vec<(&'static str, Value)> {
     let mut fields =
         vec![("id", json!(api.id)), ("name", json!(api.name.clone().unwrap_or_else(|| sentence(&api.id))))];
     if api.method != Method::Get {
         fields.push(("method", json!(api.method.name())));
     }
-    fields.push(("path", json!(api.path)));
+    if Protocol::written(api.extra.get("type").and_then(Value::as_str)).takes_api_key("path") {
+        fields.push(("path", json!(api.path)));
+    }
     if !api.vars.is_empty() {
         fields.push(("vars", json!(api.vars)));
     }

@@ -4,7 +4,7 @@ use vc_diagnostics::TextEdit;
 
 use super::{Document, Place, indent};
 use crate::scalar::Spelling;
-use crate::{Node, ParserError, Syntax, Value, scalar};
+use crate::{Node, ParserError, ScalarKind, ScalarStyle, Syntax, Value, scalar};
 
 const NOT_A_LIST: ParserError =
     ParserError::WrongNode { expected: "a YAML block list, or a flow list of scalars", found: "something else" };
@@ -81,6 +81,30 @@ impl Document {
     /// [`ParserError::DuplicateKey`] when it already has `key`, and
     /// [`ParserError::Unparsable`] when the result does not parse.
     pub fn insert_flow_entry(&self, map: &Node, key: &str, value: &str) -> Result<TextEdit, ParserError> {
+        self.insert_flow_typed(map, key, (value, ScalarKind::String))
+    }
+
+    /// As [`Document::insert_flow_entry`], with `value` written to read back as `kind`: `3` as
+    /// [`ScalarKind::Int`] is written `3`, never `"3"`.
+    ///
+    /// ```
+    /// use vc_model::SourceFileId;
+    /// use vc_parser::{Document, ScalarKind, Syntax};
+    ///
+    /// let doc = Document::parse(SourceFileId::new(0), Syntax::Yaml, "vars: {a: x}\n").unwrap();
+    /// let edit = doc.insert_flow_typed(doc.root().get("vars").unwrap(), "retries", ("3", ScalarKind::Int)).unwrap();
+    /// assert_eq!(doc.apply(&[edit]).unwrap().text(), "vars: {a: x, retries: 3}\n");
+    /// ```
+    ///
+    /// # Errors
+    /// As [`Document::insert_flow_entry`], and [`ParserError::NotOfKind`] when `value` cannot
+    /// read back as `kind`.
+    pub fn insert_flow_typed(
+        &self,
+        map: &Node,
+        key: &str,
+        (value, kind): (&str, ScalarKind),
+    ) -> Result<TextEdit, ParserError> {
         self.locate(map)?;
         let (Value::Map(entries), Syntax::Yaml, true) = (&map.value, self.syntax, self.is_flow(map)) else {
             return Err(ParserError::WrongNode { expected: "a YAML flow map", found: map.kind_name() });
@@ -88,7 +112,11 @@ impl Document {
         if entries.iter().any(|entry| entry.key == key) {
             return Err(ParserError::DuplicateKey(key.to_owned()));
         }
-        let pair = format!("{}: {}", scalar::write_text(key, true), scalar::write_text(value, true));
+        let spelling = Spelling { syntax: self.syntax, style: ScalarStyle::Plain, kind, flow: true };
+        let written = spelling
+            .write(value)
+            .ok_or_else(|| ParserError::NotOfKind { value: value.to_owned(), kind: kind.name() })?;
+        let pair = format!("{}: {written}", scalar::write_text(key, true));
         let (at, new_text) = match entries.last() {
             Some(last) => (last.value.span.end.offset, format!(", {pair}")),
             None => (map.span.end.offset.saturating_sub(1), pair),

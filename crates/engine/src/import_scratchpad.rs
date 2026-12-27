@@ -10,6 +10,7 @@ use vc_model::{FileKind, SourceFile};
 
 use crate::authoring::refused;
 use crate::fetch::ProjectFetcher;
+use crate::import::unmatched;
 use crate::spec_headers::SpecHeaders;
 use crate::{Engine, EngineError, ImportRequest};
 
@@ -21,7 +22,8 @@ const READ_HELP: &str = "change the Scratch Pad collection as the reason says, t
 
 impl Engine {
     /// The draft of the Scratch Pad collection `ids` names, or of every one when it is empty,
-    /// keeping the apis `request.only` names.
+    /// keeping the apis `request.only` names; refused, naming them, when one of those names
+    /// none (D1792).
     pub(crate) async fn scratchpad_draft(
         &self,
         ids: &str,
@@ -47,8 +49,10 @@ impl Engine {
             let read = importer.read(&source, &opts).await.map_err(|error| refused(error.to_string(), READ_HELP))?;
             merged(&mut draft, read);
         }
-        if draft.groups.is_empty() {
-            return Err(refused(format!("no Scratch Pad request matches `{}`", request.only.join(" ")), HELP));
+        let missed = unmatched(&draft, &request.only);
+        if draft.groups.is_empty() || !missed.is_empty() {
+            let named = if missed.is_empty() { request.only.join(" ") } else { missed.join(" ") };
+            return Err(refused(format!("no Scratch Pad request matches `{named}`"), HELP));
         }
         Ok(draft)
     }
@@ -77,7 +81,12 @@ fn file_id(id: &str) -> bool {
     id.split('.').all(word)
 }
 
+/// `read` added to `draft` when it keeps an api: a collection it copies nothing from adds no
+/// secret and no note, not even its base URL's (D1793).
 fn merged(draft: &mut ImportDraft, read: ImportDraft) {
+    if read.groups.iter().all(|group| group.apis.is_empty()) {
+        return;
+    }
     draft.groups.extend(read.groups.into_iter().filter(|group| !group.apis.is_empty()));
     draft.notes.extend(read.notes);
     for secret in read.secrets {

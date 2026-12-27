@@ -79,7 +79,8 @@ async fn keeps_every_key_of_an_api_and_what_it_inherits_from_its_file() {
     assert_eq!(group.config_vars.get("githubUrl"), Some(&json!("https://api.github.com")));
     let list = &group.apis[0];
     assert_eq!((list.id.as_str(), list.method, list.path.as_str()), ("listRepos", Method::Get, "/v3/user/repos"));
-    assert_eq!(list.query.get("per_page").map(String::as_str), Some("10"));
+    assert!(list.query.is_empty(), "a number is no text, so the query is copied as written");
+    assert_eq!(list.extra.get("query"), Some(&json!({"per_page": 10})));
     assert_eq!(list.extra.get("auth"), Some(&json!("github")));
     assert_eq!(list.extra.get("headers"), Some(&json!({"accept": "application/json", "x-trace": "on"})));
     assert_eq!(list.extra.get("expect"), Some(&json!({"status": 200})));
@@ -111,9 +112,9 @@ async fn a_credential_query_param_or_var_written_out_becomes_a_secret_reference(
     ]});
     let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
     let api = &draft.groups[0].apis[0];
-    let query: Vec<(&str, &str)> = api.query.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
-    let lifted = [("access_token", "${secret.GITHUB_ACCESS_TOKEN}"), ("api_key", "${secret.GITHUB_API_KEY}")];
-    assert_eq!(query, [&lifted[..], &[("limit", "5"), ("q", "shoes")]].concat(), "in the file's key order");
+    let query = json!({"access_token": "${secret.GITHUB_ACCESS_TOKEN}", "api_key": "${secret.GITHUB_API_KEY}",
+        "limit": 5, "q": "shoes"});
+    assert_eq!((api.query.len(), api.extra.get("query")), (0, Some(&query)), "the number stays one");
     let vars = json!({"token": "${secret.GITHUB_TOKEN}", "name": "ada", "retries": 3,
         "password": "${secret.SHOP_PASSWORD}", "trace": "${secret.GITHUB_TRACE}"});
     assert_eq!(Value::Object(api.vars.clone().into_iter().collect()), vars);
@@ -359,3 +360,6 @@ async fn a_secret_a_base_url_reads_is_declared() {
         draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
     assert_eq!(secrets, [("TENANT", "baseUrl: uses it"), ("PATH_KEY", "baseUrl: uses it")]);
 }
+
+#[path = "typed_tests.rs"]
+mod typed;

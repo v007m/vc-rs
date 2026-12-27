@@ -167,3 +167,21 @@ fn only_http_and_sse_apis_take_ai_and_expect_ai_and_rate() {
         assert_eq!(allowed, [ai_type; 3], "{protocol:?}");
     }
 }
+
+#[test]
+fn a_written_type_names_a_built_in_type_or_a_plugins() {
+    let named = [None, Some("http"), Some("graphql"), Some("grpc"), Some("kv"), Some("plugin")];
+    let want = [Protocol::Http, Protocol::Http, Protocol::Graphql, Protocol::Grpc, Protocol::Plugin, Protocol::Plugin];
+    assert_eq!(named.map(Protocol::written), want);
+}
+
+#[test]
+fn an_apis_type_says_which_request_keys_its_item_takes() {
+    let keys = ["path", "method", "query"];
+    let takes = |protocol: Protocol| keys.map(|key| protocol.takes_api_key(key));
+    assert_eq!(takes(Protocol::Http), [true; 3]);
+    assert_eq!(takes(Protocol::Graphql), [true, false, true]);
+    assert_eq!(takes(Protocol::Websocket), [true, false, true]);
+    assert_eq!((takes(Protocol::Grpc), takes(Protocol::Plugin)), ([false; 3], [false; 3]));
+    assert!(Protocol::Plugin.takes_api_key("save") && !Protocol::Http.takes_api_key("grpc"));
+}

@@ -2,7 +2,7 @@ use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use vc_interfaces::SourceProvider;
+use vc_interfaces::{ImportDraft, SourceProvider};
 use vc_testkit::{FakeTransport, FakeVcs, MemoryEnvironment, MemorySources, status};
 
 use super::{ImportRequest, Keep, auth_name, options};
@@ -418,6 +418,34 @@ async fn a_filter_that_keeps_no_operation_is_refused_naming_it() {
         "no operation in https://specs.test/petstore.json matches the filter `--include nope --operation missingOp`"
     );
     assert!(help.is_some_and(|help| help.contains("operation ID")));
+}
+
+#[tokio::test]
+async fn an_operation_that_names_nothing_is_refused_though_another_matches() {
+    let only = ["listPets", "listPetz", "getPet", "nope"].map(str::to_owned).to_vec();
+    let filtered = ImportRequest { only, ..request("openapi", "https://specs.test/petstore.json") };
+    let refused = engine().import(&filtered).await.unwrap_err();
+    let reason =
+        "no operation in https://specs.test/petstore.json matches the filter `--operation listPetz --operation nope`";
+    assert!(matches!(&refused, EngineError::Edit { reason: given, .. } if given == reason), "{refused:?}");
+    let named =
+        ImportRequest { only: vec!["listPets".to_owned()], ..request("openapi", "https://specs.test/petstore.json") };
+    assert!(engine().import(&named).await.is_ok());
+}
+
+#[test]
+fn an_operation_matches_an_api_by_its_id_full_id_or_operation_id() {
+    let api = vc_interfaces::DraftApi {
+        id: "list".into(),
+        operation_id: Some("listPets".into()),
+        ..vc_interfaces::DraftApi::default()
+    };
+    let group =
+        vc_interfaces::DraftGroup { file_id: "pets".into(), apis: vec![api], ..vc_interfaces::DraftGroup::default() };
+    let draft = ImportDraft { groups: vec![group], ..ImportDraft::default() };
+    let only = ["list", "pets#list", "listPets", "pets#listPets", "other#list", "List"].map(str::to_owned);
+    assert_eq!(super::unmatched(&draft, &only), ["pets#listPets", "other#list", "List"]);
+    assert_eq!(super::unmatched(&ImportDraft::default(), &only[..1]), ["list"]);
 }
 
 #[test]
