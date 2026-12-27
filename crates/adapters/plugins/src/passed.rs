@@ -3,7 +3,7 @@
 //! login shell's (D1826). A bare program name is looked for on the `PATH` passed.
 
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use tokio::process::Command;
@@ -30,6 +30,16 @@ pub fn search_path(passed: &Passed) -> OsString {
     passed.iter().find(|(name, _)| *name == "PATH").map(|(_, value)| OsString::from(value)).unwrap_or_default()
 }
 
+/// The names in [`PASSED_ENV`] that name a temporary folder.
+const TEMPORARY: [&str; 3] = ["TMPDIR", "TEMP", "TMP"];
+
+/// The temporary folders a plugin started with `passed` may write (D1837): this process's, and
+/// the absolute ones `passed` names, which can differ when they come from the login shell.
+pub fn temporary(passed: &Passed) -> Vec<PathBuf> {
+    let named = passed.iter().filter(|(name, _)| TEMPORARY.contains(name)).map(|(_, value)| PathBuf::from(value));
+    std::iter::once(std::env::temp_dir()).chain(named.filter(|folder| folder.is_absolute())).collect()
+}
+
 /// `entry` run in `dir` with only `passed`.
 pub fn command((program, args): Entry, dir: &Path, passed: &Passed) -> Command {
     let mut command = Command::new(program);
@@ -42,7 +52,7 @@ pub fn command((program, args): Entry, dir: &Path, passed: &Passed) -> Command {
 mod tests {
     use vc_testkit::MemoryEnvironment;
 
-    use super::{PASSED_ENV, passed, search_path};
+    use super::{PASSED_ENV, passed, search_path, temporary};
 
     #[test]
     fn only_the_passed_names_are_read_from_the_given_environment_over_the_process() {
@@ -57,6 +67,17 @@ mod tests {
             process.iter().filter(|(name, _)| !["PATH", "HOME"].contains(name)).cloned().collect::<Vec<_>>()
         );
         assert_eq!(search_path(&Vec::new()), "");
+    }
+
+    #[test]
+    fn the_temporary_folders_are_this_process_s_and_the_absolute_ones_passed() {
+        let login = std::path::absolute("/login/tmp").unwrap();
+        let shown = login.display().to_string();
+        let passed =
+            vec![("PATH", shown.clone()), ("TMPDIR", shown.clone()), ("TEMP", "tmp".to_owned()), ("TMP", shown)];
+        assert_eq!(temporary(&passed), [std::env::temp_dir(), login.clone(), login]);
+        assert_eq!(temporary(&Vec::new()), [std::env::temp_dir()]);
+        assert_eq!(temporary(&vec![("HOME", "/".to_owned())]), [std::env::temp_dir()]);
     }
 
     #[test]

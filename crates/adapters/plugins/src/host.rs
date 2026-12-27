@@ -1,7 +1,7 @@
 //! [`StdioPluginHost`]: a plugin run as a child process, spoken to in JSON-RPC 2.0 over its
 //! stdin and stdout.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -171,8 +171,8 @@ impl StdioPluginHost {
         let (manifest, dir) = (self.manifest.clone(), self.dir.clone());
         let data = self.data.as_ref().map(|(home, under)| home.join(under));
         let within = self.confined.as_ref().map(|(root, _)| (root.clone(), data));
-        let path = search_path(&self.passed);
-        let planned = tokio::task::spawn_blocking(move || plan((&manifest, &dir, &path), within)).await;
+        let passed = self.passed.clone();
+        let planned = tokio::task::spawn_blocking(move || plan((&manifest, &dir, &passed), within)).await;
         let (entry, planned) = planned.map_err(|error| not_started(error.to_string()))?.map_err(not_started)?;
         let (Some((policy, closed)), Some((_, confiner))) = (planned, &self.confined) else {
             return Ok(entry);
@@ -360,20 +360,22 @@ type Confinement = (Policy, Vec<PathBuf>);
 
 /// The plugin's `entry` in `dir` and, when it runs confined `within` the project at a root with
 /// a data folder, its policy and the files it cannot make ([`confine::uncreatable`]); why not, when its
-/// manifest names a file outside the project, or its entry program cannot be found: confined,
-/// the sandbox would start and fail to run it, and say so on the plugin's stderr. Blocking
+/// manifest names a file outside the project, or its entry program cannot be found on the
+/// `PATH` in `passed`: confined, the sandbox would start and fail to run it, and say so on the
+/// plugin's stderr. It may write the temporary folders `passed` names (D1837). Blocking
 /// file-system calls, so the host runs them off the runtime's workers.
 fn plan(
-    (manifest, dir, path): (&PluginManifest, &Path, &OsStr),
+    (manifest, dir, passed): (&PluginManifest, &Path, &Passed),
     within: Option<(PathBuf, Option<PathBuf>)>,
 ) -> Result<(Entry, Option<Confinement>), String> {
     let planned = match within {
         Some((root, data)) => {
-            if !entry_found_on(manifest, dir, path) {
+            if !entry_found_on(manifest, dir, &search_path(passed)) {
                 let fix = format!("install it, or fix `entry.command` in its {MANIFEST_FILE}");
                 return Err(format!("cannot run `{}`: it cannot be found: {fix}", manifest.command));
             }
-            let policy = Policy::new(&root, dir, &manifest.permissions)?.writing(data.as_deref());
+            let policy = Policy::new(&root, dir, &manifest.permissions)?;
+            let policy = policy.temporary(&passed::temporary(passed)).writing(data.as_deref());
             let closed = confine::uncreatable(&policy);
             Some((policy, closed))
         }
