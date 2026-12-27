@@ -66,6 +66,13 @@ describe('kept tabs (D1691)', () => {
       expect(credentialHeader(name), name).toBe(false);
   });
 
+  it('reads a last word `key` as a credential but after a data key’s word (D1797)', () => {
+    for (const name of ['x-functions-key', 'X-KEY', 'xKey', 'key-'])
+      expect(credentialHeader(name), name).toBe(true);
+    for (const name of ['partition_key', 'Idempotency-Key', 'keyId', 'monkey', 'key-name'])
+      expect(credentialHeader(name), name).toBe(false);
+  });
+
   it('reads every name as the engine’s credential rule does (D1787)', () => {
     // vitest runs in `web/`; the engine's test reads the same file.
     const fixture = join(process.cwd(), '../crates/model/tests/fixtures/credential-names.json');
@@ -73,7 +80,7 @@ describe('kept tabs (D1691)', () => {
       credential: string[];
       plain: string[];
     };
-    expect([names.credential.length, names.plain.length]).toEqual([38, 17]);
+    expect([names.credential.length, names.plain.length]).toEqual([41, 22]);
     for (const name of names.credential) expect(credentialHeader(name), name).toBe(true);
     for (const name of names.plain) expect(credentialHeader(name), name).toBe(false);
   });

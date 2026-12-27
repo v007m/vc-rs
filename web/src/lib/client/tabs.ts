@@ -33,7 +33,8 @@ export type TabStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * A credential's name, read as the engine's `vc_model::credential()` reads it (D1787): a mark
- * anywhere in the name without its separators, the name `key` itself, or a word of its own.
+ * anywhere in the name without its separators, the name `key` itself, a word of its own, or a
+ * last word `key` after anything but a data key's word (`client-key`, not `sortKey`, D1797).
  * `crates/model/tests/fixtures/credential-names.json` pins both rules to the same names.
  */
 const CREDENTIAL_MARKS: readonly string[] = [
@@ -54,6 +55,7 @@ const CREDENTIAL_MARKS: readonly string[] = [
 ];
 const CREDENTIAL_WORDS = new Set(['auth', 'sig', 'pwd', 'sid']);
 const CREDENTIAL_WHOLE = 'key';
+const PLAIN_KEYS = new Set(['sort', 'primary', 'partition', 'idempotency', 'cache', 'foreign']);
 const TYPES: readonly CallType[] = ['http', 'sse', 'websocket'];
 const MODES: readonly ScratchBodyMode[] = ['none', 'json', 'text', 'form', 'graphql'];
 
@@ -62,8 +64,14 @@ export function credentialHeader(name: string): boolean {
   const bare = name.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
   if (bare === CREDENTIAL_WHOLE || CREDENTIAL_MARKS.some((mark) => bare.includes(mark)))
     return true;
-  const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/);
-  return words.some((word) => CREDENTIAL_WORDS.has(word.toLowerCase()));
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.toLowerCase());
+  if (words.some((word) => CREDENTIAL_WORDS.has(word))) return true;
+  const [last, before] = [words.at(-1), words.at(-2)];
+  return last === CREDENTIAL_WHOLE && (before === undefined || !PLAIN_KEYS.has(before));
 }
 
 /** `rows` as they are kept: a header, query param or form field named like a credential keeps its name, never its value. */

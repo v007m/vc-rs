@@ -25,16 +25,31 @@ const MARKS: [&str; 14] = [
 /// `x_sig`), never when it is part of a word (`author`, `signal`, `side`).
 const WORDS: [&str; 4] = ["auth", "sig", "pwd", "sid"];
 
-/// The name that is a credential only when it is the whole name: `key`, not `sortKey`.
+/// The name that is a credential when it is the whole name, or the last word of one
+/// (`Ocp-Apim-Subscription-Key`, `x-functions-key`), but for [`PLAIN_KEYS`] (D1797).
 const WHOLE: &str = "key";
 
+/// The words before a last word `key` that name data, not a credential: `sortKey`,
+/// `primaryKey`, `partitionKey`, `idempotency-key`, `cache-key`, `foreignKey`.
+const PLAIN_KEYS: [&str; 6] = ["sort", "primary", "partition", "idempotency", "cache", "foreign"];
+
 /// Whether a field called `name` holds a credential: `authorization`, `x-api-key`,
-/// `access_token`, `client_secret`, `Cookie`, `X-Auth`, ….
+/// `access_token`, `client_secret`, `Cookie`, `X-Auth`, `client-key`, ….
 pub fn credential(name: &str) -> bool {
     let bare = name.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
+    let words = words(name);
     MARKS.iter().any(|mark| bare.contains(mark))
         || bare == WHOLE
-        || words(name).iter().any(|word| WORDS.contains(&word.as_str()))
+        || words.iter().any(|word| WORDS.contains(&word.as_str()))
+        || last_key(&words)
+}
+
+/// Whether the last word of `words` (empty ones aside) is `key` and the one before it, if any,
+/// is not one of [`PLAIN_KEYS`].
+fn last_key(words: &[String]) -> bool {
+    let mut named = words.iter().rev().filter(|word| !word.is_empty());
+    named.next().is_some_and(|last| last == WHOLE)
+        && named.next().is_none_or(|before| !PLAIN_KEYS.contains(&before.as_str()))
 }
 
 /// The words of `name`, lower-cased: split at every character that is not an ASCII letter or
@@ -68,6 +83,16 @@ mod tests {
     }
 
     #[test]
+    fn a_name_whose_last_word_is_key_is_a_credential_but_for_data_keys() {
+        let named = ["Ocp-Apim-Subscription-Key", "x-functions-key", "client-key", "X-KEY", "xKey", "Key", "key-"];
+        assert_eq!(named.map(credential), [true; 7], "{named:?}");
+        let plain = ["sortKey", "primaryKey", "partition_key", "Idempotency-Key", "cache-key", "foreignKey", "keyword"];
+        assert_eq!(plain.map(credential), [false; 7], "{plain:?}");
+        assert_eq!(["keyId", "monkey", "hotkey", "key-name", "sort"].map(credential), [false; 5]);
+        assert!(super::last_key(&[String::new(), "key".into(), String::new()]) && !super::last_key(&[]));
+    }
+
+    #[test]
     fn a_name_splits_into_words_at_separators_and_capitals() {
         assert_eq!(super::words("X-Auth_tokenID"), ["x", "auth", "token", "id"]);
         assert_eq!(super::words("xAuthSig"), ["x", "auth", "sig"]);
@@ -86,7 +111,7 @@ mod tests {
             names.iter().filter_map(serde_json::Value::as_str).map(str::to_owned).collect()
         };
         let (named, plain) = (list("credential"), list("plain"));
-        assert_eq!((named.len(), plain.len()), (38, 17), "the fixture reads");
+        assert_eq!((named.len(), plain.len()), (41, 22), "the fixture reads");
         assert!(named.iter().all(|name| credential(name)), "{named:?}");
         assert!(plain.iter().all(|name| !credential(name)), "{plain:?}");
     }
