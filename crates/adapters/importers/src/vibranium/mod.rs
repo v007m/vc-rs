@@ -28,12 +28,21 @@ impl VibraniumImporter {
     /// The `vars` of the config at the root above `location`, its default profile's over them;
     /// empty when there is none.
     async fn config_vars(&self, location: &str) -> Value {
-        let Some((root, _)) = location.rsplit_once("services/") else { return Value::Null };
+        let Some(root) = root_of(location) else { return Value::Null };
         let config = format!("{root}{}", vc_model::CONFIG_FILES[0]);
         let Ok(bytes) = self.fetcher.fetch(&config).await else { return Value::Null };
         let doc = self.fetcher.decode(&config, &bytes).unwrap_or_default();
         vars::profiled(&doc)
     }
+}
+
+/// The project root above `location`: what comes before its first `services/` folder, so a
+/// service named `web-services` keeps its root; `None` outside one.
+fn root_of(location: &str) -> Option<&str> {
+    if location.starts_with("services/") {
+        return Some("");
+    }
+    location.find("/services/").and_then(|at| location.get(..=at))
 }
 
 #[async_trait]

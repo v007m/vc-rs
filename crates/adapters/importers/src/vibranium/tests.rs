@@ -292,3 +292,35 @@ async fn a_credential_at_any_depth_of_any_key_becomes_a_secret_reference() {
     let shown = format!("{draft:?}");
     assert!(["hunter2", "abc123", "s3cr3t", "t0k3n"].iter().all(|value| !shown.contains(value)), "{shown}");
 }
+
+#[test]
+fn the_project_root_is_above_the_first_services_folder() {
+    assert_eq!(super::root_of("services/web-services/web-services.api.yaml"), Some(""));
+    assert_eq!(super::root_of("vendor/shop/services/web-services/web-services.api.yaml"), Some("vendor/shop/"));
+    assert_eq!(super::root_of("services/services/services.api.yaml"), Some(""));
+    assert_eq!(super::root_of("my-services/web/web.api.yaml"), None);
+    assert_eq!(super::root_of("web-services.api.yaml"), None);
+}
+
+#[tokio::test]
+async fn a_service_named_like_its_folder_reads_the_config_at_the_project_root() {
+    let doc = json!({"baseUrl": "${var.githubUrl}", "apis": [{"id": "ping", "path": "/ping"}]});
+    let source = ImportSource {
+        location: "services/web-services/web-services.api.yaml".to_owned(),
+        bytes: doc.to_string().into_bytes(),
+    };
+    let draft = importer().read(&source, &opts(&[])).await.unwrap_or_default();
+    let group = &draft.groups[0];
+    assert_eq!(group.config_vars.get("githubUrl"), Some(&json!("https://api.github.com")));
+    assert_eq!(group.apis[0].path, "/v3/ping");
+}
+
+#[tokio::test]
+async fn a_secret_read_with_spaces_a_pipe_or_a_default_is_declared() {
+    let doc = json!({"apis": [{"id": "ping", "path": "/ping",
+        "headers": {"x-key": "${ secret.KEY | trim }", "x-other": "${default(secret.OTHER_1, '')}"}}]});
+    let draft = importer().read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let secrets: Vec<(&str, &str)> =
+        draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
+    assert_eq!(secrets, [("KEY", "GET /ping: uses it"), ("OTHER_1", "GET /ping: uses it")]);
+}

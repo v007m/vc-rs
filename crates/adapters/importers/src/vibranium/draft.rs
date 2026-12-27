@@ -228,12 +228,11 @@ fn deep(place: &str, value: Value, secrets: &mut Secrets<'_>) -> Value {
     }
 }
 
-/// Every `${secret.NAME}` `item` uses, as a secret the project must declare.
+/// Every secret `item` reads in a template (`${secret.KEY}`, `${ secret.KEY | trim }`,
+/// `${default(secret.KEY, '')}`), as one the project must declare.
 fn used_secrets(item: &Map<String, Value>, secrets: &mut Vec<SecretFinding>) {
-    let text = Value::Object(item.clone()).to_string();
-    for part in text.split("${secret.").skip(1) {
-        let name: String = part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
-        if !name.is_empty() && !secrets.iter().any(|secret| secret.name == name) {
+    for name in template_reads(&Value::Object(item.clone()).to_string(), "secret") {
+        if !secrets.iter().any(|secret| secret.name == name) {
             secrets.push(SecretFinding { name, found_at: format!("{}: uses it", at(item)) });
         }
     }
