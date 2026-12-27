@@ -5,7 +5,8 @@ import type { CallType } from './seams.ts';
 /**
  * Open Client tabs kept per workspace in `localStorage` (D1691, D1711): an api tab by its full
  * ID, a scratch tab by its request. A header, query param or form field value named like a
- * credential is never kept, nor is such a param's value in the URL.
+ * credential is never kept, nor is such a param's value in the URL, a JSON body's or GraphQL
+ * variables' field, or a form-like body's pair (D1756).
  */
 export type KeptScratch = Readonly<{
   kind: 'scratch';
@@ -82,6 +83,38 @@ export function safeUrl(url: string): string {
   return bare.slice(0, at) + tail;
 }
 
+/** `value` with each field named like a credential emptied, at any depth. */
+function redacted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redacted);
+  if (typeof value !== 'object' || value === null) return value;
+  const fields = Object.entries(value).map(([name, inner]) => [
+    name,
+    credentialHeader(name) ? '' : redacted(inner),
+  ]);
+  return Object.fromEntries(fields);
+}
+
+/** A `name=value` pair of a form-like text: at its start, or after `&` or a line break. */
+const PAIR = /(^|[&\n])([^=&\n]*)=([^&\n]*)/g;
+
+/**
+ * A body or GraphQL variables as kept (D1756): JSON with each field named like a credential
+ * emptied at any depth, reformatted only when one was; other text with such a `name=value`
+ * pair's value emptied.
+ */
+export function safeBody(body: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return body.replace(PAIR, (whole, mark: string, name: string) =>
+      credentialHeader(decoded(name.trim())) ? `${mark}${name}=` : whole,
+    );
+  }
+  const safe = redacted(parsed);
+  return JSON.stringify(safe) === JSON.stringify(parsed) ? body : JSON.stringify(safe, null, 2);
+}
+
 /** The workspace a page's tabs belong to: the Scratch Pad, or a project by its name's hash. */
 export function workspaceOf(
   status: Readonly<{ scratchpad: boolean; name?: string | undefined }>,
@@ -121,11 +154,11 @@ function tabOf(value: unknown): KeptTab | undefined {
     url: safeUrl(text(tab.url)),
     query: rows(tab.query),
     headers: rows(tab.headers),
-    body: text(tab.body),
+    body: safeBody(text(tab.body)),
     bodyMode: MODES.find((known) => known === tab.bodyMode) ?? (text(tab.body) ? 'text' : 'none'),
     form: rows(tab.form),
     gqlQuery: text(tab.gqlQuery),
-    gqlVariables: text(tab.gqlVariables),
+    gqlVariables: safeBody(text(tab.gqlVariables)),
     auth: text(tab.auth),
   };
 }
@@ -161,6 +194,8 @@ export class TabStore {
             query: safeRows(tab.query),
             headers: safeRows(tab.headers),
             form: safeRows(tab.form),
+            body: safeBody(tab.body),
+            gqlVariables: safeBody(tab.gqlVariables),
           }
         : tab,
     );

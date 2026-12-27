@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   credentialHeader,
+  safeBody,
   safeUrl,
   TabStore,
   workspaceOf,
@@ -175,6 +176,36 @@ describe('kept tabs (D1691)', () => {
       '',
     ]);
     expect(new TabStore(undefined, 'w').read()).toBeUndefined();
+  });
+
+  it('keeps a JSON body and GraphQL variables without a credential field’s value (D1756)', () => {
+    const storage = memory();
+    const store = new TabStore(storage, 'w');
+    const scratch = kept.tabs[1];
+    if (scratch?.kind !== 'scratch') throw new Error('a scratch tab');
+    const body = '{"username":"a","password":"P@ss"}';
+    const gqlVariables = '{"input":{"user":"a","apiKey":"k-9","items":[{"refresh_token":"r-1"}]}}';
+    store.write({ active: 0, tabs: [{ ...scratch, bodyMode: 'json', body, gqlVariables }] });
+    const raw = storage.data.get('vc.client.tabs:w') ?? '';
+    for (const value of ['P@ss', 'k-9', 'r-1']) expect(raw).not.toContain(value);
+    const back = store.read()?.tabs[0];
+    expect(back?.kind === 'scratch' && JSON.parse(back.body)).toEqual({
+      username: 'a',
+      password: '',
+    });
+    expect(back?.kind === 'scratch' && JSON.parse(back.gqlVariables)).toEqual({
+      input: { user: 'a', apiKey: '', items: [{ refresh_token: '' }] },
+    });
+  });
+
+  it('keeps a body with nothing to empty as typed, and empties a form-like pair', () => {
+    expect(safeBody('{ "q": "shoes" }')).toBe('{ "q": "shoes" }');
+    expect(safeBody('[1, {"secret": 2}]')).toBe('[\n  1,\n  {\n    "secret": ""\n  }\n]');
+    expect(safeBody('user=ada&password=P%40ss&x=1')).toBe('user=ada&password=&x=1');
+    expect(safeBody('user=ada\napi%5Fkey=k-1')).toBe('user=ada\napi%5Fkey=');
+    expect(safeBody('plain text, no pairs')).toBe('plain text, no pairs');
+    expect(safeBody('')).toBe('');
+    expect(safeBody('"just a string"')).toBe('"just a string"');
   });
 
   it('keys the Scratch Pad and each project apart', () => {
