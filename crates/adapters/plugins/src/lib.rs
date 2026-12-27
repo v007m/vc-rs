@@ -30,6 +30,7 @@ mod rpc;
 mod session;
 mod stderr_log;
 mod store;
+mod windowless;
 
 pub use confine::{Confiner, LAUNCHER_ARG, launch};
 pub use executor::{PluginTransport, SEND_METHOD};

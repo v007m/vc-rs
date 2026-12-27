@@ -213,7 +213,8 @@ impl Tree {
         if let Some(leader) = self.leader {
             let mut taskkill = std::process::Command::new("taskkill");
             taskkill.args(["/T", "/F", "/PID", &leader.to_string()]);
-            taskkill.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().ok();
+            taskkill.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null());
+            crate::windowless::windowless(taskkill.stderr(std::process::Stdio::null())).status().ok();
         }
     }
 

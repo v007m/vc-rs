@@ -16,6 +16,8 @@ use std::{io, thread};
 use vc_interfaces::{VcsChange, VcsCommit, VcsError, VcsFile, VcsStatus, without_credentials};
 use vc_model::SourcePath;
 
+use crate::windowless::windowless;
+
 const STATUS: &str = "read the status";
 const DIFF: &str = "diff";
 const COMMIT: &str = "commit";
@@ -47,6 +49,7 @@ fn git(root: &Path, args: &[&str]) -> Command {
     let mut command = Command::new("git");
     command.arg("-C").arg(root).args(["-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]);
     command.arg("--literal-pathspecs").env("GIT_TERMINAL_PROMPT", "0").args(args);
+    windowless(&mut command);
     command
 }
 

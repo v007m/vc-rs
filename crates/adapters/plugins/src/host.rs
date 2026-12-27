@@ -24,6 +24,7 @@ use crate::owned;
 use crate::passed::{self, Passed, command, search_path};
 use crate::session::{Call, ENDING, SHUTDOWN, Session};
 use crate::stderr_log;
+use crate::windowless::windowless;
 
 /// The protocol version the host speaks, sent in `initialize`.
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -217,6 +218,8 @@ impl StdioPluginHost {
         }
         if self.log.is_some() {
             command.stderr(if logged { Stdio::piped() } else { Stdio::null() });
+            // Its stderr is not the console's, so it needs no console window (D1834).
+            windowless(command.as_std_mut());
         }
         command
     }

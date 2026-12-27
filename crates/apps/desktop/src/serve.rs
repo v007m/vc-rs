@@ -11,7 +11,7 @@ use tauri::Url;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
-use vc_engine::{Engine, EngineBuilder};
+use vc_engine::{Engine, EngineBuilder, PluginStderr};
 use vc_mcp::VcServer;
 use vc_server::{
     ConnectService, EmbeddedUi, EngineApi, RecentProject, RunNotice, Scheduler, ServerBuilder, ServerError,
@@ -92,7 +92,8 @@ pub fn engine(place: &Place, data: &Path, login: Option<LoginVars>) -> Result<En
         Ok(program) => builder.plugin_launcher(program),
         Err(_) => builder,
     };
-    Ok(builder.build()?)
+    // An app has no terminal for a plugin's stderr; it goes to the plugin's log (D1834).
+    Ok(builder.plugin_stderr(PluginStderr::Log).build()?)
 }
 
 /// The place `engine` serves: the Scratch Pad, or its root in the plain form (D1820).

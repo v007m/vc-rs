@@ -73,6 +73,7 @@ pub fn command(spec: &CommandSpec, confined: Option<&Path>) -> Command {
     }
     #[cfg(unix)]
     command.process_group(0);
+    crate::windowless::windowless(command.as_std_mut());
     command
 }
 
