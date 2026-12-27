@@ -9,7 +9,7 @@ use vc_interfaces::{
     DatasetOptions, DraftGroup, FetchError, ImportDraft, ImportNote, ImportOptions, ImportSource, Importer,
     RecordingFilter, SpecFetcher, Transport,
 };
-use vc_model::SourcePath;
+use vc_model::{FileKind, SourcePath};
 
 use crate::authoring::{Authoring, refused};
 use crate::fetch::ProjectFetcher;
@@ -162,15 +162,13 @@ impl Engine {
         ImporterRegistry::builtin().names().map(str::to_owned).collect()
     }
 
-    /// The text of the file at `path` as it is now, to diff and write over; none when there is
-    /// no file there.
     /// The changes that place a recorded (or copied) `draft`'s apis in the project's api files.
     fn recorded_import(
         &self,
         project: &Authoring,
         (mut draft, request): (ImportDraft, &ImportRequest),
     ) -> Result<Changes, EngineError> {
-        self.known_auth(&mut draft);
+        known_auth(project, &mut draft);
         let homes = self.homes(&request.profiles);
         let schema = self.secrets_schema()?;
         let file_id = one_origin(request.file_id.as_deref(), &draft.groups)?;
@@ -179,26 +177,8 @@ impl Engine {
         self.guarded(project, recorded(&recording, &draft, &request.source)?)
     }
 
-    /// `draft` without each api's `auth` that names no auth of the project, as an ID or as the
-    /// `use` of `{use, vars}`, with a note.
-    fn known_auth(&self, draft: &mut ImportDraft) {
-        let auths = self.project_info().map(|info| info.auths).unwrap_or_default();
-        let known = |name: &str| auths.iter().any(|auth| auth == name);
-        for group in &mut draft.groups {
-            for api in &mut group.apis {
-                let Some(name) = api.extra.get("auth").and_then(auth_name).map(str::to_owned) else {
-                    continue;
-                };
-                if name != "none" && !known(&name) {
-                    api.extra.shift_remove("auth");
-                    let message =
-                        format!("auth `{name}` is not in this project's config: add it, or the file's auth applies");
-                    draft.notes.push(ImportNote { at: format!("{}#{}", group.file_id, api.id), message });
-                }
-            }
-        }
-    }
-
+    /// The text of the file at `path` as it is now, to diff and write over; none when there is
+    /// no file there.
     pub(crate) fn kept_text(&self, path: &str) -> Option<String> {
         let bytes = self.sources.read_bytes(&SourcePath::new(path).ok()?).ok()?;
         Some(String::from_utf8_lossy(&bytes).into_owned())
@@ -253,6 +233,27 @@ async fn source(
     }
     let bytes = fetcher.fetch(&location).await.map_err(unread)?;
     Ok(ImportSource { location, bytes })
+}
+
+/// `draft` without each api's `auth` that names no auth of `project`'s config, as an ID or as
+/// the `use` of `{use, vars}`, with a note. The IDs are read from the config's text, so a
+/// project that does not compile still keeps the auths it defines (D1785).
+fn known_auth(project: &Authoring, draft: &mut ImportDraft) {
+    let auths = project.known(FileKind::Config, "auth");
+    let known = |name: &str| auths.iter().any(|auth| auth.split_once('#').is_some_and(|(_, id)| id == name));
+    for group in &mut draft.groups {
+        for api in &mut group.apis {
+            let Some(name) = api.extra.get("auth").and_then(auth_name).map(str::to_owned) else {
+                continue;
+            };
+            if name != "none" && !known(&name) {
+                api.extra.shift_remove("auth");
+                let message =
+                    format!("auth `{name}` is not in this project's config: add it, or the file's auth applies");
+                draft.notes.push(ImportNote { at: format!("{}#{}", group.file_id, api.id), message });
+            }
+        }
+    }
 }
 
 /// The auth `auth` names: the ID itself, or the `use` of `{use: github, vars: …}`.

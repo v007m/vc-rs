@@ -222,3 +222,25 @@ async fn a_schema_is_left_out_with_a_note_and_the_rest_is_copied() {
         add it to the api file by hand to keep those checks";
     assert!(changes.titles.iter().any(|title| title == note), "{:?}", changes.titles);
 }
+
+#[tokio::test]
+async fn an_auth_the_projects_config_defines_is_kept_though_the_project_does_not_compile() {
+    let home = tempfile::tempdir().unwrap();
+    let files: [(&str, &[u8]); 3] = [
+        (
+            "vibranium.config.yaml",
+            b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {githubUrl: 'https://api.github.com'}\n\
+              auth:\n  - id: github\n    type: bearer\n    token: abc\n",
+        ),
+        ("services/other/other.api.yaml", b"baseUrl: https://other.test\napis:\n  - id: ping\n    path: /ping\n"),
+        ("services/other/ping.test.yaml", b"tests:\n  - id: pingsNothing\n    call: other#missing\n"),
+    ];
+    let sources: Arc<dyn vc_interfaces::SourceProvider> = Arc::new(vc_testkit::MemorySources::new(&files));
+    let environment = Arc::new(pad(home.path(), &[("github", GITHUB)]));
+    let engine = builder(FakeVcs::default()).sources(sources).environment(environment).build().unwrap();
+    assert_eq!(engine.project_info().unwrap().auths, Vec::<String>::new(), "the project does not compile");
+    let changes = engine.import(&import("scratchpad:github", &[])).await.unwrap();
+    let api = after(&changes, "services/github/github.api.yaml");
+    assert!(api.contains("auth: github") && api.contains("auth: none"), "{api}");
+    assert!(!changes.titles.iter().any(|title| title.contains("auth `github`")), "{:?}", changes.titles);
+}

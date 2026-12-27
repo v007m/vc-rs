@@ -3,8 +3,8 @@
 //! (D1751) or, when it changes nothing sent, is left out with a note (D1757). A value written out
 //! under a credential's name, at any depth of a key that sends it, becomes `${secret.NAME}`, as do
 //! words too random to be anything but a secret (D1753); a check is copied as written (D1759).
-//! Every `${secret.NAME}` the apis use is declared in the project, and every config var they read
-//! goes with them (D1758).
+//! Every `${secret.NAME}` the apis and the base URL use is declared in the project, and every
+//! config var they read goes with them (D1758, D1784).
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
@@ -36,8 +36,9 @@ pub fn draft(doc: &Value, vars: &Value, opts: &ImportOptions) -> Result<ImportDr
     let mut drafted = Vec::new();
     for item in &items {
         drafted.push(api(item, &base.prefix, &mut Secrets { file: &opts.file_id, at: at(item), found: &mut found }));
-        used_secrets(item, &mut found.secrets);
+        used_secrets(item, &at(item), &mut found.secrets);
     }
+    used_secrets(&base.reads(), "baseUrl", &mut found.secrets);
     let config = &mut Secrets { file: &opts.file_id, at: CONFIG_FILES[0].to_owned(), found: &mut found };
     let used_vars = used_vars(config_reads(&read_by(&items, &base), vars), base.var.as_ref(), config);
     let group = DraftGroup {
@@ -79,13 +80,11 @@ fn used_vars(
     carried
 }
 
-/// What reads config vars: the apis, and the base URL when it stays as written, since the
-/// project then needs what it reads as well.
+/// What reads config vars: the apis, and what the copy writes from the base URL, since the
+/// project then needs what that reads as well.
 fn read_by(items: &[Map<String, Value>], base: &Base) -> Vec<Map<String, Value>> {
     let mut read = items.to_vec();
-    if base.var.is_none() {
-        read.push(Map::from_iter([("baseUrl".to_owned(), json!(base.url))]));
-    }
+    read.push(base.reads());
     read
 }
 
@@ -107,6 +106,14 @@ impl Base {
         let url = format!("${{var.{name}}}");
         let prefix = rest.trim_end_matches('/').to_owned();
         Self { url, var: Some((name, json!(origin))), prefix }
+    }
+
+    /// What the copy writes from the base URL, as a map whose templates are what it reads: the
+    /// URL as written when it stays, else the origin's value and the path each api's path moves
+    /// below, so a var or secret anywhere in the base URL goes with the copy.
+    fn reads(&self) -> Map<String, Value> {
+        let written = self.var.as_ref().map_or_else(|| json!(self.url), |(_, origin)| json!([origin, self.prefix]));
+        Map::from_iter([("baseUrl".to_owned(), written)])
     }
 }
 
@@ -228,12 +235,12 @@ fn deep(place: &str, value: Value, secrets: &mut Secrets<'_>) -> Value {
     }
 }
 
-/// Every secret `item` reads in a template (`${secret.KEY}`, `${ secret.KEY | trim }`,
-/// `${default(secret.KEY, '')}`), as one the project must declare.
-fn used_secrets(item: &Map<String, Value>, secrets: &mut Vec<SecretFinding>) {
+/// Every secret `item`, found at `place`, reads in a template (`${secret.KEY}`,
+/// `${ secret.KEY | trim }`, `${default(secret.KEY, '')}`), as one the project must declare.
+fn used_secrets(item: &Map<String, Value>, place: &str, secrets: &mut Vec<SecretFinding>) {
     for name in template_reads(&Value::Object(item.clone()).to_string(), "secret") {
         if !secrets.iter().any(|secret| secret.name == name) {
-            secrets.push(SecretFinding { name, found_at: format!("{}: uses it", at(item)) });
+            secrets.push(SecretFinding { name, found_at: format!("{place}: uses it") });
         }
     }
 }

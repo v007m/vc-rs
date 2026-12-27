@@ -324,3 +324,38 @@ async fn a_secret_read_with_spaces_a_pipe_or_a_default_is_declared() {
         draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
     assert_eq!(secrets, [("KEY", "GET /ping: uses it"), ("OTHER_1", "GET /ping: uses it")]);
 }
+
+#[tokio::test]
+async fn the_vars_in_a_base_urls_path_and_in_its_origins_value_go_with_the_copy() {
+    let config = json!({"vars": {"apiUrl": "https://${var.region}.api.test", "region": "${var.zone}-1", "zone": "eu",
+        "version": "v2", "unused": "x"}});
+    let doc = json!({"baseUrl": "${var.apiUrl}/${var.version}", "apis": [{"id": "ping", "path": "/ping"}]});
+    let draft = importer_with(config).read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let group = &draft.groups[0];
+    assert_eq!(group.base_url.as_deref(), Some("${var.githubUrl}"));
+    assert_eq!(group.config_vars.get("githubUrl"), Some(&json!("https://${var.region}.api.test")));
+    assert_eq!(group.apis[0].path, "/${var.version}/ping");
+    let used: Vec<(&str, &Value)> = group.used_vars.iter().map(|(name, value)| (name.as_str(), value)).collect();
+    assert_eq!(used, [("region", &json!("${var.zone}-1")), ("version", &json!("v2")), ("zone", &json!("eu"))]);
+}
+
+#[tokio::test]
+async fn a_base_url_written_out_takes_the_vars_of_its_host_and_its_path() {
+    let config = json!({"vars": {"host": "api.test", "version": "v1"}});
+    let doc = json!({"baseUrl": "https://${var.host}/${var.version}", "apis": [{"id": "ping", "path": "/ping"}]});
+    let draft = importer_with(config).read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let group = &draft.groups[0];
+    assert_eq!(group.config_vars.get("githubUrl"), Some(&json!("https://${var.host}")));
+    let used: Vec<(&str, &Value)> = group.used_vars.iter().map(|(name, value)| (name.as_str(), value)).collect();
+    assert_eq!(used, [("host", &json!("api.test")), ("version", &json!("v1"))]);
+}
+
+#[tokio::test]
+async fn a_secret_a_base_url_reads_is_declared() {
+    let config = json!({"vars": {"apiUrl": "https://${secret.TENANT}.api.test"}});
+    let doc = json!({"baseUrl": "${var.apiUrl}/${secret.PATH_KEY}", "apis": [{"id": "ping", "path": "/ping"}]});
+    let draft = importer_with(config).read(&source(&doc), &opts(&[])).await.unwrap_or_default();
+    let secrets: Vec<(&str, &str)> =
+        draft.secrets.iter().map(|secret| (secret.name.as_str(), secret.found_at.as_str())).collect();
+    assert_eq!(secrets, [("TENANT", "baseUrl: uses it"), ("PATH_KEY", "baseUrl: uses it")]);
+}
