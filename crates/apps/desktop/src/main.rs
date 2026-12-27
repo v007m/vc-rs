@@ -14,6 +14,7 @@ mod menu;
 mod navigation;
 mod notify;
 mod prompts;
+mod requests;
 mod serve;
 mod shell;
 mod state;
@@ -41,25 +42,44 @@ fn main() -> ExitCode {
     }
 }
 
-/// Serves the project and shows it until the app quits; the shell stops the server gracefully
-/// before the app exits.
+/// Serves the folder it was given, else the last place, else the Scratch Pad (D1684), and shows
+/// it until the app quits; the shell stops the server gracefully before the app exits. No
+/// folder picker shows at start.
 fn run() -> Result<(), DesktopError> {
-    // The login shell is asked while the folder is picked: it may take up to its limit (D1605).
+    // The login shell is asked while the runtime and the app start: it may take up to its limit
+    // (D1605).
     let login = std::thread::spawn(|| login_env::read(login_env::LIMIT));
-    let folder = folder().ok_or(DesktopError::NoFolder)?;
-    let login = login.join().ok().flatten();
+    let folder = folder(std::env::args_os().skip(1).map(PathBuf::from));
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().map_err(DesktopError::Runtime)?;
     tauri::async_runtime::set(runtime.handle().clone());
     let (inputs, received) = tokio::sync::mpsc::unbounded_channel();
     let app = window::app(&inputs)?;
+    let login = login.join().ok().flatten();
     let (shell, lifecycle) = Shell::start(&app, &runtime, Start { folder, login, inputs: inputs.clone() })?;
     runtime.spawn(shell.run(lifecycle, received));
     app.run(move |_, event| window::on_event(&event, &inputs));
     Ok(())
 }
 
-/// The project folder: the first argument that is a folder, else one the user picks.
-fn folder() -> Option<PathBuf> {
-    let given = std::env::args_os().skip(1).map(PathBuf::from).find(|path| path.is_dir());
-    given.or_else(|| rfd::FileDialog::new().set_title("Open a Vibranium project").pick_folder())
+/// The first of `args` that is a folder: the project the app was started with, if any.
+fn folder(mut args: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    args.find(|path| path.is_dir())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::folder;
+
+    #[test]
+    fn the_first_argument_that_is_a_folder_is_the_project() {
+        let project = tempfile::tempdir().unwrap();
+        let file = project.path().join("notes.txt");
+        std::fs::write(&file, "").unwrap();
+        let args = [PathBuf::from("--flag"), file, project.path().to_path_buf()];
+        assert_eq!(folder(args.into_iter()), Some(project.path().to_path_buf()));
+        assert_eq!(folder([PathBuf::from("/no/such/vc-folder")].into_iter()), None);
+        assert_eq!(folder(std::iter::empty()), None);
+    }
 }

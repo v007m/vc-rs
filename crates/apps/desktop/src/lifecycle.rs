@@ -2,25 +2,26 @@
 //! (state, commands)`. The shell carries out the commands and sends back what happened; nothing
 //! here touches the window, the server or the disk, so every path is tested without a webview.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::deep_link::View;
-use crate::state;
+use crate::state::{self, Place};
 
 /// Where a request to open a project came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
-    /// The person chose it: a folder picker, Open Recent, a file-open or a second launch.
+    /// The person chose it: a folder picker, Open Recent, the Scratch Pad, a file-open, a second
+    /// launch or a button of the page (`RequestShell`, D1687).
     Chosen,
     /// A `vibranium://` link: a project the app has not opened asks first (D1602).
     Link,
 }
 
-/// A request to show a project, and maybe a view in it.
+/// A request to show a place, and maybe a view in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
-    /// The project folder.
-    pub project: PathBuf,
+    /// The Scratch Pad or the project folder.
+    pub project: Place,
     /// The view to show once it is open.
     pub view: Option<View>,
     /// Where the request came from.
@@ -30,7 +31,12 @@ pub struct Request {
 impl Request {
     /// A request the person made for `project`, with no view.
     pub const fn chosen(project: PathBuf) -> Self {
-        Self { project, view: None, origin: Origin::Chosen }
+        Self { project: Place::Folder(project), view: None, origin: Origin::Chosen }
+    }
+
+    /// A request the person made for the Scratch Pad, then `view` in it.
+    pub const fn scratchpad(view: Option<View>) -> Self {
+        Self { project: Place::Scratchpad, view, origin: Origin::Chosen }
     }
 }
 
@@ -74,17 +80,23 @@ pub enum Question {
 pub enum Input {
     /// Open a project: a picker, a link, a file-open or a second launch.
     Open(Request),
-    /// File › Open Recent's project at this index.
-    Recent(usize),
-    /// The server serves `project` (the engine's root); its notices carry `generation`.
+    /// Open Recent's project at this index, then the view the page asked for, if any.
+    Recent {
+        /// The index in the recent list.
+        index: usize,
+        /// The view to show once it is open.
+        view: Option<View>,
+    },
+    /// The server serves `project` (the Scratch Pad, or the engine's root); its notices carry
+    /// `generation`.
     Bound {
-        /// The project's root.
-        project: PathBuf,
+        /// The place it serves.
+        project: Place,
         /// The number of this bind; notices of older servers are not counted.
         generation: u64,
     },
-    /// The project could not be served.
-    Unbound(PathBuf),
+    /// The place could not be served.
+    Unbound(Place),
     /// The window finished loading a page.
     PageLoaded,
     /// A run of the server with this generation started.
@@ -111,8 +123,8 @@ pub enum Input {
 /// What the shell does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    /// Build the engine for the folder and bind on the same port, with new secrets.
-    Bind(PathBuf),
+    /// Build the engine for the place and bind on the same port, with new secrets.
+    Bind(Place),
     /// Show the window on the new server's launch URL.
     Load,
     /// Show a view of the open project.
@@ -140,7 +152,7 @@ pub enum Command {
 pub struct Lifecycle {
     /// What the app is doing.
     pub phase: Phase,
-    project: Option<PathBuf>,
+    project: Option<Place>,
     recent: Vec<PathBuf>,
     runs: usize,
     generation: u64,
@@ -175,8 +187,10 @@ impl Lifecycle {
         if self.project.as_ref() == Some(&request.project) {
             return [Some(Command::Show), request.view.map(Command::Navigate)].into_iter().flatten().collect();
         }
-        if request.origin == Origin::Link && !self.recent.contains(&request.project) {
-            let question = Question::OpenUnknown(request.project.clone());
+        if let (Origin::Link, Place::Folder(folder)) = (request.origin, &request.project)
+            && !self.recent.contains(folder)
+        {
+            let question = Question::OpenUnknown(folder.clone());
             self.phase = Phase::Asking(After::Open(Request { origin: Origin::Chosen, ..request }));
             return vec![Command::Show, Command::Ask(question)];
         }
@@ -188,10 +202,12 @@ impl Lifecycle {
         vec![Command::Stop]
     }
 
-    fn bound(&mut self, project: PathBuf, generation: u64) -> Vec<Command> {
+    fn bound(&mut self, project: Place, generation: u64) -> Vec<Command> {
         let first = self.project.is_none();
         self.generation = generation;
-        state::opened(&mut self.recent, &project);
+        if let Place::Folder(folder) = &project {
+            state::opened(&mut self.recent, folder);
+        }
         self.project = Some(project);
         if self.phase == Phase::Quitting {
             return vec![Command::Stop];
@@ -203,12 +219,12 @@ impl Lifecycle {
         commands
     }
 
-    /// The project could not be served: serve the one before it again, without the view the
+    /// The place could not be served: serve the one before it again, without the view the
     /// request named, else exit.
-    fn unbound(&mut self, project: &Path) -> Vec<Command> {
+    fn unbound(&mut self, project: &Place) -> Vec<Command> {
         self.view = None;
         match self.project.clone() {
-            Some(previous) if previous != project && self.phase != Phase::Quitting => vec![Command::Bind(previous)],
+            Some(previous) if previous != *project && self.phase != Phase::Quitting => vec![Command::Bind(previous)],
             _ => {
                 self.phase = Phase::Quitting;
                 vec![Command::Exit]
@@ -312,9 +328,11 @@ impl Lifecycle {
 pub fn transition(mut state: Lifecycle, input: Input) -> (Lifecycle, Vec<Command>) {
     let commands = match input {
         Input::Open(request) => state.open(request),
-        Input::Recent(index) => {
-            state.recent.get(index).cloned().map_or_else(Vec::new, |project| state.open(Request::chosen(project)))
-        }
+        Input::Recent { index, view } => state
+            .recent
+            .get(index)
+            .cloned()
+            .map_or_else(Vec::new, |project| state.open(Request { view, ..Request::chosen(project) })),
         Input::Bound { project, generation } => state.bound(project, generation),
         Input::Unbound(project) => state.unbound(&project),
         Input::PageLoaded => state.loaded(),

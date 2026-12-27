@@ -11,6 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::deep_link::{self, Opened};
 use crate::lifecycle::{Input, Origin, Request};
 use crate::notify;
+use crate::state::Place;
 
 /// The notice's title for a link that is dropped.
 const DROPPED: &str = "Link not opened";
@@ -51,7 +52,7 @@ pub fn request(url: &Url, folder: impl Fn(&Path) -> Option<PathBuf>) -> Result<O
     match deep_link::opened(url).map_err(|refusal| refusal.to_string())? {
         Opened::Link(link) => {
             let project = folder(&link.project).ok_or_else(|| "its project folder does not exist".to_owned())?;
-            Ok(Some(Request { project, view: link.view, origin: Origin::Link }))
+            Ok(Some(Request { project: Place::Folder(project), view: link.view, origin: Origin::Link }))
         }
         Opened::Folder(path) => Ok(folder(&path).map(Request::chosen)),
     }
@@ -66,6 +67,7 @@ mod tests {
     use super::{request, second_launch};
     use crate::deep_link::View;
     use crate::lifecycle::{Input, Origin, Request};
+    use crate::state::Place;
 
     fn absolute(name: &str) -> PathBuf {
         PathBuf::from(if cfg!(windows) { format!(r"C:\work\{name}") } else { format!("/work/{name}") })
@@ -82,7 +84,8 @@ mod tests {
         url.query_pairs_mut()
             .append_pair("project", &absolute("shop").to_string_lossy())
             .append_pair("view", "/client");
-        let expected = Request { project: absolute("real-shop"), view: Some(View::Client), origin: Origin::Link };
+        let project = Place::Folder(absolute("real-shop"));
+        let expected = Request { project, view: Some(View::Client), origin: Origin::Link };
         assert_eq!(request(&url, real), Ok(Some(expected)));
         assert_eq!(request(&url, |_| None), Err("its project folder does not exist".to_owned()));
     }

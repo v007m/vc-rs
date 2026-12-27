@@ -5,9 +5,6 @@ use std::io;
 /// Why the app could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum DesktopError {
-    /// No folder was given or picked.
-    #[error("no project folder was chosen")]
-    NoFolder,
     /// The async runtime could not start.
     #[error("cannot start the runtime: {0}")]
     Runtime(#[source] io::Error),

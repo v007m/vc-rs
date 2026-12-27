@@ -1,5 +1,5 @@
-//! The desktop's own state (D1595): the recent projects, the last port and the window frame, in
-//! `<app data dir>/state.json`. It is not part of the user config. Reading is tolerant: a file
+//! The desktop's own state (D1595, D1684): the recent projects, the last place opened, the last
+//! port and the window frame, in `<app data dir>/state.json`. It is not part of the user config. Reading is tolerant: a file
 //! that does not parse, or a field of the wrong shape, gives that field's default.
 
 use std::io;
@@ -12,6 +12,18 @@ const FILE: &str = "state.json";
 
 /// How many recent projects are kept.
 pub const RECENT: usize = 10;
+
+/// How `state.json` names the Scratch Pad as the last place.
+const SCRATCHPAD: &str = "scratchpad";
+
+/// Where the app serves from: the Scratch Pad in the app data folder (D1681), or a folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    /// The Scratch Pad, the Client's place when no project is open.
+    Scratchpad,
+    /// A project folder, or a folder with no config yet.
+    Folder(PathBuf),
+}
 
 /// The window's position and size, in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,6 +43,8 @@ pub struct Frame {
 pub struct State {
     /// Absolute project folders, newest first, at most [`RECENT`].
     pub recent: Vec<PathBuf>,
+    /// The place served last, opened first next time (D1684).
+    pub last: Option<Place>,
     /// The port the server last listened on, tried first next time.
     pub port: Option<u16>,
     /// The window's last frame.
@@ -43,20 +57,29 @@ impl State {
         let Ok(value) = serde_json::from_str::<Value>(text) else { return Self::default() };
         let recent = value["recent"].as_array().map_or_else(Vec::new, |list| recent(list));
         let port = value["port"].as_u64().and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
-        Self { recent, port, frame: frame(&value["frame"]) }
+        Self { recent, last: last(&value["last"]), port, frame: frame(&value["frame"]) }
     }
 
     /// The state as `state.json` holds it.
     pub fn to_json(&self) -> String {
         let recent: Vec<_> = self.recent.iter().map(|path| path.to_string_lossy().into_owned()).collect();
         let frame = self.frame.map(|f| json!({"x": f.x, "y": f.y, "width": f.width, "height": f.height}));
-        let value = json!({"recent": recent, "port": self.port, "frame": frame});
+        let last = self.last.as_ref().map(|place| match place {
+            Place::Scratchpad => SCRATCHPAD.to_owned(),
+            Place::Folder(path) => path.to_string_lossy().into_owned(),
+        });
+        let value = json!({"recent": recent, "last": last, "port": self.port, "frame": frame});
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// The recent list without the folders `exists` says are gone.
+    /// The recent list, and the last place, without the folders `exists` says are gone.
     pub fn pruned(&mut self, exists: impl Fn(&Path) -> bool) {
         self.recent.retain(|path| exists(path));
+        if let Some(Place::Folder(path)) = &self.last
+            && !exists(path)
+        {
+            self.last = None;
+        }
     }
 }
 
@@ -86,6 +109,21 @@ pub fn save(folder: &Path, state: &State) -> io::Result<()> {
     let temporary = folder.join(format!("{FILE}.tmp"));
     std::fs::write(&temporary, state.to_json())?;
     std::fs::rename(temporary, folder.join(FILE))
+}
+
+/// The place the app opens first (D1684): the folder it was given, else the last place, else
+/// the Scratch Pad.
+pub fn first(given: Option<PathBuf>, last: Option<Place>) -> Place {
+    given.map(Place::Folder).or(last).unwrap_or(Place::Scratchpad)
+}
+
+/// The last place in `value`: the Scratch Pad's name or an absolute folder.
+fn last(value: &Value) -> Option<Place> {
+    match value.as_str()? {
+        SCRATCHPAD => Some(Place::Scratchpad),
+        path if Path::new(path).is_absolute() => Some(Place::Folder(PathBuf::from(path))),
+        _ => None,
+    }
 }
 
 /// The absolute paths in `list`, deduplicated, at most [`RECENT`].

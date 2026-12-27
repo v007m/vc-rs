@@ -136,6 +136,12 @@ fn a_view_opens_its_page_on_the_bound_server_without_the_launch_token() {
             Some("services/users/crud.test.yaml"),
             "http://127.0.0.1:7431/tests/editor?file=services%2Fusers%2Fcrud.test.yaml",
         ),
+        (
+            View::Page("/client?import=scratchpad&only=users%23getUser".to_owned()),
+            None,
+            "http://127.0.0.1:7431/client?import=scratchpad&only=users%23getUser",
+        ),
+        (View::Page("/runs".to_owned()), Some("ignored.test.yaml"), "http://127.0.0.1:7431/runs"),
     ];
     for (view, file, page) in pages {
         assert_eq!(view.page(&base, file).as_str(), page);

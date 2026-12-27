@@ -14,9 +14,9 @@ The desktop app is in preview, for macOS 12 or later. There is no download yet: 
 
 ## Open a project
 
-Start **Vibranium** and pick a project folder. Any folder inside a project opens that project. A folder with no `vibranium.config.yaml` opens the onboarding, as `vc ui` does there.
+Start **Vibranium** and it opens where you left off: the last project, or the Scratch Pad. On the first launch, or when the last project's folder is gone, it opens the Scratch Pad, where the Client works without a project. The app never asks for a folder at start.
 
-You can also pass the folder when you start the app from a terminal:
+You can also pass a folder when you start the app from a terminal. Any folder inside a project opens that project, and a folder with no `vibranium.config.yaml` opens the onboarding, as `vc ui` does there:
 
 ```console
 $ open -a Vibranium --args ~/work/shop-api
@@ -26,7 +26,7 @@ The app serves the project on `127.0.0.1` only and signs its window in for you. 
 
 ## Switch projects
 
-**File › Open Project…** (⌘O) picks another project, and **File › Open Recent** lists the last 10. **File › New Project…** picks or makes an empty folder, and the onboarding sets it up. One window shows one project: dropping a folder on the Dock icon, or starting the app again with a folder, switches the open window to it.
+**File › Scratch Pad** goes back to the Scratch Pad. **File › Open Project…** (⌘O) picks another project, and **File › Open Recent** lists the Scratch Pad first, then the last 10 projects. The page's own **Open project**, **New project** and recent-project buttons, in the Scratch Pad's welcome and wherever a space needs a project, do the same. **File › New Project…** picks or makes an empty folder, and the onboarding sets it up. One window shows one project: dropping a folder on the Dock icon, or starting the app again with a folder, switches the open window to it.
 
 If runs are in progress, the app asks before it switches. Stopping them runs their cleanups first, then the app opens the new project with a fresh sign-in.
 
@@ -34,7 +34,7 @@ If runs are in progress, the app asks before it switches. Stopping them runs the
 
 On macOS, closing the window keeps the app running in the Dock; click the Dock icon to bring it back. Scheduled runs keep firing while the window is closed. **Vibranium › Quit Vibranium** (⌘Q) stops the server and quits. If runs are in progress, it asks first and runs their cleanups before it quits.
 
-The tray icon shows **Show Vibranium**, **Open Recent**, how many runs are in progress, and **Quit Vibranium**.
+The tray icon shows **Show Vibranium**, **Open Recent** (the Scratch Pad first), how many runs are in progress, and **Quit Vibranium**.
 
 ## Links into the app
 

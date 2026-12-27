@@ -9,6 +9,7 @@ use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuEvent, MenuItem, Predefin
 use tauri::{AppHandle, Manager as _, Wry};
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::deep_link::View;
 use crate::lifecycle::{Input, Request};
 use crate::window::MAIN;
 
@@ -52,6 +53,8 @@ pub enum Action<'a> {
     Page(&'a str),
     /// Opens the recent project at this index.
     Recent(usize),
+    /// Opens the Scratch Pad (D1684).
+    Scratchpad,
     /// Shows a folder picker, then opens the folder.
     Pick(Pick),
     /// Closes the window, which hides or quits as the lifecycle says.
@@ -70,6 +73,8 @@ pub enum Action<'a> {
 const PAGE: &str = "page:";
 /// A menu ID that is a recent project's, by prefix, then its index.
 pub const RECENT: &str = "recent:";
+/// File › Scratch Pad, also pinned first in Open Recent (D1684).
+const SCRATCHPAD: &str = "file:scratchpad";
 /// File › Open Project….
 pub const OPEN: (&str, &str) = ("file:open", "CmdOrCtrl+O");
 /// File › New Project….
@@ -88,7 +93,8 @@ const DOCS: (&str, &str) = ("help:docs", "https://v007m.github.io/vc-rs/");
 const ISSUES: (&str, &str) = ("help:issue", "https://github.com/v007m/vc-rs/issues/new");
 
 /// The shell's own items, by menu ID: a registry, not a string `match`.
-const SHELL: [(&str, Action<'static>); 8] = [
+const SHELL: [(&str, Action<'static>); 9] = [
+    (SCRATCHPAD, Action::Scratchpad),
     (OPEN.0, Action::Pick(Pick::Open)),
     (NEW, Action::Pick(Pick::New)),
     (CLOSE.0, Action::Close),
@@ -121,12 +127,15 @@ pub fn bar(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Menu<Wry>> {
     Menu::with_items(app, &[&main(app)?, &file(app, recent)?, &edit(app)?, &view(app)?, &window, &help(app)?])
 }
 
-/// File › Open Recent: `recent`, newest first, or one disabled line when there is none.
+/// File › Open Recent: the Scratch Pad pinned first (D1684), then `recent`, newest first, or one
+/// disabled line when there is none.
 ///
 /// # Errors
 ///
 /// [`tauri::Error`] when the menu cannot be made.
 pub fn recent_menu(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Submenu<Wry>> {
+    let pinned = MenuItem::with_id(app, SCRATCHPAD, "Scratch Pad", true, None::<&str>)?;
+    let gap = PredefinedMenuItem::separator(app)?;
     let mut items = Vec::new();
     for (index, path) in recent.iter().enumerate() {
         items.push(MenuItem::with_id(app, format!("{RECENT}{index}"), recent_label(path), true, None::<&str>)?);
@@ -134,7 +143,8 @@ pub fn recent_menu(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Submenu
     if items.is_empty() {
         items.push(MenuItem::with_id(app, "recent:none", "No Recent Projects", false, None::<&str>)?);
     }
-    let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item as &dyn IsMenuItem<Wry>).collect();
+    let mut refs: Vec<&dyn IsMenuItem<Wry>> = vec![&pinned, &gap];
+    refs.extend(items.iter().map(|item| item as &dyn IsMenuItem<Wry>));
     Submenu::with_items(app, "Open Recent", true, &refs)
 }
 
@@ -153,13 +163,15 @@ fn main(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
     Submenu::with_items(app, "Vibranium", true, &[&about, &first, &settings, &second, &quit])
 }
 
-/// File: Open Project…, New Project…, Open Recent, Close Window.
+/// File: Scratch Pad, Open Project…, New Project…, Open Recent, Close Window.
 fn file(app: &AppHandle, recent: &[PathBuf]) -> tauri::Result<Submenu<Wry>> {
+    let scratchpad = MenuItem::with_id(app, SCRATCHPAD, "Scratch Pad", true, None::<&str>)?;
     let open = MenuItem::with_id(app, OPEN.0, "Open Project…", true, Some(OPEN.1))?;
     let new = MenuItem::with_id(app, NEW, "New Project…", true, None::<&str>)?;
     let gap = PredefinedMenuItem::separator(app)?;
     let close = MenuItem::with_id(app, CLOSE.0, "Close Window", true, Some(CLOSE.1))?;
-    Submenu::with_items(app, "File", true, &[&open, &new, &recent_menu(app, recent)?, &gap, &close])
+    let items: [&dyn IsMenuItem<Wry>; 6] = [&scratchpad, &open, &new, &recent_menu(app, recent)?, &gap, &close];
+    Submenu::with_items(app, "File", true, &items)
 }
 
 /// View: the spaces, then the palette.
@@ -215,10 +227,11 @@ pub fn chosen(app: &AppHandle, event: &MenuEvent, inputs: &UnboundedSender<Input
             None
         }
         Action::Pick(pick) => {
-            picked(inputs.clone(), pick);
+            picked(inputs.clone(), pick, None);
             None
         }
-        Action::Recent(index) => Some(Input::Recent(index)),
+        Action::Recent(index) => Some(Input::Recent { index, view: None }),
+        Action::Scratchpad => Some(Input::Open(Request::scratchpad(None))),
         Action::Quit => Some(Input::QuitRequested),
         Action::Updates => Some(Input::CheckUpdates),
         Action::Show => Some(Input::Show),
@@ -228,13 +241,14 @@ pub fn chosen(app: &AppHandle, event: &MenuEvent, inputs: &UnboundedSender<Input
     }
 }
 
-/// Shows the folder picker for `pick` and opens the folder chosen, if any.
-fn picked(inputs: UnboundedSender<Input>, pick: Pick) {
+/// Shows the folder picker for `pick` and opens the folder chosen, if any, then `view` in it.
+pub fn picked(inputs: UnboundedSender<Input>, pick: Pick, view: Option<View>) {
     let title = if pick == Pick::Open { "Open a Vibranium project" } else { "Choose a folder for the new project" };
     tauri::async_runtime::spawn(async move {
         let dialog = rfd::AsyncFileDialog::new().set_title(title).set_can_create_directories(true);
         if let Some(folder) = dialog.pick_folder().await {
-            drop(inputs.send(Input::Open(Request::chosen(folder.path().to_path_buf()))));
+            let request = Request { view, ..Request::chosen(folder.path().to_path_buf()) };
+            drop(inputs.send(Input::Open(request)));
         }
     });
 }

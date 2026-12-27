@@ -45,6 +45,7 @@ fn each_menu_id_names_its_action() {
         ("recent:9", Some(Action::Recent(9))),
         ("recent:none", None),
         ("recent:-1", None),
+        ("file:scratchpad", Some(Action::Scratchpad)),
         ("file:open", Some(Action::Pick(Pick::Open))),
         ("file:new", Some(Action::Pick(Pick::New))),
         ("file:close", Some(Action::Close)),

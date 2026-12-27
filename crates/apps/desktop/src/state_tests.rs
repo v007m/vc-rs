@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{Frame, RECENT, State, load, opened, save};
+use super::{Frame, Place, RECENT, State, first, load, opened, save};
 
 /// What makes `/name` absolute on this platform: a drive on Windows, nothing elsewhere.
 const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
@@ -13,6 +13,7 @@ fn paths(names: &[&str]) -> Vec<PathBuf> {
 fn a_saved_state_reads_back_the_same() {
     let state = State {
         recent: paths(&["/work/shop", "/work/users"]),
+        last: Some(Place::Folder(paths(&["/work/shop"]).remove(0))),
         port: Some(51234),
         frame: Some(Frame { x: 10.0, y: 20.5, width: 1280.0, height: 820.0 }),
     };
@@ -80,12 +81,14 @@ fn a_saved_file_loads_back_without_the_projects_that_are_gone() {
     let project = tempfile::tempdir().unwrap();
     let state = State {
         recent: vec![project.path().to_path_buf(), PathBuf::from("/no/such/vc-project")],
+        last: Some(Place::Folder(PathBuf::from("/no/such/vc-project"))),
         port: Some(4000),
         frame: None,
     };
     save(&data.path().join("nested"), &state).unwrap();
     let loaded = load(&data.path().join("nested"));
     assert_eq!(loaded.recent, [project.path().to_path_buf()]);
+    assert_eq!(loaded.last, None);
     assert_eq!(loaded.port, Some(4000));
 }
 
@@ -93,4 +96,40 @@ fn a_saved_file_loads_back_without_the_projects_that_are_gone() {
 fn no_file_loads_the_defaults() {
     let data = tempfile::tempdir().unwrap();
     assert_eq!(load(data.path()), State::default());
+}
+
+#[test]
+fn the_last_place_is_the_scratch_pad_or_an_absolute_folder() {
+    let state = State { last: Some(Place::Scratchpad), ..State::default() };
+    assert!(state.to_json().contains(r#""last": "scratchpad""#));
+    assert_eq!(State::parse(&state.to_json()), state);
+    let folder = format!(r#"{{"last": "{ROOT}/work/shop"}}"#);
+    assert_eq!(State::parse(&folder).last, Some(Place::Folder(paths(&["/work/shop"]).remove(0))));
+    for text in [r#"{"last": "relative/shop"}"#, r#"{"last": "Scratchpad"}"#, r#"{"last": 3}"#, "{}"] {
+        assert_eq!(State::parse(text).last, None, "{text}");
+    }
+    assert!(State::default().to_json().contains(r#""last": null"#));
+}
+
+#[test]
+fn a_gone_last_folder_is_pruned_and_the_scratch_pad_is_kept() {
+    let mut state = State { last: Some(Place::Folder(PathBuf::from("/gone"))), ..State::default() };
+    state.pruned(|path| path != Path::new("/gone"));
+    assert_eq!(state.last, None);
+    let mut kept = State { last: Some(Place::Folder(PathBuf::from("/kept"))), ..State::default() };
+    kept.pruned(|path| path != Path::new("/gone"));
+    assert_eq!(kept.last, Some(Place::Folder(PathBuf::from("/kept"))));
+    let mut scratchpad = State { last: Some(Place::Scratchpad), ..State::default() };
+    scratchpad.pruned(|_| false);
+    assert_eq!(scratchpad.last, Some(Place::Scratchpad));
+}
+
+#[test]
+fn the_app_opens_the_given_folder_else_the_last_place_else_the_scratch_pad() {
+    let shop = PathBuf::from("/work/shop");
+    let users = Place::Folder(PathBuf::from("/work/users"));
+    assert_eq!(first(Some(shop.clone()), Some(users.clone())), Place::Folder(shop));
+    assert_eq!(first(None, Some(users.clone())), users);
+    assert_eq!(first(None, Some(Place::Scratchpad)), Place::Scratchpad);
+    assert_eq!(first(None, None), Place::Scratchpad);
 }

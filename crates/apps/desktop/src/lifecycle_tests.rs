@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::{After, Command, Input, Lifecycle, Origin, Phase, Question, Request, transition};
 use crate::deep_link::View;
-use crate::state::RECENT;
+use crate::state::{Place, RECENT};
 
 fn path(name: &str) -> PathBuf {
     PathBuf::from(format!("/work/{name}"))
@@ -14,12 +14,16 @@ fn serving(dock: bool) -> Lifecycle {
     state
 }
 
+fn place(name: &str) -> Place {
+    Place::Folder(path(name))
+}
+
 fn bound(name: &str, generation: u64) -> Input {
-    Input::Bound { project: path(name), generation }
+    Input::Bound { project: place(name), generation }
 }
 
 fn link(name: &str, view: Option<View>) -> Input {
-    Input::Open(Request { project: path(name), view, origin: Origin::Link })
+    Input::Open(Request { project: place(name), view, origin: Origin::Link })
 }
 
 fn chosen(name: &str) -> Input {
@@ -44,7 +48,7 @@ fn opening_another_project_stops_the_server_then_binds_it_and_loads_the_window()
     assert_eq!(commands, [Command::Stop]);
     assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
     let (state, commands) = transition(state, Input::Stopped);
-    assert_eq!(commands, [Command::Runs(0), Command::Bind(path("users"))]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("users"))]);
     assert_eq!(state.phase, Phase::Starting);
     let (state, commands) = transition(state, bound("users", 2));
     assert_eq!(commands, [Command::Load, Command::Remember(vec![path("users"), path("shop")])]);
@@ -77,7 +81,7 @@ fn the_open_project_only_shows_the_window_and_the_view() {
 fn a_link_for_a_project_never_opened_asks_and_a_yes_switches_to_it() {
     let (state, commands) = transition(serving(false), link("stranger", Some(View::Client)));
     assert_eq!(commands, [Command::Show, Command::Ask(Question::OpenUnknown(path("stranger")))]);
-    let request = Request { project: path("stranger"), view: Some(View::Client), origin: Origin::Chosen };
+    let request = Request { project: place("stranger"), view: Some(View::Client), origin: Origin::Chosen };
     assert_eq!(state.phase, Phase::Asking(After::Open(request.clone())));
     let (state, commands) = transition(state, Input::Answered(true));
     assert_eq!((state.phase.clone(), commands), (Phase::Switching(request), vec![Command::Stop]));
@@ -101,7 +105,7 @@ fn a_request_while_switching_waits_and_runs_once_the_app_serves() {
     assert_eq!(commands.last(), Some(&Command::Stop), "{commands:?}");
     assert_eq!(
         state.phase,
-        Phase::Switching(Request { project: path("shop"), view: Some(View::Run(2)), origin: Origin::Link })
+        Phase::Switching(Request { project: place("shop"), view: Some(View::Run(2)), origin: Origin::Link })
     );
 }
 
@@ -174,11 +178,11 @@ fn runs_are_counted_only_for_the_server_that_serves_now() {
 
 #[test]
 fn open_recent_opens_the_nth_remembered_project() {
-    let (state, commands) = transition(serving(false), Input::Recent(1));
+    let (state, commands) = transition(serving(false), Input::Recent { index: 1, view: None });
     assert_eq!(commands, [Command::Stop]);
     assert_eq!(state.phase, Phase::Switching(Request::chosen(path("users"))));
-    assert_eq!(transition(serving(false), Input::Recent(0)).1, [Command::Show]);
-    assert_eq!(transition(serving(false), Input::Recent(9)).1, []);
+    assert_eq!(transition(serving(false), Input::Recent { index: 0, view: None }).1, [Command::Show]);
+    assert_eq!(transition(serving(false), Input::Recent { index: 9, view: None }).1, []);
 }
 
 #[test]
@@ -194,8 +198,8 @@ fn the_recent_list_keeps_the_newest_first_once_and_at_most_ten() {
 #[test]
 fn a_project_that_cannot_be_served_goes_back_to_the_one_before_else_exits() {
     let state = run(serving(false), [chosen("broken"), Input::Stopped]).0;
-    assert_eq!(transition(state, Input::Unbound(path("broken"))).1, [Command::Bind(path("shop"))]);
-    let (state, commands) = transition(serving(false), Input::Unbound(path("shop")));
+    assert_eq!(transition(state, Input::Unbound(place("broken"))).1, [Command::Bind(place("shop"))]);
+    let (state, commands) = transition(serving(false), Input::Unbound(place("shop")));
     assert_eq!((state.phase, commands), (Phase::Quitting, vec![Command::Exit]));
 }
 
@@ -237,8 +241,43 @@ fn a_link_with_a_view_shows_it_once_the_new_page_has_loaded() {
 #[test]
 fn a_view_for_a_project_that_cannot_be_served_is_dropped_with_it() {
     let state = run(serving(false), [link("users", Some(View::Client)), Input::Stopped]).0;
-    let (state, commands) = transition(state, Input::Unbound(path("users")));
-    assert_eq!(commands, [Command::Bind(path("shop"))]);
+    let (state, commands) = transition(state, Input::Unbound(place("users")));
+    assert_eq!(commands, [Command::Bind(place("shop"))]);
     let state = run(state, [bound("shop", 3)]).0;
     assert_eq!(transition(state, Input::PageLoaded).1, []);
+}
+
+#[test]
+fn the_scratch_pad_is_served_like_a_project_but_never_listed_as_recent() {
+    let (state, commands) = transition(
+        Lifecycle::new(vec![path("users")], false),
+        Input::Bound { project: Place::Scratchpad, generation: 1 },
+    );
+    assert_eq!(commands, [Command::Remember(vec![path("users")])]);
+    let (state, commands) = transition(state, Input::Open(Request::scratchpad(None)));
+    assert_eq!(commands, [Command::Show]);
+    let (state, commands) = run(state, [chosen("shop"), Input::Stopped]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(place("shop"))]);
+    let (state, commands) = run(state, [bound("shop", 2), Input::Open(Request::scratchpad(None)), Input::Stopped]);
+    assert_eq!(commands, [Command::Runs(0), Command::Bind(Place::Scratchpad)]);
+    let (_, commands) = transition(state, Input::Bound { project: Place::Scratchpad, generation: 3 });
+    assert_eq!(commands, [Command::Load, Command::Remember(vec![path("shop"), path("users")])]);
+}
+
+#[test]
+fn a_page_request_opens_its_view_once_the_place_has_loaded() {
+    let page = View::Page("/client?import=scratchpad".to_owned());
+    let asked = Input::Recent { index: 1, view: Some(page.clone()) };
+    let state = run(serving(false), [asked, Input::Stopped, bound("users", 2)]).0;
+    assert_eq!(transition(state, Input::PageLoaded).1, [Command::Navigate(page.clone())]);
+    let scratchpad = Input::Open(Request::scratchpad(Some(page.clone())));
+    let scratched = Input::Bound { project: Place::Scratchpad, generation: 2 };
+    let state = run(serving(false), [scratchpad, Input::Stopped, scratched]).0;
+    assert_eq!(transition(state, Input::PageLoaded).1, [Command::Navigate(page)]);
+}
+
+#[test]
+fn a_scratch_pad_that_cannot_be_served_goes_back_to_the_project() {
+    let state = run(serving(false), [Input::Open(Request::scratchpad(None)), Input::Stopped]).0;
+    assert_eq!(transition(state, Input::Unbound(Place::Scratchpad)).1, [Command::Bind(place("shop"))]);
 }

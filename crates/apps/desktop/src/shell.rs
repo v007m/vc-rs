@@ -3,14 +3,15 @@
 //! the menus, the tray and the plugins only send inputs, so nothing is shared between tasks and
 //! nothing is locked.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{App, AppHandle, Manager as _};
 use tokio::runtime::{Handle, Runtime};
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio::sync::watch;
 use vc_engine::{Engine, ListKind, ListRequest};
+use vc_server::ShellRequest;
 
 use crate::deep_link::View;
 use crate::error::DesktopError;
@@ -18,18 +19,19 @@ use crate::lifecycle::{Command, Input, Lifecycle, Question, transition};
 use crate::login_env::LoginVars;
 use crate::notify::{self, Counter};
 use crate::prompts::{self, Prompt};
-use crate::serve::{self, Serving};
-use crate::state::{self, State};
+use crate::serve::{self, Binding, Serving};
+use crate::state::{self, Place, State};
 use crate::window::{self, MAIN, Wiring};
-use crate::{links, menu, tray};
+use crate::{links, menu, requests, tray};
 
 /// This app's version, which Check for Updates… compares with the latest release.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What the shell starts from.
 pub struct Start {
-    /// The folder to serve first.
-    pub folder: PathBuf,
+    /// The folder the app was started with, served first; else the last place, else the
+    /// Scratch Pad (D1684).
+    pub folder: Option<PathBuf>,
     /// The login shell's variables, for every engine the shell builds (D1605).
     pub login: Option<LoginVars>,
     /// Where the window, the menus and the plugins send what happened.
@@ -50,21 +52,27 @@ pub struct Shell {
     runs: usize,
     /// The port the window's navigation lock allows: the server's that serves now.
     port: watch::Sender<u16>,
+    /// Where each server sends the page's requests of the shell (D1687).
+    requests: mpsc::Sender<ShellRequest>,
 }
 
 impl Shell {
-    /// Serves `start.folder` on the remembered port (else a free one), opens the window, puts up
-    /// the tray and listens for links; the lifecycle then starts from that first bind.
+    /// Serves the first place (D1684) on the remembered port (else a free one), opens the window,
+    /// puts up the tray and listens for links and the page's requests; the lifecycle then starts
+    /// from that first bind.
     ///
     /// # Errors
     ///
-    /// [`DesktopError`] when the folder cannot be served or the window cannot open.
+    /// [`DesktopError`] when the place cannot be served or the window cannot open.
     pub fn start(app: &App, runtime: &Runtime, start: Start) -> Result<(Self, Lifecycle), DesktopError> {
         let data = app.path().app_data_dir()?;
         let mut state = state::load(&data);
-        let engine = serve::engine(&start.folder, start.login.clone())?;
-        let root = engine.root().to_path_buf();
-        let (serving, notices) = runtime.block_on(serve::start(runtime.handle(), engine, serve::free(state.port)))?;
+        let engine = serve::engine(&state::first(start.folder, state.last.clone()), &data, start.login.clone())?;
+        let place = serve::placed(&engine);
+        let (requests, asked) = mpsc::channel(requests::QUEUE);
+        let binding = binding(&state, &place, requests.clone());
+        let (serving, notices) = runtime.block_on(serve::start(runtime.handle(), engine, binding))?;
+        runtime.spawn(requests::forward(asked, start.inputs.clone()));
         let (port, locked) = watch::channel(serving.port);
         window::open(app.handle(), &serving.launch, &Wiring { inputs: start.inputs.clone(), port: locked })?;
         if let Err(error) = tray::show(app.handle()) {
@@ -72,12 +80,12 @@ impl Shell {
         }
         links::listen(app, &start.inputs);
         notify::post(app.handle().clone(), notices, Counter { inputs: start.inputs.clone(), generation: 1 });
-        drop(start.inputs.send(Input::Bound { project: root, generation: 1 }));
+        drop(start.inputs.send(Input::Bound { project: place.clone(), generation: 1 }));
         let lifecycle = Lifecycle::new(state.recent.clone(), cfg!(target_os = "macos"));
-        state.port = Some(serving.port);
+        (state.port, state.last) = (Some(serving.port), Some(place));
         let (app, runtime, inputs, login) = (app.handle().clone(), runtime.handle().clone(), start.inputs, start.login);
-        let shell =
-            Self { app, runtime, inputs, serving: Some(serving), state, data, login, generation: 1, runs: 0, port };
+        let serving = Some(serving);
+        let shell = Self { app, runtime, inputs, serving, state, data, login, generation: 1, runs: 0, port, requests };
         Ok((shell, lifecycle))
     }
 
@@ -102,7 +110,7 @@ impl Shell {
 
     async fn carry_out(&mut self, command: Command) {
         match command {
-            Command::Bind(folder) => self.bind(folder).await,
+            Command::Bind(place) => self.bind(place).await,
             Command::Load => self.load(),
             Command::Navigate(view) => self.navigate(view).await,
             Command::Ask(question) => self.ask(&question),
@@ -119,28 +127,29 @@ impl Shell {
         }
     }
 
-    /// Serves `folder`, with new secrets, on the port it used (else a free one).
-    async fn bind(&mut self, folder: PathBuf) {
-        let input = match self.serve(&folder).await {
-            Ok(root) => Input::Bound { project: root, generation: self.generation },
+    /// Serves `place`, with new secrets, on the port it used (else a free one).
+    async fn bind(&mut self, place: Place) {
+        let input = match self.serve(&place).await {
+            Ok(served) => Input::Bound { project: served, generation: self.generation },
             Err(error) => {
                 notify::note(&self.app, "Cannot open the project", &error.to_string());
-                Input::Unbound(folder)
+                Input::Unbound(place)
             }
         };
         drop(self.inputs.send(input));
     }
 
-    async fn serve(&mut self, folder: &Path) -> Result<PathBuf, DesktopError> {
-        let engine = serve::engine(folder, self.login.clone())?;
-        let root = engine.root().to_path_buf();
-        let (serving, notices) = serve::start(&self.runtime, engine, serve::free(self.state.port)).await?;
+    async fn serve(&mut self, place: &Place) -> Result<Place, DesktopError> {
+        let engine = serve::engine(place, &self.data, self.login.clone())?;
+        let served = serve::placed(&engine);
+        let binding = binding(&self.state, &served, self.requests.clone());
+        let (serving, notices) = serve::start(&self.runtime, engine, binding).await?;
         self.generation += 1;
         let counter = Counter { inputs: self.inputs.clone(), generation: self.generation };
         notify::post(self.app.clone(), notices, counter);
-        self.state.port = Some(serving.port);
+        (self.state.port, self.state.last) = (Some(serving.port), Some(served.clone()));
         self.serving = Some(serving);
-        Ok(root)
+        Ok(served)
     }
 
     /// Shows the new server's launch URL, once the window's lock allows its port.
@@ -157,7 +166,7 @@ impl Shell {
         let Some(serving) = &self.serving else { return };
         let file = match &view {
             View::Tests(id) => test_file(Arc::clone(&serving.engine), id.clone()).await,
-            View::Run(_) | View::Client => None,
+            View::Run(_) | View::Client | View::Page(_) => None,
         };
         if let Some(window) = self.app.get_webview_window(MAIN) {
             drop(window.navigate(view.page(&serving.launch, file.as_deref())));
@@ -203,6 +212,17 @@ impl Shell {
             }
         });
     }
+}
+
+/// How a server for `place` is bound: on the remembered port, else a free one, sending the page's
+/// requests to `requests`, and listing the recent projects as they will be once `place` is open.
+fn binding(state: &State, place: &Place, requests: mpsc::Sender<ShellRequest>) -> Binding {
+    let mut recent = state.recent.clone();
+    if let Place::Folder(root) = place {
+        state::opened(&mut recent, root);
+    }
+    let recent = requests::listed(&recent, std::env::home_dir().as_deref());
+    Binding { port: serve::free(state.port), requests, recent }
 }
 
 /// Whether the project has a schedule that fires, so closing the window must not stop it.

@@ -33,6 +33,10 @@ pub enum View {
     Tests(String),
     /// `/client`: the Client.
     Client,
+    /// A page of a space with its query, as a button of the page asked through `RequestShell`'s
+    /// `then_view`, which the server has checked (D1705), such as `/client?import=scratchpad`.
+    /// No link names one.
+    Page(String),
 }
 
 impl View {
@@ -51,6 +55,7 @@ impl View {
             }
             (Self::Tests(_), None) => url.set_path("/tests"),
             (Self::Client, _) => url.set_path("/client"),
+            (Self::Page(page), _) => return url.join(page).unwrap_or(url),
         }
         url
     }

@@ -8,7 +8,7 @@ Ship the web UI as a desktop app. It is one `vc-desktop` binary that runs the en
 
 The desktop adds what a browser tab cannot:
 
-- a native folder picker and a list of recent projects;
+- the Scratch Pad when no project is open, a native folder picker and a list of recent projects;
 - native menus that mirror the palette;
 - a notification when a run ends;
 - a tray icon that keeps schedules firing while the window is closed;
@@ -46,16 +46,16 @@ Startup order in `main`:
 
 1. `vc_engine::launch_plugin(std::env::args_os())` comes first. When `vc-desktop` is started as the Linux plugin launcher, it acts as one and never reaches Tauri (D1606).
 2. Build the runtime.
-3. Read the state file.
-4. Build the engine with `plugin_launcher(current_exe)` and the login environment (D1605). The login shell (`$SHELL -i -l -c`, 3 s limit, then killed) is asked while the folder is picked. Its variables are printed with `env -0` between two marks, so whatever the startup files print is skipped. `_`, `PWD`, `OLDPWD` and `SHLVL` are left out. A shell that fails or is late gives none (D1617).
-5. Bind.
-6. Open the window, put up the tray and listen for links.
+3. Read the state file and pick the first place, with no folder picker (D1684, D1747): the first argument that is a folder, else the last place (`last` in `state.json`, the Scratch Pad or a folder that still exists), else the Scratch Pad, `<app data dir>/scratchpad`, made when missing.
+4. Build the engine (`EngineBuilder::scratchpad_at(<app data dir>)` for the Scratch Pad) with `plugin_launcher(current_exe)` and the login environment (D1605). The login shell (`$SHELL -i -l -c`, 3 s limit, then killed) is asked while the runtime and the app start. Its variables are printed with `env -0` between two marks, so whatever the startup files print is skipped. `_`, `PWD`, `OLDPWD` and `SHLVL` are left out. A shell that fails or is late gives none (D1617).
+5. Bind, with the channel `RequestShell` sends the page's requests to and the recent projects `GetProject` lists (D1748).
+6. Open the window, put up the tray and listen for links and the page's requests.
 7. Hand the server to the shell task and run the event loop.
 
 The lifecycle (`lifecycle.rs`) is a pure state machine, `transition(state, input) -> (state, commands)`, as the project rules require (D1731):
 
-- **Phases:** `Starting` (binding), `Serving`, `Asking(after)` (a question is up; a yes goes on to open, switch or quit), `Switching(request)` (stopping, then binding the request's folder) and `Quitting`.
-- **Inputs:** open (with where it came from: chosen, or a link), open recent n, bound (the root and the bind number), unbound, page loaded, run started or ended (with the bind number), close requested (with whether a schedule fires), quit requested, answered, stopped, show, check for updates.
+- **Phases:** `Starting` (binding), `Serving`, `Asking(after)` (a question is up; a yes goes on to open, switch or quit), `Switching(request)` (stopping, then binding the request's place: the Scratch Pad or a folder) and `Quitting`.
+- **Inputs:** open (a place, with where it came from: chosen, or a link), open recent n (with a view the page asked for), bound (the Scratch Pad or the root, and the bind number), unbound, page loaded, run started or ended (with the bind number), close requested (with whether a schedule fires), quit requested, answered, stopped, show, check for updates.
 - **Commands:** bind, load the launch URL, navigate to a view, ask, show, hide, remember the recent list, show the run count, stop the server, check for updates, exit.
 
 One shell task (`shell.rs`) owns the server, the state file and the menus. The window, the menus, the tray and the plugins only send inputs over one channel; the shell feeds each to the machine and carries out the commands, so nothing is shared and nothing is locked. A request that comes while the app asks, binds or stops waits, and the newest wins. A folder that cannot be served shows a notice, and the project before it is served again. The machine is unit-tested without a webview.
@@ -66,15 +66,17 @@ One shell task (`shell.rs`) owns the server, the state file and the menus. The w
 
 - File › Open Project… (⌘O) shows a native folder picker (`rfd`, not `tauri-plugin-dialog`, which pulls in `tauri-plugin-fs`).
 - New Project… is a folder pick, after which onboarding's Init runs (D716).
-- File › Open Recent lists up to 10 projects, newest first, as "name — parent folder", or a disabled "No Recent Projects". Missing folders are pruned when the app starts.
+- File › Open Recent lists the Scratch Pad first, then up to 10 projects, newest first, as "name — parent folder", or a disabled "No Recent Projects". The Scratch Pad is never one of the 10. Missing folders are pruned when the app starts (D1749).
+- File › Scratch Pad, above Open Project…, opens the Scratch Pad as a switch does (D1684, D1749).
+- The page's buttons (Open project, New project, Scratch Pad, a recent project) reach the shell through `RequestShell` (D1687): the server checks each request and `try_send`s it on a channel of 4; `requests.rs` turns Open and New into the same folder pickers as the menu, and the Scratch Pad and a recent project (an index into `GetProject.recent`, which lists Open Recent's projects in its order, with `~` for the home folder) into the lifecycle's inputs. A `then_view` the server allowed opens once the place has loaded (D1748).
 - One window and one engine per running app. Open Project, a deep link, a macOS file-open and a second launch all go to the running instance (`tauri-plugin-single-instance`). A second launch's first folder argument, read against its working folder, opens; with none, the window comes to the front (D1738).
 - Switching projects asks first when runs are in flight ("Stop 2 runs?"; their cleanups run). It then stops the server gracefully, builds a new engine and binds again, with new secrets, on the same port, or a free one if that is taken. The shell sends the bound port to the window's navigation lock over a `watch` channel before it loads the new launch URL. The window is never made again: destroying the only window reads as a quit to the event loop. A view the request names opens once the new launch page has loaded: the launch token is used once, and its 303 goes to `/` (D1735).
-- `<app data dir>/state.json` keeps the recent projects, the last port and the window frame. One task owns it, because locks are banned. It is not part of the user config. A file that does not parse gives the defaults, and so does each field of the wrong shape on its own: a relative path, port 0 or past 65535, a frame with no size (D1618). At start the app loads it, prunes the folders that are gone, puts the project's root first, binds the last port if it is still free (else any free port) and saves it back through a temporary file and a rename.
+- `<app data dir>/state.json` keeps the recent projects, the last place (`"last": "scratchpad"` or a folder's path, D1747), the last port and the window frame. One task owns it, because locks are banned. It is not part of the user config. A file that does not parse gives the defaults, and so does each field of the wrong shape on its own: a relative path, port 0 or past 65535, a frame with no size, a `last` that is neither (D1618). At start the app loads it, prunes the folders that are gone (a gone `last` too), puts the project's root first, binds the last port if it is still free (else any free port) and saves it back through a temporary file and a rename.
 
 ### Menus (D1597, D1598)
 
 - **App:** About, Settings… (⌘,), Quit Vibranium (⌘Q, the shell's own item, so a quit with runs in flight can ask, D1733).
-- **File:** Open Project… (⌘O), New Project… (a folder picker that can make a folder), Open Recent, Close Window (⇧⌘W, because ⌘W is the page's tab close, D493).
+- **File:** Scratch Pad, Open Project… (⌘O), New Project… (a folder picker that can make a folder), Open Recent, Close Window (⇧⌘W, because ⌘W is the page's tab close, D493).
 - **Edit:** the standard roles, which WKWebView needs for copy and paste.
 - **View:** the four spaces of the rail (⌘1–⌘4, the page's own keys) and Command Palette (⌘K); Settings is App › Settings… (⌘,) (D1619). Reload (debug builds only).
 - **Window**, and **Help** (Documentation, Report an Issue, Check for Updates…).
@@ -111,7 +113,7 @@ The scheme is `vibranium://`, since `vc` is short enough to collide with another
 
 ### Tray and close (D1603)
 
-- The tray menu: Show Vibranium, Open Recent, "N runs in progress" (a disabled label), Quit Vibranium (D1739).
+- The tray menu: Show Vibranium, Open Recent (the Scratch Pad first), "N runs in progress" (a disabled label), Quit Vibranium (D1739).
 - Closing the window hides it to the tray while the project has a schedule that fires (`Engine::schedules`) or runs are in flight, so D520's schedules keep firing. Otherwise the app quits on Windows and Linux. On macOS it always hides and stays in the Dock; the Dock icon shows it again (D1734).
 - Quit with runs in flight asks, then stops gracefully. A quit the system asks for is held and goes the same way (D1733). Every run notice is counted with its server's bind number, so a stopped server's late notices do not count (D1732).
 - On Linux the tray needs libayatana-appindicator. Without it there is no tray.
@@ -246,7 +248,7 @@ Budgets (D1609): binary at most `vc` + 12 MB; dmg at most 40 MB; NSIS at most 40
 4. Engine: `EngineBuilder::login_environment`.
 5. The desktop skeleton: crate, `tauri.conf.json`, bind, window, navigation lock, graceful close, `launch_plugin`. With the arch-tests row and `deny.toml` entries Sarath approved (D1615).
 6. macOS packaging and signing: bundle config, icons, `scripts/desktop-bundle-mac.sh` and `scripts/desktop-sign-mac.sh`, a signed and notarised dmg (D1616).
-7. Lifecycle, state and projects. Done (D1618, D1731–D1735, D1738); start-up without a picker and the Scratch Pad wait for #193 (its PR 12).
+7. Lifecycle, state and projects. Done (D1618, D1731–D1735, D1738); start-up without a picker, the Scratch Pad and `RequestShell` are #193's PR 12, done (D1747–D1749).
 8. Menus, `vc:command` dispatch, tray, title bar, Check for Updates. Done (D1619, D1739, D1740).
 9. Notifications and deep links. Done (D1619, D1736, D1737).
 10. The release job, Windows and Linux bundles. Done (D1741–D1744); the first tagged release runs it.
