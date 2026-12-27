@@ -66,7 +66,7 @@ pub use cached::{CacheEvent, CachedExecutor, RunCache};
 pub use call::{CallExecutor, Nested, Prepared, Reply, called};
 pub use command::{CommandExecutor, CommandShell};
 pub use cx::ActionCx;
-pub use descriptors::Descriptors;
+pub use descriptors::{Descriptors, DescriptorsAt};
 pub use hooks::RuleHooks;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};

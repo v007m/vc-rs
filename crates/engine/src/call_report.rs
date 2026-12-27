@@ -64,10 +64,10 @@ impl CallReport {
             checks.push(redactor.checked(check).await);
         }
         let api = called_api(names.program(), action).map(|api| (names.program(), api));
-        let viewed = exchange
-            .as_ref()
-            .zip(api)
-            .and_then(|(exchange, (_, api))| ProtocolRuntimes::standard().response((api, cx.descriptors()), exchange));
+        let sent = report.exchanges.last().map(|sent| &sent.request.uri);
+        let read =
+            |(exchange, (_, api))| ProtocolRuntimes::standard().response((api, (cx.descriptors(), sent)), exchange);
+        let viewed = exchange.as_ref().zip(api).and_then(read);
         let response = response(redactor, viewed, report.response.as_deref()).await;
         let saved = saved(redactor, api, (&report, response.as_ref().unwrap_or(&Value::Null))).await;
         let passed = matches!(report.outcome, ActionOutcome::Passed);

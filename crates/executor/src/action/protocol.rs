@@ -8,7 +8,7 @@ use serde_json::Value;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, PriceTable, Program, Protocol, RenderedRequest};
 
 use super::ai::AiRuntime;
-use super::descriptors::{Descriptors, DescriptorsAt};
+use super::descriptors::DescriptorsAt;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
 use super::jsonrpc::JsonrpcRuntime;
@@ -159,13 +159,14 @@ impl ProtocolRuntimes {
     }
 
     /// The `response` root a call to `api` gives for `exchange`: what its checks, saves and later
-    /// actions see, read with the run's `descriptors` as the server `exchange` went to has them
-    /// (D1761), without an `ai` answer's `cost`, which
-    /// only the call itself prices (D1176). `None` for a type without a runtime.
+    /// actions see, read with the run's descriptors as the server at their URL has them (D1761),
+    /// without an `ai` answer's `cost`, which only the call itself prices (D1176). `None` for a
+    /// type without a runtime. The URL is the call's as sent, not `exchange`'s once masked, since
+    /// a masked URL names another server (D1767).
     #[must_use]
-    pub fn response(&self, (api, descriptors): (&Api, &Descriptors), exchange: &Exchange) -> Option<Value> {
+    pub fn response(&self, (api, descriptors): (&Api, DescriptorsAt<'_>), exchange: &Exchange) -> Option<Value> {
         let runtime = self.get(api.protocol)?;
-        let bound = runtime.bind((descriptors, Some(&exchange.request.uri)), api).ok().flatten().unwrap_or(runtime);
+        let bound = runtime.bind(descriptors, api).ok().flatten().unwrap_or(runtime);
         Some(AiRuntime::wrapped(bound, api, (&self.formats, None)).response(exchange))
     }
 

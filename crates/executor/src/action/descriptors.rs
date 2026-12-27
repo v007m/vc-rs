@@ -8,7 +8,7 @@ use std::future::Future;
 
 use http::Uri;
 use prost_reflect::{DescriptorPool, MethodDescriptor};
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, SetError};
 use vc_model::{Failure, GrpcCall, Program};
 
 /// The run's descriptors as one call reads them: with the URL its rpc goes to, whose server's
@@ -70,32 +70,33 @@ impl Descriptors {
     }
 }
 
-/// One service's reflected descriptors: a write-once slot per server, chained (D1761). A server
-/// not in the chain takes the first empty slot, and the chain grows a slot when every one is
-/// taken, so no slot is ever written twice and no lock is needed (D113).
+/// One service's reflected descriptors: a slot per server, chained (D1761, D1768). A server
+/// claims the first slot no server holds before it asks, and the chain grows a slot when every
+/// one is held, so a call waits only on an ask for its own server. Each cell is written once, so
+/// no lock is needed (D113).
 #[derive(Default)]
 pub(super) struct Reflected {
-    held: OnceCell<(String, DescriptorPool)>,
+    server: OnceCell<String>,
+    pool: OnceCell<DescriptorPool>,
     next: OnceCell<Box<Self>>,
 }
 
 impl Reflected {
-    /// The descriptors `server` reflected, once its ask is answered. A slot fills only after
-    /// every one before it, so the first empty one ends the search.
+    /// The descriptors `server` reflected, once its ask is answered. Slots are claimed in order,
+    /// so the first unclaimed one ends the search.
     pub(super) fn get(&self, server: &str) -> Option<&DescriptorPool> {
         let mut slot = self;
         loop {
-            let (held, pool) = slot.held.get()?;
-            if held == server {
-                return Some(pool);
+            if slot.server.get()? == server {
+                return slot.pool.get();
             }
             slot = slot.next.get().map(Box::as_ref)?;
         }
     }
 
-    /// The descriptors `server` reflected, asked with `ask` when no slot holds them. Concurrent
-    /// calls for one server wait for one ask; a failed ask is not kept, so a waiting or later
-    /// call asks again.
+    /// The descriptors `server` reflected, asked with `ask` when its slot holds none. Concurrent
+    /// calls for one server wait for one ask, and calls for other servers do not wait on it; a
+    /// failed ask is not kept, so a waiting or later call asks again.
     ///
     /// # Errors
     ///
@@ -107,21 +108,45 @@ impl Reflected {
     {
         let mut slot = self;
         loop {
-            let fill = || async { ask().await.map(|pool| (server.to_owned(), pool)) };
-            let (held, pool) = slot.held.get_or_try_init(fill).await?;
-            if held == server {
-                return Ok(pool);
+            match slot.claim(server) {
+                Some(true) => return slot.pool.get_or_try_init(&ask).await,
+                Some(false) => slot = Box::as_ref(slot.next.get_or_init(|| async { Box::default() }).await),
+                None => tokio::task::yield_now().await,
             }
-            slot = Box::as_ref(slot.next.get_or_init(|| async { Box::default() }).await);
+        }
+    }
+
+    /// Whether this slot is `server`'s, claiming it when no server holds it; `None` while another
+    /// call is claiming it.
+    fn claim(&self, server: &str) -> Option<bool> {
+        if let Some(held) = self.server.get() {
+            return Some(held == server);
+        }
+        match self.server.set(server.to_owned()) {
+            Ok(()) => Some(true),
+            Err(SetError::AlreadyInitializedError(_)) => self.server.get().map(|held| held == server),
+            Err(SetError::InitializingError(_)) => None,
         }
     }
 }
 
-/// The server a reflected rpc's `url` goes to, as the reflection slots key it: the URL's
-/// authority and the path before `/<service>/<rpc>`, where its reflection service is.
+/// The server a reflected rpc's `url` goes to, as the reflection slots key it (D1769): the URL's
+/// host, its port (the scheme's own, 80 for `http` and `grpc` or 443 for `https` and `grpcs`,
+/// when it names none) and the path before `/<service>/<rpc>`, where its reflection service is.
+/// Userinfo is not part of it.
 pub(super) fn server(url: &Uri, call: &GrpcCall) -> String {
-    let authority = url.authority().map_or("", http::uri::Authority::as_str);
-    format!("{authority}{}", prefix(url, call))
+    let host = url.host().unwrap_or_default();
+    let port = url.port_u16().or_else(|| default_port(url.scheme_str()?));
+    let at = port.map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"));
+    format!("{at}{}", prefix(url, call))
+}
+
+/// The port a URL of each scheme goes to when it names none.
+const DEFAULT_PORTS: [(&str, u16); 4] = [("http", 80), ("grpc", 80), ("https", 443), ("grpcs", 443)];
+
+/// The port a URL of `scheme` goes to when it names none.
+fn default_port(scheme: &str) -> Option<u16> {
+    DEFAULT_PORTS.iter().find(|(named, _)| *named == scheme).map(|&(_, port)| port)
 }
 
 /// The path of the rpc `call` names at `url` before its `/<service>/<rpc>`.

@@ -1,7 +1,10 @@
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use http::Uri;
 use prost_reflect::DescriptorPool;
+use tokio::time::Instant;
 use vc_model::{Failure, GrpcCall, Program};
 
 use super::{Descriptors, Reflected, prefix, server};
@@ -90,7 +93,7 @@ async fn a_reflected_rpc_is_found_only_in_what_the_server_its_url_names_sent() {
     assert_eq!(format!("{decoded:?}"), r#"{"orders/v1/orders.proto", "orders.v1.OrderService"}"#);
     assert!(decoded.reflected("orders.v1.Missing").is_none(), "only reflected services have slots");
     let servers = decoded.reflected("orders.v1.OrderService").unwrap();
-    assert!(servers.get_or_ask("a.test", || async { Ok(pool()) }).await.is_ok());
+    assert!(servers.get_or_ask("a.test:80", || async { Ok(pool()) }).await.is_ok());
     let watch = call("orders.v1.OrderService", "WatchOrder", None);
     let at = |url| decoded.method(&watch, Some(&Uri::from_static(url))).map(|method| method.full_name().to_owned());
     assert_eq!(at("grpc://a.test/orders.v1.OrderService/WatchOrder"), Ok("orders.v1.OrderService.WatchOrder".into()));
@@ -131,15 +134,61 @@ async fn a_failed_ask_is_not_kept_and_concurrent_asks_of_one_server_share_one() 
 }
 
 #[test]
-fn a_server_is_its_url_s_authority_and_the_path_before_the_rpc() {
+fn a_server_is_its_host_its_effective_port_and_the_path_before_the_rpc() {
     let get = call("orders.v1.OrderService", "GetOrder", None);
     let cases = [
         ("grpc://h:1/orders.v1.OrderService/GetOrder", ("h:1", "")),
-        ("https://h/api/orders.v1.OrderService/GetOrder?x=1", ("h/api", "/api")),
-        ("http://h/elsewhere", ("h", "")),
+        ("https://h/api/orders.v1.OrderService/GetOrder?x=1", ("h:443/api", "/api")),
+        ("http://h/elsewhere", ("h:80", "")),
+        ("grpc://h/orders.v1.OrderService/GetOrder", ("h:80", "")),
+        ("grpcs://h/orders.v1.OrderService/GetOrder", ("h:443", "")),
+        ("https://user:pass@h:8443/orders.v1.OrderService/GetOrder", ("h:8443", "")),
+        ("ftp://h/orders.v1.OrderService/GetOrder", ("h", "")),
+        ("/orders.v1.OrderService/GetOrder", ("", "")),
     ];
     for (url, (named, before)) in cases {
         let url = Uri::from_static(url);
-        assert_eq!((server(&url, &get).as_str(), prefix(&url, &get)), (named, before));
+        assert_eq!((server(&url, &get).as_str(), prefix(&url, &get)), (named, before), "{url}");
     }
+}
+
+#[test]
+fn the_scheme_s_default_port_tells_servers_apart_and_an_explicit_default_port_is_the_same_server() {
+    let get = call("orders.v1.OrderService", "GetOrder", None);
+    let at = |url: &'static str| server(&Uri::from_static(url), &get);
+    assert_ne!(at("http://h/orders.v1.OrderService/GetOrder"), at("https://h/orders.v1.OrderService/GetOrder"));
+    assert_eq!(at("https://h/orders.v1.OrderService/GetOrder"), at("https://h:443/orders.v1.OrderService/GetOrder"));
+    assert_eq!(at("http://h/orders.v1.OrderService/GetOrder"), at("grpc://h:80/orders.v1.OrderService/GetOrder"));
+}
+
+/// What `reflected` gave `server`, asked with `ask`, and how long it took.
+async fn timed<F, Fut>(reflected: &Reflected, server: &str, ask: F) -> (Option<String>, Duration)
+where
+    F: Fn() -> Fut + Sync,
+    Fut: Future<Output = Result<DescriptorPool, Failure>> + Send,
+{
+    let started = Instant::now();
+    let got = reflected.get_or_ask(server, ask).await.ok().and_then(|pool| name(Some(pool)));
+    (got, started.elapsed())
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hung_ask_holds_up_only_calls_to_its_own_server() {
+    let reflected = Reflected::default();
+    let asks = AtomicUsize::new(0);
+    let hung = || async {
+        asks.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        Ok(named("b.test"))
+    };
+    let quick = || async { Ok(named("c.test")) };
+    let (b, again, c) = tokio::join!(timed(&reflected, "b.test", hung), timed(&reflected, "b.test", hung), async {
+        let c = timed(&reflected, "c.test", quick).await;
+        (c, reflected.get("b.test").is_none())
+    });
+    let minute = Duration::from_secs(60);
+    assert_eq!((b, again), ((Some("b.test".into()), minute), (Some("b.test".into()), minute)));
+    assert_eq!(c, ((Some("c.test".into()), Duration::ZERO), true), "c.test answers while b.test hangs");
+    assert_eq!(asks.load(Ordering::SeqCst), 1, "the calls to b.test share one ask");
+    assert_eq!(name(reflected.get("b.test")), Some("b.test".into()));
 }

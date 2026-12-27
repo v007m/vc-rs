@@ -150,3 +150,65 @@ async fn a_call_s_ai_only_its_format_plugin_could_read_is_kept_masked() {
     let unread = super::response(&redactor, Some(json!({"ai": null})), Some(&json!({"ai": null}))).await.unwrap();
     assert_eq!(unread["ai"], Value::Null);
 }
+
+/// The tenant a reflected api's `baseUrl` reads from a secret: test data.
+const TENANT: &str = "tenant-q8z3";
+
+const TENANT_CONFIG: (&str, &[u8]) =
+    ("vibranium.config.yaml", b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n");
+const ORDERS: (&str, &[u8]) = (
+    "services/orders/orders.api.yaml",
+    b"type: grpc\nbaseUrl: https://h/${secret.TENANT}\ngrpc:\n  service: orders.v1.OrderService\n  reflection: true\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: o-1}\n",
+);
+
+/// `bytes` as one gRPC message frame.
+fn framed(bytes: &[u8]) -> Vec<u8> {
+    let mut frame = vec![0];
+    frame.extend(u32::try_from(bytes.len()).unwrap().to_be_bytes());
+    frame.extend(bytes);
+    frame
+}
+
+/// A reflection answer holding the mock's `.proto` (a `FileDescriptorResponse` is laid out as a
+/// `FileDescriptorSet`), else the rpc's answer: the order `o-1`; each with OK trailers.
+fn reflecting(request: &RenderedRequest) -> HttpResponse {
+    let message = if request.uri.path().ends_with("/ServerReflectionInfo") {
+        let text = include_str!("../../../bench/mock/proto/orders/v1/orders.proto");
+        let texts = [("proto/orders/v1/orders.proto".to_owned(), text.to_owned())].into();
+        let (_, set) =
+            vc_compiler::proto_descriptors(texts, vec!["proto".to_owned()], "proto/orders/v1/orders.proto").unwrap();
+        let mut reply = vec![0x22];
+        let mut length = set.len();
+        while length >= 0x80 {
+            reply.push(u8::try_from(length & 0x7f).unwrap() | 0x80);
+            length >>= 7;
+        }
+        reply.push(u8::try_from(length).unwrap());
+        reply.extend(set);
+        reply
+    } else {
+        vec![0x0a, 3, b'o', b'-', b'1']
+    };
+    let mut response = status(200);
+    response.body = framed(&message).into();
+    response.trailers.insert("grpc-status", HeaderValue::from_static("0"));
+    response
+}
+
+#[tokio::test]
+async fn a_reflected_call_whose_url_holds_a_secret_is_decoded_and_its_report_never_shows_the_secret() {
+    let engine = builder(FakeVcs::default())
+        .sources(Arc::new(MemorySources::new(&[TENANT_CONFIG, (".env.schema", b"TENANT=\n"), ORDERS])))
+        .environment(Arc::new(vc_testkit::MemoryEnvironment::new(&[("TENANT", TENANT)])))
+        .transport(Arc::new(FakeTransport::new(|request, _| Ok(reflecting(request)))))
+        .build()
+        .unwrap();
+    let report = engine.call(&CallRequest { api: "orders#getOrder".into(), ..CallRequest::default() }).await.unwrap();
+    assert_eq!(report.exit, 0, "{}", report.text);
+    let body = report.response.as_ref().map(|response| response["body"].clone());
+    assert_eq!(body, Some(json!({"id": "o-1", "state": "STATE_UNSPECIFIED", "totalCents": "0"})));
+    let path = report.exchange.as_ref().map(|exchange| exchange.request.uri.path().to_owned());
+    let masked_whole = "/%E2%80%A2%E2%80%A2%E2%80%A2%E2%80%A2/orders.v1.OrderService/GetOrder";
+    assert_eq!(path.as_deref(), Some(masked_whole), "the exchange's URL is masked, the server read at the sent one");
+    assert!(!format!("{report:?}").contains(TENANT), "the tenant leaks: {report:?}");
+}
