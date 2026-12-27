@@ -156,27 +156,38 @@ fn hidden<T>(terminal: bool, read: impl FnOnce() -> std::io::Result<T>) -> std::
     if !terminal {
         return read().map(Some);
     }
-    quietly(rustix::termios::tcgetattr(std::io::stdin()).ok(), read)
+    quietly(stdin_echo(), read)
 }
 
-/// Runs `read` with the echo of the terminal state `saved` off; `None` when there is none. The
-/// echo comes back however `read` ends, and on a Ctrl-C, which then exits 130 as a cancelled
-/// command does.
+/// Turns the echo of the terminal on stdin on (`true`, its state now) or off (`false`); `None`
+/// when that state cannot be read.
 #[cfg(unix)]
-fn quietly<T>(
-    saved: Option<rustix::termios::Termios>,
-    read: impl FnOnce() -> std::io::Result<T>,
-) -> std::io::Result<Option<T>> {
-    use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
-    let Some(saved) = saved else { return Ok(None) };
+fn stdin_echo() -> Option<impl Fn(bool) -> std::io::Result<()> + Clone + Send + 'static> {
+    use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+    let saved = tcgetattr(std::io::stdin()).ok()?;
     let mut quiet = saved.clone();
     quiet.local_modes.remove(LocalModes::ECHO);
+    Some(move |on: bool| Ok(tcsetattr(std::io::stdin(), OptionalActions::Now, if on { &saved } else { &quiet })?))
+}
+
+/// Runs `read` once `echo(false)` has turned the echo off; `None`, without reading, when there is
+/// no `echo` or it fails, since the value would then show. `echo(true)` brings it back however
+/// `read` ends, and on a Ctrl-C, which then exits 130 as a cancelled command does.
+#[cfg(unix)]
+fn quietly<T, E>(echo: Option<E>, read: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<Option<T>>
+where
+    E: Fn(bool) -> std::io::Result<()> + Clone + Send + 'static,
+{
+    let Some(echo) = echo else { return Ok(None) };
+    let back = echo.clone();
     let restore = move || {
-        let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &saved);
+        let _ = back(true);
     };
     let _restored = Restored(Some(restore.clone()));
     let _listening = interrupted(restore)?;
-    let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &quiet);
+    if echo(false).is_err() {
+        return Ok(None);
+    }
     read().map(Some)
 }
 
@@ -222,6 +233,10 @@ fn interrupted(restore: impl FnOnce() + Send + 'static) -> std::io::Result<tokio
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    #[cfg(unix)]
+    use std::sync::Arc;
+    #[cfg(unix)]
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{Restored, lasting, not_hidden, unhidden, value_of};
 
@@ -254,14 +269,61 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_terminal_whose_echo_cannot_be_turned_off_is_never_read() {
+    fn a_terminal_whose_state_cannot_be_read_is_never_read() {
         let read = std::cell::Cell::new(false);
-        let quiet = super::quietly(None, || {
+        let quiet = super::quietly(None::<fn(bool) -> std::io::Result<()>>, || {
             read.set(true);
             Ok::<_, std::io::Error>(7)
         });
         assert_eq!(quiet.unwrap_or_default(), None, "no terminal state was read");
         assert!(!read.get(), "nothing is read with the echo on");
+    }
+
+    /// How often a recording `echo` turned the echo off (`[0]`) and back on (`[1]`).
+    #[cfg(unix)]
+    type Calls = Arc<[AtomicUsize; 2]>;
+
+    /// An `echo` that counts its calls in `calls`; `fails` makes turning it off fail.
+    #[cfg(unix)]
+    fn recording(calls: &Calls, fails: bool) -> impl Fn(bool) -> std::io::Result<()> + Clone + Send + 'static {
+        let seen = Arc::clone(calls);
+        move |on: bool| {
+            seen[usize::from(on)].fetch_add(1, Ordering::SeqCst);
+            if fails && !on { Err(std::io::Error::other("tcsetattr failed")) } else { Ok(()) }
+        }
+    }
+
+    #[cfg(unix)]
+    fn counts(calls: &[AtomicUsize; 2]) -> [usize; 2] {
+        [calls[0].load(Ordering::SeqCst), calls[1].load(Ordering::SeqCst)]
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_terminal_whose_echo_cannot_be_turned_off_is_never_read_and_is_restored() {
+        let calls = Calls::default();
+        let echo = recording(&calls, true);
+        let read = std::cell::Cell::new(false);
+        let quiet = super::quietly(Some(echo), || {
+            read.set(true);
+            Ok::<_, std::io::Error>(7)
+        });
+        assert_eq!(quiet.unwrap_or_default(), None, "the echo stayed on");
+        assert!(!read.get(), "nothing is read with the echo on");
+        assert_eq!(counts(&calls), [1, 1], "turned off once, then restored once");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_terminal_with_its_echo_off_is_read_then_restored() {
+        let calls = Calls::default();
+        let echo = recording(&calls, false);
+        let quiet = super::quietly(Some(echo), || {
+            assert_eq!(counts(&calls), [1, 0], "off, and not yet back, while it is read");
+            Ok::<_, std::io::Error>(7)
+        });
+        assert_eq!(quiet.unwrap_or_default(), Some(7));
+        assert_eq!(counts(&calls), [1, 1]);
     }
 
     #[test]
