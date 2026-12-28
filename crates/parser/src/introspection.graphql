@@ -22,8 +22,10 @@ fragment InputValue on __InputValue {
   defaultValue
 }
 
+# A type reference read through MAX_WRAPPERS (16) `ofType` levels: every wrapper vc accepts,
+# and the named type inside.
 fragment TypeRef on __Type {
   kind
   name
-  ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } } } } }
+  ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } } } } } } } } } } } } } }
 }

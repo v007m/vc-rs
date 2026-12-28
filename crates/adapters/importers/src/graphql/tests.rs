@@ -274,3 +274,43 @@ async fn a_placeholder_field_or_argument_named_underscore_gets_a_usable_name() {
     assert_eq!(operations[0].variables["_"], "${var.findArg}");
     assert_eq!(operations[2].document, "mutation _ {\n  _\n}\n");
 }
+
+#[tokio::test]
+async fn a_field_whose_type_or_required_argument_cannot_be_read_is_left_out_with_a_note() {
+    let unreadable = (0..17).fold(named("SCALAR", "ID"), |inner, _| wrapped("LIST", inner));
+    let arg = |name: &str, ty: &Value, default: Value| json!({ "name": name, "type": ty, "defaultValue": default });
+    let lost = json!([arg("keys", &unreadable, json!(null))]);
+    let kept = json!([arg("keys", &unreadable, json!("[]")), arg("a b", &named("SCALAR", "Int"), json!(null))]);
+    let required = json!([arg("a b", &wrapped("NON_NULL", named("SCALAR", "Int")), json!(null))]);
+    let types = json!([
+        object(
+            "Query",
+            json!([
+                field("find", named("SCALAR", "Int"), lost),
+                field("all", unreadable.clone(), json!([])),
+                field("item", named("OBJECT", "Item"), json!([])),
+            ])
+        ),
+        object(
+            "Item",
+            json!([
+                field("id", named("SCALAR", "ID"), json!([])),
+                field("tagged", named("SCALAR", "Int"), required),
+                field("kept", named("SCALAR", "Int"), kept),
+                field("lost", unreadable, json!([])),
+            ])
+        ),
+    ]);
+    let schema = json!({ "__schema": { "queryType": { "name": "Query" }, "types": types } });
+    let draft = read(fetcher(json!(null)), ("a.json", &schema.to_string()), &opts("a")).await.unwrap();
+    let operations = &draft.groups[0].graphql.as_ref().unwrap().operations;
+    let document = "query Item {\n  item {\n    id\n    kept\n  }\n}\n";
+    assert_eq!(operations, &[op("item", document, &json!({}), &[])]);
+    let notes: Vec<(&str, &str)> = draft.notes.iter().map(|note| (note.at.as_str(), note.message.as_str())).collect();
+    let drafted = "not drafted: the type of the field or of an argument it needs could not be read";
+    let selected = "not selected: the type of the field or of an argument it needs could not be read";
+    assert_eq!(
+        notes[1..],
+        [("query find", drafted), ("query all", drafted), ("Item.tagged", selected), ("Item.lost", selected)]
+    );
+}

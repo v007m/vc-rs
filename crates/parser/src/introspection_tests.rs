@@ -53,6 +53,15 @@ fn reads_the_schema_with_or_without_the_data_wrapper() {
 }
 
 #[test]
+fn the_introspection_of_a_schema_reads_type_references_up_to_the_limit() {
+    let deepest = format!("{}Int{}", "[".repeat(MAX_WRAPPERS / 2), "!]".repeat(MAX_WRAPPERS / 2));
+    let sdl = format!("type Query {{\n  f(a: {deepest}): {deepest}\n}}\n");
+    let text = parse_schema(&sdl).unwrap().introspection().unwrap();
+    let again = schema_from_introspection(&json(&text)).unwrap();
+    assert!(again.sdl().contains(&format!("f(a: {deepest}): {deepest}\n")), "{}", again.sdl());
+}
+
+#[test]
 fn nests_type_references_up_to_the_limit() {
     let deepest = schema_from_introspection(&json(&one_field(&wrapped(MAX_WRAPPERS)))).unwrap();
     let expected = format!("{}Int{}", "[".repeat(MAX_WRAPPERS / 2), "!]".repeat(MAX_WRAPPERS / 2));

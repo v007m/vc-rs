@@ -6,7 +6,7 @@ use vc_interfaces::{
     DraftGraphql, DraftGroup, DraftOperation, ImportDraft, ImportNote, ImportOptions, ImportSource, without_credentials,
 };
 
-use super::document::operation;
+use super::document::Writer;
 use super::sample::sample;
 use super::schema::{Schema, name};
 use crate::naming::{self, camel, free};
@@ -16,13 +16,18 @@ use crate::url::split_origin;
 /// The origin of a schema read from a file, until the config says where its server is.
 const LOCAL: &str = "http://localhost";
 
+/// Why a field is left out when its type, or an argument it needs, cannot be read: nested more
+/// than 16 wrappers deep, or not a GraphQL name.
+const UNREAD: &str = "the type of the field or of an argument it needs could not be read";
+
 /// The draft of `schema`, read from `source` as `text`, copied beside the api file as `file`.
 pub fn draft(
     schema: &Schema<'_>,
     (source, text, file): (&ImportSource, &str, &str),
     opts: &ImportOptions,
 ) -> Result<ImportDraft, String> {
-    let operations = operations(schema);
+    let mut unread = Vec::new();
+    let operations = operations(schema, &mut unread);
     if operations.is_empty() {
         return Err("it defines no `Query` or `Mutation` field".to_owned());
     }
@@ -33,6 +38,7 @@ pub fn draft(
         let message = "not drafted: vc sends queries and mutations over HTTP".to_owned();
         notes.push(ImportNote { at: format!("subscription {}", name(field).unwrap_or_default()), message });
     }
+    notes.extend(unread);
     if opts.tests || opts.negative || opts.auth {
         let message = "a GraphQL import drafts no tests; call the apis from a test file".to_owned();
         notes.push(ImportNote { at, message });
@@ -43,12 +49,18 @@ pub fn draft(
 }
 
 /// An api per `Query` then `Mutation` root field, in the schema's order, each with a var per
-/// argument holding a sample of its type.
-fn operations(schema: &Schema<'_>) -> Vec<DraftOperation> {
+/// argument holding a sample of its type; a note in `unread` for each field left out because
+/// its type, or an argument it needs, could not be read.
+fn operations(schema: &Schema<'_>, unread: &mut Vec<ImportNote>) -> Vec<DraftOperation> {
     let mut operations: Vec<DraftOperation> = Vec::new();
+    let mut writer = Writer::new(schema);
     for (keyword, root) in ["query", "mutation"].into_iter().zip(schema.roots) {
         for field in root.map(|root| schema.list(root, "fields")).unwrap_or_default() {
-            let Some((document, arguments)) = operation(schema, keyword, field) else { continue };
+            let Some((document, arguments)) = writer.operation(keyword, field) else {
+                let at = name(field).map(|name| format!("{keyword} {name}"));
+                unread.extend(at.map(|at| ImportNote { at, message: format!("not drafted: {UNREAD}") }));
+                continue;
+            };
             let taken = |id: &str| operations.iter().any(|drafted| drafted.id == id);
             let id = free(&usable(name(field).unwrap_or_default(), keyword), operations.len(), taken);
             let mut drafted = DraftOperation { id, document, ..DraftOperation::default() };
@@ -61,6 +73,8 @@ fn operations(schema: &Schema<'_>) -> Vec<DraftOperation> {
             operations.push(drafted);
         }
     }
+    let selected = writer.unread.into_iter().map(|at| ImportNote { at, message: format!("not selected: {UNREAD}") });
+    unread.extend(selected);
     operations
 }
 

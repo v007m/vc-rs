@@ -98,12 +98,22 @@ fn is_name(text: &str) -> bool {
         && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
-/// The arguments of `field`, each with its type.
-pub fn args<'a>(field: &'a Value) -> Vec<(&'a str, Ty<'a>, bool)> {
+/// An argument: its name, its type, and whether it has a default.
+pub type Arg<'a> = (&'a str, Ty<'a>, bool);
+
+/// The arguments of `field`, each with its type and whether it has a default. One whose name or
+/// type cannot be read is left out when it may be (it has a default, or its type is nullable);
+/// `None` when one that may be required cannot be read, so the field cannot be called.
+pub fn args(field: &Value) -> Option<Vec<Arg<'_>>> {
     let args = field.get("args").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
-    let read = |arg: &'a Value| {
+    let mut read = Vec::new();
+    for arg in args {
         let defaulted = arg.get("defaultValue").is_some_and(|value| !value.is_null());
-        Some((name(arg)?, Ty::read(arg.get("type")?)?, defaulted))
-    };
-    args.iter().filter_map(read).collect()
+        match (name(arg), arg.get("type").and_then(Ty::read)) {
+            (Some(name), Some(ty)) => read.push((name, ty, defaulted)),
+            (_, ty) if defaulted || ty.as_ref().is_some_and(|ty| !ty.required()) => {}
+            _ => return None,
+        }
+    }
+    Some(read)
 }

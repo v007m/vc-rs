@@ -162,6 +162,15 @@ async fn a_user_and_password_in_the_source_are_never_shown() {
     assert_eq!(request(at).shown_source(), "http://***@localhost:7421/graphql/schema.graphql");
 }
 
+#[tokio::test]
+async fn an_argument_nested_in_nine_wrappers_is_declared_whole() {
+    let sdl = "type Query {\n  find(keys: [[[[ID!]!]!]!]!): Int\n}\n";
+    let files = [("vibranium.config.yaml", CONFIG), (AT, sdl)];
+    let changes = engine(&files, vec![]).import(&request(AT)).await.unwrap();
+    let api = file(&changes, "services/accounts/accounts.api.yaml");
+    assert!(api.contains("query Find($keys: [[[[ID!]!]!]!]!) {\n          find(keys: $keys)\n"), "{api}");
+}
+
 fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {
     engine(&[("vibranium.config.yaml", CONFIG)], answers)
 }
