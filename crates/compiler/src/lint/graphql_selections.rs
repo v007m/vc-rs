@@ -27,7 +27,7 @@ impl Lint for GraphqlSelections {
             documents.iter().flat_map(|document| checked(document, document.api)).collect();
         for source in &cx.project.sources {
             let called =
-                calls(source).into_iter().filter_map(|call| Some((called(cx, &documents, source, call)?, call)));
+                calls(source).into_iter().filter_map(|call| Some((called(cx, &documents, (source, call))?, call)));
             found.extend(called.flat_map(|(document, call)| checked(document, call)));
         }
         found
@@ -38,8 +38,7 @@ impl Lint for GraphqlSelections {
 fn called<'d, 'c>(
     cx: &LintCx<'_, '_>,
     documents: &'d [Document<'c>],
-    source: &Source<'_>,
-    call: &Node,
+    (source, call): (&Source<'_>, &Node),
 ) -> Option<&'d Document<'c>> {
     let item = cx.project.apis.get(&source.resolve(link::text(call, "call")?))?;
     documents.iter().find(|document| std::ptr::eq(document.api, item.node))
