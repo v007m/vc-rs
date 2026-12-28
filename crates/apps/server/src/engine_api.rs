@@ -8,18 +8,21 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::{self, UnboundedSender};
 use vc_contracts::engine::v1 as wire;
 use vc_engine::{Callbacks, Engine, EngineError};
 
 use crate::cancel_rpcs::Runs;
 use crate::live_rpcs::LiveStreams;
+use crate::run_notice::Notices;
+use crate::scheduler::Scheduler;
 use crate::shell_rpcs::{DesktopShell, RecentProject, ShellRequest};
+use crate::watchers::Watchers;
 use crate::{
-    Code, ConnectError, ConnectService, McpAccess, Sink, authoring_rpcs, cancel_rpcs, client_rpcs, compare_rpcs,
-    edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs, plugin_rpcs,
-    project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, secret_rpcs, shell_rpcs, user_settings_rpcs,
-    vcs_rpcs,
+    Code, ConnectError, ConnectService, McpAccess, RunNotice, Sink, authoring_rpcs, cancel_rpcs, client_rpcs,
+    compare_rpcs, edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs,
+    plugin_rpcs, project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, secret_rpcs, shell_rpcs,
+    user_settings_rpcs, vcs_rpcs, watch_rpcs,
 };
 
 /// The service's full protobuf name.
@@ -33,7 +36,9 @@ pub struct EngineApi {
     live: LiveStreams,
     runs: Runs,
     runtime: Handle,
+    notices: Notices,
     shell: DesktopShell,
+    watchers: Watchers,
 }
 
 impl EngineApi {
@@ -50,7 +55,9 @@ impl EngineApi {
             live,
             runs,
             runtime: runtime.clone(),
+            notices: Notices::default(),
             shell: DesktopShell::default(),
+            watchers: Watchers::spawn(runtime),
         }
     }
 
@@ -59,6 +66,14 @@ impl EngineApi {
     #[must_use]
     pub fn layered(self, profiles: Vec<String>, sets: Vec<String>) -> Self {
         Self { profiles, sets, ..self }
+    }
+
+    /// The API telling `notices` as each `Run`, `RunLoad` and scheduled run starts and ends
+    /// (D1600). The channel is unbounded: no notice is dropped, and a slow reader never holds a
+    /// run back (D1812).
+    #[must_use]
+    pub fn run_notices(self, notices: UnboundedSender<RunNotice>) -> Self {
+        Self { notices: Notices::to(notices), ..self }
     }
 
     /// The desktop shell's request channel (D1687): `RequestShell` forwards each checked request
@@ -83,12 +98,13 @@ impl EngineApi {
     }
 
     /// The Connect service, with `vc ui`'s scheduler running the config's schedules beside it
-    /// until the service is dropped (D703).
+    /// until the service is dropped (D703) or the [`Scheduler`] is stopped, which interrupts the
+    /// scheduled runs and waits for their cleanups (D1811).
     #[must_use]
-    pub fn into_scheduled_service(self) -> ConnectService {
+    pub fn into_scheduled_service(self) -> (ConnectService, Scheduler) {
         let api = Arc::new(self);
-        scheduler::spawn(Arc::downgrade(&api), &api.runtime);
-        Self::serving(api)
+        let scheduler = scheduler::spawn(Arc::downgrade(&api), &api.runtime);
+        (Self::serving(api), scheduler)
     }
 
     /// The service `vc sdk serve` serves (D334): every RPC [`EngineApi::into_service`] has, with
@@ -113,7 +129,7 @@ impl EngineApi {
         let rpcs = run_stream::register(authoring_rpcs::register(history_rpcs::register(cancel_rpcs::register(rpcs))));
         let rpcs = load_stream::register(compare_rpcs::register(vcs_rpcs::register(live_rpcs::register(rpcs))));
         let rpcs = secret_rpcs::register(shell_rpcs::register(rpcs));
-        file_rpcs::register(editor_rpcs::register(rpcs))
+        watch_rpcs::register(file_rpcs::register(editor_rpcs::register(rpcs)))
     }
 
     /// The engine.
@@ -124,6 +140,16 @@ impl EngineApi {
     /// The open live streams.
     pub(crate) const fn live(&self) -> &LiveStreams {
         &self.live
+    }
+
+    /// The keeper of the open file watches (D1818).
+    pub(crate) const fn watchers(&self) -> &Watchers {
+        &self.watchers
+    }
+
+    /// Where the runs' notices go.
+    pub(crate) const fn notices(&self) -> &Notices {
+        &self.notices
     }
 
     /// The running runs a `Cancel` can stop.

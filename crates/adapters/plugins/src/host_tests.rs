@@ -471,3 +471,34 @@ async fn logged(log: &Path, text: &str) {
     }
     panic!("{} never held {text}", log.display());
 }
+
+/// A program found only in `bin`, which starts `python3` with what it is given.
+#[cfg(unix)]
+fn login_only_program(bin: &Path) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let program = bin.join("vc-login-only-python");
+    std::fs::write(&program, "#!/bin/sh\nexec python3 \"$@\"\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_plugin_is_found_on_the_path_of_the_environment_the_host_is_given() {
+    if !python() {
+        return eprintln!("skipped: python3 is not installed");
+    }
+    let bin = tempfile::tempdir().unwrap();
+    login_only_program(bin.path());
+    let manifest = vc_interfaces::PluginManifest { command: "vc-login-only-python".into(), ..suite_plugin_manifest() };
+    let manifest = vc_interfaces::PluginManifest {
+        args: [vec![suite_plugin_manifest().command], suite_plugin_manifest().args].concat(),
+        ..manifest
+    };
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap_or_default());
+    let login = vc_testkit::MemoryEnvironment::new(&[("PATH", &path)]);
+    let host = StdioPluginHost::new(manifest.clone(), suite_dir(), granted()).environment(&login);
+    host.call("suite/echo", json!({}), Duration::from_secs(10)).await.unwrap();
+    let bare = StdioPluginHost::new(manifest, suite_dir(), granted());
+    let missing = bare.call("suite/echo", json!({}), CALL_DEADLINE).await.unwrap_err();
+    assert!(matches!(missing, PluginError::Start { .. }), "not on this process's PATH: {missing:?}");
+}

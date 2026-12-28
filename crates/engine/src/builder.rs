@@ -12,6 +12,7 @@ use vc_interfaces::{
 };
 
 use crate::builder_ports::{clocks, folder_ports, os_keychain, scratchpad_sources, source_ports, transports};
+use crate::login_env::{self, LoginVars};
 use crate::{Capture, Engine, EngineError};
 
 /// Puts an [`Engine`] together: the composition root, and the only place that names the
@@ -43,6 +44,7 @@ pub struct EngineBuilder {
     plugin_processes: PluginProcesses,
     host: Option<Arc<dyn HostProbe>>,
     listener: Option<Arc<dyn HttpListen>>,
+    login: Option<LoginVars>,
     scratchpad: bool,
     capture: Option<Capture>,
 }
@@ -91,6 +93,7 @@ impl EngineBuilder {
             plugin_processes: PluginProcesses { stderr: PluginStderr::Inherit, launcher: None },
             host: None,
             listener: None,
+            login: None,
             scratchpad: false,
             capture: None,
         }
@@ -150,6 +153,16 @@ impl EngineBuilder {
     #[must_use]
     pub fn environment(mut self, environment: Arc<dyn Environment>) -> Self {
         self.environment = Some(environment);
+        self
+    }
+
+    /// Lays the login shell's variables `vars` over the environment the engine reads (the
+    /// process's, or the one given), for `${env.X}`, the `env` secrets provider and the user
+    /// config's folder, and starts every program the engine runs with them, under the program's
+    /// own (D1605). For an app started outside a shell, which has none of them.
+    #[must_use]
+    pub fn login_environment(mut self, vars: Vec<(String, String)>) -> Self {
+        self.login = Some(vars);
         self
     }
 
@@ -330,6 +343,7 @@ impl EngineBuilder {
         let (compile_cache, vcs, watcher) = folder_ports(&self.root, (self.compile_cache, self.vcs, self.watcher));
         let (clock, wall) = clocks(self.clock, self.capture);
         let commands = self.commands.unwrap_or_else(|| Arc::new(ProcessRunner::new()));
+        let (environment, commands) = login_env::applied(self.login, (self.environment, commands));
         let (history, history_reader) = self.history.unzip();
         let keychain = self.keychain.or_else(os_keychain);
         Ok(Engine {
@@ -341,10 +355,10 @@ impl EngineBuilder {
             writer,
             compile_cache,
             clock,
-            // Read before `environment` moves out of the builder.
-            scratch_sources: scratchpad_sources(self.scratchpad, self.environment.as_deref()),
+            // Read before `environment` moves into the engine.
+            scratch_sources: scratchpad_sources(self.scratchpad, environment.as_deref()),
             wall,
-            environment: self.environment,
+            environment,
             transports: transports(self.transport_factory, self.transport),
             streams: self.streams,
             vcs,

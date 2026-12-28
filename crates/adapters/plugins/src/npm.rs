@@ -7,6 +7,8 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
+use crate::windowless::windowless;
+
 /// How npm starts each line of its error output, from npm 10 and before it.
 const NPM_PREFIXES: [&str; 2] = ["npm error ", "npm ERR! "];
 
@@ -29,10 +31,12 @@ pub fn fetch(npm: &Path, spec: &str, staged: &Path) -> Result<(String, String), 
         return Err("an npm source names a package: `npm:<package>[@<range>]`".to_owned());
     }
     let mut pack = Command::new(npm);
+    windowless(&mut pack);
     pack.args(["pack", spec, "--json", "--pack-destination"]).arg(staged).current_dir(staged);
     let packed = packed(&run(&mut pack, "npm", npm_reason)?.stdout)?;
     let tarball = staged.join(&packed.filename);
     let mut unpack = Command::new("tar");
+    windowless(&mut unpack);
     unpack.arg("-xzf").arg(&tarball).arg("-C").arg(staged).args(["--strip-components", "1"]);
     run(&mut unpack, "tar", last_line)?;
     fs::remove_file(&tarball).map_err(|error| format!("{}: {error}", packed.filename))?;

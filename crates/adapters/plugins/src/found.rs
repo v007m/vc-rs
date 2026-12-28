@@ -1,6 +1,6 @@
 //! Whether a plugin's entry program is there to start, found as its host finds it.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use vc_interfaces::PluginManifest;
@@ -16,6 +16,13 @@ const WINDOWS_ENDING: &str = "exe";
 /// It does not check the file can be run.
 #[must_use]
 pub fn entry_found(manifest: &PluginManifest, dir: &Path) -> bool {
+    entry_found_on(manifest, dir, &std::env::var_os("PATH").unwrap_or_default())
+}
+
+/// Whether [`entry_found`] finds the program with `path` as the `PATH` a bare name is looked for
+/// on: the one the plugin is started with (D1826).
+#[must_use]
+pub fn entry_found_on(manifest: &PluginManifest, dir: &Path, path: &OsStr) -> bool {
     let command = Path::new(&manifest.command);
     if dir.join(command).is_file() {
         return true;
@@ -23,8 +30,7 @@ pub fn entry_found(manifest: &PluginManifest, dir: &Path) -> bool {
     if command.components().count() > 1 {
         return false;
     }
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&path).any(|folder| named(command).iter().any(|name| folder.join(name).is_file()))
+    std::env::split_paths(path).any(|folder| named(command).iter().any(|name| folder.join(name).is_file()))
 }
 
 /// The file names a program called `command` can have: on Windows, also with

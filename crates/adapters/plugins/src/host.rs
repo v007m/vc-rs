@@ -14,21 +14,20 @@ use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio::sync::{OnceCell, broadcast, mpsc, oneshot};
 use vc_interfaces::{
-    INITIALIZE_DEADLINE, MANIFEST_FILE, PluginError, PluginHost, PluginManifest, PluginPermissions, Secrets,
+    Environment, INITIALIZE_DEADLINE, MANIFEST_FILE, PluginError, PluginHost, PluginManifest, PluginPermissions,
+    Secrets,
 };
 
 use crate::confine::{self, Confiner, Entry, Policy};
-use crate::found::entry_found;
+use crate::found::entry_found_on;
 use crate::owned;
+use crate::passed::{self, Passed, command, search_path};
 use crate::session::{Call, ENDING, SHUTDOWN, Session};
 use crate::stderr_log;
+use crate::windowless::windowless;
 
 /// The protocol version the host speaks, sent in `initialize`.
 pub const PROTOCOL_VERSION: u32 = 1;
-
-/// The only environment variables a plugin's process gets: enough to find programs and a
-/// temporary folder, never the run's secrets.
-const PASSED_ENV: [&str; 9] = ["PATH", "HOME", "USER", "LANG", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "USERPROFILE"];
 
 /// The environment variable naming the folder a plugin keeps its own files in: its install
 /// folder is checked against `vibranium.lock` and must not change.
@@ -45,7 +44,7 @@ const OLD_DATA_ENV: &str = "VIB_PLUGIN_DATA";
 ///
 /// It refuses to start a plugin whose manifest asks for more than `vibranium.lock` granted, and
 /// answers the plugin's `secrets/get` only for the secrets both the manifest declares and the lock
-/// grants (−32001 otherwise). The process gets no environment beyond [`PASSED_ENV`] and, when the
+/// grants (−32001 otherwise). The process gets no environment beyond [`passed::PASSED_ENV`] and, when the
 /// host has one, [`DATA_ENV`] naming its data folder, made as it starts. One process serves every
 /// call; once it stops, every later call fails. [`PluginHost::shutdown`] ends it and waits until
 /// it has exited, and dropping the host ends it without waiting. A confined
@@ -64,7 +63,8 @@ pub struct StdioPluginHost {
     told: Option<broadcast::Sender<String>>,
     confined: Option<(PathBuf, Arc<Confiner>)>,
     unconfined: bool,
-    init_deadline: Duration,
+    deadline: Duration,
+    passed: Passed,
     calls: OnceCell<Result<mpsc::UnboundedSender<Call>, PluginError>>,
 }
 
@@ -75,15 +75,23 @@ impl StdioPluginHost {
         let dir = dir.into();
         let (secrets, config, calls) = (Secrets::new(), Value::Null, OnceCell::new());
         let (data, log, told, confined, unconfined) = (None, None, None, None, false);
-        let init_deadline = INITIALIZE_DEADLINE;
-        Self { manifest, dir, granted, secrets, config, data, log, told, confined, unconfined, init_deadline, calls }
+        let (deadline, passed) = (INITIALIZE_DEADLINE, passed::passed(None));
+        Self { manifest, dir, granted, secrets, config, data, log, told, confined, unconfined, deadline, passed, calls }
+    }
+
+    /// The same host, passing the plugin the [`passed::PASSED_ENV`] variables of `environment`
+    /// rather than this process's, and finding a bare program name on its `PATH`: the desktop's
+    /// login shell's (D1826).
+    #[must_use]
+    pub fn environment(self, environment: &dyn Environment) -> Self {
+        Self { passed: passed::passed(Some(environment)), ..self }
     }
 
     /// The same host, giving the plugin `deadline` to answer `initialize` rather than
     /// [`INITIALIZE_DEADLINE`]: for a slow machine, such as a CI runner (D217, D1014).
     #[must_use]
     pub fn initialize_deadline(self, deadline: Duration) -> Self {
-        Self { init_deadline: deadline, ..self }
+        Self { deadline, ..self }
     }
 
     /// The same host, able to give the plugin those of `run`'s secrets that the manifest declares
@@ -163,7 +171,8 @@ impl StdioPluginHost {
         let (manifest, dir) = (self.manifest.clone(), self.dir.clone());
         let data = self.data.as_ref().map(|(home, under)| home.join(under));
         let within = self.confined.as_ref().map(|(root, _)| (root.clone(), data));
-        let planned = tokio::task::spawn_blocking(move || plan(&manifest, &dir, within)).await;
+        let passed = self.passed.clone();
+        let planned = tokio::task::spawn_blocking(move || plan((&manifest, &dir, &passed), within)).await;
         let (entry, planned) = planned.map_err(|error| not_started(error.to_string()))?.map_err(not_started)?;
         let (Some((policy, closed)), Some((_, confiner))) = (planned, &self.confined) else {
             return Ok(entry);
@@ -203,12 +212,14 @@ impl StdioPluginHost {
     /// The process running `entry`, with [`DATA_ENV`] when the host has a data folder; with a
     /// log folder, its stderr is piped when `logged` (the log could be made), else dropped.
     fn command(&self, entry: Entry, logged: bool) -> Command {
-        let mut command = command(entry, &self.dir);
+        let mut command = command(entry, &self.dir, &self.passed);
         if let Some((home, under)) = &self.data {
             command.env(DATA_ENV, home.join(under)).env(OLD_DATA_ENV, home.join(under));
         }
         if self.log.is_some() {
             command.stderr(if logged { Stdio::piped() } else { Stdio::null() });
+            // Its stderr is not the console's, so it needs no console window (D1834).
+            windowless(command.as_std_mut());
         }
         command
     }
@@ -254,7 +265,7 @@ impl StdioPluginHost {
         let (calls, receiver) = mpsc::unbounded_channel();
         tokio::spawn(Session::new(self.plugin(), stdin, self.secrets.clone()).run(receiver, child));
         let params = json!({"protocolVersion": PROTOCOL_VERSION, "plugin": self.plugin(), "config": self.config});
-        let initialized = ask(&calls, ("initialize", params), self.init_deadline).await;
+        let initialized = ask(&calls, ("initialize", params), self.deadline).await;
         initialized.map_err(|error| not_started(format!("`initialize` failed: {error}")))?;
         Ok(calls)
     }
@@ -349,21 +360,22 @@ type Confinement = (Policy, Vec<PathBuf>);
 
 /// The plugin's `entry` in `dir` and, when it runs confined `within` the project at a root with
 /// a data folder, its policy and the files it cannot make ([`confine::uncreatable`]); why not, when its
-/// manifest names a file outside the project, or its entry program cannot be found: confined,
-/// the sandbox would start and fail to run it, and say so on the plugin's stderr. Blocking
+/// manifest names a file outside the project, or its entry program cannot be found on the
+/// `PATH` in `passed`: confined, the sandbox would start and fail to run it, and say so on the
+/// plugin's stderr. It may write the temporary folders `passed` names (D1837). Blocking
 /// file-system calls, so the host runs them off the runtime's workers.
 fn plan(
-    manifest: &PluginManifest,
-    dir: &Path,
+    (manifest, dir, passed): (&PluginManifest, &Path, &Passed),
     within: Option<(PathBuf, Option<PathBuf>)>,
 ) -> Result<(Entry, Option<Confinement>), String> {
     let planned = match within {
         Some((root, data)) => {
-            if !entry_found(manifest, dir) {
+            if !entry_found_on(manifest, dir, &search_path(passed)) {
                 let fix = format!("install it, or fix `entry.command` in its {MANIFEST_FILE}");
                 return Err(format!("cannot run `{}`: it cannot be found: {fix}", manifest.command));
             }
-            let policy = Policy::new(&root, dir, &manifest.permissions)?.writing(data.as_deref());
+            let policy = Policy::new(&root, dir, &manifest.permissions)?;
+            let policy = policy.temporary(&passed::temporary(passed)).writing(data.as_deref());
             let closed = confine::uncreatable(&policy);
             Some((policy, closed))
         }
@@ -378,15 +390,6 @@ fn entry(manifest: &PluginManifest, dir: &Path) -> Entry {
     let local = dir.join(&manifest.command);
     let program = if local.is_file() { local } else { PathBuf::from(&manifest.command) };
     (program, manifest.args.iter().map(OsString::from).collect())
-}
-
-/// `entry` run in `dir` with only [`PASSED_ENV`].
-fn command((program, args): Entry, dir: &Path) -> Command {
-    let passed = PASSED_ENV.iter().filter_map(|name| std::env::var(name).ok().map(|value| (*name, value)));
-    let mut command = Command::new(program);
-    command.args(args).current_dir(dir).env_clear().envs(passed).kill_on_drop(true);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
-    command
 }
 
 #[cfg(test)]

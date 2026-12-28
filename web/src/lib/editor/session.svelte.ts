@@ -215,6 +215,27 @@ export class EditorSession {
     if (this.buffer) await this.open(this.buffer.path);
   }
 
+  /**
+   * The watch says `paths` changed on disk (D1601). When the open file is one of them and its
+   * digest is no longer the one it was read or saved with, an unedited file is read again and an
+   * edited one waits in `conflict` for Reload or Keep mine (D475). The editor's own save, and a
+   * file that cannot be read (gone to the trash), change nothing.
+   */
+  async changedOnDisk(paths: readonly string[]): Promise<void> {
+    const buffer = this.buffer;
+    if (!buffer || this.state !== 'idle' || !paths.includes(buffer.path)) return;
+    const opening = this.#opening;
+    try {
+      const { digest } = await this.#client.readFile({ path: buffer.path });
+      if (opening !== this.#opening || digest === this.buffer?.digest || this.state !== 'idle')
+        return;
+    } catch {
+      return;
+    }
+    if (this.dirty) this.state = 'conflict';
+    else await this.reload();
+  }
+
   /** After a conflict: saves the edits over the file as it is on disk now, errors or not. */
   async keepMine(): Promise<void> {
     const buffer = this.buffer;

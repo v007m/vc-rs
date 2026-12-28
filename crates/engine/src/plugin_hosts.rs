@@ -181,9 +181,22 @@ impl Engine {
         let host = StdioPluginHost::new(manifest, self.plugin_dir(id), lock.permissions.clone())
             .data(self.root(), Path::new(PLUGIN_DATA).join(id))
             .confined(self.root(), Arc::clone(&self.confiner));
+        let host = match &self.environment {
+            Some(environment) => host.environment(environment.as_ref()),
+            None => host,
+        };
         let logged = self.plugin_processes.stderr == PluginStderr::Log;
         let host = if logged { host.stderr_log(self.root(), Path::new(PLUGIN_LOGS).join(id)) } else { host };
         Ok((host, lock.integrity.clone()))
+    }
+}
+
+impl Engine {
+    /// The `PATH` a plugin's bare program name is looked for on: the engine environment's, which
+    /// holds the login shell's in the desktop (D1605, D1826), else this process's.
+    pub(crate) fn plugin_path(&self) -> OsString {
+        let given = self.environment.as_ref().and_then(|environment| environment.var("PATH"));
+        given.map_or_else(|| std::env::var_os("PATH").unwrap_or_default(), OsString::from)
     }
 }
 
@@ -279,5 +292,15 @@ mod tests {
         assert_eq!((failed, plugin.ended.load(Ordering::SeqCst)), (Err("the transport cannot be built"), 1));
         assert_eq!(hosts.around(async { 7 }).await, 7);
         assert_eq!(plugin.ended.load(Ordering::SeqCst), 2, "a run that finishes ends its plugins too");
+    }
+
+    #[test]
+    fn a_plugin_is_looked_for_on_the_login_path_when_the_engine_has_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let login = vec![("PATH".to_owned(), "/login/bin".to_owned())];
+        let engine = crate::EngineBuilder::new(dir.path().to_path_buf()).login_environment(login).build().unwrap();
+        assert_eq!(engine.plugin_path(), "/login/bin");
+        let plain = crate::EngineBuilder::new(dir.path().to_path_buf()).build().unwrap();
+        assert_eq!(plain.plugin_path(), std::env::var_os("PATH").unwrap_or_default());
     }
 }

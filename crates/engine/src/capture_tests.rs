@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 use vc_interfaces::{HistoryReader as _, RunFilter};
@@ -43,20 +44,43 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
     status(200)
 }
 
-/// An engine over the project with no clock given, captured when `capture` says, and its history.
-fn engine(capture: Option<Capture>) -> (Engine, Arc<MemoryHistory>) {
-    engine_over(capture, &[CONFIG, USERS, ACCOUNTS, USERS_CRUD])
+/// `/slow` answers once a `/users` call has come (at most 10 s late), anything else at once: in
+/// a run that starts both files together, the second always starts before the first finishes,
+/// however slowly the machine schedules it.
+fn overlapping() -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
+    let listed = AtomicBool::new(false);
+    move |request, _| {
+        if request.uri.path() == "/slow" {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !listed.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        } else {
+            listed.store(true, Ordering::SeqCst);
+        }
+        status(200)
+    }
 }
 
-/// An engine over `files` as [`engine`] makes it, and its history.
-fn engine_over(capture: Option<Capture>, files: &[(&str, &[u8])]) -> (Engine, Arc<MemoryHistory>) {
+/// An engine over the project with no clock given, captured when `capture` says, and its history.
+fn engine(capture: Option<Capture>) -> (Engine, Arc<MemoryHistory>) {
+    engine_over(capture, &[CONFIG, USERS, ACCOUNTS, USERS_CRUD], answer)
+}
+
+/// An engine over `files` as [`engine`] makes it, its calls answered by `respond`, and its
+/// history.
+fn engine_over(
+    capture: Option<Capture>,
+    files: &[(&str, &[u8])],
+    respond: impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static,
+) -> (Engine, Arc<MemoryHistory>) {
     let history = Arc::new(MemoryHistory::new());
     let builder = EngineBuilder::new(PathBuf::from("/project"))
         .sources(Arc::new(MemorySources::new(files)))
         .compile_cache(Arc::new(MemoryCompileCache::new()))
         .environment(Arc::new(MemoryEnvironment::new(&[])))
         .vcs(Arc::new(FakeVcs::default()))
-        .transport(Arc::new(FakeTransport::new(|request, call| Ok(answer(request, call)))))
+        .transport(Arc::new(FakeTransport::new(move |request, call| Ok(respond(request, call)))))
         .history(history.clone(), history.clone());
     let builder = match capture {
         Some(capture) => builder.capture(capture),
@@ -135,7 +159,7 @@ async fn a_captured_run_runs_its_files_in_plan_order_one_test_at_a_time() {
         .collect();
     let kinds: Vec<_> = files.iter().map(|(kind, _)| *kind).collect();
     assert_eq!(kinds, ["started", "finished", "started", "finished"], "{files:?}");
-    let (uncaptured, _) = engine(None);
+    let (uncaptured, _) = engine_over(None, &[CONFIG, USERS, ACCOUNTS, USERS_CRUD], overlapping());
     let (_, events) = watched(&uncaptured).await;
     let first_finished = events.iter().position(|event| matches!(event, Event::FileFinished { .. }));
     let second_started = events.iter().rposition(|event| matches!(event, Event::FileStarted { .. }));
@@ -158,7 +182,7 @@ async fn a_captured_call_shows_a_steady_time() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_captured_load_run_is_timed_in_real_time() {
     let (engine, history) =
-        engine_over(Some(Capture::at(Capture::DEFAULT_START_MS)), &[CONFIG, USERS, USERS_CRUD, PEAK]);
+        engine_over(Some(Capture::at(Capture::DEFAULT_START_MS)), &[CONFIG, USERS, USERS_CRUD, PEAK], answer);
     let (ticks, mut heard) = mpsc::channel(64);
     let request = LoadRequest { scenario: "users.peak".to_owned(), ..LoadRequest::default() };
     let report = engine.load(&request, LoadWatch { interrupts: interrupts().1, ticks: Some(ticks) }).await.unwrap();

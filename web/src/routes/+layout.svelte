@@ -22,6 +22,8 @@
   import Shell from '#lib/shell/Shell.svelte';
   import { setShellSlots, ShellSlots } from '#lib/shell/slots.svelte.ts';
   import { setShellState, ShellState } from '#lib/shell/state.svelte.ts';
+  import { installUnsavedGuard } from '#lib/shell/unsaved.ts';
+  import { FileWatch, setFileWatch } from '#lib/shell/watch.svelte.ts';
   import { setToasts, Toasts } from '#lib/ui/toasts.svelte.ts';
   import { setVcsSession } from '#lib/vcs/context.ts';
   import { enginePort as vcsPort } from '#lib/vcs/port.ts';
@@ -44,6 +46,18 @@
   // A pull changed the files on disk, so the project's check is stale.
   $effect(() => {
     if (vcs.revision > 0) untrack(() => void project.load());
+  });
+  // Files saved on disk by anything else (D1601): check again, and list the files again once listed.
+  const watch = setFileWatch(new FileWatch(engine));
+  $effect(() => watch.start());
+  // Leaving the page with unsaved edits asks first, in a browser and in the desktop app (D1823).
+  $effect(() => installUnsavedGuard());
+  $effect(() => {
+    if (watch.revision === 0) return;
+    untrack(() => {
+      void project.load();
+      if (project.files.length > 0) void project.listFiles();
+    });
   });
 
   function navigate(href: string): void {
