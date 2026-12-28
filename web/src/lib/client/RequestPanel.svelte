@@ -30,6 +30,12 @@
 
   let tab = $state('params');
   const request = $derived(client.request);
+  // In a project the lock's names are declared when the api tab saves (D1861).
+  const lock = $derived(
+    secrets && request && secrets.sink.holds === 'names'
+      ? request.deferred(secrets.sink)
+      : secrets?.sink,
+  );
   const tabs = $derived([
     { id: 'params', label: 'Params', ...count(request?.form.query.length) },
     { id: 'headers', label: 'Headers', ...count(request?.form.headers.length) },
@@ -78,7 +84,7 @@
         {#if !request?.written}
           <p class="st-secondary">{request?.state === 'loading' ? 'Reading the api…' : ''}</p>
         {:else if id === 'params' || id === 'headers' || id === 'body'}
-          <RequestForm {request} part={id} lock={secrets?.sink} />
+          <RequestForm {request} part={id} {lock} />
         {:else if id === 'auth'}
           <AuthPane
             bind:value={request.form.auth}

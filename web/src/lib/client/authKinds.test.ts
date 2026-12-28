@@ -141,4 +141,12 @@ describe('authEdits', () => {
     expect(plan('http: plain\n')).toEqual({ problem: 'http is not a map.' });
     expect(plan('- a\n', { auth })).toEqual({ problem: 'The config is not a map.' });
   });
+
+  it('says an empty or comments-only config needs its settings first', () => {
+    const empty = {
+      problem: 'The config holds nothing yet; write its settings in the editor first.',
+    };
+    expect(plan('', { auth })).toEqual(empty);
+    expect(plan('# shop\n\n# more\n')).toEqual(empty);
+  });
 });

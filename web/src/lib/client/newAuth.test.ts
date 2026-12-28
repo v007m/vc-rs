@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { EditOp } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { NewAuth, authConfigPort, suggestedName, type AuthConfigPort } from './newAuth.svelte.ts';
-import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
+import { keychainSink, type Secret, type SecretHolds, type SecretSink } from './secretSink.ts';
 
 const VALUE = 'tok-9f2c-never-written';
 
@@ -66,6 +66,31 @@ describe('NewAuth', () => {
     expect(form.problem).toBeUndefined();
     form.names.token = '9BAD';
     expect(form.problem).toBe('Use letters, digits and _, not starting with a digit: SHOP_TOKEN.');
+  });
+
+  it('refuses the ID none, which means no auth', async () => {
+    const { form } = await setup();
+    form.id = 'none';
+    form.values.token = VALUE;
+    expect(form.problem).toBe('`none` means no auth where an auth is named; pick another ID.');
+    expect(await form.create()).toBeUndefined();
+  });
+
+  it('asks a value for a name declared with none stored, and stores the one typed (D1859)', async () => {
+    const { config } = await setup();
+    const port = {
+      list: vi.fn(async () => ({ entries: [{ name: 'SHOP_TOKEN', stored: false }], lifetime: '' })),
+      set: vi.fn(async () => {}),
+      remove: vi.fn(async () => ({ removed: [], kept: [] })),
+    };
+    const form = new NewAuth({ sink: keychainSink(port), config });
+    await form.open();
+    form.id = 'shop';
+    expect([form.isStored('token'), form.problem]).toEqual([false, 'Fill in Token.']);
+    form.values.token = VALUE;
+    expect(form.problem).toBeUndefined();
+    expect(await form.create()).toBeDefined();
+    expect(port.set).toHaveBeenCalledWith('SHOP_TOKEN', VALUE);
   });
 
   it('refuses two fields naming one secret', async () => {

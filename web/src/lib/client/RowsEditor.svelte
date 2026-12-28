@@ -43,8 +43,10 @@
       said = done;
       return;
     }
-    const kept = lock?.holds === 'values' ? 'stored' : 'declared';
-    said = `The header changed while locking; ${name} is ${kept}, put ${secretRef(name)} in the header.`;
+    said =
+      lock?.holds === 'values'
+        ? `The header changed while locking; ${name} is stored, put ${secretRef(name)} in the header.`
+        : 'The header changed while locking; lock it again.';
   }
 </script>
 

@@ -202,7 +202,9 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    const key = dialog || closing ? undefined : clientKeyAt(event, shell);
+    // A dialog of its own, or one a pane opened (Lock, New auth…), holds the chords (D1851).
+    const modal = dialog || closing || document.querySelector('dialog[open]');
+    const key = modal ? undefined : clientKeyAt(event, shell);
     if (!key || key.action === 'env') return;
     event.preventDefault();
     if (key.action === 'tab') client.pick(key.tab);

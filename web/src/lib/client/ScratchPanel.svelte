@@ -91,7 +91,7 @@
           empty="No headers. The profile's headers and auth are added at send time."
           onadd={() => tab.addRow('headers')}
           onremove={(at) => tab.removeRow('headers', at)}
-          lock={secrets?.sink}
+          lock={secrets?.sink.holds === 'values' ? secrets.sink : undefined}
         />
       {:else if id === 'body'}
         <ScratchBodyPane {tab} />

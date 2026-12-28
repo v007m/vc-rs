@@ -143,7 +143,8 @@ function added(shape: Shape, path: readonly string[], value: unknown): Planned {
   for (const [at, key] of path.entries()) {
     const here = path.slice(0, at);
     if (node instanceof Unread) return unread(here, node);
-    if (node === null && at > 0) {
+    if (node === null && at === 0) return { problem: EMPTY };
+    if (node === null) {
       const set = { pointer: pointerOf(path), op: 'set', value: [value] } as const;
       return { edits: [{ pointer: pointerOf(here), op: 'remove' }, set] };
     }
@@ -167,6 +168,9 @@ function added(shape: Shape, path: readonly string[], value: unknown): Planned {
     ],
   };
 }
+
+/** Why an empty or comments-only config is not added to: the engine's edits need a map there. */
+const EMPTY = 'The config holds nothing yet; write its settings in the editor first.';
 
 /** Why the key at `path` is not edited: it is an alias, or not read (D1854). */
 function unread(path: readonly string[], node: Unread): Planned {

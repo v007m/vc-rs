@@ -82,7 +82,7 @@
     id="{uid}-name-c"
     text={values
       ? `Stores the value in your OS keychain and sends ${secretRef(name.trim() || 'NAME')} in its place.`
-      : `Puts ${secretRef(name.trim() || 'NAME')} in place of the value, declares the name in .env.schema and copies the reference. Set the value in .env or your secrets provider.`}
+      : `Puts ${secretRef(name.trim() || 'NAME')} in place of the value and copies the reference; saving the api declares the name in .env.schema. Set the value in .env or your secrets provider.`}
   />
   {#if problem && name.trim() !== ''}<p class="error">{problem}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}

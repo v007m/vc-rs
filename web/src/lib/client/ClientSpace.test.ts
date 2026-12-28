@@ -41,12 +41,12 @@ const port: ClientPort = {
   createCollection: (id) => Promise.resolve(`services/${id}/${id}.api.yaml`),
 };
 
-async function rendered(seams: Partial<ClientSeams> = {}) {
+async function rendered(seams: Partial<ClientSeams> = {}, more: object = {}) {
   const all: ClientSeams = { ...noSeams, ...seams };
   const client = new ClientSession(port, all);
   await client.load();
   const layout = new ClientLayout(undefined);
-  const args = { client, port, layout, history: all, ...configuredProject() };
+  const args = { client, port, layout, history: all, ...configuredProject(), ...more };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
   return { client, layout, user: userEvent.setup() };
 }
@@ -99,6 +99,32 @@ describe('Client space', () => {
     expect(client.tabs.map((t) => t.id)).toEqual([first]);
     await user.keyboard('{Alt>}{Shift>}t{/Shift}{/Alt}');
     expect(client.tabs.length).toBe(2);
+  });
+
+  it('holds its chords while a pane’s dialog such as New auth… is open (D1851)', async () => {
+    const sink = {
+      holds: 'values',
+      names: async () => [],
+      keep: async () => '',
+      release: async () => {},
+    };
+    const config = {
+      read: () => new Promise(() => {}),
+      preview: async () => {},
+      write: async () => {},
+    };
+    const { user, client } = await rendered({}, { secrets: { sink, config } });
+    await user.keyboard('{Alt>}t{/Alt}');
+    await user.keyboard('{Alt>}t{/Alt}');
+    const [first, second] = client.tabs.map((t) => t.id);
+    expect(client.activeId).toBe(second);
+    await user.click(screen.getByRole('tab', { name: 'Auth' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Auth' }), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.keyboard('{Alt>}w{/Alt}');
+    await user.keyboard('{Alt>}1{/Alt}');
+    expect([client.tabs.map((t) => t.id), client.activeId]).toEqual([[first, second], second]);
+    expect(screen.getByRole('dialog', { name: 'New auth' })).toBe(dialog);
   });
 
   it('asks before closing an api tab with unsaved edits, and a middle click closes', async () => {

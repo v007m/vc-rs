@@ -17,7 +17,11 @@ export type SecretHolds = 'values' | 'names';
  */
 export interface SecretSink {
   readonly holds: SecretHolds;
-  /** The names already in use. */
+  /**
+   * The names in use: in the Scratch Pad those whose value is stored (a declared name with no
+   * value, expired or never set, is not, and may be given one, D1859); in a project those
+   * `.env.schema` declares.
+   */
   names(): Promise<readonly string[]>;
   /**
    * Keeps each secret; gives back what was done, in words that name no value. `kept` hears each
@@ -83,7 +87,7 @@ export function keychainSink(port: ScratchSecretsPort): SecretSink {
   return {
     holds: 'values',
     async names() {
-      return (await port.list()).entries.map(({ name }) => name);
+      return (await port.list()).entries.filter(({ stored }) => stored).map(({ name }) => name);
     },
     async keep(secrets, kept) {
       for (const { name, value } of secrets) {

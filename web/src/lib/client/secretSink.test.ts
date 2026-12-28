@@ -80,6 +80,18 @@ describe('secret names', () => {
 });
 
 describe('keychainSink', () => {
+  it('names only the secrets whose value is stored, not one declared without (D1859)', async () => {
+    const port = keychain(['OLD', 'GONE']);
+    vi.mocked(port.list).mockResolvedValueOnce({
+      entries: [
+        { name: 'OLD', stored: true },
+        { name: 'GONE', stored: false },
+      ],
+      lifetime: '',
+    });
+    expect(await keychainSink(port).names()).toEqual(['OLD']);
+  });
+
   it('lists the stored names and stores each value in order', async () => {
     const port = keychain(['OLD']);
     const sink = keychainSink(port);

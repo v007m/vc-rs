@@ -87,6 +87,8 @@ function fieldsOf(kind: AuthKindId): readonly AuthField[] {
 
 /** An auth ID: a camelCase word, as every ID is. */
 const AUTH_ID = /^[a-z][A-Za-z0-9]*$/;
+/** The one word an `auth` key takes that is no auth's ID (syntax reference). */
+const NO_AUTH = 'none';
 
 /** The secret name a field suggests: `<ID>_<FIELD>`, without the field when the ID ends in it. */
 export function suggestedName(id: string, key: string): string {
@@ -186,6 +188,7 @@ export class NewAuth {
   /** Why `form` cannot be written, a value typed for a name in `taken` among the reasons. */
   #problemOf(form: Form, taken: readonly string[]): string | undefined {
     if (!AUTH_ID.test(form.id)) return 'Give the auth a camelCase ID, such as shopToken.';
+    if (form.id === NO_AUTH) return '`none` means no auth where an auth is named; pick another ID.';
     const missing = fieldsOf(form.kind).find((f) => !f.optional && !this.#filled(form, f));
     if (missing) return `Fill in ${missing.label}.`;
     return (
