@@ -22,10 +22,11 @@ fn a_plugin_reads_its_folder_and_writes_its_data_its_files_the_devices_and_temp(
     let root = std::path::absolute("/no-such-vc-project").unwrap();
     let dir = root.join(".vibranium/plugins/acme");
     let data = root.join(".vibranium/plugin-data/acme");
-    let policy = Policy::new(&root, &dir, &permissions(&["reports/", "out.json"], &[])).unwrap().writing(Some(&data));
-    let temp = real(&std::env::temp_dir());
+    let temp = std::env::temp_dir();
+    let policy = Policy::new(&root, &dir, &permissions(&["reports/", "out.json"], &[])).unwrap();
+    let policy = policy.temporary(std::slice::from_ref(&temp)).writing(Some(&data));
     let mut write: Vec<PathBuf> = DEVICES.iter().map(PathBuf::from).collect();
-    write.extend([temp, root.join("reports"), root.join("out.json"), data]);
+    write.extend([root.join("reports"), root.join("out.json"), real(&temp), data]);
     assert_eq!(policy, Policy { root: root.clone(), read: vec![dir], write, network: false });
     let networked = Policy::new(&root, &root, &permissions(&[], &["api.acme.dev"])).unwrap();
     assert!(networked.network);
@@ -35,8 +36,21 @@ fn a_plugin_reads_its_folder_and_writes_its_data_its_files_the_devices_and_temp(
 fn a_project_inside_the_temporary_folder_does_not_open_it() {
     let home = tempfile::tempdir().unwrap();
     let policy = Policy::new(home.path(), home.path(), &permissions(&[], &[])).unwrap();
+    let policy = policy.temporary(&[std::env::temp_dir()]);
     let devices: Vec<PathBuf> = DEVICES.iter().map(PathBuf::from).collect();
     assert_eq!(policy.write, devices);
+}
+
+#[test]
+fn a_plugin_writes_each_temporary_folder_it_is_started_with_once() {
+    let root = std::path::absolute("/no-such-vc-project").unwrap();
+    let login = std::path::absolute("/no-such-login-tmp").unwrap();
+    let outer = std::path::absolute("/").unwrap();
+    let policy = Policy::new(&root, &root, &permissions(&["out.json"], &[])).unwrap();
+    let policy = policy.temporary(&[login.clone(), outer, login.clone(), root.join("out.json")]);
+    let mut write: Vec<PathBuf> = DEVICES.iter().map(PathBuf::from).collect();
+    write.extend([root.join("out.json"), login]);
+    assert_eq!(policy.write, write, "the folder the project is in, and repeats, are left out");
 }
 
 #[test]

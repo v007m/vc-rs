@@ -13,6 +13,7 @@ use vc_contracts::engine::v1::run_load_response::Kind;
 use vc_engine::{Event, LoadRequest, LoadWatch};
 
 use crate::engine_api::{EngineApi, Rpcs};
+use crate::run_notice::{RunKind, RunOutcome};
 use crate::run_stream::relay;
 use crate::wire_events::load_tick;
 use crate::wire_load::load_report;
@@ -34,12 +35,16 @@ async fn run_load(
 ) -> Result<(), ConnectError> {
     let (interrupter, interrupts) = vc_engine::interrupts();
     let (ticks, heard) = mpsc::channel(TICKS);
-    let handle = request.handle.clone();
+    let (handle, label) = (request.handle.clone(), request.scenario.clone());
     let request = load_request(&api, request)?;
     api.runs().open(&handle, &interrupter).await?;
+    let notice = api.notices().started(RunKind::Load, label);
     let watch = LoadWatch { interrupts, ticks: Some(ticks) };
     let running = api.blocking(move |engine| Handle::current().block_on(engine.load(&request, watch)));
     let (ran, relayed) = tokio::join!(running, relay(heard, (&sink, &interrupter), tick_response));
+    let (outcome, run) =
+        ran.as_ref().map_or((RunOutcome::Error, None), |ran| (RunOutcome::from_exit(ran.exit), ran.run_id));
+    notice.ended(outcome, run);
     let report = ran?;
     relayed?;
     sink.send(&wire::RunLoadResponse { kind: Some(Kind::Report(load_report(report))) }).await

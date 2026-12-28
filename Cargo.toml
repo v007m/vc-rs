@@ -28,6 +28,7 @@ members = [
   "crates/apps/server",
   "crates/apps/cli",
   "crates/apps/demo",
+  "crates/apps/desktop",
   "crates/browser",
   "crates/arch-tests",
   "bench/mock",
@@ -147,6 +148,9 @@ rand_core = "0.10.1"
 rcgen = { version = "0.14.10", default-features = false, features = ["pem", "ring"] }
 ratatui = "0.30.0"
 regex = "1.13.1"
+# The desktop app's folder picker (D1590) and dialogs. On Linux they are GTK's own, which Tauri
+# links already, rather than the portal's, whose fallback is zenity (D1835).
+rfd = { version = "0.18.0", default-features = false, features = ["gtk3"] }
 ring = "0.17.14"
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "transport-io"] }
@@ -165,6 +169,13 @@ smallvec = "1.16.4"
 strsim = "0.11.1"
 syn = { version = "3.0.9", features = ["full", "visit"] }
 tempfile = "3.27.0"
+# The desktop app (D1590): Tauri 2 and its four plugins, nothing else from its ecosystem.
+tauri = "2.13.1"
+tauri-build = "2.8.1"
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
 # The web UI's TrashFile (D683): the OS trash. Linux needs `freedesktop`; Windows needs one COM model
 # (the crate's default); `jiff`, which only dates listed items, is off.
 trash = { version = "5.4.0", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
@@ -235,11 +246,15 @@ tap = "v007m/homebrew-tap"
 npm-scope = "@v007m"
 publish-jobs = ["homebrew", "npm", "./publish-docker"]
 # The SDK packages (D1133): built as workflow artifacts from this release's binaries, never published.
-global-artifacts-jobs = ["./build-sdk-packages"]
+# The desktop bundles (D1742): the signed macOS dmgs join the release; the rest stay workflow artifacts.
+global-artifacts-jobs = ["./build-sdk-packages", "./build-desktop"]
 github-attestations = true
 # Tags only: a pull request or a push to master never runs the release workflow.
 pr-run-mode = "skip"
 install-updater = false
+# Each build runs `cargo build -p` for the packages dist ships only, never `--workspace`: vc-desktop
+# (dist = false) needs WebKitGTK on Linux, which the Linux and musl runners do not have (D1750).
+precise-builds = true
 # Installs ship the web UI (D310): every build job builds web/ first.
 github-build-setup = "../release-build-setup.yml"
 
@@ -258,6 +273,7 @@ aarch64-pc-windows-msvc = "windows-11-arm"
 [workspace.metadata.dist.github-custom-job-permissions]
 publish-docker = { contents = "read", packages = "write", id-token = "write", attestations = "write" }
 build-sdk-packages = { contents = "read" }
+build-desktop = { contents = "read", id-token = "write", attestations = "write" }
 
 # The same pinned commits the other workflows use, so a moved tag cannot change a release.
 [workspace.metadata.dist.github-action-commits]

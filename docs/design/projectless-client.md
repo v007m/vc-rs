@@ -526,7 +526,7 @@ Each PR writes its acceptance tests first, passes `mise run gates` (including GA
 | 9 | web Client 3 | `RequestPane` with Params, Headers (inherited, lock), Body modes, Auth, Vars, Checks for both tab kinds; Save request dialog | `RequestPane`, `AuthPane`, `SaveRequestDialog`, `scratch.svelte.ts` |
 | 10 | web Client 4 | Response tabs (Pretty/Raw/Preview, Headers, Cookies, Timeline, Checks); `CodePanel`; full history re-open | `ResponsePanel`, `CodePanel`, `HistoryList` |
 | 11 | web env | `EnvPicker` popover, `EnvManager` grid writing guarded pointer edits, Globals link, New auth… in the Scratch Pad | `TopBar`, new components, `configEdits` reuse |
-| 12 | `vc-desktop` (on `s/desktop`, built by the desktop lane) | lifecycle: start without a picker, `Place::Scratchpad`, `last` in `state.json`, recent pinned; handles `ShellRequest` and `then_view` navigation | folds into desktop PR 7/8 |
+| 12 | `vc-desktop` (on `s/desktop`, built by the desktop lane) | lifecycle: start without a picker, `Place::Scratchpad`, `last` in `state.json`, recent pinned; handles `ShellRequest` and `then_view` navigation | folds into desktop PR 7/8; done (D1747–D1749) |
 | 13 | e2e, docs site, help | Playwright: open with no project → send → save to Scratch Pad → switch env → save to project; style audit both themes; help pages (D764) and changelog | `web/tests/client.spec.ts`, `web/tests/client-v3.spec.ts` (D1727), `site/` |
 
 PRs 1–5 are independent of 6–11 once PR 2's proto lands, so two lanes can run, one for engine and server and one for web, without sharing files.

@@ -141,6 +141,7 @@ Requirements are grouped by area; the release column follows the plan below (v2.
 | R42 | Compile | Diagnostics with code, location, underlined source, explanation, help and certain fixes; vc check --fix with diff preview; vc explain \<code>; naming-convention lint with rename across references (vc rename) | v2.0 |
 | R43 | Web UI | API client like Postman: browse every api, build and send requests per profile, inspect body, headers, timing and checks, chain multi-stage flows with values passed forward, history, save as test or flow test, import HAR, OpenAPI, cURL and Postman | v2.3 |
 | R44 | Web UI | Editor for every file kind (config, api, test, load, dataset, schema, hook) in form, YAML or split view over one source of truth; autocomplete of IDs, vars, matchers; live diagnostics with quick fixes; diff against the saved file; saving with errors allowed after a clear warning (D227, D475); creators that apply the naming conventions | v2.3 |
+| R45 | Desktop app | The web UI as a native desktop app (`vc-desktop`, Tauri 2) with the engine in process: open and switch projects with recent projects, native menus that mirror the palette, a notification when a run ends, a tray that keeps schedules firing, `vibranium://` deep links that only navigate, and the login shell's environment; no IPC from the page and no remote content. Signed and notarised for macOS first (D1590–D1612) | v2.3 (macOS), later (Windows, Linux) |
 
 ## Interfaces
 

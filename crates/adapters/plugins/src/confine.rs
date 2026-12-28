@@ -129,14 +129,23 @@ impl Policy {
     pub fn new(root: &Path, dir: &Path, permissions: &PluginPermissions) -> Result<Self, String> {
         let root = real(root);
         let mut write: Vec<PathBuf> = DEVICES.iter().map(PathBuf::from).collect();
-        let temp = real(&std::env::temp_dir());
-        if !root.starts_with(&temp) {
-            write.push(temp);
-        }
         for file in &permissions.files {
             write.push(inside(&root, file)?);
         }
         Ok(Self { root, read: vec![real(dir)], write, network: !permissions.network.is_empty() })
+    }
+
+    /// The same policy, letting the plugin read and write `folders` too, its temporary folders
+    /// ([`crate::passed::temporary`], D1837): each once, and none the project is inside, which
+    /// would open the whole project.
+    #[must_use]
+    pub fn temporary(mut self, folders: &[PathBuf]) -> Self {
+        for folder in folders.iter().map(|folder| real(folder)) {
+            if !self.root.starts_with(&folder) && !self.write.contains(&folder) {
+                self.write.push(folder);
+            }
+        }
+        self
     }
 
     /// The same policy, letting the plugin read and write its data folder too.
@@ -194,7 +203,7 @@ fn beneath(path: &Path) -> Option<PathBuf> {
 }
 
 /// `path` with its links resolved, or as given when it does not exist yet.
-fn real(path: &Path) -> PathBuf {
+pub fn real(path: &Path) -> PathBuf {
     canonical(path).unwrap_or_else(|| path.to_path_buf())
 }
 

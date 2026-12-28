@@ -3,9 +3,10 @@
 //! config (through the compile guard), its permissions into `vibranium.lock`, and its files to
 //! `.vibranium/plugins/<id>/`. Removing it takes all three back out.
 
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
-use vc_adapter_plugins::entry_found;
+use vc_adapter_plugins::entry_found_on;
 use vc_interfaces::{
     Fetched, LOCK_FILE, MANIFEST_FILE, PLUGINS_DIR, PluginManifest, PluginPermissions, PluginStoreError,
 };
@@ -99,7 +100,7 @@ impl Engine {
         match plugin_manifest::manifest(&fetched.manifest).and_then(|manifest| self.unclashed(manifest)) {
             Ok(manifest) => Ok(PluginOffer {
                 source: source.to_owned(),
-                warnings: warnings(&manifest, &fetched),
+                warnings: warnings(&manifest, &fetched, &self.plugin_path()),
                 manifest,
                 resolved: fetched.resolved.clone(),
                 integrity: fetched.integrity.clone(),
@@ -204,7 +205,7 @@ impl Engine {
         if !unchanged.map_err(|error| store_error(&error))? {
             return Ok(Some(PluginState::Changed));
         }
-        Ok((!entry_found(manifest, &self.plugin_dir(&listing.id)))
+        Ok((!entry_found_on(manifest, &self.plugin_dir(&listing.id), &self.plugin_path()))
             .then(|| PluginState::NoEntry(manifest.command.clone())))
     }
 
@@ -331,9 +332,10 @@ fn listing(id: &str, manifest: Option<PluginManifest>, (configured, locked): &Kn
     }
 }
 
-/// What a run will trip over in a fetched plugin: an entry program that cannot be found.
-fn warnings(manifest: &PluginManifest, fetched: &Fetched) -> Vec<String> {
-    if entry_found(manifest, &fetched.staged) { Vec::new() } else { vec![no_entry(&manifest.command)] }
+/// What a run will trip over in a fetched plugin: an entry program that cannot be found on
+/// `path`, the `PATH` it would start with.
+fn warnings(manifest: &PluginManifest, fetched: &Fetched, path: &OsStr) -> Vec<String> {
+    if entry_found_on(manifest, &fetched.staged, path) { Vec::new() } else { vec![no_entry(&manifest.command)] }
 }
 
 /// What removing the plugin `item` takes out of the config: the item, or the whole `plugins:`

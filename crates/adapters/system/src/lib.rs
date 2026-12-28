@@ -52,6 +52,7 @@ host! {
     mod user_config;
     mod user_data;
     mod watcher;
+    mod windowless;
 
     pub use bin::Bin;
     pub use browser::{CodeSink, SystemBrowser};

@@ -1,0 +1,81 @@
+# The desktop app's smoke e2e (#98, D1610, D1745): tauri-driver launches a debug vc-desktop on a
+# new project and scripts/desktop-e2e.mjs checks that its window signs in and shows the web UI.
+# Linux runs it on WebKitWebDriver under xvfb, Windows on msedgedriver; macOS has no WKWebView
+# WebDriver and gets the manual release checklist instead. It runs for a pull request that touches
+# the desktop app, nightly and on demand; it is not a required check.
+name: desktop-e2e
+
+on:
+  pull_request:
+    paths:
+      - crates/apps/desktop/**
+      - scripts/desktop-e2e.mjs
+      - .github/workflows/desktop-e2e.yml
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  TAURI_DRIVER: "2.2.0"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install WebKitGTK, its WebDriver and xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+            webkitgtk-webdriver xvfb dbus-daemon
+      - run: rustup toolchain install
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "node pnpm"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm install --frozen-lockfile --filter web
+      # vc-desktop embeds the web build, so the build comes first.
+      - run: pnpm --dir web build
+      - run: cargo build -p vc-desktop --locked
+      - run: cargo install tauri-driver --version "$TAURI_DRIVER" --locked
+      # The single-instance plugin registers on the session bus, so the app gets one.
+      - run: dbus-run-session -- xvfb-run -a node scripts/desktop-e2e.mjs target/debug/vc-desktop
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "node pnpm"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm install --frozen-lockfile --filter web
+      - run: pnpm --dir web build
+      - run: cargo build -p vc-desktop --locked
+      - run: cargo install tauri-driver --version "$env:TAURI_DRIVER" --locked
+      # msedgedriver must match the WebView2 runtime's version, read from the registry.
+      - name: Fetch the msedgedriver for this WebView2
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $version = (Get-ItemProperty -Path $key).pv
+          Write-Output "WebView2 $version"
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile "$env:RUNNER_TEMP\edgedriver.zip"
+          Expand-Archive "$env:RUNNER_TEMP\edgedriver.zip" -DestinationPath "$env:RUNNER_TEMP\edgedriver"
+          "NATIVE_DRIVER=$env:RUNNER_TEMP\edgedriver\msedgedriver.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - run: node scripts/desktop-e2e.mjs target\debug\vc-desktop.exe

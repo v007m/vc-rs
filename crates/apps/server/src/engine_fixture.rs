@@ -65,3 +65,16 @@ pub fn serving(status: u16, body: Vec<u8>) -> String {
     });
     url
 }
+
+const SCENARIO: &str = "load/users/peak.load.yaml";
+const PEAK: &str = "mix:\n  - {test: users.crud#listsUsers, weight: 1}\nstages:\n  - {duration: 0s, users: 1}\n  - {duration: 1s, users: 1}\nthinkTime: 100ms\nthresholds: {errorRate: {$lt: 50%}}\n";
+
+/// The fixture project with the scenario `users.peak`, its api answered by a local server.
+pub fn loaded() -> (TempDir, Arc<EngineApi>) {
+    let (dir, api) = project();
+    let config = CONFIG.replace("http://127.0.0.1:9", &serving(200, b"[]".to_vec()));
+    fs::write(dir.path().join("vibranium.config.yaml"), config).unwrap();
+    fs::create_dir_all(dir.path().join("load/users")).unwrap();
+    fs::write(dir.path().join(SCENARIO), PEAK).unwrap();
+    (dir, api)
+}

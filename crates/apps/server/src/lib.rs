@@ -15,7 +15,9 @@
 //! refused, there is no CORS, and the CSP is built here from the page's script hashes alone.
 //!
 //! [`EngineApi`] is `vibranium.engine.v1.EngineService` over one engine: each RPC a thin
-//! adapter over one engine facade method, and `Run` the run's events as they happen.
+//! adapter over one engine facade method, and `Run` the run's events as they happen. Given a
+//! channel ([`EngineApi::run_notices`]), it tells a launcher as each run starts and ends
+//! ([`RunNotice`], D1600).
 //!
 //! [`serve_stdio`] is `vc sdk serve` (D334): [`EngineApi::into_sdk_service`], which adds the
 //! SDK's program handles, as JSON-RPC 2.0 on stdin and stdout in the LSP framing.
@@ -49,6 +51,7 @@ mod onboarding_rpcs;
 mod plugin_rpcs;
 mod programs;
 mod project_rpcs;
+mod run_notice;
 mod run_stream;
 mod schedule_rpcs;
 mod scheduler;
@@ -62,6 +65,8 @@ mod stdio_messages;
 mod token;
 mod user_settings_rpcs;
 mod vcs_rpcs;
+mod watch_rpcs;
+mod watchers;
 mod wire_diagnostics;
 mod wire_events;
 mod wire_history;
@@ -74,6 +79,8 @@ pub use code::Code;
 pub use embedded::EmbeddedUi;
 pub use engine_api::EngineApi;
 pub use error::{ConnectError, ServerError};
+pub use run_notice::{RunKind, RunNotice, RunOutcome};
+pub use scheduler::Scheduler;
 pub use service::{ConnectService, Sink};
 pub use shell_rpcs::{RecentProject, ShellAction, ShellRequest};
 pub use site::Files;
