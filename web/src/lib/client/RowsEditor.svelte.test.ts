@@ -110,6 +110,7 @@ describe('RowsEditor header lock (§3.4, D1726)', () => {
     await fireEvent(dialog, new Event('cancel', { cancelable: true }));
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Lock x-api-key' })).toBe(dialog);
+    expect(dialog.classList.contains('is-closing')).toBe(false);
     stored();
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: VALUE }]);

@@ -63,6 +63,7 @@
 <Dialog
   title="Lock {row.name || 'header'}"
   width={480}
+  closable={!busy}
   onclose={close}
   onsubmit={(event) => void lock(event)}
 >

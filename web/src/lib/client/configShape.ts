@@ -2,8 +2,16 @@ import { yamlLanguage } from '@codemirror/lang-yaml';
 
 type Node = ReturnType<typeof yamlLanguage.parser.parse>['topNode'];
 
-/** A YAML value as New auth… reads it: a map, a list, a scalar's text, or null. */
-export type Shape = ReadonlyMap<string, Shape> | readonly Shape[] | string | null;
+/**
+ * A value New auth… does not read: an alias (`*base`), or a node of a kind it has no reader for.
+ * It is never edited through, since what it stands for is not known (D1854).
+ */
+export class Unread {
+  constructor(readonly what: string) {}
+}
+
+/** A YAML value as New auth… reads it: a map, a list, a scalar's text, null, or [`Unread`]. */
+export type Shape = ReadonlyMap<string, Shape> | readonly Shape[] | string | null | Unread;
 
 /** The plain scalars YAML reads as null, an empty value among them. */
 const NULLS = new Set(['', '~', 'null', 'Null', 'NULL']);
@@ -61,10 +69,12 @@ const READERS: Readonly<Record<string, Reader>> = {
   Item: (node, text) => valueOf(values(node)[0], text),
 };
 
-/** What `node` holds; an alias, or anything else it cannot read, is null. */
+/** What `node` holds: null when there is none; an alias, or a kind it cannot read, is unread. */
 function valueOf(node: Node | undefined, text: string): Shape {
   if (!node) return null;
-  return READERS[node.name]?.(node, text) ?? null;
+  const reader = READERS[node.name];
+  if (reader) return reader(node, text);
+  return new Unread(node.name === 'Alias' ? 'an alias' : 'written in a way New auth… cannot read');
 }
 
 function mapOf(node: Node, text: string): Shape {

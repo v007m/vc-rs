@@ -1,5 +1,5 @@
 import { token, type PointerEdit } from '#lib/settings/configEdits.ts';
-import { isFlow, type Shape } from './configShape.ts';
+import { Unread, isFlow, type Shape } from './configShape.ts';
 
 /** One field of the New auth form: the key it writes, and how it is asked for. */
 export type AuthField = Readonly<{
@@ -135,12 +135,14 @@ function pointerOf(path: readonly string[]): string {
  * list; the list with it when the key is missing; and when the key, or a map above it, holds
  * nothing (`auth:`, `auth: ~`), that empty key removed first. An existing list is never
  * replaced; a flow list with items (`auth: [{…}]`), which the engine adds to only when empty,
- * and a key holding anything else are a problem.
+ * an alias or a value not read, which may stand for anything, and a key holding anything else
+ * are a problem.
  */
 function added(shape: Shape, path: readonly string[], value: unknown): Planned {
   let node: Shape = shape;
   for (const [at, key] of path.entries()) {
     const here = path.slice(0, at);
+    if (node instanceof Unread) return unread(here, node);
     if (node === null && at > 0) {
       const set = { pointer: pointerOf(path), op: 'set', value: [value] } as const;
       return { edits: [{ pointer: pointerOf(here), op: 'remove' }, set] };
@@ -150,6 +152,7 @@ function added(shape: Shape, path: readonly string[], value: unknown): Planned {
     if (!node.has(key)) return { edits: [{ pointer: pointerOf(path), op: 'set', value: [value] }] };
     node = node.get(key) ?? null;
   }
+  if (node instanceof Unread) return unread(path, node);
   if (isFlow(node) && node.length > 0)
     return {
       problem: `${path.join('.')} is written as a flow list; write it as a block list to add here.`,
@@ -163,6 +166,11 @@ function added(shape: Shape, path: readonly string[], value: unknown): Planned {
       { pointer: pointerOf(path), op: 'set', value: [value] },
     ],
   };
+}
+
+/** Why the key at `path` is not edited: it is an alias, or not read (D1854). */
+function unread(path: readonly string[], node: Unread): Planned {
+  return { problem: `${path.join('.')} is ${node.what}; edit it in the editor.` };
 }
 
 /** The guarded edits that add `built` to the config `shape`: its client certificate first. */

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { idsOf, isFlow, parseShape, type Shape } from './configShape.ts';
+import { Unread, idsOf, isFlow, parseShape, type Shape } from './configShape.ts';
 
 /** `shape` as plain JSON, maps as objects, for readable expectations. */
 function plain(shape: Shape | undefined): unknown {
+  if (shape instanceof Unread) return shape.what;
   if (shape instanceof Map) return Object.fromEntries([...shape].map(([k, v]) => [k, plain(v)]));
   if (Array.isArray(shape)) return shape.map(plain);
   return shape;
@@ -35,7 +36,7 @@ http: {tls: {clients: [{id: p, hosts: ['x.test']}]}}
       d: [],
       e: {},
       f: ['1'],
-      g: null,
+      g: 'an alias',
       h: 'v',
       i: '|\n  t',
     });
@@ -52,6 +53,16 @@ http: {tls: {clients: [{id: p, hosts: ['x.test']}]}}
   it('reads a document that starts with --- or a %YAML directive, or ends with ...', () => {
     expect(plain(parseShape('---\nauth: []\n'))).toEqual({ auth: [] });
     expect(plain(parseShape('%YAML 1.2\n---\nauth:\n  - id: a\n...\n'))).toEqual({
+      auth: [{ id: 'a' }],
+    });
+  });
+
+  it('marks an alias as unread, and reads a value with an anchor or a tag', () => {
+    const text =
+      'base: &d\n  tls: &t\n    clients:\n      - id: p\nhttp: *d\nauth: !!seq\n  - id: a\n';
+    expect(plain(parseShape(text))).toEqual({
+      base: { tls: { clients: [{ id: 'p' }] } },
+      http: 'an alias',
       auth: [{ id: 'a' }],
     });
   });

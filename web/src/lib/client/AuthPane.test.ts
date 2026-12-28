@@ -138,6 +138,7 @@ describe('AuthPane New auth… (D1726)', () => {
     await fireEvent(dialog, new Event('cancel', { cancelable: true }));
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'New auth' })).toBe(dialog);
+    expect(dialog.classList.contains('is-closing')).toBe(false);
     stored();
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull());
     const written = JSON.stringify(vi.mocked(config.write).mock.calls);

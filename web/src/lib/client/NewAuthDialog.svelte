@@ -36,7 +36,13 @@
   }
 </script>
 
-<Dialog title="New auth" width={560} onclose={close} onsubmit={(event) => void submit(event)}>
+<Dialog
+  title="New auth"
+  width={560}
+  closable={!auth.saving}
+  onclose={close}
+  onsubmit={(event) => void submit(event)}
+>
   <div class="form">
     <label class="field">
       Type

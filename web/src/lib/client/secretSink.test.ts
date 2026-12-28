@@ -117,20 +117,35 @@ describe('schemaSink', () => {
     );
   });
 
-  it('writes nothing when every name is declared already', async () => {
+  it('tells as kept only the names it declared, never one declared already', async () => {
     const port = schema('OLD=\n');
-    expect(await schemaSink(port).keep([{ name: 'OLD', value: '' }])).toBe(
-      'Set OLD in .env or your secrets provider.',
-    );
-    expect(port.write).not.toHaveBeenCalled();
+    const kept: string[] = [];
+    const keeping = [
+      { name: 'OLD', value: '' },
+      { name: 'NEW', value: '' },
+    ];
+    await schemaSink(port).keep(keeping, (name) => kept.push(name));
+    expect(kept).toEqual(['NEW']);
   });
 
-  it('adds no .env.schema to a project that has none', async () => {
-    const port = schema('', null);
-    expect(await schemaSink(port).keep([{ name: 'TOKEN', value: '' }])).toBe(
-      'Set TOKEN in .env or your secrets provider.',
-    );
+  it('writes nothing when every name is declared already, and tells none as kept', async () => {
+    const port = schema('OLD=\n');
+    const kept: string[] = [];
+    expect(
+      await schemaSink(port).keep([{ name: 'OLD', value: '' }], (name) => kept.push(name)),
+    ).toBe('Set OLD in .env or your secrets provider.');
     expect(port.write).not.toHaveBeenCalled();
+    expect(kept).toEqual([]);
+  });
+
+  it('adds no .env.schema to a project that has none, and tells none as kept', async () => {
+    const port = schema('', null);
+    const kept: string[] = [];
+    expect(
+      await schemaSink(port).keep([{ name: 'TOKEN', value: '' }], (name) => kept.push(name)),
+    ).toBe('Set TOKEN in .env or your secrets provider.');
+    expect(port.write).not.toHaveBeenCalled();
+    expect(kept).toEqual([]);
   });
 });
 

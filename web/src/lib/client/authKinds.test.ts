@@ -88,6 +88,24 @@ describe('authEdits', () => {
     expect(plan('http: {tls: {clients: [{id: partner}]}}\n')).toEqual(says('http.tls.clients'));
   });
 
+  it('refuses to edit through an alias, never replacing what it stands for', () => {
+    const lists = 'shared: &list\n  - id: partner\nbase: &d\n  retry: 2\n';
+    expect(plan(`${lists}auth: *list\n`, { auth })).toEqual({
+      problem: 'auth is an alias; edit it in the editor.',
+    });
+    expect(plan(`${lists}http: *d\n`)).toEqual({
+      problem: 'http is an alias; edit it in the editor.',
+    });
+    expect(plan('http: &d\n  tls: &t\n    clients:\n      - id: p\nauth: &a\n  - id: q\n')).toEqual(
+      {
+        edits: [
+          { pointer: '/http/tls/clients/-', op: 'insert', value: client },
+          { pointer: '/auth/-', op: 'insert', value: auth },
+        ],
+      },
+    );
+  });
+
   it('sets a new list, with the maps above it, where the config has none', () => {
     expect(plan('project: shop\nhttp:\n  retry: 2\n')).toEqual({
       edits: [

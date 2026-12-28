@@ -110,7 +110,7 @@ export function schemaSink(port: SchemaPort): SecretSink {
           fresh.reduce((schema, name) => declare(schema, name), text),
           digest,
         );
-      names.forEach((name) => kept?.(name));
+      fresh.forEach((name) => kept?.(name));
       return fresh.length ? `Declared ${listed(fresh)} in .env.schema. ${where}` : where;
     },
   };
