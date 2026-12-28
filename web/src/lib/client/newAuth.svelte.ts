@@ -160,7 +160,7 @@ export class NewAuth {
     );
     const said = fresh.length ? await sink.keep(fresh) : '';
     this.#kept = [...this.#kept, ...fresh.map(({ name }) => name)];
-    this.clear();
+    this.#forgetSecrets();
     await config.write(edits, digest);
     this.#kept = [];
     return { id, said: `Added the auth ${id}. ${said}`.trim() };
@@ -171,6 +171,14 @@ export class NewAuth {
     this.kind = kind;
     this.names = {};
     this.clear();
+  }
+
+  /** Forgets the secret fields' values, keeping the rest for another try. */
+  #forgetSecrets(): void {
+    const secret = this.fields.filter((f) => f.secret).map((f) => f.key);
+    this.values = Object.fromEntries(
+      Object.entries(this.values).filter(([key]) => !secret.includes(key)),
+    );
   }
 
   /** Forgets every value typed. */

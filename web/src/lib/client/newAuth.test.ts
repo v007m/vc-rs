@@ -156,17 +156,22 @@ describe('NewAuth', () => {
   it('after a failed write, says what was kept and tries the write alone again', async () => {
     const { form, sink, config } = setup();
     vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+    form.choose('basic');
     form.id = 'shop';
-    form.values.token = VALUE;
+    form.values.username = 'ops';
+    form.values.password = VALUE;
     expect(await form.create()).toBeUndefined();
     expect(form.error).toBe(
-      'vibranium.config.yaml changed on disk meanwhile; try again. SHOP_TOKEN kept; try again to add the auth.',
+      'vibranium.config.yaml changed on disk meanwhile; try again. SHOP_PASSWORD kept; try again to add the auth.',
     );
-    expect(form.values).toEqual({});
+    expect(form.values).toEqual({ username: 'ops' });
     expect(form.problem).toBeUndefined();
-    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_TOKEN']);
+    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_PASSWORD']);
     expect(await form.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
     expect(vi.mocked(sink.keep).mock.calls).toHaveLength(1);
+    expect(vi.mocked(config.write).mock.calls[1]?.[0][0]?.value).toEqual([
+      { id: 'shop', type: 'basic', username: 'ops', password: '${secret.SHOP_PASSWORD}' },
+    ]);
   });
 
   it('shows the engine’s words for another failure, and a type switch forgets the fields', async () => {
