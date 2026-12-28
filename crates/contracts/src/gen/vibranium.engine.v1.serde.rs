@@ -7789,6 +7789,9 @@ impl serde::Serialize for EditFileRequest {
         if self.write {
             len += 1;
         }
+        if !self.declaring.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.EditFileRequest", len)?;
         if !self.path.is_empty() {
             struct_ser.serialize_field("path", &self.path)?;
@@ -7801,6 +7804,9 @@ impl serde::Serialize for EditFileRequest {
         }
         if self.write {
             struct_ser.serialize_field("write", &self.write)?;
+        }
+        if !self.declaring.is_empty() {
+            struct_ser.serialize_field("declaring", &self.declaring)?;
         }
         struct_ser.end()
     }
@@ -7816,6 +7822,7 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
             "digest",
             "edits",
             "write",
+            "declaring",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -7824,6 +7831,7 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
             Digest,
             Edits,
             Write,
+            Declaring,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -7849,6 +7857,7 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
                             "digest" => Ok(GeneratedField::Digest),
                             "edits" => Ok(GeneratedField::Edits),
                             "write" => Ok(GeneratedField::Write),
+                            "declaring" => Ok(GeneratedField::Declaring),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -7872,6 +7881,7 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
                 let mut digest__ = None;
                 let mut edits__ = None;
                 let mut write__ = None;
+                let mut declaring__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Path => {
@@ -7898,6 +7908,12 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
                             }
                             write__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Declaring => {
+                            if declaring__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("declaring"));
+                            }
+                            declaring__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(EditFileRequest {
@@ -7905,6 +7921,7 @@ impl<'de> serde::Deserialize<'de> for EditFileRequest {
                     digest: digest__.unwrap_or_default(),
                     edits: edits__.unwrap_or_default(),
                     write: write__.unwrap_or_default(),
+                    declaring: declaring__.unwrap_or_default(),
                 })
             }
         }

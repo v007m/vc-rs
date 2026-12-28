@@ -9,7 +9,7 @@ use vc_testkit::{
     FakeTransport, FakeVcs, MemoryCompileCache, MemoryEnvironment, MemoryKeychain, RecordingTransport, status,
 };
 
-use super::{ScratchSecret, SecretsRemoved, declares, lifetime, partial, still_declared};
+use super::{ScratchSecret, SecretsRemoved, declares, is_secret_name, lifetime, partial, still_declared};
 use crate::ports::SecretSource;
 use crate::{AdhocCall, CallRequest, Engine, EngineBuilder, EngineError};
 
@@ -258,4 +258,14 @@ fn an_error_part_way_through_a_removal_names_the_values_already_gone() {
     assert_eq!(none, EngineError::Edit { reason: "x".into(), help: None });
     let other = partial(&done, EngineError::NoFilesMatch { path: "p".into() });
     assert_eq!(other, EngineError::NoFilesMatch { path: "p".into() });
+}
+
+#[test]
+fn a_secret_name_is_a_letter_or_underscore_then_letters_digits_and_underscores_up_to_128() {
+    for good in ["A", "_", "_A1", "GITHUB_TOKEN", "shop_token", &"A".repeat(128)] {
+        assert!(is_secret_name(good), "{good}");
+    }
+    for bad in ["", "1A", "A-B", "A B", "A=1", "A\nB", "É", &"A".repeat(129)] {
+        assert!(!is_secret_name(bad), "{bad}");
+    }
 }

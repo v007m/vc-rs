@@ -1757,6 +1757,7 @@ impl core::fmt::Debug for vc_engine::PointerEdit
 pub fn vc_engine::PointerEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::PointerEdit
 pub struct vc_engine::PointerEdits
+pub vc_engine::PointerEdits::declaring: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::PointerEdits::digest: alloc::string::String
 pub vc_engine::PointerEdits::edits: alloc::vec::Vec<vc_engine::PointerEdit>
 pub vc_engine::PointerEdits::path: alloc::string::String

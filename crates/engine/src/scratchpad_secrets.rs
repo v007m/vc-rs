@@ -211,10 +211,16 @@ fn empty_schema() -> Result<vc_model::SourceFile, EngineError> {
     vc_interfaces::source_file(path, Vec::new()).map_err(internal)
 }
 
-fn checked_name(name: &str) -> Result<(), EngineError> {
+/// Whether `name` is a secret name: a letter or `_`, then letters, digits and `_`, at most
+/// [`NAME_LIMIT`] long.
+pub fn is_secret_name(name: &str) -> bool {
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_');
-    if first && name.len() <= NAME_LIMIT && chars.all(|rest| rest.is_ascii_alphanumeric() || rest == '_') {
+    first && name.len() <= NAME_LIMIT && chars.all(|rest| rest.is_ascii_alphanumeric() || rest == '_')
+}
+
+fn checked_name(name: &str) -> Result<(), EngineError> {
+    if is_secret_name(name) {
         return Ok(());
     }
     Err(setting(&format!("`{name}` is not a secret name"), "use letters, digits and `_`, such as GITHUB_TOKEN"))
