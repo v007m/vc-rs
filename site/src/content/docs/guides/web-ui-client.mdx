@@ -61,13 +61,26 @@ The **`</>`** button, or ⌥⌘C, opens the code panel: the request as **cURL**,
 | Tab | What it holds |
 | --- | --- |
 | **Params** | The query parameters |
-| **Headers** | The request headers. Headers from the api file, the config, a profile or the auth show as inherited. |
+| **Headers** | The request headers. Headers from the api file, the config, a profile or the auth show as inherited. **Lock** on a header turns its value into a secret (below). |
 | **Body** | **None**, **JSON**, **Text**, **Form** or **GraphQL** for a new request. **Multipart** and **Binary** need a saved request. |
-| **Auth** | **Inherit** (the collection's auth), **None**, or an auth definition by name. **Test auth** checks it under the active environment; secrets are never shown. |
+| **Auth** | **Inherit** (the collection's auth), **None**, an auth definition by name, or **New auth…** (below). **Test auth** checks it under the active environment; secrets are never shown. |
 | **Vars** | Call-level vars over the inherited ones. It shows once the request uses a var. |
 | **Checks** | The api's `expect`. A new request says to save it first to keep checks with it. |
 
 A value that reads a secret shows masked, and you can't edit it here.
+
+### Keep a secret out of the request
+
+- **Lock** on a header row asks for a secret name, suggested from the header's (`x-api-key` becomes `X_API_KEY`), and puts `${secret.X_API_KEY}` in place of the value. In the Scratch Pad the value goes to your OS keychain. In a project the name is declared in `.env.schema` (when the project has one), the reference is copied, and a link opens Settings › Secrets; the value itself goes in `.env` or your secrets provider, so the Client drops it. A name the Scratch Pad already holds is refused: replace its value in Your settings instead.
+- **New auth…**, the last entry of the Auth select, adds an auth definition to `vibranium.config.yaml` and picks it. Choose **Bearer token**, **Basic**, **API key**, **OAuth 2 (client credentials)**, **AWS SigV4** or **Client certificate**, give it an ID such as `shopToken`, and fill in its fields. Each secret field takes a name (`SHOP_TOKEN` for the token of `shop`, say) and, in the Scratch Pad, its value, which goes to the keychain; the config holds only `${secret.NAME}`. In a project you give only the names, which are declared in `.env.schema`. A client certificate takes the certificate and key as pasted PEM and adds an `http.tls.clients` entry `<ID>Cert` beside the auth. Other types (`flow`, `jwt`, the other OAuth grants) are written in the config.
+
+```yaml
+# What New auth… writes for a bearer token named shopToken
+auth:
+  - id: shopToken
+    token: ${secret.SHOP_TOKEN}
+    type: bearer
+```
 
 ### The response
 

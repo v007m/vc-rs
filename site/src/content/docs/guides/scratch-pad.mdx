@@ -49,6 +49,8 @@ vc secrets remove --all --scratchpad
 
 In `vc ui`, Settings › You only › Your settings lists the same secrets as **Scratch Pad secrets**: each name with whether a value is stored. **Replace…** and **New secret…** ask for the value in a password field, **Delete** removes one, and **Remove all Scratch Pad secrets…** asks first. No screen shows a value.
 
+In the Client, **Lock** on a header and the secret fields of **New auth…** store a value the same way and put `${secret.NAME}` in its place ([Keep a secret out of the request](/vc-rs/guides/web-ui-client/#keep-a-secret-out-of-the-request)).
+
 <Aside type="caution">
 A vc you built yourself is not signed, so macOS asks again for keychain access after each rebuild.
 </Aside>
