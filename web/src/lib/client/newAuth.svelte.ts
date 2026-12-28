@@ -11,9 +11,16 @@ import {
   type SecretSink,
 } from './secretSink.ts';
 
+/** The config file the engine also reads when the project has no `vibranium.config.yaml`. */
+export const JSON_CONFIG = 'vibranium.config.json';
+
+/** The project's config as read: which file, its text and its digest. */
+export type ConfigFile = Readonly<{ path: string; text: string; digest: string }>;
+
 /** What New auth asks of the engine: the config with its digest, and one guarded edit. */
 export interface AuthConfigPort {
-  read(): Promise<{ text: string; digest: string }>;
+  /** `vibranium.config.yaml`, else `vibranium.config.json` when only that one is there. */
+  read(): Promise<ConfigFile>;
   /**
    * Applies the edits without writing, so one that does not fit fails before any secret is kept;
    * the compile guard reads `.env.schema` with `declaring`, the names kept next (D1850).
@@ -32,8 +39,14 @@ export function authConfigPort(
 ): AuthConfigPort {
   return {
     async read() {
-      const { text, digest } = await client.readFile({ path: CONFIG_PATH });
-      return { text, digest };
+      const opened = async (path: string): Promise<ConfigFile> => {
+        const { text, digest } = await client.readFile({ path });
+        return { path, text, digest };
+      };
+      return opened(CONFIG_PATH).catch((error: unknown) => {
+        if (ConnectError.from(error).code !== Code.NotFound) throw error;
+        return opened(JSON_CONFIG);
+      });
     },
     async preview(edits, digest, declaring) {
       const wired = {
@@ -50,8 +63,31 @@ export function authConfigPort(
   };
 }
 
-/** What the Client needs to lock a value or add an auth: the workspace's sink and its config. */
-export type ClientSecrets = Readonly<{ sink: SecretSink; config: AuthConfigPort }>;
+/**
+ * The secret names New auth… kept for an auth whose write then failed, in one workspace: they
+ * outlive the form, so the next one neither refuses nor asks for them again (D1852).
+ */
+export class KeptNames {
+  names: readonly string[] = $state([]);
+}
+
+/** Each workspace's [`KeptNames`] by its `workspaceOf` key, the same one each time. */
+export class KeptByWorkspace {
+  readonly #by: Partial<Record<string, KeptNames>> = Object.create(null);
+
+  of(workspace: string): KeptNames {
+    return (this.#by[workspace] ??= new KeptNames());
+  }
+}
+
+/**
+ * What the Client needs to lock a value or add an auth: the workspace's sink, its config, and
+ * the names New auth… kept there without writing the auth yet.
+ */
+export type ClientSecrets = Readonly<{ sink: SecretSink; config: AuthConfigPort; kept: KeptNames }>;
+
+/** Why New auth… does not add to a JSON config: the engine's pointer edits need block YAML. */
+const JSON_NOTE = `This project’s config is ${JSON_CONFIG}; New auth… adds to ${CONFIG_PATH} only, so add the auth in the editor.`;
 
 /**
  * The form as typed. `create` works on a copy taken when it starts, so nothing typed or cleared
@@ -95,8 +131,8 @@ export class NewAuth {
   loaded = $state(false);
   error: string | undefined = $state();
   readonly fields = $derived(fieldsOf(this.kind));
-  /** The names this form has kept already, so trying again neither refuses nor asks for them. */
-  #kept: readonly string[] = $state([]);
+  /** Why New auth… cannot add to this project's config at all; undefined when it can. */
+  unsupported: string | undefined = $state();
   /** Every ID the config holds, of any kind (V2001). */
   #ids: readonly string[] = $state([]);
   readonly #secrets: ClientSecrets;
@@ -108,7 +144,12 @@ export class NewAuth {
   /** Reads the config for the IDs it holds; Add waits for it. */
   async open(): Promise<void> {
     try {
-      const shape = parseShape((await this.#secrets.config.read()).text);
+      const { path, text } = await this.#secrets.config.read();
+      if (path !== CONFIG_PATH) {
+        this.unsupported = JSON_NOTE;
+        return;
+      }
+      const shape = parseShape(text);
       this.#ids = shape === undefined ? [] : [...idsOf(shape)];
       this.loaded = true;
     } catch (error) {
@@ -118,6 +159,24 @@ export class NewAuth {
 
   get holds() {
     return this.#secrets.sink.holds;
+  }
+
+  /** The names kept already, so trying again neither refuses nor asks for them (D1852). */
+  get #kept(): readonly string[] {
+    return this.#secrets.kept.names;
+  }
+
+  set #kept(names: readonly string[]) {
+    this.#secrets.kept.names = names;
+  }
+
+  /** What closing the form leaves behind: the secrets kept for an auth not written yet. */
+  get left(): string | undefined {
+    const names = this.#kept.join(', ');
+    if (names === '') return undefined;
+    return this.holds === 'values'
+      ? `${names} stay in your OS keychain: New auth… uses them when you try again, or remove them in Your settings › Scratch Pad secrets.`
+      : `${names} stay declared in .env.schema: New auth… uses them when you try again, or remove them in Settings › Secrets.`;
   }
 
   /** The form as it is now. */
@@ -147,7 +206,7 @@ export class NewAuth {
 
   /** Why the form cannot be written yet, or undefined when it can. */
   get problem(): string | undefined {
-    if (!this.loaded) return 'Reading the config…';
+    if (!this.loaded) return this.unsupported ?? 'Reading the config…';
     const form = this.#now;
     if (!AUTH_ID.test(form.id)) return 'Give the auth a camelCase ID, such as shopToken.';
     const missing = this.fields.find((field) => !field.optional && !this.#filled(form, field));
@@ -251,7 +310,8 @@ export class NewAuth {
     const said = fresh.length ? await sink.keep(fresh, kept) : '';
     this.#forgetSecrets(form.kind);
     await config.write(planned.edits, planned.digest);
-    this.#kept = [];
+    const written = this.#secretsOf(form).map(({ name }) => name);
+    this.#kept = this.#kept.filter((name) => !written.includes(name));
     return { id: form.id, said: `Added the auth ${form.id}. ${said}`.trim() };
   }
 

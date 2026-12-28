@@ -1,12 +1,22 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { EditOp } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
-import { NewAuth, authConfigPort, suggestedName, type AuthConfigPort } from './newAuth.svelte.ts';
+import {
+  KeptByWorkspace,
+  KeptNames,
+  NewAuth,
+  authConfigPort,
+  suggestedName,
+  type AuthConfigPort,
+} from './newAuth.svelte.ts';
 import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
 
 const VALUE = 'tok-9f2c-never-written';
 
 const CONFIG = 'project: shop\nprofiles:\n  - id: taken\n';
+
+/** The config as the port reads it. */
+const yaml = (text: string, digest = 'd2') => ({ path: 'vibranium.config.yaml', text, digest });
 
 async function setup(holds: SecretHolds = 'values', stored: string[] = [], text = CONFIG) {
   const order: string[] = [];
@@ -20,7 +30,7 @@ async function setup(holds: SecretHolds = 'values', stored: string[] = [], text 
     }),
   };
   const config: AuthConfigPort = {
-    read: vi.fn(async () => ({ text, digest: 'd1' })),
+    read: vi.fn(async () => yaml(text, 'd1')),
     preview: vi.fn(async () => {
       order.push('preview');
     }),
@@ -28,9 +38,10 @@ async function setup(holds: SecretHolds = 'values', stored: string[] = [], text 
       order.push('write');
     }),
   };
-  const form = new NewAuth({ sink, config });
+  const kept = new KeptNames();
+  const form = new NewAuth({ sink, config, kept });
   await form.open();
-  return { form, sink, config, order };
+  return { form, sink, config, order, kept };
 }
 
 /** The value of the first edit the config was written with. */
@@ -278,7 +289,7 @@ describe('NewAuth', () => {
   it('waits for the config before Add, and checks every ID it holds (V2001)', async () => {
     const text = 'profiles:\n  - id: dev\nhttp:\n  tls:\n    clients:\n      - id: partnerCert\n';
     const { form, sink, config } = await setup('values', [], text);
-    const fresh = new NewAuth({ sink, config });
+    const fresh = new NewAuth({ sink, config, kept: new KeptNames() });
     expect(fresh.problem).toBe('Reading the config…');
     form.id = 'dev';
     form.values.token = VALUE;
@@ -293,14 +304,14 @@ describe('NewAuth', () => {
     const { form, sink, config } = await setup();
     form.id = 'shop';
     form.values.token = VALUE;
-    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth:\n  - id: shop\n', digest: 'd2' });
+    vi.mocked(config.read).mockResolvedValueOnce(yaml('auth:\n  - id: shop\n'));
     expect(await form.create()).toBeUndefined();
     expect(form.error).toBe('The config has an ID shop already.');
     form.id = 'other';
-    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth: {a: 1}\n', digest: 'd2' });
+    vi.mocked(config.read).mockResolvedValueOnce(yaml('auth: {a: 1}\n'));
     expect(await form.create()).toBeUndefined();
     expect(form.error).toBe('auth in the config is not a list.');
-    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth: [\n', digest: 'd2' });
+    vi.mocked(config.read).mockResolvedValueOnce(yaml('auth: [\n'));
     expect(await form.create()).toBeUndefined();
     expect(form.error).toBe('vibranium.config.yaml does not parse; fix it in the editor first.');
     vi.mocked(config.preview).mockRejectedValueOnce(
@@ -311,10 +322,64 @@ describe('NewAuth', () => {
     expect([sink.keep, config.write].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0]);
   });
 
+  it('keeps what it kept past a closed form, so the next one writes the auth alone (D1852)', async () => {
+    const { form, sink, config, kept } = await setup();
+    vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+    form.id = 'shop';
+    form.values.token = VALUE;
+    expect(await form.create()).toBeUndefined();
+    expect(form.left).toBe(
+      'SHOP_TOKEN stay in your OS keychain: New auth… uses them when you try again, or remove them in Your settings › Scratch Pad secrets.',
+    );
+    const next = new NewAuth({ sink, config, kept });
+    await next.open();
+    next.id = 'shop';
+    expect(next.problem).toBeUndefined();
+    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_TOKEN']);
+    expect(await next.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
+    expect(vi.mocked(sink.keep).mock.calls).toHaveLength(1);
+    expect(vi.mocked(config.write).mock.calls[1]?.[0][0]?.value).toEqual([
+      { id: 'shop', type: 'bearer', token: '${secret.SHOP_TOKEN}' },
+    ]);
+    expect([kept.names, next.left]).toEqual([[], undefined]);
+  });
+
+  it('forgets only the kept names an auth it adds writes, and names the rest in a project', async () => {
+    const { sink, config } = await setup('names');
+    const kept = new KeptNames();
+    kept.names = ['OLD_TOKEN', 'SHOP_TOKEN'];
+    const form = new NewAuth({ sink, config, kept });
+    await form.open();
+    form.id = 'shop';
+    expect(await form.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
+    expect(form.left).toBe(
+      'OLD_TOKEN stay declared in .env.schema: New auth… uses them when you try again, or remove them in Settings › Secrets.',
+    );
+  });
+
+  it('says a JSON config takes no New auth…, keeping Add off', async () => {
+    const { sink, config } = await setup();
+    vi.mocked(config.read).mockResolvedValueOnce({
+      path: 'vibranium.config.json',
+      text: '{}',
+      digest: 'd1',
+    });
+    const form = new NewAuth({ sink, config, kept: new KeptNames() });
+    await form.open();
+    form.id = 'shop';
+    form.values.token = VALUE;
+    expect([form.loaded, form.problem]).toEqual([
+      false,
+      'This project’s config is vibranium.config.json; New auth… adds to vibranium.config.yaml only, so add the auth in the editor.',
+    ]);
+    expect(await form.create()).toBeUndefined();
+    expect(sink.keep).not.toHaveBeenCalled();
+  });
+
   it('says why the config could not be read, and keeps Add off', async () => {
     const { sink, config } = await setup();
     vi.mocked(config.read).mockRejectedValueOnce(new ConnectError('gone', Code.NotFound));
-    const form = new NewAuth({ sink, config });
+    const form = new NewAuth({ sink, config, kept: new KeptNames() });
     await form.open();
     expect([form.error, form.loaded, form.problem]).toEqual(['gone', false, 'Reading the config…']);
   });
@@ -327,7 +392,7 @@ describe('authConfigPort', () => {
       editFile: vi.fn(async () => ({})),
     };
     const port = authConfigPort(client as never);
-    expect(await port.read()).toEqual({ text: 'a: 1\n', digest: 'd1' });
+    expect(await port.read()).toEqual(yaml('a: 1\n', 'd1'));
     expect(client.readFile).toHaveBeenCalledWith({ path: 'vibranium.config.yaml' });
     await port.preview([{ pointer: '/auth', op: 'set', value: [] }], 'd1', ['SHOP_TOKEN']);
     expect(client.editFile).toHaveBeenLastCalledWith({
@@ -344,5 +409,29 @@ describe('authConfigPort', () => {
       edits: [{ pointer: '/auth', op: EditOp.SET, valueJson: '[]' }],
       write: true,
     });
+  });
+});
+
+describe('authConfigPort read', () => {
+  it('reads vibranium.config.json when the project has no YAML config, and fails otherwise', async () => {
+    const readFile = vi.fn(async ({ path }: { path: string }) => {
+      if (path === 'vibranium.config.yaml') throw new ConnectError('none', Code.NotFound);
+      return { text: '{}', digest: 'd9' };
+    });
+    const port = authConfigPort({ readFile, editFile: vi.fn() } as never);
+    expect(await port.read()).toEqual({ path: 'vibranium.config.json', text: '{}', digest: 'd9' });
+    readFile.mockRejectedValueOnce(new ConnectError('denied', Code.PermissionDenied));
+    await expect(port.read()).rejects.toThrow('denied');
+    expect(readFile).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('KeptByWorkspace', () => {
+  it('gives each workspace its own kept names, the same each time', () => {
+    const kept = new KeptByWorkspace();
+    kept.of('scratchpad').names = ['SHOP_TOKEN'];
+    expect(kept.of('scratchpad').names).toEqual(['SHOP_TOKEN']);
+    expect(kept.of('project-1').names).toEqual([]);
+    expect(kept.of('constructor').names).toEqual([]);
   });
 });

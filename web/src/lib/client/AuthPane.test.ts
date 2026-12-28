@@ -3,8 +3,9 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthTest } from '#lib/settings/authTest.svelte.ts';
 import AuthPane from './AuthPane.svelte';
-import type { AuthConfigPort, ClientSecrets } from './newAuth.svelte.ts';
-import type { SecretHolds, SecretSink } from './secretSink.ts';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { KeptNames, type AuthConfigPort, type ClientSecrets } from './newAuth.svelte.ts';
+import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
 
 const VALUE = 'pw-41d7-never-shown';
 
@@ -17,16 +18,23 @@ function setup(holds: SecretHolds = 'values') {
   const sink: SecretSink = {
     holds,
     names: vi.fn(async () => []),
-    keep: vi.fn(async () => (holds === 'values' ? 'Stored PARTNER_PASSWORD.' : 'Declared it.')),
+    keep: vi.fn(async (secrets: readonly Secret[], kept?: (name: string) => void) => {
+      secrets.forEach(({ name }) => kept?.(name));
+      return holds === 'values' ? 'Stored PARTNER_PASSWORD.' : 'Declared it.';
+    }),
   };
   const config: AuthConfigPort = {
-    read: vi.fn(async () => ({ text: 'auth:\n  - id: shopToken\n', digest: 'd1' })),
+    read: vi.fn(async () => ({
+      path: 'vibranium.config.yaml',
+      text: 'auth:\n  - id: shopToken\n',
+      digest: 'd1',
+    })),
     preview: vi.fn(async () => {}),
     write: vi.fn(async () => {
       auths = [...auths, 'partner'];
     }),
   };
-  const secrets: ClientSecrets = { sink, config };
+  const secrets: ClientSecrets = { sink, config, kept: new KeptNames() };
   render(AuthPane, { value: '', auth, secrets });
   return { sink, config, auth, user: userEvent.setup() };
 }
@@ -136,12 +144,37 @@ describe('AuthPane New auth… (D1726)', () => {
     expect(written).toContain('${secret.SHOP_TOKEN}');
   });
 
+  it('on closing after a failed write, says which secrets stay and opens with them kept', async () => {
+    const { user, sink, config } = setup();
+    vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+    await user.selectOptions(select(), 'New auth…');
+    let dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'shop');
+    await user.type(within(dialog).getByLabelText('Token value'), VALUE);
+    await user.click(within(dialog).getByRole('button', { name: 'Add auth' }));
+    await vi.waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText(/^SHOP_TOKEN stay in your OS keychain/)).toBeTruthy();
+    await user.selectOptions(select(), 'New auth…');
+    dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'shop');
+    const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
+    await vi.waitFor(() => expect(add.disabled).toBe(false));
+    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_TOKEN']);
+    await user.click(add);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull());
+    expect([
+      vi.mocked(sink.keep).mock.calls.length,
+      vi.mocked(config.write).mock.calls.length,
+    ]).toEqual([1, 2]);
+  });
+
   it('keeps Add off until the config is read (D1847)', async () => {
     const { user, config } = setup();
     let done = () => {};
     vi.mocked(config.read).mockReturnValueOnce(
       new Promise((resolve) => {
-        done = () => resolve({ text: '', digest: 'd1' });
+        done = () => resolve({ path: 'vibranium.config.yaml', text: '', digest: 'd1' });
       }),
     );
     await user.selectOptions(select(), 'New auth…');
