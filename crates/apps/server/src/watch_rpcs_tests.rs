@@ -44,10 +44,19 @@ async fn a_saved_file_arrives_as_a_batch_of_its_path() {
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
     });
-    let (flags, payload) = tokio::time::timeout(Duration::from_secs(10), frame(&mut body)).await.unwrap().unwrap();
+    // macOS may first hand over the fixture's own files, written just before the watch began.
+    let saved = tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some((flags, payload)) = frame(&mut body).await {
+            assert_eq!(flags, 0, "a message, not the end of the stream");
+            if wire::WatchFilesResponse::decode(payload.as_slice()).unwrap().paths == [TESTS] {
+                return true;
+            }
+        }
+        false
+    });
+    let arrived = saved.await.unwrap();
     saving.abort();
-    assert_eq!(flags, 0, "a message, not the end of the stream");
-    assert_eq!(wire::WatchFilesResponse::decode(payload.as_slice()).unwrap().paths, [TESTS]);
+    assert!(arrived, "a batch of just the saved file");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -78,8 +87,10 @@ async fn refused(body: &mut Body) -> bool {
     let Ok(Some((flags, payload))) = tokio::time::timeout(Duration::from_secs(1), frame(body)).await else {
         return false;
     };
-    let end: serde_json::Value = serde_json::from_slice(&payload).unwrap();
-    flags == 2 && end["error"]["code"] == "resource_exhausted"
+    // A kept watch may send a batch first; only the end frame is JSON.
+    flags == 2
+        && serde_json::from_slice::<serde_json::Value>(&payload)
+            .is_ok_and(|end| end["error"]["code"] == "resource_exhausted")
 }
 
 #[tokio::test(flavor = "multi_thread")]
