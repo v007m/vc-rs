@@ -9,7 +9,7 @@ use vc_interfaces::{
 use super::document::operation;
 use super::sample::sample;
 use super::schema::{Schema, name};
-use crate::naming::{camel, free};
+use crate::naming::{self, camel, free};
 use crate::origin::without_user;
 use crate::url::split_origin;
 
@@ -50,7 +50,7 @@ fn operations(schema: &Schema<'_>) -> Vec<DraftOperation> {
         for field in root.map(|root| schema.list(root, "fields")).unwrap_or_default() {
             let Some((document, arguments)) = operation(schema, keyword, field) else { continue };
             let taken = |id: &str| operations.iter().any(|drafted| drafted.id == id);
-            let id = free(&camel(name(field).unwrap_or_default()), operations.len(), taken);
+            let id = free(&usable(name(field).unwrap_or_default(), keyword), operations.len(), taken);
             let mut drafted = DraftOperation { id, document, ..DraftOperation::default() };
             for (arg, ty) in arguments {
                 let wanted = var_name(arg, &drafted.id);
@@ -64,9 +64,17 @@ fn operations(schema: &Schema<'_>) -> Vec<DraftOperation> {
     operations
 }
 
-/// The var an argument `arg` of the api `id` reads: `<id>Id` for an `id`, else the argument.
+/// The var an argument `arg` of the api `id` reads: `<id>Id` for an `id`, else the argument,
+/// or `<id>Arg` for one with no letter or digit (`_`).
 fn var_name(arg: &str, id: &str) -> String {
-    if arg == "id" { format!("{id}Id") } else { camel(arg) }
+    if arg == "id" { format!("{id}Id") } else { usable(arg, &format!("{id} arg")) }
+}
+
+/// `name` in camelCase, or `fallback` in camelCase when it has no letter or digit, as a
+/// placeholder field `_` has none.
+fn usable(name: &str, fallback: &str) -> String {
+    let camel = camel(name);
+    if camel.is_empty() { naming::camel(fallback) } else { camel }
 }
 
 /// The api file `file_id`, its base URL the origin of `location`, else [`LOCAL`] with a note.

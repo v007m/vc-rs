@@ -254,3 +254,23 @@ async fn two_arguments_that_name_one_var_get_a_var_each() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_placeholder_field_or_argument_named_underscore_gets_a_usable_name() {
+    let arg = json!([{ "name": "_", "type": named("SCALAR", "Int") }]);
+    let types = json!([
+        object(
+            "Query",
+            json!([field("find", named("SCALAR", "Int"), arg), field("_", named("SCALAR", "Int"), json!([]))])
+        ),
+        object("Mutation", json!([field("_", named("SCALAR", "Boolean"), json!([]))])),
+    ]);
+    let roots = json!({ "queryType": { "name": "Query" }, "mutationType": { "name": "Mutation" }, "types": types });
+    let draft = read(fetcher(json!(null)), ("a.json", &json!({ "__schema": roots }).to_string()), &opts("a")).await;
+    let operations = draft.unwrap().groups.remove(0).graphql.unwrap().operations;
+    let ids: Vec<&str> = operations.iter().map(|drafted| drafted.id.as_str()).collect();
+    assert_eq!(ids, ["find", "query", "mutation"]);
+    assert_eq!(operations[0].vars.keys().collect::<Vec<_>>(), ["findArg"]);
+    assert_eq!(operations[0].variables["_"], "${var.findArg}");
+    assert_eq!(operations[2].document, "mutation _ {\n  _\n}\n");
+}
