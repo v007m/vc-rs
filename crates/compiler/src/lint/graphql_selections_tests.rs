@@ -137,3 +137,29 @@ tests:
     let compiled = crate::compile(CompileInput { files, ..CompileInput::default() });
     assert_eq!(unselected(&compiled), Vec::<&Diagnostic>::new(), "{:?}", compiled.diagnostics);
 }
+
+#[test]
+fn a_check_that_passes_on_a_missing_field_is_not_v3209() {
+    let tests = "\
+tests:
+  - id: keepsTheNoteHidden
+    call: users#getUser
+    expect:
+      body:
+        match:
+          data.user.secretNote: {$exists: false}
+          data.user.token: {$not: {$exists: true}}
+          data.user.ssn: {$anyOf: [{$exists: false}, {$eq: hidden}]}
+          data.user.pin: {$allOf: [{$not: {$type: string}}, {$not: {$eq: 1}}]}
+          data.user.role: {$not: {$exists: false}}
+          data.user.age: {$exists: true}
+          data.user.plan: {$not: {$not: {$eq: pro}}}
+          data.user.tier: {$anyOf: [{$eq: 1}, {$type: number}]}
+          data.user.nick: null
+";
+    let found: Vec<String> = unselected(&compile(APIS, tests)).iter().map(|found| found.message.clone()).collect();
+    let keys = ["role", "age", "plan", "tier", "nick"];
+    let expected: Vec<String> =
+        keys.iter().map(|key| format!("the document does not select `{key}` under `data.user`")).collect();
+    assert_eq!(found, expected);
+}

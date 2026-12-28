@@ -6,7 +6,7 @@
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::Segment;
-use vc_parser::{Entry, GraphqlOperation, Node, Selection};
+use vc_parser::{Entry, GraphqlOperation, Node, ScalarKind, Selection};
 
 use super::graphql::{self, Document};
 use super::{Lint, LintCx};
@@ -59,7 +59,94 @@ fn checked(document: &Document<'_>, holder: &Node) -> Vec<Diagnostic> {
     let checks = [holder.get("expect"), until].into_iter().flatten();
     let matched = checks
         .flat_map(|check| check.get("body").and_then(|body| body.get("match")).map(Node::entries).unwrap_or_default());
-    matched.filter_map(|entry| unselected(document, operation, entry)).collect()
+    let needs = matched.filter(|entry| needs_value(&entry.value, MAX_NESTING));
+    needs.filter_map(|entry| unselected(document, operation, entry)).collect()
+}
+
+/// How deep matchers are read for whether they need a value; deeper ones are taken not to.
+const MAX_NESTING: usize = 32;
+
+/// Whether the check `value` surely fails on a path the response does not hold: a literal, and
+/// each matcher but `$exists: false`, `$not` of one that surely passes there, and the
+/// compositions of those. Unknown matchers are taken not to, so only a check that cannot pass is
+/// reported.
+fn needs_value(value: &Node, left: usize) -> bool {
+    let Some(left) = left.checked_sub(1) else { return false };
+    let matchers: Vec<&Entry> = value.entries().iter().filter(|entry| entry.key.starts_with('$')).collect();
+    if matchers.is_empty() {
+        return true;
+    }
+    matchers.into_iter().any(|entry| {
+        let key = entry.key.as_str();
+        rule(key).map_or_else(|| VALUED.contains(&key), |rule| (rule.needs)(&entry.value, left))
+    })
+}
+
+/// Whether the check `value` surely passes on a path the response does not hold.
+fn passes_missing(value: &Node, left: usize) -> bool {
+    let Some(left) = left.checked_sub(1) else { return false };
+    let entries = value.entries();
+    !entries.is_empty()
+        && entries.iter().all(|entry| rule(&entry.key).is_some_and(|rule| (rule.passes)(&entry.value, left)))
+}
+
+/// How a matcher whose argument decides it fares on a missing path: whether, given its
+/// argument, it surely fails there (`needs`) and surely passes there (`passes`).
+struct Presence {
+    name: &'static str,
+    needs: fn(&Node, usize) -> bool,
+    passes: fn(&Node, usize) -> bool,
+}
+
+/// `$exists`, `$not`, `$allOf` and `$anyOf`, the matchers that may pass on a missing path.
+const PRESENCE: [Presence; 4] = [
+    Presence { name: "$exists", needs: |arg, _| flag(arg) == Some(true), passes: |arg, _| flag(arg) == Some(false) },
+    Presence { name: "$not", needs: passes_missing, passes: needs_value },
+    Presence {
+        name: "$allOf",
+        needs: |arg, left| arg.items().iter().any(|item| needs_value(item, left)),
+        passes: |arg, left| arg.items().iter().all(|item| passes_missing(item, left)),
+    },
+    Presence {
+        name: "$anyOf",
+        needs: |arg, left| arg.items().iter().all(|item| needs_value(item, left)),
+        passes: |arg, left| arg.items().iter().any(|item| passes_missing(item, left)),
+    },
+];
+
+/// The rule of the matcher `name`, when its argument decides how it fares on a missing path.
+fn rule(name: &str) -> Option<&'static Presence> {
+    PRESENCE.iter().find(|rule| rule.name == name)
+}
+
+/// The matchers that fail on a missing path whatever their argument.
+const VALUED: [&str; 20] = [
+    "$eq",
+    "$ne",
+    "$gt",
+    "$gte",
+    "$lt",
+    "$lte",
+    "$between",
+    "$in",
+    "$notIn",
+    "$type",
+    "$empty",
+    "$length",
+    "$contains",
+    "$startsWith",
+    "$endsWith",
+    "$regex",
+    "$format",
+    "$every",
+    "$some",
+    "$none",
+];
+
+/// `value` as a `true` or `false` flag.
+fn flag(value: &Node) -> Option<bool> {
+    let scalar = value.as_scalar()?;
+    (scalar.kind == ScalarKind::Bool).then(|| scalar.text.eq_ignore_ascii_case("true"))
 }
 
 /// V3209 at `entry` when its path reads into `data` past what `operation` selects.

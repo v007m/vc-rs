@@ -1,6 +1,6 @@
 ---
 title: "V3209 — A check reads a GraphQL field the document does not select"
-description: "A GraphQL server answers only the fields the document asks for, so a check on a data path the operation does not select can never pass."
+description: "A GraphQL server answers only the fields the document asks for, so a check that needs a value on a data path the operation does not select can never pass."
 sidebar:
   label: "V3209 A check reads a GraphQL field the document does not select"
   order: 3209
@@ -17,8 +17,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | warning |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A GraphQL server answers only the fields the document asks for, so a check on a `data` path the
-operation does not select can never pass. This is checked for `body.match` paths, in the api's own
+A GraphQL server answers only the fields the document asks for, so a check that needs a value on a
+`data` path the operation does not select can never pass. A check that passes when the path is
+missing, such as `{$exists: false}` or a `$not` of a check that needs a value, is not reported. This is checked for `body.match` paths, in the api's own
 `expect`, in each test, step or action that calls it, and in a `poll`'s `until`. The path is walked
 through the operation's selection, its fragments read in and a field's alias used as its key; a list
 index steps into the list. Nothing is checked below a scalar field or a fragment the document does
