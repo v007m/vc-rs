@@ -225,3 +225,23 @@ async fn only_the_files_the_editor_opens_are_edited() {
     }
     assert_eq!(fs::read_to_string(dir.path().join(".env")).unwrap(), "SHOP_TOKEN=tok-edit-31f\n");
 }
+
+/// New auth… in the Client (D1844): a missing list of maps is set whole, with the maps above it,
+/// then added to, each map's keys in name order; secrets stay references and the guard checks
+/// the written project.
+#[tokio::test]
+async fn a_set_adds_a_missing_list_of_maps_that_an_insert_then_extends() {
+    let (dir, engine) = project();
+    let token = "${secret.SHOP_TOKEN}";
+    let client = format!(r#"[{{"id": "shopCert", "cert": "{token}", "key": "{token}"}}]"#);
+    let auth = r#"[{"id": "shop", "type": "mtls", "clientCert": "shopCert"}]"#.to_owned();
+    let basic = format!(r#"{{"id": "partner", "type": "basic", "username": "ops", "password": "{token}"}}"#);
+    let set =
+        [("/http/tls/clients", EditOp::Set, client), ("/auth", EditOp::Set, auth), ("/auth/-", EditOp::Insert, basic)];
+    let mut request = edits(&engine, CONFIG_PATH, set.iter().map(|(at, op, value)| edit(at, *op, value)).collect());
+    request.write = true;
+    let edited = engine.edit_by_pointer(&request).await.unwrap();
+    assert!(!edited.check.unwrap().unwrap().diagnostics.has_errors());
+    let added = "http:\n  tls:\n    clients:\n      - cert: ${secret.SHOP_TOKEN}\n        id: shopCert\n        key: ${secret.SHOP_TOKEN}\nauth:\n  - clientCert: shopCert\n    id: shop\n    type: mtls\n  - id: partner\n    password: ${secret.SHOP_TOKEN}\n    type: basic\n    username: ops\n";
+    assert_eq!(fs::read_to_string(dir.path().join(CONFIG_PATH)).unwrap(), format!("{CONFIG}{added}"));
+}
