@@ -32,6 +32,8 @@ mod registry;
 mod secret;
 #[cfg(test)]
 mod shop_sample;
+#[cfg(test)]
+mod testing;
 mod url;
 mod v1;
 mod vibranium;

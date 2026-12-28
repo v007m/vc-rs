@@ -101,6 +101,8 @@ mod import_graphql;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;
+#[cfg(test)]
+mod import_sample;
 mod import_scratchpad;
 mod import_titles;
 mod import_write;

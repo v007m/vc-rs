@@ -10,6 +10,7 @@ use vc_interfaces::{
 };
 
 use super::GraphqlImporter;
+use crate::testing::reason;
 
 /// The accounts schema as an introspection result (`crates/parser/tests/graphql/accounts.graphql`).
 const ACCOUNTS: &str = include_str!("../../../../parser/tests/graphql/accounts.json");
@@ -53,13 +54,6 @@ async fn read(
 ) -> Result<ImportDraft, ImportError> {
     let source = ImportSource { location: location.to_owned(), bytes: text.as_bytes().to_vec() };
     GraphqlImporter::new(fetcher).read(&source, opts).await
-}
-
-fn reason(result: Result<ImportDraft, ImportError>) -> String {
-    match result {
-        Err(ImportError::Invalid { reason, .. }) => reason,
-        other => panic!("expected an invalid import: {other:?}"),
-    }
 }
 
 fn op(id: &str, document: &str, vars: &Value, variables: &[(&str, &str)]) -> DraftOperation {
