@@ -314,3 +314,14 @@ async fn a_field_whose_type_or_required_argument_cannot_be_read_is_left_out_with
         [("query find", drafted), ("query all", drafted), ("Item.tagged", selected), ("Item.lost", selected)]
     );
 }
+
+#[tokio::test]
+async fn an_introspection_result_with_a_byte_order_mark_is_read_as_json() {
+    let fetcher = fetcher(json!(null));
+    let text = format!("\u{feff}{ACCOUNTS}");
+    let draft = read(Arc::clone(&fetcher), ("specs/accounts.json", &text), &opts("accounts")).await.unwrap();
+    assert_eq!(fetcher.reads.load(Ordering::SeqCst), 0, "it is not read as SDL");
+    let graphql = draft.groups[0].graphql.as_ref().unwrap();
+    assert_eq!((graphql.schema_file.as_str(), graphql.schema.as_str()), ("schema.json", ACCOUNTS));
+    assert_eq!(graphql.operations, accounts_operations());
+}

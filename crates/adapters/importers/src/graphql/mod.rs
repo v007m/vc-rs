@@ -14,6 +14,10 @@ use vc_interfaces::{FetchError, ImportDraft, ImportError, ImportOptions, ImportS
 
 use schema::Schema;
 
+/// The byte order mark some editors and shells (PowerShell's `Out-File`) start a UTF-8 file
+/// with; it is read past, and left out of the schema's copy.
+const BOM: char = '\u{feff}';
+
 /// Reads a GraphQL schema: an introspection result as JSON, else SDL, which the engine reads
 /// through [`SpecFetcher::introspect`].
 pub struct GraphqlImporter {
@@ -37,11 +41,12 @@ impl Importer for GraphqlImporter {
             return Err(invalid("a GraphQL import takes no `--include` or `--operation`: it drafts every root field"));
         }
         let text = std::str::from_utf8(&source.bytes).map_err(|_| invalid("it is not UTF-8 text"))?;
+        let text = text.strip_prefix(BOM).unwrap_or(text);
         let json = text.trim_start().starts_with('{');
         let value = if json {
-            self.fetcher.decode(&source.location, &source.bytes)?
+            self.fetcher.decode(&source.location, text.as_bytes())?
         } else {
-            self.fetcher.introspect(&source.location, &source.bytes).map_err(|error| match error {
+            self.fetcher.introspect(&source.location, text.as_bytes()).map_err(|error| match error {
                 FetchError::Undecodable { reason, .. } => invalid(&format!("it is not a GraphQL schema: {reason}")),
                 other => ImportError::Fetch(other),
             })?
