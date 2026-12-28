@@ -118,10 +118,7 @@
 {#if creating}
   <NewAuthDialog
     auth={creating}
-    onclose={() => {
-      said = creating?.left ?? '';
-      creating = undefined;
-    }}
+    onclose={() => (creating = undefined)}
     oncreated={(id, done) => void created(id, done)}
   />
 {/if}

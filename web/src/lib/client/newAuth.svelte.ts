@@ -63,28 +63,8 @@ export function authConfigPort(
   };
 }
 
-/**
- * The secret names New auth… kept for an auth whose write then failed, in one workspace: they
- * outlive the form, so the next one neither refuses nor asks for them again (D1852).
- */
-export class KeptNames {
-  names: readonly string[] = $state([]);
-}
-
-/** Each workspace's [`KeptNames`] by its `workspaceOf` key, the same one each time. */
-export class KeptByWorkspace {
-  readonly #by: Partial<Record<string, KeptNames>> = Object.create(null);
-
-  of(workspace: string): KeptNames {
-    return (this.#by[workspace] ??= new KeptNames());
-  }
-}
-
-/**
- * What the Client needs to lock a value or add an auth: the workspace's sink, its config, and
- * the names New auth… kept there without writing the auth yet.
- */
-export type ClientSecrets = Readonly<{ sink: SecretSink; config: AuthConfigPort; kept: KeptNames }>;
+/** What the Client needs to lock a value or add an auth: the workspace's sink and its config. */
+export type ClientSecrets = Readonly<{ sink: SecretSink; config: AuthConfigPort }>;
 
 /** Why New auth… does not add to a JSON config: the engine's pointer edits need block YAML. */
 const JSON_NOTE = `This project’s config is ${JSON_CONFIG}; New auth… adds to ${CONFIG_PATH} only, so add the auth in the editor.`;
@@ -135,6 +115,8 @@ export class NewAuth {
   unsupported: string | undefined = $state();
   /** Every ID the config holds, of any kind (V2001). */
   #ids: readonly string[] = $state([]);
+  /** The names the sink holds, read on open and again when adding (D1856). */
+  #stored: readonly string[] = $state([]);
   readonly #secrets: ClientSecrets;
 
   constructor(secrets: ClientSecrets) {
@@ -151,6 +133,7 @@ export class NewAuth {
       }
       const shape = parseShape(text);
       this.#ids = shape === undefined ? [] : [...idsOf(shape)];
+      this.#stored = await this.#secrets.sink.names();
       this.loaded = true;
     } catch (error) {
       this.error = failure(error);
@@ -161,22 +144,12 @@ export class NewAuth {
     return this.#secrets.sink.holds;
   }
 
-  /** The names kept already, so trying again neither refuses nor asks for them (D1852). */
-  get #kept(): readonly string[] {
-    return this.#secrets.kept.names;
-  }
-
-  set #kept(names: readonly string[]) {
-    this.#secrets.kept.names = names;
-  }
-
-  /** What closing the form leaves behind: the secrets kept for an auth not written yet. */
-  get left(): string | undefined {
-    const names = this.#kept.join(', ');
-    if (names === '') return undefined;
-    return this.holds === 'values'
-      ? `${names} stay in your OS keychain: New auth… uses them when you try again, or remove them in Your settings › Scratch Pad secrets.`
-      : `${names} stay declared in .env.schema: New auth… uses them when you try again, or remove them in Settings › Secrets.`;
+  /**
+   * Whether the Scratch Pad holds field `key`'s secret already: left empty, the auth uses it,
+   * and a value typed is refused rather than replacing it unseen (D1843, D1856).
+   */
+  isStored(key: string): boolean {
+    return this.holds === 'values' && this.#stored.includes(this.nameOf(key));
   }
 
   /** The form as it is now. */
@@ -207,12 +180,18 @@ export class NewAuth {
   /** Why the form cannot be written yet, or undefined when it can. */
   get problem(): string | undefined {
     if (!this.loaded) return this.unsupported ?? 'Reading the config…';
-    const form = this.#now;
+    return this.#problemOf(this.#now, []);
+  }
+
+  /** Why `form` cannot be written, a value typed for a name in `taken` among the reasons. */
+  #problemOf(form: Form, taken: readonly string[]): string | undefined {
     if (!AUTH_ID.test(form.id)) return 'Give the auth a camelCase ID, such as shopToken.';
-    const missing = this.fields.find((field) => !field.optional && !this.#filled(form, field));
+    const missing = fieldsOf(form.kind).find((f) => !f.optional && !this.#filled(form, f));
     if (missing) return `Fill in ${missing.label}.`;
     return (
-      this.#idProblem(form, this.#ids) ?? this.#patternProblem(form) ?? this.#nameProblem(form, [])
+      this.#idProblem(form, this.#ids) ??
+      this.#patternProblem(form) ??
+      this.#nameProblem(form, taken)
     );
   }
 
@@ -237,7 +216,7 @@ export class NewAuth {
     const typed = (form.values[field.key] ?? '').trim() !== '';
     if (!field.secret) return typed;
     const name = this.#nameIn(form, field.key);
-    return this.holds === 'names' ? name !== '' : typed || this.#kept.includes(name);
+    return this.holds === 'names' ? name !== '' : typed || this.#stored.includes(name);
   }
 
   /** The secrets the form keeps: each secret field filled in, with its name. */
@@ -250,16 +229,25 @@ export class NewAuth {
       }));
   }
 
-  /** Why a secret's name is bad, given the names in use; undefined when none is. */
+  /** Why a secret's name is bad, a value typed for one in `taken` too; undefined when none is. */
   #nameProblem(form: Form, taken: readonly string[]): string | undefined {
-    const names = this.#secretsOf(form).map(({ name }) => name);
+    const secrets = this.#secretsOf(form);
+    const names = secrets.map(({ name }) => name);
     const twice = names.find((name, at) => names.indexOf(name) !== at);
     if (twice) return `Two fields name the secret ${twice}.`;
-    for (const name of names) {
-      const problem = secretNameProblem(name, taken, this.holds);
+    for (const { name, value } of secrets) {
+      const problem = secretNameProblem(name, value ? taken : [], this.holds);
       if (problem) return problem;
     }
     return undefined;
+  }
+
+  /**
+   * The secrets to keep: in the Scratch Pad each with a value typed, one left empty using the
+   * one stored; in a project every name, the sink declaring those `.env.schema` lacks.
+   */
+  #fresh(form: Form): Secret[] {
+    return this.#secretsOf(form).filter(({ value }) => this.holds === 'names' || value !== '');
   }
 
   /** Each field as the file writes it; a secret as its reference, never its value. */
@@ -283,36 +271,62 @@ export class NewAuth {
     this.saving = true;
     const { values, names } = this;
     const form: Form = { ...this.#now, values: { ...values }, names: { ...names } };
+    const kept: string[] = [];
     try {
-      return await this.#create(form);
+      return await this.#create(form, kept);
     } catch (error) {
-      const kept = this.#kept.length
-        ? ` ${this.#kept.join(', ')} kept; try again to add the auth.`
-        : '';
-      this.error = `${failure(error)}${kept}`;
+      this.error = `${failure(error)}${await this.#left(form, kept)}`;
       return undefined;
     } finally {
       this.saving = false;
     }
   }
 
-  async #create(form: Form): Promise<{ id: string; said: string } | undefined> {
+  /** `form` kept and written; each name kept is pushed onto `kept` as it is. */
+  async #create(form: Form, kept: string[]): Promise<{ id: string; said: string } | undefined> {
     const { sink, config } = this.#secrets;
-    const taken = (await sink.names()).filter((name) => !this.#kept.includes(name));
-    this.error = this.#nameProblem(form, taken);
+    this.#stored = await sink.names();
+    this.error = this.#problemOf(form, this.#stored);
     if (this.error) return undefined;
     const planned = await this.#plan(form);
     if (!planned) return undefined;
-    const fresh = this.#secretsOf(form).filter(
-      ({ name, value }) => value || !this.#kept.includes(name),
-    );
-    const kept = (name: string) => (this.#kept = [...this.#kept, name]);
-    const said = fresh.length ? await sink.keep(fresh, kept) : '';
+    const fresh = this.#fresh(form);
+    const said = fresh.length ? await sink.keep(fresh, (name) => kept.push(name)) : '';
     this.#forgetSecrets(form.kind);
     await config.write(planned.edits, planned.digest);
-    const written = this.#secretsOf(form).map(({ name }) => name);
-    this.#kept = this.#kept.filter((name) => !written.includes(name));
     return { id: form.id, said: `Added the auth ${form.id}. ${said}`.trim() };
+  }
+
+  /**
+   * What a failed add leaves of what it kept (D1856, D1857): in the Scratch Pad the values stay
+   * stored, for the next try to use; in a project the names it declared are taken back out.
+   */
+  async #left(form: Form, kept: readonly string[]): Promise<string> {
+    if (kept.length === 0) return '';
+    const [names, one] = [kept.join(', '), kept.length === 1];
+    if (this.holds === 'values') {
+      this.#nowStored(form, kept);
+      return one
+        ? ` ${names} is stored; leave its value empty to use it when you try again.`
+        : ` ${names} are stored; leave their values empty to use them when you try again.`;
+    }
+    try {
+      await this.#secrets.sink.release(kept);
+      return '';
+    } catch {
+      return ` ${names} ${one ? 'stays' : 'stay'} declared in .env.schema with no value, which stops every run (V5114): remove ${one ? 'it' : 'them'} in Settings › Secrets.`;
+    }
+  }
+
+  /** Notes `kept` as stored and forgets the values typed for them, so the next try uses them. */
+  #nowStored(form: Form, kept: readonly string[]): void {
+    this.#stored = [...this.#stored.filter((name) => !kept.includes(name)), ...kept];
+    const keys = fieldsOf(form.kind)
+      .filter((f) => kept.includes(this.#nameIn(form, f.key)))
+      .map((f) => f.key);
+    this.values = Object.fromEntries(
+      Object.entries(this.values).filter(([key]) => !keys.includes(key)),
+    );
   }
 
   /**
@@ -332,7 +346,7 @@ export class NewAuth {
     const planned = this.error === undefined ? authEdits(built, shape) : undefined;
     if (planned && 'problem' in planned) this.error = planned.problem;
     if (!planned || 'problem' in planned) return undefined;
-    const declaring = this.#secretsOf(form).map(({ name }) => name);
+    const declaring = this.#fresh(form).map(({ name }) => name);
     await this.#secrets.config.preview(planned.edits, digest, declaring);
     return { edits: planned.edits, digest };
   }

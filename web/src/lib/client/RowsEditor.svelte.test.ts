@@ -19,6 +19,7 @@ function setup(holds: SecretHolds = 'values', stored: string[] = []) {
     keep: vi.fn(async () =>
       holds === 'values' ? 'Stored X_API_KEY in your OS keychain.' : 'Declared X_API_KEY.',
     ),
+    release: vi.fn(async () => {}),
   };
   render(RowsEditor, {
     rows,
@@ -115,6 +116,22 @@ describe('RowsEditor header lock (§3.4, D1726)', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: VALUE }]);
     expect(rows[0]?.value).toBe('${secret.X_API_KEY}');
+  });
+
+  it('writes the reference into the rows as they are now, and none into rows read again', async () => {
+    const { rows, sink, user } = setup();
+    vi.mocked(sink.keep).mockImplementationOnce(async () => {
+      rows.splice(0, rows.length, { name: 'x-api-key', value: VALUE, on: true });
+      return 'Stored X_API_KEY in your OS keychain.';
+    });
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Store and lock' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(rows).toEqual([{ name: 'x-api-key', value: VALUE, on: true }]);
+    expect(screen.getByRole('status').textContent?.trim()).toBe(
+      'The header changed while locking; X_API_KEY is stored, put ${secret.X_API_KEY} in the header.',
+    );
   });
 
   it('shows no Lock without a sink', () => {

@@ -1,14 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { EditOp } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
-import {
-  KeptByWorkspace,
-  KeptNames,
-  NewAuth,
-  authConfigPort,
-  suggestedName,
-  type AuthConfigPort,
-} from './newAuth.svelte.ts';
+import { NewAuth, authConfigPort, suggestedName, type AuthConfigPort } from './newAuth.svelte.ts';
 import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
 
 const VALUE = 'tok-9f2c-never-written';
@@ -28,6 +21,7 @@ async function setup(holds: SecretHolds = 'values', stored: string[] = [], text 
       secrets.forEach(({ name }) => kept?.(name));
       return `Kept ${secrets.map((s) => s.name).join(', ')}.`;
     }),
+    release: vi.fn(async () => {}),
   };
   const config: AuthConfigPort = {
     read: vi.fn(async () => yaml(text, 'd1')),
@@ -38,10 +32,9 @@ async function setup(holds: SecretHolds = 'values', stored: string[] = [], text 
       order.push('write');
     }),
   };
-  const kept = new KeptNames();
-  const form = new NewAuth({ sink, config, kept });
+  const form = new NewAuth({ sink, config });
   await form.open();
-  return { form, sink, config, order, kept };
+  return { form, sink, config, order };
 }
 
 /** The value of the first edit the config was written with. */
@@ -202,7 +195,7 @@ describe('NewAuth', () => {
     expect(form.problem).toBe('Fill in Token.');
   });
 
-  it('after a failed write, says what was kept and tries the write alone again', async () => {
+  it('after a failed write, says what was stored and uses it when trying again (D1856)', async () => {
     const { form, sink, config } = await setup();
     vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
     form.choose('basic');
@@ -211,7 +204,7 @@ describe('NewAuth', () => {
     form.values.password = VALUE;
     expect(await form.create()).toBeUndefined();
     expect(form.error).toBe(
-      'vibranium.config.yaml changed on disk meanwhile; try again. SHOP_PASSWORD kept; try again to add the auth.',
+      'vibranium.config.yaml changed on disk meanwhile; try again. SHOP_PASSWORD is stored; leave its value empty to use it when you try again.',
     );
     expect(form.values).toEqual({ username: 'ops' });
     expect(form.problem).toBeUndefined();
@@ -235,7 +228,7 @@ describe('NewAuth', () => {
     expect([form.kind, form.values, form.names]).toEqual(['basic', {}, {}]);
   });
 
-  it('after a keychain failure part way, names what was kept and does not refuse it again', async () => {
+  it('after a keychain failure part way, names what was stored and uses it on the next try', async () => {
     const { form, sink, config } = await setup();
     vi.mocked(sink.keep).mockImplementationOnce(async (_secrets, kept) => {
       kept?.('AWS_ACCESS_KEY_ID');
@@ -246,7 +239,10 @@ describe('NewAuth', () => {
     Object.assign(form.values, { region: 'eu-west-1', service: 's3' });
     Object.assign(form.values, { accessKeyId: 'AKIA-1', secretAccessKey: VALUE });
     expect(await form.create()).toBeUndefined();
-    expect(form.error).toBe('keychain locked AWS_ACCESS_KEY_ID kept; try again to add the auth.');
+    expect(form.error).toBe(
+      'keychain locked AWS_ACCESS_KEY_ID is stored; leave its value empty to use it when you try again.',
+    );
+    expect(form.values).toEqual({ region: 'eu-west-1', service: 's3', secretAccessKey: VALUE });
     vi.mocked(sink.names).mockResolvedValueOnce(['AWS_ACCESS_KEY_ID']);
     expect(await form.create()).toBeDefined();
     expect(vi.mocked(config.write).mock.calls).toHaveLength(1);
@@ -289,7 +285,7 @@ describe('NewAuth', () => {
   it('waits for the config before Add, and checks every ID it holds (V2001)', async () => {
     const text = 'profiles:\n  - id: dev\nhttp:\n  tls:\n    clients:\n      - id: partnerCert\n';
     const { form, sink, config } = await setup('values', [], text);
-    const fresh = new NewAuth({ sink, config, kept: new KeptNames() });
+    const fresh = new NewAuth({ sink, config });
     expect(fresh.problem).toBe('Reading the config…');
     form.id = 'dev';
     form.values.token = VALUE;
@@ -322,38 +318,41 @@ describe('NewAuth', () => {
     expect([sink.keep, config.write].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0]);
   });
 
-  it('keeps what it kept past a closed form, so the next one writes the auth alone (D1852)', async () => {
-    const { form, sink, config, kept } = await setup();
-    vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+  it('uses a stored secret left empty, writing its reference and keeping nothing (D1856)', async () => {
+    const { form, sink, config } = await setup('values', ['SHOP_TOKEN']);
     form.id = 'shop';
-    form.values.token = VALUE;
-    expect(await form.create()).toBeUndefined();
-    expect(form.left).toBe(
-      'SHOP_TOKEN stay in your OS keychain: New auth… uses them when you try again, or remove them in Your settings › Scratch Pad secrets.',
-    );
-    const next = new NewAuth({ sink, config, kept });
-    await next.open();
-    next.id = 'shop';
-    expect(next.problem).toBeUndefined();
-    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_TOKEN']);
-    expect(await next.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
-    expect(vi.mocked(sink.keep).mock.calls).toHaveLength(1);
-    expect(vi.mocked(config.write).mock.calls[1]?.[0][0]?.value).toEqual([
+    expect([form.isStored('token'), form.problem]).toEqual([true, undefined]);
+    expect(await form.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
+    expect(sink.keep).not.toHaveBeenCalled();
+    expect(vi.mocked(config.preview).mock.calls[0]?.[2]).toEqual([]);
+    expect(firstValue(config)).toEqual([
       { id: 'shop', type: 'bearer', token: '${secret.SHOP_TOKEN}' },
     ]);
-    expect([kept.names, next.left]).toEqual([[], undefined]);
+    form.id = 'other';
+    expect(form.isStored('token')).toBe(false);
   });
 
-  it('forgets only the kept names an auth it adds writes, and names the rest in a project', async () => {
-    const { sink, config } = await setup('names');
-    const kept = new KeptNames();
-    kept.names = ['OLD_TOKEN', 'SHOP_TOKEN'];
-    const form = new NewAuth({ sink, config, kept });
-    await form.open();
+  it('asks again for a stored secret that was removed meanwhile', async () => {
+    const { form, sink, config } = await setup('values', ['SHOP_TOKEN']);
     form.id = 'shop';
-    expect(await form.create()).toEqual({ id: 'shop', said: 'Added the auth shop.' });
-    expect(form.left).toBe(
-      'OLD_TOKEN stay declared in .env.schema: New auth… uses them when you try again, or remove them in Settings › Secrets.',
+    vi.mocked(sink.names).mockResolvedValueOnce([]);
+    expect(await form.create()).toBeUndefined();
+    expect([form.error, form.problem]).toEqual(['Fill in Token.', 'Fill in Token.']);
+    expect([sink.keep, config.write].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0]);
+  });
+
+  it('in a project takes back out of .env.schema the names a failed add declared (D1857)', async () => {
+    const { form, sink, config } = await setup('names');
+    vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+    form.id = 'shop';
+    expect(await form.create()).toBeUndefined();
+    expect(sink.release).toHaveBeenCalledWith(['SHOP_TOKEN']);
+    expect(form.error).toBe('vibranium.config.yaml changed on disk meanwhile; try again.');
+    vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
+    vi.mocked(sink.release).mockRejectedValueOnce(new ConnectError('stale', Code.Aborted));
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe(
+      'vibranium.config.yaml changed on disk meanwhile; try again. SHOP_TOKEN stays declared in .env.schema with no value, which stops every run (V5114): remove it in Settings › Secrets.',
     );
   });
 
@@ -364,7 +363,7 @@ describe('NewAuth', () => {
       text: '{}',
       digest: 'd1',
     });
-    const form = new NewAuth({ sink, config, kept: new KeptNames() });
+    const form = new NewAuth({ sink, config });
     await form.open();
     form.id = 'shop';
     form.values.token = VALUE;
@@ -379,7 +378,7 @@ describe('NewAuth', () => {
   it('says why the config could not be read, and keeps Add off', async () => {
     const { sink, config } = await setup();
     vi.mocked(config.read).mockRejectedValueOnce(new ConnectError('gone', Code.NotFound));
-    const form = new NewAuth({ sink, config, kept: new KeptNames() });
+    const form = new NewAuth({ sink, config });
     await form.open();
     expect([form.error, form.loaded, form.problem]).toEqual(['gone', false, 'Reading the config…']);
   });
@@ -423,15 +422,5 @@ describe('authConfigPort read', () => {
     readFile.mockRejectedValueOnce(new ConnectError('denied', Code.PermissionDenied));
     await expect(port.read()).rejects.toThrow('denied');
     expect(readFile).toHaveBeenCalledTimes(3);
-  });
-});
-
-describe('KeptByWorkspace', () => {
-  it('gives each workspace its own kept names, the same each time', () => {
-    const kept = new KeptByWorkspace();
-    kept.of('scratchpad').names = ['SHOP_TOKEN'];
-    expect(kept.of('scratchpad').names).toEqual(['SHOP_TOKEN']);
-    expect(kept.of('project-1').names).toEqual([]);
-    expect(kept.of('constructor').names).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthTest } from '#lib/settings/authTest.svelte.ts';
 import AuthPane from './AuthPane.svelte';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { KeptNames, type AuthConfigPort, type ClientSecrets } from './newAuth.svelte.ts';
+import type { AuthConfigPort, ClientSecrets } from './newAuth.svelte.ts';
 import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
 
 const VALUE = 'pw-41d7-never-shown';
@@ -22,6 +22,7 @@ function setup(holds: SecretHolds = 'values') {
       secrets.forEach(({ name }) => kept?.(name));
       return holds === 'values' ? 'Stored PARTNER_PASSWORD.' : 'Declared it.';
     }),
+    release: vi.fn(async () => {}),
   };
   const config: AuthConfigPort = {
     read: vi.fn(async () => ({
@@ -34,7 +35,7 @@ function setup(holds: SecretHolds = 'values') {
       auths = [...auths, 'partner'];
     }),
   };
-  const secrets: ClientSecrets = { sink, config, kept: new KeptNames() };
+  const secrets: ClientSecrets = { sink, config };
   render(AuthPane, { value: '', auth, secrets });
   return { sink, config, auth, user: userEvent.setup() };
 }
@@ -145,7 +146,7 @@ describe('AuthPane New auth… (D1726)', () => {
     expect(written).toContain('${secret.SHOP_TOKEN}');
   });
 
-  it('on closing after a failed write, says which secrets stay and opens with them kept', async () => {
+  it('after a failed write, opens again with the stored secret to use, left empty (D1856)', async () => {
     const { user, sink, config } = setup();
     vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
     await user.selectOptions(select(), 'New auth…');
@@ -154,14 +155,18 @@ describe('AuthPane New auth… (D1726)', () => {
     await user.type(within(dialog).getByLabelText('Token value'), VALUE);
     await user.click(within(dialog).getByRole('button', { name: 'Add auth' }));
     await vi.waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
+    expect(within(dialog).getByRole('alert').textContent).toContain(
+      'SHOP_TOKEN is stored; leave its value empty to use it when you try again.',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByText(/^SHOP_TOKEN stay in your OS keychain/)).toBeTruthy();
+    vi.mocked(sink.names).mockResolvedValue(['SHOP_TOKEN']);
     await user.selectOptions(select(), 'New auth…');
     dialog = screen.getByRole('dialog', { name: 'New auth' });
     await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'shop');
     const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
     await vi.waitFor(() => expect(add.disabled).toBe(false));
-    vi.mocked(sink.names).mockResolvedValueOnce(['SHOP_TOKEN']);
+    const value = within(dialog).getByLabelText<HTMLInputElement>('Token value');
+    expect([value.value, value.placeholder]).toEqual(['', 'Stored; leave empty to use it']);
     await user.click(add);
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull());
     expect([

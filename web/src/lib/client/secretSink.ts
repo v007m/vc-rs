@@ -24,6 +24,12 @@ export interface SecretSink {
    * name as it is kept, so a failure part way says which ones were.
    */
   keep(secrets: readonly Secret[], kept?: (name: string) => void): Promise<string>;
+  /**
+   * Takes back what `keep` did for `names` when the write it was for failed, where leaving it
+   * would do harm: a project's declaration with no value fails every run (V5114, D1857). A
+   * stored value stays, to be used again.
+   */
+  release(names: readonly string[]): Promise<void>;
 }
 
 /** The longest secret name the engine takes (`scratchpad_secrets::NAME_LIMIT`). */
@@ -86,7 +92,17 @@ export function keychainSink(port: ScratchSecretsPort): SecretSink {
       }
       return `Stored ${listed(secrets.map(({ name }) => name))} in your OS keychain.`;
     },
+    async release() {},
   };
+}
+
+/** `text` without the bare `NAME=` lines declaring `names`: what `declare` added, nothing else. */
+function withdrawn(text: string, names: readonly string[]): string {
+  const bare = names.map((name) => `${name}=`);
+  return text
+    .split('\n')
+    .filter((line) => !bare.includes(line.trim()))
+    .join('\n');
 }
 
 /**
@@ -112,6 +128,11 @@ export function schemaSink(port: SchemaPort): SecretSink {
         );
       fresh.forEach((name) => kept?.(name));
       return fresh.length ? `Declared ${listed(fresh)} in .env.schema. ${where}` : where;
+    },
+    async release(names) {
+      const { text, digest } = await port.read();
+      const left = withdrawn(text, names);
+      if (digest !== undefined && left !== text) await port.write(left, digest);
     },
   };
 }

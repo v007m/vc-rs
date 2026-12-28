@@ -2,7 +2,7 @@
   import { MASKED } from '#lib/settings/port.ts';
   import type { Row } from './apiForm.ts';
   import LockDialog from './LockDialog.svelte';
-  import { lockable, type SecretSink } from './secretSink.ts';
+  import { lockable, secretRef, type SecretSink } from './secretSink.ts';
 
   /**
    * A request's query parameters or headers, a row each. A row that is off is left out of the
@@ -29,6 +29,23 @@
   // raw: the row itself, so the lock writes the reference into the list it came from
   let locking: Row | undefined = $state.raw();
   let said = $state('');
+
+  /**
+   * Puts the reference to the secret `name` in the row that was locked, looked up in the rows
+   * as they are now: when they were replaced meanwhile (the file read again), nothing is
+   * touched and the line says where the reference goes.
+   */
+  function locked(done: string, name: string): void {
+    const row = rows.find((found) => found === locking);
+    locking = undefined;
+    if (row) {
+      row.value = secretRef(name);
+      said = done;
+      return;
+    }
+    const kept = lock?.holds === 'values' ? 'stored' : 'declared';
+    said = `The header changed while locking; ${name} is ${kept}, put ${secretRef(name)} in the header.`;
+  }
 </script>
 
 <table class="rows" aria-label={`${noun}s`}>
@@ -105,15 +122,7 @@
   <p class="said" role="status">{said}</p>
 {/if}
 {#if lock && locking}
-  <LockDialog
-    sink={lock}
-    row={locking}
-    onclose={() => (locking = undefined)}
-    onlocked={(done) => {
-      locking = undefined;
-      said = done;
-    }}
-  />
+  <LockDialog sink={lock} row={locking} onclose={() => (locking = undefined)} onlocked={locked} />
 {/if}
 
 <style>

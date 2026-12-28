@@ -19,6 +19,8 @@
     oncreated: (id: string, said: string) => void;
   } = $props();
 
+  /** A secret field whose name the keychain holds: left empty, the auth uses it (D1856). */
+  const STORED = 'Stored; leave empty to use it';
   const uid = $props.id();
   const values = $derived(auth.holds === 'values');
 
@@ -90,6 +92,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 aria-label="{field.label} value"
+                placeholder={auth.isStored(field.key) ? STORED : ''}
                 bind:value={auth.values[field.key]}></textarea>
             </label>
           {:else if values}
@@ -101,6 +104,7 @@
                 autocomplete="new-password"
                 spellcheck="false"
                 aria-label="{field.label} value"
+                placeholder={auth.isStored(field.key) ? STORED : ''}
                 bind:value={auth.values[field.key]}
               />
             </label>

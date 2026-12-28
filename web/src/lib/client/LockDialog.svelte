@@ -22,7 +22,8 @@
     sink: SecretSink;
     row: Row;
     onclose: () => void;
-    onlocked: (said: string) => void;
+    /** The secret `name` is kept; the editor puts its reference in the row, if it is still there. */
+    onlocked: (said: string, name: string) => void;
   } = $props();
 
   /** Where a project's secret gets its value checked; the Client does not go there (D1842). */
@@ -49,9 +50,8 @@
       error = secretNameProblem(chosen, await sink.names(), sink.holds) ?? '';
       if (error) return;
       const said = await sink.keep([{ name: chosen, value }]);
-      row.value = secretRef(chosen);
       const copied = values ? '' : ` ${await copyText(secretRef(chosen))} ${SETTINGS}`;
-      onlocked(`${said}${copied}`);
+      onlocked(`${said}${copied}`, chosen);
     } catch (failed) {
       error = message(failed);
     } finally {

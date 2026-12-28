@@ -33,6 +33,20 @@ function schema(text: string, digest: string | null = 'd1') {
   return port;
 }
 
+/** A schema port that keeps what is written, as the engine would. */
+function stored(text: string) {
+  const file = { text, digest: 'd1' };
+  const port: SchemaPort = {
+    read: vi.fn(async () => ({ ...file })),
+    write: vi.fn(async (next: string, digest: string) => {
+      if (digest !== file.digest) throw new Error('stale');
+      Object.assign(file, { text: next, digest: `${digest}+` });
+      return { digest: file.digest, problems: 0 };
+    }),
+  };
+  return { port, file };
+}
+
 describe('secret names', () => {
   it('writes a reference and upper-snakes a header or field name', () => {
     expect(secretRef('SHOP_TOKEN')).toBe('${secret.SHOP_TOKEN}');
@@ -149,10 +163,47 @@ describe('schemaSink', () => {
   });
 });
 
+describe('release', () => {
+  it('takes back in a project the names a keep declared, leaving the schema as it was', async () => {
+    const before = '# shop\nOLD=\n# the partner\nPARTNER=\n';
+    const { port, file } = stored(before);
+    const sink = schemaSink(port);
+    const kept: string[] = [];
+    await sink.keep(
+      [
+        { name: 'OLD', value: '' },
+        { name: 'NEW', value: '' },
+      ],
+      (name) => kept.push(name),
+    );
+    expect(file.text).toBe(`${before}NEW=\n`);
+    await sink.release(kept);
+    expect(file.text).toBe(before);
+  });
+
+  it('leaves a declaration that holds more than the bare name, and writes nothing then', async () => {
+    const { port, file } = stored('NEW=default\n# @optional\nexport OTHER=\n');
+    await schemaSink(port).release(['NEW']);
+    expect(file.text).toBe('NEW=default\n# @optional\nexport OTHER=\n');
+    expect(port.write).not.toHaveBeenCalled();
+  });
+
+  it('keeps a stored value in the Scratch Pad, to be used again', async () => {
+    const port = keychain(['A']);
+    await keychainSink(port).release(['A']);
+    expect(port.remove).not.toHaveBeenCalled();
+  });
+});
+
 describe('sinkFor', () => {
   const sinks: Record<'values' | 'names', SecretSink> = {
-    values: { holds: 'values', names: async () => [], keep: async () => '' },
-    names: { holds: 'names', names: async () => [], keep: async () => '' },
+    values: {
+      holds: 'values',
+      names: async () => [],
+      keep: async () => '',
+      release: async () => {},
+    },
+    names: { holds: 'names', names: async () => [], keep: async () => '', release: async () => {} },
   };
 
   it('picks the keychain in the Scratch Pad and the schema in a project', () => {

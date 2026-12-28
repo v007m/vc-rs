@@ -3,7 +3,7 @@
   import ClientScreen from '#lib/client/ClientScreen.svelte';
   import { ClientLayout } from '#lib/client/layout.svelte.ts';
   import { enginePort } from '#lib/client/port.ts';
-  import { KeptByWorkspace, authConfigPort } from '#lib/client/newAuth.svelte.ts';
+  import { authConfigPort } from '#lib/client/newAuth.svelte.ts';
   import { profiled } from '#lib/client/profiled.ts';
   import { keychainSink, schemaSink, sinkFor } from '#lib/client/secretSink.ts';
   import { engineSeams } from '#lib/client/seams.ts';
@@ -39,11 +39,9 @@
     names: schemaSink(schemaPort(engine)),
   };
   const config = authConfigPort(engine);
-  // What New auth… kept without writing its auth outlives the form, per workspace (D1852).
-  const kept = new KeptByWorkspace();
   const secrets = $derived.by(() => {
     const sink = sinkFor(project, sinks);
-    return sink && { sink, config, kept: kept.of(workspaceOf(project)) };
+    return sink && { sink, config };
   });
   // Save to project… lands here as ?import=scratchpad&only=<fileId> (D1690).
   const importing =
