@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::graphql_schema::MAX_DEPTH;
 
-/// How many fields one operation's selection is read to; past it the rest is open, so a document
-/// whose fragments spread each other many times over costs no more than this.
+/// How many fields, spreads and inline fragments one operation's selection is read to; past it
+/// the rest is open, so a document whose fragments spread each other many times over costs no
+/// more than this.
 const MAX_FIELDS: usize = 10_000;
 
 /// The keys a selection set puts in the response, each with what it selects in turn.
@@ -49,30 +50,55 @@ pub fn fragments(document: &cst::Document) -> Fragments {
 pub fn selection(set: Option<SelectionSet>, fragments: &Fragments) -> Selection {
     let Some(set) = set else { return Selection::leaf() };
     let mut found = Selection::default();
-    gather(&mut found, &set, &mut Walk { fragments, within: Vec::new(), left: MAX_FIELDS });
+    gather(&mut found, &set, &mut Walk { fragments, within: Vec::new(), left: MAX_FIELDS, depth: 0 });
     found
 }
 
-/// A read of one operation's selection: the fragments it may spread, the ones it is inside, and
-/// how many more fields it may read.
+/// A read of one operation's selection: the fragments it may spread, the ones it is inside, how
+/// many more fields, spreads and inline fragments it may read, and how many selection sets deep
+/// it is.
 struct Walk<'f> {
     fragments: &'f Fragments,
     within: Vec<String>,
     left: usize,
+    depth: usize,
 }
 
-/// Adds what `set` selects to `into`.
+impl Walk<'_> {
+    /// Takes one item from what is left to read; `false` when nothing is.
+    const fn charge(&mut self) -> bool {
+        let Some(left) = self.left.checked_sub(1) else { return false };
+        self.left = left;
+        true
+    }
+}
+
+/// Adds what `set` selects to `into`; past [`MAX_DEPTH`] sets deep, `into` is left open, so the
+/// read never nests deeper than that, however its fragments chain.
 fn gather(into: &mut Selection, set: &SelectionSet, walk: &mut Walk<'_>) {
+    if walk.depth >= MAX_DEPTH {
+        into.open = true;
+        return;
+    }
+    walk.depth += 1;
     for item in set.selections() {
         match item {
             cst::Selection::Field(field) => add(into, &field, walk),
-            cst::Selection::InlineFragment(inline) => {
-                if let Some(set) = inline.selection_set() {
-                    gather(into, &set, walk);
-                }
-            }
+            cst::Selection::InlineFragment(inline) => inline_into(into, &inline, walk),
             cst::Selection::FragmentSpread(spread) => spread_into(into, &spread, walk),
         }
+    }
+    walk.depth -= 1;
+}
+
+/// Adds what the inline fragment `inline` selects to `into`; past the limit, `into` is open.
+fn inline_into(into: &mut Selection, inline: &cst::InlineFragment, walk: &mut Walk<'_>) {
+    if !walk.charge() {
+        into.open = true;
+        return;
+    }
+    if let Some(set) = inline.selection_set() {
+        gather(into, &set, walk);
     }
 }
 
@@ -80,11 +106,10 @@ fn gather(into: &mut Selection, set: &SelectionSet, walk: &mut Walk<'_>) {
 fn add(into: &mut Selection, field: &cst::Field, walk: &mut Walk<'_>) {
     let alias = field.alias().and_then(|alias| alias.name());
     let Some(name) = alias.or_else(|| field.name()) else { return };
-    if walk.left == 0 {
+    if !walk.charge() {
         into.open = true;
         return;
     }
-    walk.left -= 1;
     let entry = into.fields.entry(name.text().to_string()).or_default();
     match field.selection_set() {
         Some(set) => gather(entry, &set, walk),
@@ -96,7 +121,7 @@ fn add(into: &mut Selection, field: &cst::Field, walk: &mut Walk<'_>) {
 /// one already being read (a cycle), or past the depth or field limit, leaves `into` open.
 fn spread_into(into: &mut Selection, spread: &FragmentSpread, walk: &mut Walk<'_>) {
     let name = spread.fragment_name().and_then(|name| name.name()).map(|name| name.text().to_string());
-    let fresh = name.filter(|name| walk.left > 0 && walk.within.len() < MAX_DEPTH && !walk.within.contains(name));
+    let fresh = name.filter(|name| walk.within.len() < MAX_DEPTH && !walk.within.contains(name) && walk.charge());
     let Some((name, set)) = fresh.and_then(|name| walk.fragments.get(&name).cloned().map(|set| (name, set))) else {
         into.open = true;
         return;
@@ -166,5 +191,42 @@ mod tests {
         let selection = &document.operations[0].selection;
         assert!(selection.open);
         assert_eq!(selection.fields.len(), 31);
+    }
+
+    #[test]
+    fn fragments_that_only_spread_each_other_stop_at_the_limit_too() {
+        let fragments: Vec<String> =
+            (0..64).map(|level| format!("fragment F{level} on Q {{ ...F{n} ...F{n} }}", n = level + 1)).collect();
+        let text = format!(
+            "{{ ...F0 ... on Q {{ ... on Q {{ id }} }} }}\n{}\nfragment F64 on Q {{ ...Missing }}\n",
+            fragments.join("\n")
+        );
+        let started = std::time::Instant::now();
+        let document = parse_document(&text).unwrap();
+        assert!(document.operations[0].selection.open);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_deep_chain_of_fragments_and_fields_stays_within_a_small_stack() {
+        let nested = |level: usize| {
+            let open: Vec<String> = (0..100).map(|depth| format!("f{level}x{depth} {{")).collect();
+            format!("fragment F{level} on Q {{ {} ...F{n} {} }}", open.join(" "), "} ".repeat(100), n = level + 1)
+        };
+        let fragments: Vec<String> = (0..60).map(nested).collect();
+        let text = format!("{{ ...F0 }}\n{}\nfragment F60 on Q {{ last }}\n", fragments.join("\n"));
+        let read = std::thread::Builder::new().stack_size(256 * 1024).spawn(move || {
+            let document = parse_document(&text).unwrap();
+            let mut level = &document.operations[0].selection;
+            let mut depth = 0;
+            while let Some(inner) = level.fields.values().next() {
+                level = inner;
+                depth += 1;
+            }
+            (depth, level.open)
+        });
+        let (depth, open) = read.unwrap().join().unwrap();
+        assert!(depth <= super::MAX_DEPTH, "{depth}");
+        assert!(open);
     }
 }
