@@ -67,6 +67,18 @@ describe('ApiRequest lock in a project (D1861)', () => {
     expect(sink.release).not.toHaveBeenCalled();
   });
 
+  it('declares nothing when a later save cannot be sent, after one that was', async () => {
+    const { request, sink, lock } = await opened();
+    request.form.method = 'POST';
+    await request.save();
+    expect(request.saved).toBeDefined();
+    await locked(request, lock);
+    request.form.bodyMode = 'json';
+    request.form.body = '{';
+    await request.save();
+    expect([sink.keep, sink.release].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0]);
+  });
+
   it('takes the declaration back out when the save fails, and declares none the edits dropped', async () => {
     const { request, port, sink, lock } = await opened();
     await locked(request, lock);

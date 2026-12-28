@@ -6,6 +6,7 @@ import { idsOf, parseShape } from './configShape.ts';
 import {
   secretNameProblem,
   secretRef,
+  StillDeclared,
   upperSnake,
   type Secret,
   type SecretSink,
@@ -316,7 +317,8 @@ export class NewAuth {
     try {
       await this.#secrets.sink.release(kept);
       return '';
-    } catch {
+    } catch (error) {
+      if (error instanceof StillDeclared) return ` ${error.message}`;
       return ` ${names} ${one ? 'stays' : 'stay'} declared in .env.schema with no value, which stops every run (V5114): remove ${one ? 'it' : 'them'} in Settings › Secrets.`;
     }
   }
@@ -337,7 +339,11 @@ export class NewAuth {
    * fit is found before a secret is kept. Nothing when they cannot be made (`error` says why).
    */
   async #plan(form: Form): Promise<{ edits: PointerEdit[]; digest: string } | undefined> {
-    const { text, digest } = await this.#secrets.config.read();
+    const { path, text, digest } = await this.#secrets.config.read();
+    if (path !== CONFIG_PATH) {
+      this.error = JSON_NOTE;
+      return undefined;
+    }
     const shape = parseShape(text);
     if (shape === undefined) {
       this.error = `${CONFIG_PATH} does not parse; fix it in the editor first.`;

@@ -11,7 +11,7 @@ import {
 } from './apiForm.ts';
 import { DefinitionDraft, type DraftPort } from './draft.svelte.ts';
 import type { ApiDraft, ClientPort, ExplainedApi, WrittenDefinition } from './port.ts';
-import { secretRef, type SecretSink } from './secretSink.ts';
+import { secretRef, StillDeclared, type SecretSink } from './secretSink.ts';
 
 /** The lists of rows the form has. */
 export type RowList = 'query' | 'headers';
@@ -88,6 +88,7 @@ export class ApiRequest extends DefinitionDraft {
    * them back out, so no bare declaration stops a run (V5114, D1857).
    */
   override async save(): Promise<void> {
+    if (!this.written || this.problem !== undefined) return;
     const [sink, read] = [this.#schema, JSON.stringify(this.edits)];
     const names = this.#pending.filter((name) => read.includes(secretRef(name)));
     const declared: string[] = [];
@@ -101,11 +102,15 @@ export class ApiRequest extends DefinitionDraft {
       this.error = `${ConnectError.from(error).rawMessage}; nothing was saved.`;
       return;
     }
+    this.saved = undefined;
     await super.save();
     if (this.saved) this.#pending = [];
     else if (sink && declared.length > 0)
-      await sink.release(declared).catch(() => {
-        const stays = `${declared.join(', ')} stays declared in .env.schema with no value: remove it in Settings › Secrets.`;
+      await sink.release(declared).catch((error: unknown) => {
+        const stays =
+          error instanceof StillDeclared
+            ? error.message
+            : `${declared.join(', ')} stays declared in .env.schema with no value: remove it in Settings › Secrets.`;
         this.error = this.error ? `${this.error} ${stays}` : stays;
       });
   }

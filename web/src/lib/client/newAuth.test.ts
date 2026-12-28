@@ -381,6 +381,24 @@ describe('NewAuth', () => {
     );
   });
 
+  it('refuses when the config read at Add is JSON, though the one read at open was not', async () => {
+    const { form, sink, config } = await setup();
+    form.id = 'shop';
+    form.values.token = VALUE;
+    vi.mocked(config.read).mockResolvedValueOnce({
+      path: 'vibranium.config.json',
+      text: '{}',
+      digest: 'd1',
+    });
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe(
+      'This project’s config is vibranium.config.json; New auth… adds to vibranium.config.yaml only, so add the auth in the editor.',
+    );
+    expect(
+      [sink.keep, config.preview, config.write].map((f) => vi.mocked(f).mock.calls.length),
+    ).toEqual([0, 0, 0]);
+  });
+
   it('says a JSON config takes no New auth…, keeping Add off', async () => {
     const { sink, config } = await setup();
     vi.mocked(config.read).mockResolvedValueOnce({

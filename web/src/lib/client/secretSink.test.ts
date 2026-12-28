@@ -193,10 +193,23 @@ describe('release', () => {
     expect(file.text).toBe(before);
   });
 
-  it('leaves a declaration that holds more than the bare name, and writes nothing then', async () => {
-    const { port, file } = stored('NEW=default\n# @optional\nexport OTHER=\n');
-    await schemaSink(port).release(['NEW']);
-    expect(file.text).toBe('NEW=default\n# @optional\nexport OTHER=\n');
+  it('takes nothing back once the schema changed after the keep, and says so (D1864)', async () => {
+    const { port, file } = stored('OLD=\n');
+    const sink = schemaSink(port);
+    await sink.keep([{ name: 'NEW', value: '' }]);
+    const edited = `${file.text}NEW=\n`;
+    Object.assign(file, { text: edited, digest: 'by-hand' });
+    await expect(sink.release(['NEW'])).rejects.toThrow(
+      'NEW stays declared in .env.schema; remove it in Settings › Secrets if nothing uses it.',
+    );
+    expect(file.text).toBe(edited);
+    expect(port.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes back nothing it did not declare, writing nothing', async () => {
+    const { port, file } = stored('NEW=\n');
+    await expect(schemaSink(port).release(['NEW'])).rejects.toThrow('NEW stays declared');
+    expect(file.text).toBe('NEW=\n');
     expect(port.write).not.toHaveBeenCalled();
   });
 

@@ -31,7 +31,8 @@ export interface SecretSink {
   /**
    * Takes back what `keep` did for `names` when the write it was for failed, where leaving it
    * would do harm: a project's declaration with no value fails every run (V5114, D1857). A
-   * stored value stays, to be used again.
+   * stored value stays, to be used again. In a project the names are taken out only while
+   * `.env.schema` is as the keep left it; otherwise this fails with `StillDeclared` (D1864).
    */
   release(names: readonly string[]): Promise<void>;
 }
@@ -100,6 +101,16 @@ export function keychainSink(port: ScratchSecretsPort): SecretSink {
   };
 }
 
+/** Why a release took nothing back: `.env.schema` changed after the keep (D1864). */
+export class StillDeclared extends Error {
+  constructor(names: readonly string[]) {
+    const one = names.length === 1;
+    super(
+      `${listed(names)} ${one ? 'stays' : 'stay'} declared in .env.schema; remove ${one ? 'it' : 'them'} in Settings › Secrets if nothing uses ${one ? 'it' : 'them'}.`,
+    );
+  }
+}
+
 /** `text` without the bare `NAME=` lines declaring `names`: what `declare` added, nothing else. */
 function withdrawn(text: string, names: readonly string[]): string {
   const bare = names.map((name) => `${name}=`);
@@ -114,6 +125,7 @@ function withdrawn(text: string, names: readonly string[]): string {
  * no value goes anywhere. With no `.env.schema` the project checks no names, so none is added.
  */
 export function schemaSink(port: SchemaPort): SecretSink {
+  let wrote: string | undefined;
   return {
     holds: 'names',
     async names() {
@@ -125,18 +137,19 @@ export function schemaSink(port: SchemaPort): SecretSink {
       const { text, digest } = await port.read();
       const declared = new Set(parseSchema(text).map(({ name }) => name));
       const fresh = digest === undefined ? [] : names.filter((name) => !declared.has(name));
-      if (digest !== undefined && fresh.length > 0)
-        await port.write(
-          fresh.reduce((schema, name) => declare(schema, name), text),
-          digest,
-        );
+      if (digest !== undefined && fresh.length > 0) {
+        const next = fresh.reduce((schema, name) => declare(schema, name), text);
+        wrote = (await port.write(next, digest)).digest;
+      }
       fresh.forEach((name) => kept?.(name));
       return fresh.length ? `Declared ${listed(fresh)} in .env.schema. ${where}` : where;
     },
     async release(names) {
       const { text, digest } = await port.read();
+      if (digest === undefined || digest !== wrote) throw new StillDeclared(names);
+      wrote = undefined;
       const left = withdrawn(text, names);
-      if (digest !== undefined && left !== text) await port.write(left, digest);
+      if (left !== text) await port.write(left, digest);
     },
   };
 }
