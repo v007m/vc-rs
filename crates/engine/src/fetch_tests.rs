@@ -86,3 +86,19 @@ async fn a_folder_lists_its_files_but_no_hidden_or_ignored_one() -> Result<(), F
     }
     Ok(())
 }
+
+#[test]
+fn sdl_is_read_as_its_introspection_result() -> Result<(), FetchError> {
+    let fetcher = fetcher(FakeTransport::scripted(vec![]));
+    let sdl = b"type Query { user(id: ID!): User }\ntype User { id: ID! }\n";
+    let schema = fetcher.introspect("schema.graphql", sdl)?;
+    assert_eq!(schema["__schema"]["queryType"], json!({ "name": "Query" }));
+    assert_eq!(schema["__schema"]["mutationType"], json!(null));
+    let not_sdl = fetcher.introspect("schema.graphql", b"query { user }");
+    let why = "the schema holds an operation";
+    assert!(
+        matches!(&not_sdl, Err(FetchError::Undecodable { location, .. }) if location == "schema.graphql"),
+        "{why}: {not_sdl:?}"
+    );
+    Ok(())
+}

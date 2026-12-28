@@ -111,6 +111,7 @@ fn group(tests: bool) -> DraftGroup {
         apis: vec![list, create],
         tests: if tests { drafted_tests() } else { Vec::new() },
         grpc: None,
+        graphql: None,
         used_vars: indexmap::IndexMap::new(),
     }
 }

@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use vc_model::Method;
 
-use crate::{DatasetOptions, DraftDataset, DraftGrpc, FetchError};
+use crate::{DatasetOptions, DraftDataset, DraftGraphql, DraftGrpc, FetchError};
 
 /// Reads one kind of foreign file into an [`ImportDraft`].
 ///
@@ -169,6 +169,8 @@ pub struct DraftGroup {
     pub tests: Vec<DraftTest>,
     /// A gRPC api file: its `grpc` block and rpcs, written in place of `apis`.
     pub grpc: Option<DraftGrpc>,
+    /// A GraphQL api file: its schema and operations, written in place of `apis`.
+    pub graphql: Option<DraftGraphql>,
 }
 
 /// One api of a draft.

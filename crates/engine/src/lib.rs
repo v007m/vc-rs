@@ -97,6 +97,7 @@ mod format;
 mod history;
 mod import;
 mod import_dataset;
+mod import_graphql;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;

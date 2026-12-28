@@ -116,6 +116,22 @@ fn the_same_schema_from_sdl_and_from_introspection_checks_documents_alike() {
 }
 
 #[test]
+fn a_schema_reads_back_from_its_introspection_result() {
+    let text = accounts().introspection().unwrap();
+    let (json, _) = parse(SourceFileId::new(0), Syntax::Json, &text);
+    let json = json.unwrap();
+    let roots = json.get("__schema").unwrap();
+    assert_eq!(roots.get("queryType").and_then(|ty| ty.get("name")).and_then(Node::as_str), Some("Query"));
+    let none = roots
+        .get("subscriptionType")
+        .map(|ty| matches!(&ty.value, crate::Value::Scalar(s) if s.kind == crate::ScalarKind::Null));
+    assert_eq!(none, Some(true));
+    let again = schema_from_introspection(&json).unwrap();
+    let document = "query { user(id: 1) { nmae } users(roles: [ADMIN]) { id } }";
+    assert_eq!(check(&again, document), check(&accounts(), document));
+}
+
+#[test]
 fn an_unknown_field_lists_the_fields_of_its_type() {
     let users = ["id", "name", "email", "role", "createdAt"].map(str::to_owned);
     for document in [

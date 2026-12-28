@@ -16,8 +16,10 @@ You will:
 - chain a mutation into a query
 - expect an error with `expect.errors`
 - misspell a field and read the error
+- check a path the query doesn't select
+- draft an api file from the schema with `vc import graphql`
 
-This takes about eight minutes.
+This takes about ten minutes.
 
 ## The demo's GraphQL endpoint
 
@@ -236,6 +238,72 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
    ```
 
    The error names the type and the field it lacks, and suggests the close one. This is why you saved the schema in step 1. Without `graphql.schema`, `vc check` would pass, and the server would answer `400` at run time. Change it back to `name`.
+
+6. **Check a field the query doesn't ask for.** A GraphQL server answers only the fields the document selects, so a check on any other field can never pass. In `readsAda`, also match the user's role, which `getUser` doesn't select:
+
+   ```yaml title="services/accounts/lookup.test.yaml (excerpt)"
+           match:
+             data.user.id: "1"
+             data.user.name: Ada Lovelace
+             data.user.role: admin
+   ```
+
+   ```console
+   $ vc check
+   warning[V3209]: the document does not select `role` under `data.user`
+     --> services/accounts/lookup.test.yaml:11:11
+      |
+   11 |           data.user.role: admin
+      |           ^^^^^^^^^^^^^^ not selected
+     ::: services/accounts/accounts.api.yaml:16:9
+      |
+   16 |         query GetUser($id: ID!) {
+      |         ----- the operation
+      = help: the operation `GetUser` selects `email`, `id`, `name` there; add `role` to the document, or fix the path
+
+   0 errors · 1 warning · 20 files checked
+   ```
+
+   This is a warning, not an error: the test still runs, and fails. Add `role` to the document's selection, or drop the line. A path under `data` is checked against the operation's own fields, its aliases and its fragments; a check outside `data`, or into a field the document leaves open, isn't.
+
+7. **Draft the api file from the schema.** You wrote `accounts.api.yaml` by hand. For a larger schema, `vc import graphql` writes it for you: the schema copied beside the api file, and one api per query and mutation with its variables as vars. Try it under another ID, so it doesn't touch your file:
+
+   ```console
+   $ vc import graphql http://localhost:7421/graphql/schema.graphql --id directory --dry-run
+   Import 3 apis from http://localhost:7421/graphql/schema.graphql
+   --- /dev/null
+   +++ b/services/directory/directory.api.yaml
+   @@ -0,0 +1,64 @@
+   …
+   --- /dev/null
+   +++ b/services/directory/schema.graphql
+   @@ -0,0 +1,16 @@
+   …
+   ```
+
+   The api file reuses `usersUrl`, the var whose value is the demo's origin. Its first api is `user`, with the query's `id` argument as the var `userId`:
+
+   ```yaml title="services/directory/directory.api.yaml (excerpt)"
+     - id: user
+       name: User
+       vars:
+         userId: "1"
+       graphql:
+         document: |
+           query User($id: ID!) {
+             user(id: $id) {
+               id
+               name
+               email
+               role
+               secretNote
+             }
+           }
+         variables:
+           id: ${var.userId}
+   ```
+
+   Each api selects every field two levels deep, `secretNote` included, so a run of `user` fails with `FORBIDDEN` until you trim its document to what a screen needs. Run it again without `--dry-run` to write the files. See [`vc import`](/vc-rs/reference/cli/import/#a-graphql-schema) for the samples it fills in.
 
 </Steps>
 

@@ -39,6 +39,19 @@ pub trait SpecFetcher: Send + Sync {
     ///
     /// [`FetchError::Undecodable`] when the bytes are not YAML or JSON.
     fn decode(&self, location: &str, bytes: &[u8]) -> Result<Value, FetchError>;
+
+    /// The GraphQL schema SDL in `bytes`, read from `location`, as the introspection result a
+    /// server would answer, `{"__schema": …}` (D1866). The engine reads SDL with `vc-parser`, so
+    /// the `graphql` importer reads both forms of a schema as one. A fetcher that reads no SDL
+    /// refuses it.
+    ///
+    /// # Errors
+    ///
+    /// [`FetchError::Undecodable`] when the bytes are not a GraphQL schema.
+    fn introspect(&self, location: &str, _bytes: &[u8]) -> Result<Value, FetchError> {
+        let reason = "this fetcher reads no GraphQL SDL".to_owned();
+        Err(FetchError::Undecodable { location: location.to_owned(), reason })
+    }
 }
 
 /// Why a document could not be fetched. Messages name the location, never header values.
