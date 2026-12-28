@@ -35,6 +35,7 @@ fn importer(tui: &Tui) -> String {
 fn filled() -> Tui {
     let mut tui = tui();
     press(&mut tui, &[KeyCode::Char('5'), KeyCode::Left, KeyCode::Left, KeyCode::Left, KeyCode::Left, KeyCode::Left]);
+    press(&mut tui, &[KeyCode::Left]);
     press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
     type_text(&mut tui, CURLS_URL);
     press(&mut tui, &[KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')]);
