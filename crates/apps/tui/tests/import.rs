@@ -210,3 +210,14 @@ async fn the_draft_pane_keeps_the_file_shown_in_view_past_the_rows_it_lists() {
     let shown = screen(&tui, SIZE);
     assert!(shown.lines().any(|line| line.contains("▸ ") && line.contains("f8.api.yaml")), "{shown}");
 }
+
+#[test]
+fn drafting_never_shows_the_user_and_password_of_a_url() {
+    let mut tui = tui();
+    press(&mut tui, &[KeyCode::Char('5'), KeyCode::Down, KeyCode::Enter]);
+    type_text(&mut tui, "https://ada:pw@specs.test/users.yaml");
+    let ask = press(&mut tui, &[KeyCode::Enter, KeyCode::Char('d')]);
+    let Some(Ask::Import(request)) = ask else { panic!("d drafts: {ask:?}") };
+    assert_eq!(request.source, "https://ada:pw@specs.test/users.yaml", "the engine fetches the URL as given");
+    assert_eq!(status(&tui), "drafting the import of https://***@specs.test/users.yaml…");
+}
