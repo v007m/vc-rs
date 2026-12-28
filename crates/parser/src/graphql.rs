@@ -7,6 +7,8 @@ use apollo_parser::cst::{CstNode, Definition, OperationDefinition, Type, Variabl
 use apollo_parser::{Parser, SyntaxNode, SyntaxTree};
 use serde::{Deserialize, Serialize};
 
+use crate::graphql_selection::{self, Fragments, Selection};
+
 /// What an operation does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -31,6 +33,9 @@ pub struct GraphqlOperation {
     pub variables: Vec<GraphqlVariable>,
     /// The bytes of its keyword (`query`), or of the `{` that opens a shorthand query.
     pub head: Range<usize>,
+    /// What it selects, its fragments read in (V3209).
+    #[serde(default)]
+    pub selection: Selection,
 }
 
 /// One variable an operation declares.
@@ -76,8 +81,9 @@ pub fn parse_document(text: &str) -> Result<GraphqlDocument, Vec<GraphqlProblem>
     let defines_types = definitions.iter().any(|definition| {
         !matches!(definition, Definition::OperationDefinition(_) | Definition::FragmentDefinition(_))
     });
+    let fragments = graphql_selection::fragments(&tree.document());
     let operations = definitions.iter().filter_map(|definition| match definition {
-        Definition::OperationDefinition(operation) => Some(read(operation)),
+        Definition::OperationDefinition(operation) => Some(read(operation, &fragments)),
         _ => None,
     });
     Ok(GraphqlDocument { operations: operations.collect(), defines_types })
@@ -95,8 +101,8 @@ fn syntax(tree: &SyntaxTree, text: &str) -> Result<(), Vec<GraphqlProblem>> {
     if problems.is_empty() { Ok(()) } else { Err(problems) }
 }
 
-/// The name, kind, variables and head of `operation`.
-fn read(operation: &OperationDefinition) -> GraphqlOperation {
+/// The name, kind, variables, head and selection of `operation`, with the document's `fragments`.
+fn read(operation: &OperationDefinition, fragments: &Fragments) -> GraphqlOperation {
     let keyword = operation.operation_type();
     let kind = keyword.as_ref().map_or(OperationKind::Query, |kind| {
         if kind.mutation_token().is_some() {
@@ -114,7 +120,8 @@ fn read(operation: &OperationDefinition) -> GraphqlOperation {
     };
     let declared = operation.variable_definitions().into_iter().flat_map(|list| list.variable_definitions());
     let variables = declared.filter_map(|definition| variable(&definition)).collect();
-    GraphqlOperation { name: operation.name().map(|name| name.text().to_string()), kind, variables, head }
+    let selection = graphql_selection::selection(operation.selection_set(), fragments);
+    GraphqlOperation { name: operation.name().map(|name| name.text().to_string()), kind, variables, head, selection }
 }
 
 /// The name of the variable `definition` declares, and whether it needs a value.

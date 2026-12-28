@@ -1,0 +1,14 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v3209_unselected_field/project
+---
+warning[V3209]: the document does not select `role` under `data.user`
+ --> services/accounts/lookup.test.yaml:9:11
+  |
+9 |           data.user.role: admin
+  |           ^^^^^^^^^^^^^^ not selected
+ ::: services/accounts/accounts.api.yaml:9:9
+  |
+9 |         query GetUser($id: ID!) {
+  |         ----- the operation
+  = help: the operation `GetUser` selects `email`, `id`, `name` there; add `role` to the document, or fix the path

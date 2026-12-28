@@ -1,0 +1,45 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v3209_unselected_field/project
+---
+{
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V3209",
+      "severity": "warning",
+      "message": "the document does not select `role` under `data.user`",
+      "primary": {
+        "span": {
+          "path": "services/accounts/lookup.test.yaml",
+          "line": 9,
+          "column": 11,
+          "endLine": 9,
+          "endColumn": 25
+        },
+        "text": "not selected"
+      },
+      "secondary": [
+        {
+          "span": {
+            "path": "services/accounts/accounts.api.yaml",
+            "line": 9,
+            "column": 9,
+            "endLine": 9,
+            "endColumn": 14
+          },
+          "text": "the operation"
+        }
+      ],
+      "notes": [],
+      "help": [
+        "the operation `GetUser` selects `email`, `id`, `name` there; add `role` to the document, or fix the path"
+      ],
+      "fixes": []
+    }
+  ]
+}

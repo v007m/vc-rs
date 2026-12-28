@@ -15,6 +15,7 @@ mod graphql;
 mod graphql_names;
 mod graphql_operations;
 mod graphql_schemas;
+mod graphql_selections;
 mod graphql_undeclared;
 mod graphql_values;
 mod graphql_variables;
@@ -104,6 +105,7 @@ impl LintRegistry {
             Box::new(graphql_undeclared::GraphqlUndeclared),
             Box::new(graphql_schemas::GraphqlSchemas),
             Box::new(graphql_values::GraphqlValues),
+            Box::new(graphql_selections::GraphqlSelections),
             Box::new(sigv4_scopes::Sigv4Scopes),
             Box::new(jwt_keys::ShortHmacKeys),
             Box::new(status_kinds::StatusKinds),

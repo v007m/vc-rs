@@ -2641,6 +2641,12 @@ Round 174 (28 December 2026; #193's follow-up D1726, the header lock and New aut
 | D1864 | A release only undoes its own write | `SecretSink::release` in a project takes the names out only while `.env.schema`'s digest is still the one the keep's write left; once the file changed (a hand edit, another tab, a duplicate line), nothing is removed and the error says "NAME stays declared in .env.schema; remove it in Settings › Secrets if nothing uses it." New auth… and the api tab's save (D1861) show that line. The api tab's save also checks it can be sent before declaring anything, and a save that writes nothing always releases what it declared. New auth… refuses with the JSON note when the config read at Add is not `vibranium.config.yaml` | refines D1857, D1861 |
 | D1849 | A partial keep names what was kept | `SecretSink::keep` reports each name as it is kept; when the keychain refuses one part way, New auth…'s error names those stored and trying again neither refuses nor asks for them | refines D1844, D1843 |
 
+Round 175 (28 December 2026; #129, the rest of #90's GraphQL plan: the V3209 selection lint and `vc import graphql`; decided in design under the standing rule for refinements; numbered from D1865):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1865 | What V3209 checks | V3209 (D347) warns at a `body.match` or `poll.until` key under `data`, in a `graphql` api's own `expect` or in a test, step or action that calls it, that the operation `operationName` picks (else the only one) does not select. The path is walked by response key (an alias, else the field name) through `vc-parser`'s `Selection` of the operation, its inline fragments and the fragments it spreads read in; `[n]`, `.n` and `[*]` step into a list. A scalar field, a spread of a fragment the document does not define (or a cycle, or more than 10,000 fields read) leaves its level open and unchecked, and a key that is no GraphQL name stops the walk. The help lists what is selected there, after the close name when there is one; there is no fix, since either the path or the document may be wrong. Templates such as a `save` from `${response.body.data…}` are not checked | refines D347 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

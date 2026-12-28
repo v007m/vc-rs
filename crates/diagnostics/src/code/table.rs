@@ -118,6 +118,7 @@ code_table! {
     V3202 = 3202, Warning, "`cache` on a per-test action";
     V3203 = 3203, Warning, "Call to a `deprecated` api";
     V3204 = 3204, Warning, "Unquoted value that YAML cut at `  # ` (a comment)";
+    V3209 = 3209, Warning, "A check reads a GraphQL field the document does not select";
     V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test or step ID breaks the convention";
