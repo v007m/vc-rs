@@ -5,6 +5,7 @@ import {
   credentialHeader,
   safeBody,
   safeQuery,
+  safeRows,
   safeUrl,
   TabStore,
   workspaceOf,
@@ -104,6 +105,19 @@ describe('kept tabs (D1691)', () => {
     expect(back?.kind === 'scratch' && back.headers.map((row) => [row.name, row.value])).toEqual([
       ['X-Auth', ''],
       ['Accept', 'text/plain'],
+    ]);
+  });
+
+  it('keeps a credential row whose value is only a secret reference (D1845)', () => {
+    const rows = [
+      { name: 'Authorization', value: '${secret.SHOP_TOKEN}', on: true },
+      { name: 'X-Api-Key', value: ' ${ secret.KEY } ', on: true },
+      { name: 'Authorization', value: 'Bearer ${secret.SHOP_TOKEN}', on: false },
+    ];
+    expect(safeRows(rows).map((row) => row.value)).toEqual([
+      '${secret.SHOP_TOKEN}',
+      ' ${ secret.KEY } ',
+      '',
     ]);
   });
 

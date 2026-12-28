@@ -1,0 +1,105 @@
+import { render, screen, within } from '@testing-library/svelte';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { Row } from './apiForm.ts';
+import RowsEditor from './RowsEditor.svelte';
+import type { SecretHolds, SecretSink } from './secretSink.ts';
+
+const VALUE = 'key-77aa-never-kept';
+
+function setup(holds: SecretHolds = 'values', stored: string[] = []) {
+  const rows: Row[] = $state([
+    { name: 'x-api-key', value: VALUE, on: true },
+    { name: 'accept', value: '${var.accept}', on: true },
+    { name: 'x-empty', value: '', on: true },
+  ]);
+  const sink: SecretSink = {
+    holds,
+    names: vi.fn(async () => stored),
+    keep: vi.fn(async () =>
+      holds === 'values' ? 'Stored X_API_KEY in your OS keychain.' : 'Declared X_API_KEY.',
+    ),
+  };
+  render(RowsEditor, {
+    rows,
+    noun: 'Header',
+    empty: 'No headers.',
+    onadd: () => {},
+    onremove: () => {},
+    lock: sink,
+  });
+  return { rows, sink, user: userEvent.setup() };
+}
+
+describe('RowsEditor header lock (§3.4, D1726)', () => {
+  it('offers Lock only on a typed value', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'Lock x-api-key' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lock accept' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lock x-empty' })).toBeNull();
+  });
+
+  it('in the Scratch Pad stores the value and puts its reference in the row', async () => {
+    const { rows, sink, user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    const name = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Secret name' });
+    expect(name.value).toBe('X_API_KEY');
+    await user.click(within(dialog).getByRole('button', { name: 'Store and lock' }));
+    expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: VALUE }]);
+    expect(rows[0]?.value).toBe('${secret.X_API_KEY}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent?.trim()).toBe(
+      'Stored X_API_KEY in your OS keychain.',
+    );
+    expect(screen.queryByRole('link', { name: 'Open Settings › Secrets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lock x-api-key' })).toBeNull();
+  });
+
+  it('refuses a name the keychain holds, keeping the value in the row (D1843)', async () => {
+    const { rows, sink, user } = setup('values', ['X_API_KEY']);
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Store and lock' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'X_API_KEY is a Scratch Pad secret already: pick another name, or replace its value in Your settings.',
+    );
+    expect(sink.keep).not.toHaveBeenCalled();
+    expect(rows[0]?.value).toBe(VALUE);
+  });
+
+  it('disables the lock for a bad name', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    const name = within(dialog).getByRole('textbox', { name: 'Secret name' });
+    await user.clear(name);
+    await user.type(name, '1KEY');
+    const lock = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Store and lock' });
+    expect(lock.disabled).toBe(true);
+  });
+
+  it('in a project declares the name, copies the reference and links Settings › Secrets', async () => {
+    const { rows, sink, user } = setup('names');
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Lock and copy' }));
+    expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: '' }]);
+    expect(rows[0]?.value).toBe('${secret.X_API_KEY}');
+    expect(await navigator.clipboard.readText()).toBe('${secret.X_API_KEY}');
+    expect(screen.getByRole('status').textContent).toContain('Declared X_API_KEY. Copied.');
+    const link = screen.getByRole('link', { name: 'Open Settings › Secrets' });
+    expect(link.getAttribute('href')).toBe('/settings#secrets-h');
+  });
+
+  it('shows no Lock without a sink', () => {
+    render(RowsEditor, {
+      rows: [{ name: 'x-api-key', value: VALUE, on: true }],
+      noun: 'Header',
+      empty: '',
+      onadd: () => {},
+      onremove: () => {},
+    });
+    expect(screen.queryByRole('button', { name: /^Lock/ })).toBeNull();
+  });
+});

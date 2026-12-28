@@ -18,6 +18,7 @@
   import CodePanel from './CodePanel.svelte';
   import { clientKeyAt } from './keys.ts';
   import type { ClientLayout } from './layout.svelte.ts';
+  import type { ClientSecrets } from './newAuth.svelte.ts';
   import type { ClientPort } from './port.ts';
   import { harOf, hostOf, suggestedSetup } from './recording.ts';
   import RequestBar from './RequestBar.svelte';
@@ -47,6 +48,7 @@
     workspace,
     tabs,
     auth,
+    secrets,
     importing,
     toasts = getToasts(),
   }: {
@@ -67,6 +69,8 @@
     tabs?: TabStore | undefined;
     /** The auth definitions and Test auth, for the Auth sub-tab. */
     auth?: AuthTest | undefined;
+    /** Where the header lock and New auth… keep secrets (D1726). */
+    secrets?: ClientSecrets | undefined;
     /** A Scratch Pad collection to import on arrival (`?import=scratchpad&only=`, D1690). */
     importing?: string | undefined;
     toasts?: Toasts;
@@ -274,9 +278,15 @@
     <Split {layout}>
       {#snippet first()}
         {#if scratch}
-          <ScratchPanel {client} tab={scratch} {auth} profile={workspace?.project.profile} />
+          <ScratchPanel
+            {client}
+            tab={scratch}
+            {auth}
+            {secrets}
+            profile={workspace?.project.profile}
+          />
         {:else}
-          <RequestPanel {client} {auth} profile={workspace?.project.profile} />
+          <RequestPanel {client} {auth} {secrets} profile={workspace?.project.profile} />
         {/if}
       {/snippet}
       {#snippet second()}

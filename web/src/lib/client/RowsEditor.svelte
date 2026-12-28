@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { MASKED } from '#lib/settings/port.ts';
   import type { Row } from './apiForm.ts';
+  import LockDialog from './LockDialog.svelte';
+  import { lockable, type SecretSink } from './secretSink.ts';
 
   /**
    * A request's query parameters or headers, a row each. A row that is off is left out of the
-   * call and the file; a value that reads a secret shows masked and cannot be edited.
+   * call and the file; a value that reads a secret shows masked and cannot be edited. With a
+   * sink, Lock turns a typed value into a secret (§3.4, D1726).
    */
   let {
     rows,
@@ -12,13 +16,21 @@
     empty,
     onadd,
     onremove,
+    lock,
   }: {
     rows: Row[];
     noun: string;
     empty: string;
     onadd: () => void;
     onremove: (at: number) => void;
+    /** Where a locked value goes; none shows no Lock button. */
+    lock?: SecretSink | undefined;
   } = $props();
+
+  // raw: the row itself, so the lock writes the reference into the list it came from
+  let locking: Row | undefined = $state.raw();
+  let said = $state('');
+  const secretsHref = `${resolve('/settings')}#secrets-h`;
 </script>
 
 <table class="rows" aria-label={`${noun}s`}>
@@ -68,7 +80,15 @@
             />
           {/if}
         </td>
-        <td>
+        <td class="act">
+          {#if lock && lockable(row.value)}
+            <button
+              type="button"
+              class="st-btn st-btn--ghost st-btn--sm"
+              aria-label="Lock {row.name || noun}"
+              onclick={() => (locking = row)}>Lock</button
+            >
+          {/if}
           <button
             type="button"
             class="st-btn st-btn--ghost st-btn--sm vc-btn--row-danger"
@@ -83,6 +103,26 @@
   </tbody>
 </table>
 <button type="button" class="st-btn st-btn--sm add" onclick={onadd}>Add {noun}</button>
+{#if lock}
+  <p class="said" role="status">
+    {said}
+    {#if said && lock.holds === 'names'}
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- secretsHref is resolve('/settings') plus a hash -->
+      <a href={secretsHref}>Open Settings › Secrets</a>
+    {/if}
+  </p>
+{/if}
+{#if lock && locking}
+  <LockDialog
+    sink={lock}
+    row={locking}
+    onclose={() => (locking = undefined)}
+    onlocked={(done) => {
+      locking = undefined;
+      said = done;
+    }}
+  />
+{/if}
 
 <style>
   /* sized to its label like every other button, not stretched by a column parent */
@@ -112,5 +152,16 @@
   }
   .empty {
     color: var(--st-text-secondary);
+  }
+  .act {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .said {
+    margin: 0;
+    color: var(--st-text-secondary);
+  }
+  .said:empty {
+    display: none;
   }
 </style>

@@ -1,0 +1,110 @@
+import { render, screen, within } from '@testing-library/svelte';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthTest } from '#lib/settings/authTest.svelte.ts';
+import AuthPane from './AuthPane.svelte';
+import type { AuthConfigPort, ClientSecrets } from './newAuth.svelte.ts';
+import type { SecretHolds, SecretSink } from './secretSink.ts';
+
+const VALUE = 'pw-41d7-never-shown';
+
+function setup(holds: SecretHolds = 'values') {
+  let auths = ['shopToken'];
+  const auth = new AuthTest({
+    auths: vi.fn(async () => auths),
+    test: vi.fn(async () => ({ api: '', headers: [], query: [], cookies: [] })),
+  });
+  const sink: SecretSink = {
+    holds,
+    names: vi.fn(async () => []),
+    keep: vi.fn(async () => (holds === 'values' ? 'Stored PARTNER_PASSWORD.' : 'Declared it.')),
+  };
+  const config: AuthConfigPort = {
+    read: vi.fn(async () => ({ text: 'auth:\n  - id: shopToken\n', digest: 'd1' })),
+    write: vi.fn(async () => {
+      auths = [...auths, 'partner'];
+    }),
+  };
+  const secrets: ClientSecrets = { sink, config };
+  render(AuthPane, { value: '', auth, secrets });
+  return { sink, config, user: userEvent.setup() };
+}
+
+const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Auth' });
+
+describe('AuthPane New auth… (D1726)', () => {
+  it('opens the form from the select, keeping the auth picked before', async () => {
+    const { user } = setup();
+    await user.selectOptions(select(), 'New auth…');
+    expect(screen.getByRole('dialog', { name: 'New auth' })).toBeTruthy();
+    expect(select().value).toBe('');
+  });
+
+  it('adds a basic auth, its password kept by the sink, and picks it', async () => {
+    const { user, sink, config } = setup();
+    await user.selectOptions(select(), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type' }), 'Basic');
+    await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'partner');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Username' }), 'ops');
+    const value = within(dialog).getByLabelText('Password value');
+    expect(value.getAttribute('type')).toBe('password');
+    await user.type(value, VALUE);
+    const name = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Password secret name',
+    });
+    expect(name.value).toBe('PARTNER_PASSWORD');
+    await user.click(within(dialog).getByRole('button', { name: 'Add auth' }));
+    expect(sink.keep).toHaveBeenCalledWith([{ name: 'PARTNER_PASSWORD', value: VALUE }]);
+    expect(config.write).toHaveBeenCalledWith(
+      [
+        {
+          pointer: '/auth/-',
+          op: 'insert',
+          value: {
+            id: 'partner',
+            type: 'basic',
+            username: 'ops',
+            password: '${secret.PARTNER_PASSWORD}',
+          },
+        },
+      ],
+      'd1',
+    );
+    expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull();
+    await vi.waitFor(() => expect(select().value).toBe('partner'));
+    expect(screen.getByText('Added the auth partner. Stored PARTNER_PASSWORD.')).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain(VALUE);
+  });
+
+  it('in a project asks for each secret’s name only', async () => {
+    const { user } = setup('names');
+    await user.selectOptions(select(), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    expect(within(dialog).queryByLabelText('Token value')).toBeNull();
+    expect(within(dialog).getByRole('textbox', { name: 'Token secret name' })).toBeTruthy();
+    expect(
+      within(dialog).getByText(/its value goes in \.env or your secrets provider/),
+    ).toBeTruthy();
+  });
+
+  it('keeps the Add button off while the form says what is missing, and Cancel forgets it', async () => {
+    const { user, sink } = setup();
+    await user.selectOptions(select(), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
+    expect(add.disabled).toBe(true);
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      'Give the auth a camelCase ID, such as shopToken.',
+    );
+    await user.type(within(dialog).getByLabelText('Token value'), VALUE);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull();
+    expect(sink.keep).not.toHaveBeenCalled();
+  });
+
+  it('offers no New auth… without a place to keep secrets', () => {
+    render(AuthPane, { value: '' });
+    expect(within(select()).queryByRole('option', { name: 'New auth…' })).toBeNull();
+  });
+});
