@@ -325,3 +325,20 @@ async fn an_introspection_result_with_a_byte_order_mark_is_read_as_json() {
     assert_eq!((graphql.schema_file.as_str(), graphql.schema.as_str()), ("schema.json", ACCOUNTS));
     assert_eq!(graphql.operations, accounts_operations());
 }
+
+#[tokio::test]
+async fn an_argument_never_takes_the_name_of_the_base_url_var() {
+    let arg = json!([{ "name": "webhookUrl", "type": wrapped("NON_NULL", named("SCALAR", "String")) }]);
+    let types = json!([
+        object("Query", json!([field("ping", named("SCALAR", "Int"), json!([]))])),
+        object("Mutation", json!([field("register", named("SCALAR", "Boolean"), arg)])),
+    ]);
+    let roots = json!({ "queryType": { "name": "Query" }, "mutationType": { "name": "Mutation" }, "types": types });
+    let draft =
+        read(fetcher(json!(null)), ("a.json", &json!({ "__schema": roots }).to_string()), &opts("webhook")).await;
+    let group = draft.unwrap().groups.remove(0);
+    assert_eq!(group.base_url.as_deref(), Some("${var.webhookUrl}"));
+    let register = &group.graphql.unwrap().operations[1];
+    assert_eq!(register.vars.keys().collect::<Vec<_>>(), ["webhookUrl2"]);
+    assert_eq!(register.variables["webhookUrl"], "${var.webhookUrl2}");
+}

@@ -27,7 +27,7 @@ pub fn draft(
     opts: &ImportOptions,
 ) -> Result<ImportDraft, String> {
     let mut unread = Vec::new();
-    let operations = operations(schema, &mut unread);
+    let operations = operations(schema, &base_var(&opts.file_id), &mut unread);
     if operations.is_empty() {
         return Err("it defines no `Query` or `Mutation` field".to_owned());
     }
@@ -50,8 +50,9 @@ pub fn draft(
 
 /// An api per `Query` then `Mutation` root field, in the schema's order, each with a var per
 /// argument holding a sample of its type; a note in `unread` for each field left out because
-/// its type, or an argument it needs, could not be read.
-fn operations(schema: &Schema<'_>, unread: &mut Vec<ImportNote>) -> Vec<DraftOperation> {
+/// its type, or an argument it needs, could not be read. No var takes the name `base`, the
+/// config var behind the file's `baseUrl`, since an api's var would hide it there.
+fn operations(schema: &Schema<'_>, base: &str, unread: &mut Vec<ImportNote>) -> Vec<DraftOperation> {
     let mut operations: Vec<DraftOperation> = Vec::new();
     let mut writer = Writer::new(schema);
     for (keyword, root) in ["query", "mutation"].into_iter().zip(schema.roots) {
@@ -66,7 +67,7 @@ fn operations(schema: &Schema<'_>, unread: &mut Vec<ImportNote>) -> Vec<DraftOpe
             let mut drafted = DraftOperation { id, document, ..DraftOperation::default() };
             for (arg, ty) in arguments {
                 let wanted = var_name(arg, &drafted.id);
-                let var = free(&wanted, drafted.vars.len(), |var| drafted.vars.contains_key(var));
+                let var = free(&wanted, drafted.vars.len() + 1, |var| var == base || drafted.vars.contains_key(var));
                 drafted.vars.insert(var.clone(), sample(schema, &ty));
                 drafted.variables.insert(arg.to_owned(), format!("${{var.{var}}}"));
             }
@@ -91,9 +92,14 @@ fn usable(name: &str, fallback: &str) -> String {
     if camel.is_empty() { naming::camel(fallback) } else { camel }
 }
 
+/// The config var that holds the base URL of the api file `file_id`: `<fileId>Url`.
+fn base_var(file_id: &str) -> String {
+    format!("{}Url", camel(file_id))
+}
+
 /// The api file `file_id`, its base URL the origin of `location`, else [`LOCAL`] with a note.
 fn group(file_id: &str, location: &str, notes: &mut Vec<ImportNote>) -> DraftGroup {
-    let var = format!("{}Url", camel(file_id));
+    let var = base_var(file_id);
     let mut said = Vec::new();
     let origin = if let Some((origin, _)) = split_origin(location) {
         without_user(origin, &mut said)
