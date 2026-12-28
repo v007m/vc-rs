@@ -104,6 +104,7 @@ mod import_recorded;
 #[cfg(test)]
 mod import_sample;
 mod import_scratchpad;
+mod import_shown;
 mod import_titles;
 mod import_write;
 mod init;

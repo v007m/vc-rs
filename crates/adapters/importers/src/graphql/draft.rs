@@ -2,7 +2,9 @@
 
 use indexmap::IndexMap;
 use serde_json::json;
-use vc_interfaces::{DraftGraphql, DraftGroup, DraftOperation, ImportDraft, ImportNote, ImportOptions, ImportSource};
+use vc_interfaces::{
+    DraftGraphql, DraftGroup, DraftOperation, ImportDraft, ImportNote, ImportOptions, ImportSource, without_credentials,
+};
 
 use super::document::operation;
 use super::sample::sample;
@@ -26,7 +28,7 @@ pub fn draft(
     }
     let mut notes = Vec::new();
     let group = group(&opts.file_id, &source.location, &mut notes);
-    let at = shown(&source.location);
+    let at = without_credentials(&source.location);
     for field in schema.roots[2].map(|root| schema.list(root, "fields")).unwrap_or_default() {
         let message = "not drafted: vc sends queries and mutations over HTTP".to_owned();
         notes.push(ImportNote { at: format!("subscription {}", name(field).unwrap_or_default()), message });
@@ -51,7 +53,8 @@ fn operations(schema: &Schema<'_>) -> Vec<DraftOperation> {
             let id = free(&camel(name(field).unwrap_or_default()), operations.len(), taken);
             let mut drafted = DraftOperation { id, document, ..DraftOperation::default() };
             for (arg, ty) in arguments {
-                let var = var_name(arg, &drafted.id);
+                let wanted = var_name(arg, &drafted.id);
+                let var = free(&wanted, drafted.vars.len(), |var| drafted.vars.contains_key(var));
                 drafted.vars.insert(var.clone(), sample(schema, &ty));
                 drafted.variables.insert(arg.to_owned(), format!("${{var.{var}}}"));
             }
@@ -66,14 +69,6 @@ fn var_name(arg: &str, id: &str) -> String {
     if arg == "id" { format!("{id}Id") } else { camel(arg) }
 }
 
-/// `location` as a note names it: a URL without its user and password.
-fn shown(location: &str) -> String {
-    split_origin(location).map_or_else(
-        || location.to_owned(),
-        |(origin, rest)| format!("{}{rest}", without_user(origin, &mut Vec::new())),
-    )
-}
-
 /// The api file `file_id`, its base URL the origin of `location`, else [`LOCAL`] with a note.
 fn group(file_id: &str, location: &str, notes: &mut Vec<ImportNote>) -> DraftGroup {
     let var = format!("{}Url", camel(file_id));
@@ -84,7 +79,7 @@ fn group(file_id: &str, location: &str, notes: &mut Vec<ImportNote>) -> DraftGro
         said.push(format!("the schema names no server; set `{var}` in the config to its origin"));
         LOCAL.to_owned()
     };
-    notes.extend(said.into_iter().map(|message| ImportNote { at: shown(location), message }));
+    notes.extend(said.into_iter().map(|message| ImportNote { at: without_credentials(location), message }));
     DraftGroup {
         file_id: file_id.to_owned(),
         base_url: Some(format!("${{var.{var}}}")),

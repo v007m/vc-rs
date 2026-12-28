@@ -185,7 +185,7 @@ fn imported(engine: &Engine, request: &ImportRequest) -> anyhow::Result<Outcome>
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let made = runtime.block_on(engine.import(request));
     let notes = made.as_ref().map(|made| lines(request, &made.titles)).unwrap_or_default();
-    let outcome = changes::write(engine, made, &format!("✓ imported {}", request.source));
+    let outcome = changes::write(engine, made, &format!("✓ imported {}", request.shown_source()));
     if matches!(outcome, Outcome::Done) {
         let mut out = stdout::out();
         for note in &notes {

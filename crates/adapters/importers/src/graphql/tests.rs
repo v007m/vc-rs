@@ -223,3 +223,34 @@ async fn a_name_that_is_not_a_graphql_name_is_left_out() {
     let documents: Vec<&str> = operations.iter().map(|drafted| drafted.document.as_str()).collect();
     assert_eq!(documents, ["query Ok {\n  ok\n}\n", "query Worse {\n  worse\n}\n"]);
 }
+
+#[tokio::test]
+async fn two_arguments_that_name_one_var_get_a_var_each() {
+    let arg = |name: &str, ty: Value| json!({ "name": name, "type": ty });
+    let args = json!([
+        arg("id", wrapped("NON_NULL", named("SCALAR", "ID"))),
+        arg("userId", named("SCALAR", "Int")),
+        arg("first_name", named("SCALAR", "String")),
+        arg("firstName", named("SCALAR", "Boolean")),
+    ]);
+    let types = json!([object("Query", json!([field("user", named("SCALAR", "Int"), args)]))]);
+    let schema = json!({ "__schema": { "queryType": { "name": "Query" }, "types": types } });
+    let draft = read(fetcher(json!(null)), ("a.json", &schema.to_string()), &opts("a")).await.unwrap();
+    let drafted = &draft.groups[0].graphql.as_ref().unwrap().operations[0];
+    let vars: Vec<(&str, &Value)> = drafted.vars.iter().map(|(name, value)| (name.as_str(), value)).collect();
+    assert_eq!(
+        vars,
+        [("userId", &json!("1")), ("userId2", &json!(1)), ("firstName", &json!("")), ("firstName2", &json!(true))]
+    );
+    let variables: Vec<(&str, &str)> =
+        drafted.variables.iter().map(|(arg, template)| (arg.as_str(), template.as_str())).collect();
+    assert_eq!(
+        variables,
+        [
+            ("id", "${var.userId}"),
+            ("userId", "${var.userId2}"),
+            ("first_name", "${var.firstName}"),
+            ("firstName", "${var.firstName2}")
+        ]
+    );
+}

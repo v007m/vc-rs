@@ -144,3 +144,24 @@ async fn what_is_not_a_schema_is_refused() {
     let why = "a schema document must not contain an operation definition";
     assert_eq!(reason, format!("cannot read specs/bad.graphql: it is not a GraphQL schema: {why}"));
 }
+
+#[tokio::test]
+async fn a_user_and_password_in_the_source_are_never_shown() {
+    let at = "http://ada:pw@localhost:7421/graphql/schema.graphql";
+    let engine = engine(&[("vibranium.config.yaml", CONFIG)], vec![served(SDL)]);
+    let changes = engine.import(&request(at)).await.unwrap();
+    assert_eq!(changes.titles[0], "Import 3 apis from http://***@localhost:7421/graphql/schema.graphql");
+    assert!(changes.titles.iter().all(|title| !title.contains("pw")), "{:?}", changes.titles);
+    let engine = engine_with_answers(vec![served("query { user { id } }")]);
+    let (reason, help) = refusal(engine.import(&request(at)).await);
+    assert!(reason.starts_with("cannot read http://***@localhost:7421/"), "{reason}");
+    assert!(!format!("{reason}{help}").contains("pw"), "{reason}");
+    let unserved = ImportRequest { kind: "openapi".to_owned(), ..request("https://ada:pw@specs.test/users.yaml") };
+    let (reason, _) = refusal(engine_with_answers(vec![status(404)]).import(&unserved).await);
+    assert_eq!(reason, "cannot fetch https://***@specs.test/users.yaml: the server answered 404 Not Found");
+    assert_eq!(request(at).shown_source(), "http://***@localhost:7421/graphql/schema.graphql");
+}
+
+fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {
+    engine(&[("vibranium.config.yaml", CONFIG)], answers)
+}

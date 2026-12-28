@@ -19,7 +19,7 @@ use crate::import_scratchpad::SCRATCHPAD;
 use crate::import_titles::origin_of;
 use crate::snapshot_guard::SnapshotGuard;
 use crate::spec_headers::SpecHeaders;
-use crate::{Changes, Engine, EngineError, import_write};
+use crate::{Changes, Engine, EngineError, import_shown, import_write};
 
 /// What `vc import <kind> <url-or-file>` reads and what it makes of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -99,6 +99,11 @@ impl Engine {
     /// given for a recording of several origins; [`EngineError::Invalid`] when the result would
     /// not compile.
     pub async fn import(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
+        import_shown::shown(self.import_given(request).await)
+    }
+
+    /// As [`Engine::import`], showing the source as it was given.
+    async fn import_given(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
         let project = self.authoring()?;
         if let Some(ids) = request.source.strip_prefix(SCRATCHPAD) {
             let draft = self.scratchpad_draft(ids, request).await?;
