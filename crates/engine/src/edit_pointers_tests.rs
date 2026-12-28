@@ -245,3 +245,21 @@ async fn a_set_adds_a_missing_list_of_maps_that_an_insert_then_extends() {
     let added = "http:\n  tls:\n    clients:\n      - cert: ${secret.SHOP_TOKEN}\n        id: shopCert\n        key: ${secret.SHOP_TOKEN}\nauth:\n  - clientCert: shopCert\n    id: shop\n    type: mtls\n  - id: partner\n    password: ${secret.SHOP_TOKEN}\n    type: basic\n    username: ops\n";
     assert_eq!(fs::read_to_string(dir.path().join(CONFIG_PATH)).unwrap(), format!("{CONFIG}{added}"));
 }
+
+/// New auth… on a key that holds nothing (D1848): the empty key is removed, then the list is set
+/// in its place; a non-empty flow list is refused rather than replaced.
+#[tokio::test]
+async fn an_empty_key_is_removed_then_set_and_a_flow_list_is_never_replaced() {
+    let (dir, engine) = project();
+    fs::write(dir.path().join(CONFIG_PATH), format!("{CONFIG}auth:\nhttp: {{tls: {{clients: [{{id: p}}]}}}}\n"))
+        .unwrap();
+    let auth = r#"[{"id": "shop", "type": "bearer", "token": "${secret.SHOP_TOKEN}"}]"#;
+    let request =
+        edits(&engine, CONFIG_PATH, vec![edit("/auth", EditOp::Remove, ""), edit("/auth", EditOp::Set, auth)]);
+    let text = engine.edit_by_pointer(&request).await.unwrap().text;
+    let set = "  - id: shop\n    token: ${secret.SHOP_TOKEN}\n    type: bearer\n";
+    assert!(text.ends_with(&format!("http: {{tls: {{clients: [{{id: p}}]}}}}\nauth:\n{set}")), "{text}");
+    let client = r#"{"id": "shopCert", "key": "${secret.SHOP_TOKEN}"}"#;
+    let flow = edits(&engine, CONFIG_PATH, vec![edit("/http/tls/clients/-", EditOp::Insert, client)]);
+    assert!(engine.edit_by_pointer(&flow).await.is_err());
+}
