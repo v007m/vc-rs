@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AUTH_KINDS, KIND_IDS, authEdits, hasBlockKey, words } from './authKinds.ts';
+import { AUTH_KINDS, KIND_IDS, authEdits, words } from './authKinds.ts';
+import { parseShape } from './configShape.ts';
 
 const CONFIG = `syntaxVersion: 2
 project: shop
@@ -55,48 +56,67 @@ describe('auth kinds (D1726)', () => {
   });
 });
 
-describe('hasBlockKey', () => {
-  it('finds a key under its parents, past comments and blank lines', () => {
-    expect(hasBlockKey(CONFIG, ['auth'])).toBe(true);
-    expect(hasBlockKey(CONFIG, ['http', 'tls', 'clients'])).toBe(true);
-    expect(hasBlockKey(CONFIG, ['http', 'retry'])).toBe(true);
-  });
-
-  it('does not find a key outside its parent, at another depth, or by its prefix', () => {
-    expect(hasBlockKey(CONFIG, ['http', 'clients'])).toBe(false);
-    expect(hasBlockKey(CONFIG, ['tls'])).toBe(false);
-    expect(hasBlockKey(CONFIG, ['http', 'tls', 'ca', 'x'])).toBe(false);
-    expect(hasBlockKey('authX: 1\n', ['auth'])).toBe(false);
-    expect(hasBlockKey('http:\n  retry: 2\nauth: []\n', ['http', 'auth'])).toBe(false);
-    expect(hasBlockKey('http: {tls: {clients: []}}\n', ['http', 'tls', 'clients'])).toBe(false);
-    expect(hasBlockKey('', ['auth'])).toBe(false);
-  });
-
-  it('reads CRLF line ends', () => {
-    expect(hasBlockKey('http:\r\n  tls:\r\n    clients: []\r\n', ['http', 'tls', 'clients'])).toBe(
-      true,
-    );
-  });
-});
-
 describe('authEdits', () => {
   const auth = { id: 'shop', type: 'bearer', token: '${secret.SHOP_TOKEN}' };
-  const client = { id: 'shop', cert: '${secret.C}', key: '${secret.K}' };
+  const client = { id: 'shopCert', cert: '${secret.C}', key: '${secret.K}' };
+  const plan = (text: string, built: Parameters<typeof authEdits>[0] = { auth, client }) =>
+    authEdits(built, parseShape(text) ?? null);
 
-  it('adds an item to lists the config has', () => {
-    expect(authEdits({ auth, client }, CONFIG)).toEqual([
-      { pointer: '/http/tls/clients/-', op: 'insert', value: client },
-      { pointer: '/auth/-', op: 'insert', value: auth },
-    ]);
+  it('adds an item to lists the config has, past comments and blank lines', () => {
+    expect(plan(CONFIG)).toEqual({
+      edits: [
+        { pointer: '/http/tls/clients/-', op: 'insert', value: client },
+        { pointer: '/auth/-', op: 'insert', value: auth },
+      ],
+    });
+  });
+
+  it('adds to a list written as flow, quoted or with a space before its colon, never replacing it', () => {
+    const insert = { edits: [{ pointer: '/auth/-', op: 'insert', value: auth }] };
+    expect(plan('"auth":\n  - id: partner\n', { auth })).toEqual(insert);
+    expect(plan('auth :\n  - id: partner\n', { auth })).toEqual(insert);
+    expect(plan('{"auth": [{"id": "partner"}]}', { auth })).toEqual(insert);
+    expect(plan('http: {tls: {clients: [{id: partner}]}}\n')).toEqual({
+      edits: [
+        { pointer: '/http/tls/clients/-', op: 'insert', value: client },
+        { pointer: '/auth', op: 'set', value: [auth] },
+      ],
+    });
   });
 
   it('sets a new list, with the maps above it, where the config has none', () => {
-    expect(authEdits({ auth, client }, 'project: shop\n')).toEqual([
-      { pointer: '/http/tls/clients', op: 'set', value: [client] },
+    expect(plan('project: shop\nhttp:\n  retry: 2\n')).toEqual({
+      edits: [
+        { pointer: '/http/tls/clients', op: 'set', value: [client] },
+        { pointer: '/auth', op: 'set', value: [auth] },
+      ],
+    });
+  });
+
+  it('replaces a key that holds nothing, or a map above it that does', () => {
+    const empty = (at: string) => [
+      { pointer: at, op: 'remove' },
       { pointer: '/auth', op: 'set', value: [auth] },
-    ]);
-    expect(authEdits({ auth }, 'project: shop\n')).toEqual([
-      { pointer: '/auth', op: 'set', value: [auth] },
-    ]);
+    ];
+    expect(plan('auth:\n', { auth })).toEqual({ edits: empty('/auth') });
+    expect(plan('auth: ~\n', { auth })).toEqual({ edits: empty('/auth') });
+    expect(plan('http:\n  tls:\n', { auth, client })).toEqual({
+      edits: [
+        { pointer: '/http/tls', op: 'remove' },
+        { pointer: '/http/tls/clients', op: 'set', value: [client] },
+        { pointer: '/auth', op: 'set', value: [auth] },
+      ],
+    });
+    expect(plan('auth: []\n', { auth })).toEqual({
+      edits: [{ pointer: '/auth/-', op: 'insert', value: auth }],
+    });
+  });
+
+  it('refuses a key that holds a map or text where a list or map belongs', () => {
+    expect(plan('auth: {id: shop}\n', { auth })).toEqual({
+      problem: 'auth in the config is not a list.',
+    });
+    expect(plan('http: plain\n')).toEqual({ problem: 'http is not a map.' });
+    expect(plan('- a\n', { auth })).toEqual({ problem: 'The config is not a map.' });
   });
 });

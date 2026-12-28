@@ -9,7 +9,7 @@ import {
   secretNameProblem,
   secretRef,
   upperSnake,
-  workspaceSink,
+  sinkFor,
   type SecretSink,
 } from './secretSink.ts';
 
@@ -81,6 +81,21 @@ describe('keychainSink', () => {
     ]);
     expect(said).toBe('Stored A, B in your OS keychain.');
   });
+
+  it('tells each name as it is stored, so a failure part way says which were', async () => {
+    const port = keychain();
+    vi.mocked(port.set).mockResolvedValueOnce().mockRejectedValueOnce(new Error('locked'));
+    const kept: string[] = [];
+    const keeping = keychainSink(port).keep(
+      [
+        { name: 'A', value: 'v-1' },
+        { name: 'B', value: 'v-2' },
+      ],
+      (name) => kept.push(name),
+    );
+    await expect(keeping).rejects.toThrow('locked');
+    expect(kept).toEqual(['A']);
+  });
 });
 
 describe('schemaSink', () => {
@@ -94,6 +109,9 @@ describe('schemaSink', () => {
       { name: 'NEW', value: '' },
     ]);
     expect(port.write).toHaveBeenCalledWith('# shop\nOLD=\nNEW=\n', 'd1');
+    const kept: string[] = [];
+    await sink.keep([{ name: 'X', value: '' }], (name) => kept.push(name));
+    expect(kept).toEqual(['X']);
     expect(said).toBe(
       'Declared NEW in .env.schema. Set OLD, NEW in .env or your secrets provider.',
     );
@@ -116,24 +134,19 @@ describe('schemaSink', () => {
   });
 });
 
-describe('workspaceSink', () => {
-  it('picks the keychain in the Scratch Pad and the schema in a project, at each call', async () => {
-    let scratchpad = true;
-    const sinks: Record<'values' | 'names', SecretSink> = {
-      values: { holds: 'values', names: async () => ['K'], keep: async () => 'kept' },
-      names: { holds: 'names', names: async () => ['S'], keep: async () => 'declared' },
-    };
-    const sink = workspaceSink(() => scratchpad, sinks);
-    expect([sink.holds, await sink.names(), await sink.keep([])]).toEqual([
-      'values',
-      ['K'],
-      'kept',
-    ]);
-    scratchpad = false;
-    expect([sink.holds, await sink.names(), await sink.keep([])]).toEqual([
-      'names',
-      ['S'],
-      'declared',
-    ]);
+describe('sinkFor', () => {
+  const sinks: Record<'values' | 'names', SecretSink> = {
+    values: { holds: 'values', names: async () => [], keep: async () => '' },
+    names: { holds: 'names', names: async () => [], keep: async () => '' },
+  };
+
+  it('picks the keychain in the Scratch Pad and the schema in a project', () => {
+    expect(sinkFor({ name: '', scratchpad: true }, sinks)).toBe(sinks.values);
+    expect(sinkFor({ name: 'shop', scratchpad: false }, sinks)).toBe(sinks.names);
+  });
+
+  it('offers none while the workspace is not known yet, or failed to load (D1847)', () => {
+    expect(sinkFor({ name: undefined, scratchpad: false }, sinks)).toBeUndefined();
+    expect(sinkFor({ name: '', scratchpad: false }, sinks)).toBeUndefined();
   });
 });

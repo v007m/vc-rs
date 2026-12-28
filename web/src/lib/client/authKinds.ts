@@ -1,4 +1,5 @@
-import type { PointerEdit } from '#lib/settings/configEdits.ts';
+import { token, type PointerEdit } from '#lib/settings/configEdits.ts';
+import type { Shape } from './configShape.ts';
 
 /** One field of the New auth form: the key it writes, and how it is asked for. */
 export type AuthField = Readonly<{
@@ -14,6 +15,8 @@ export type AuthField = Readonly<{
   /** Written as a list of the words typed, split at spaces and commas. */
   list?: true;
   hint?: string;
+  /** What text written as is must match, as `vc check` holds it (V2316); a `${…}` is not checked. */
+  pattern?: Readonly<{ test: RegExp; says: string }>;
 }>;
 
 /** A filled field as the file holds it: text, a list, or a secret's reference. */
@@ -45,6 +48,12 @@ function certified(id: string, type: string, values: Written): Built {
   const clientCert = `${id}Cert`;
   return { auth: { id, type, clientCert }, client: { id: clientCert, ...values } };
 }
+
+/** An `awsSigV4` region or service written as text: lowercase letters, digits and `-` (V2316). */
+const SIGNING_NAME = {
+  test: /^[a-z0-9-]+$/,
+  says: 'takes lowercase letters, digits and -',
+} as const;
 
 const OAUTH: readonly AuthField[] = [
   { key: 'tokenUrl', label: 'Token URL', hint: 'https://login.example.com/oauth/token' },
@@ -86,8 +95,8 @@ export const AUTH_KINDS = {
   awsSigV4: {
     label: 'AWS SigV4',
     fields: [
-      { key: 'region', label: 'Region', hint: 'us-east-1' },
-      { key: 'service', label: 'Service', hint: 'execute-api' },
+      { key: 'region', label: 'Region', hint: 'us-east-1', pattern: SIGNING_NAME },
+      { key: 'service', label: 'Service', hint: 'execute-api', pattern: SIGNING_NAME },
       { key: 'accessKeyId', label: 'Access key ID', secret: true },
       { key: 'secretAccessKey', label: 'Secret access key', secret: true },
       { key: 'sessionToken', label: 'Session token', secret: true, optional: true },
@@ -114,35 +123,49 @@ export function words(text: string): string[] {
   return text.split(/[\s,]+/).filter((word) => word !== '');
 }
 
+/** What New auth… writes into the config, or why it cannot. */
+export type Planned = Readonly<{ edits: PointerEdit[] }> | Readonly<{ problem: string }>;
+
+function pointerOf(path: readonly string[]): string {
+  return `/${path.map(token).join('/')}`;
+}
+
 /**
- * Whether the block-style YAML `text` has the key `path` names, each key directly under the
- * one before it. A flow map (`http: {tls: …}`) reads as not having it.
+ * Adds `value` to the list at `path` of the config `shape`: an item at its end when it is a
+ * list; the list with it when the key is missing; and when the key, or a map above it, holds
+ * nothing (`auth:`, `auth: ~`), that empty key removed first. An existing list is never
+ * replaced, and a key holding anything else is a problem.
  */
-export function hasBlockKey(text: string, path: readonly string[]): boolean {
-  let [depth, parent, child] = [0, -1, 0];
-  for (const line of text.split(/\r?\n/)) {
-    if (/^\s*(#.*)?$/.test(line)) continue;
-    const lead = line.length - line.trimStart().length;
-    if (depth > 0 && lead <= parent) return false;
-    if (depth > 0 && child < 0) child = lead;
-    if (lead !== child) continue;
-    if (!line.trimStart().startsWith(`${path[depth] ?? ''}:`)) continue;
-    [depth, parent, child] = [depth + 1, lead, -1];
-    if (depth === path.length) return true;
+function added(shape: Shape, path: readonly string[], value: unknown): Planned {
+  let node: Shape = shape;
+  for (const [at, key] of path.entries()) {
+    const here = path.slice(0, at);
+    if (node === null && at > 0) {
+      const set = { pointer: pointerOf(path), op: 'set', value: [value] } as const;
+      return { edits: [{ pointer: pointerOf(here), op: 'remove' }, set] };
+    }
+    if (!(node instanceof Map))
+      return { problem: `${here.join('.') || 'The config'} is not a map.` };
+    if (!node.has(key)) return { edits: [{ pointer: pointerOf(path), op: 'set', value: [value] }] };
+    node = node.get(key) ?? null;
   }
-  return false;
+  if (Array.isArray(node))
+    return { edits: [{ pointer: `${pointerOf(path)}/-`, op: 'insert', value }] };
+  if (node !== null) return { problem: `${path.join('.')} in the config is not a list.` };
+  return {
+    edits: [
+      { pointer: pointerOf(path), op: 'remove' },
+      { pointer: pointerOf(path), op: 'set', value: [value] },
+    ],
+  };
 }
 
-/** Adds `value` to the list at `path`: an item at its end, or the list with it when there is none. */
-function added(text: string, path: readonly string[], value: unknown): PointerEdit {
-  const pointer = `/${path.join('/')}`;
-  return hasBlockKey(text, path)
-    ? { pointer: `${pointer}/-`, op: 'insert', value }
-    : { pointer, op: 'set', value: [value] };
-}
-
-/** The guarded edits that add `built` to the config `text`: its client certificate first. */
-export function authEdits(built: Built, text: string): PointerEdit[] {
-  const client = built.client ? [added(text, ['http', 'tls', 'clients'], built.client)] : [];
-  return [...client, added(text, ['auth'], built.auth)];
+/** The guarded edits that add `built` to the config `shape`: its client certificate first. */
+export function authEdits(built: Built, shape: Shape): Planned {
+  const client = built.client
+    ? added(shape, ['http', 'tls', 'clients'], built.client)
+    : { edits: [] };
+  if ('problem' in client) return client;
+  const auth = added(shape, ['auth'], built.auth);
+  return 'problem' in auth ? auth : { edits: [...client.edits, ...auth.edits] };
 }

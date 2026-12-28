@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { idsOf, parseShape, type Shape } from './configShape.ts';
+
+/** `shape` as plain JSON, maps as objects, for readable expectations. */
+function plain(shape: Shape | undefined): unknown {
+  if (shape instanceof Map) return Object.fromEntries([...shape].map(([k, v]) => [k, plain(v)]));
+  if (Array.isArray(shape)) return shape.map(plain);
+  return shape;
+}
+
+describe('parseShape', () => {
+  it('reads block and flow maps and lists, quoted keys and comments', () => {
+    const text = `# shop
+project: shop
+"auth":
+  - id: a # the first
+    type: bearer
+http: {tls: {clients: [{id: p, hosts: ['x.test']}]}}
+'it''s': "a\\"b"
+`;
+    expect(plain(parseShape(text))).toEqual({
+      project: 'shop',
+      auth: [{ id: 'a', type: 'bearer' }],
+      http: { tls: { clients: [{ id: 'p', hosts: ['x.test'] }] } },
+      "it's": 'a"b',
+    });
+  });
+
+  it('reads an empty value, ~ and null as null, and looks through anchors and tags', () => {
+    const text = 'a:\nb: ~\nc: null\nd: []\ne: {}\nf: &x\n  - 1\ng: *x\nh: !!str v\ni: |\n  t\n';
+    expect(plain(parseShape(text))).toEqual({
+      a: null,
+      b: null,
+      c: null,
+      d: [],
+      e: {},
+      f: ['1'],
+      g: null,
+      h: 'v',
+      i: '|\n  t',
+    });
+  });
+
+  it('reads a JSON config, and a document that does not parse as nothing', () => {
+    expect(plain(parseShape('{"auth": [{"id": "a"}], "n": null}'))).toEqual({
+      auth: [{ id: 'a' }],
+      n: null,
+    });
+    expect(parseShape('auth: [\n  - a: {')).toBeUndefined();
+  });
+});
+
+describe('idsOf', () => {
+  it('finds every id written as text, at any depth', () => {
+    const shape = parseShape(
+      'profiles:\n  - id: dev\nauth:\n  - id: shop\n    vars: {id: 7}\nhttp: {tls: {clients: [{id: shopCert}]}}\nid: [x]\n',
+    );
+    expect([...idsOf(shape ?? null)].sort()).toEqual(['7', 'dev', 'shop', 'shopCert']);
+  });
+});

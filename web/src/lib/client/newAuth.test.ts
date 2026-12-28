@@ -6,23 +6,30 @@ import type { Secret, SecretHolds, SecretSink } from './secretSink.ts';
 
 const VALUE = 'tok-9f2c-never-written';
 
-function setup(holds: SecretHolds = 'values', stored: string[] = []) {
+const CONFIG = 'project: shop\nprofiles:\n  - id: taken\n';
+
+async function setup(holds: SecretHolds = 'values', stored: string[] = [], text = CONFIG) {
   const order: string[] = [];
   const sink: SecretSink = {
     holds,
     names: vi.fn(async () => stored),
-    keep: vi.fn(async (secrets: readonly Secret[]) => {
+    keep: vi.fn(async (secrets: readonly Secret[], kept?: (name: string) => void) => {
       order.push('keep');
+      secrets.forEach(({ name }) => kept?.(name));
       return `Kept ${secrets.map((s) => s.name).join(', ')}.`;
     }),
   };
   const config: AuthConfigPort = {
-    read: vi.fn(async () => ({ text: 'project: shop\n', digest: 'd1' })),
+    read: vi.fn(async () => ({ text, digest: 'd1' })),
+    preview: vi.fn(async () => {
+      order.push('preview');
+    }),
     write: vi.fn(async () => {
       order.push('write');
     }),
   };
-  const form = new NewAuth({ sink, config }, ['taken']);
+  const form = new NewAuth({ sink, config });
+  await form.open();
   return { form, sink, config, order };
 }
 
@@ -42,23 +49,23 @@ describe('suggestedName', () => {
 });
 
 describe('NewAuth', () => {
-  it('says what is missing until the form can be written', () => {
-    const { form } = setup();
+  it('says what is missing until the form can be written', async () => {
+    const { form } = await setup();
     expect(form.problem).toBe('Give the auth a camelCase ID, such as shopToken.');
     form.id = 'Shop';
     expect(form.problem).toBe('Give the auth a camelCase ID, such as shopToken.');
     form.id = 'taken';
-    expect(form.problem).toBe('The config has an auth taken already.');
-    form.id = 'shop';
     expect(form.problem).toBe('Fill in Token.');
     form.values.token = VALUE;
+    expect(form.problem).toBe('The config has an ID taken already.');
+    form.id = 'shop';
     expect(form.problem).toBeUndefined();
     form.names.token = '9BAD';
     expect(form.problem).toBe('Use letters, digits and _, not starting with a digit: SHOP_TOKEN.');
   });
 
-  it('refuses two fields naming one secret', () => {
-    const { form } = setup();
+  it('refuses two fields naming one secret', async () => {
+    const { form } = await setup();
     form.choose('awsSigV4');
     form.id = 'aws';
     Object.assign(form.values, { region: 'eu-west-1', service: 's3' });
@@ -68,14 +75,17 @@ describe('NewAuth', () => {
   });
 
   it('keeps the value, then writes only its reference, and forgets it (Scratch Pad)', async () => {
-    const { form, sink, config, order } = setup();
+    const { form, sink, config, order } = await setup();
     form.id = 'shop';
     form.values.token = VALUE;
     expect(await form.create()).toEqual({
       id: 'shop',
       said: 'Added the auth shop. Kept SHOP_TOKEN.',
     });
-    expect(sink.keep).toHaveBeenCalledWith([{ name: 'SHOP_TOKEN', value: VALUE }]);
+    expect(sink.keep).toHaveBeenCalledWith(
+      [{ name: 'SHOP_TOKEN', value: VALUE }],
+      expect.any(Function),
+    );
     const edits = [
       {
         pointer: '/auth',
@@ -85,12 +95,13 @@ describe('NewAuth', () => {
     ];
     expect(config.write).toHaveBeenCalledWith(edits, 'd1');
     expect(JSON.stringify(vi.mocked(config.write).mock.calls)).not.toContain(VALUE);
-    expect(order).toEqual(['keep', 'write']);
+    expect(order).toEqual(['preview', 'keep', 'write']);
+    expect(config.preview).toHaveBeenCalledWith(edits, 'd1');
     expect(form.values).toEqual({});
   });
 
   it('writes choices, lists and optional fields as typed, leaving out the empty ones', async () => {
-    const { form, config } = setup();
+    const { form, config } = await setup();
     form.choose('oauth2ClientCredentials');
     form.id = 'shopOauth';
     Object.assign(form.values, {
@@ -113,7 +124,7 @@ describe('NewAuth', () => {
   });
 
   it('writes the default choice when none is picked', async () => {
-    const { form, config } = setup();
+    const { form, config } = await setup();
     form.choose('apiKey');
     form.id = 'shopKey';
     Object.assign(form.values, { name: 'x-api-key', value: VALUE });
@@ -130,7 +141,7 @@ describe('NewAuth', () => {
   });
 
   it('refuses a name the keychain holds, keeping and writing nothing (D1843)', async () => {
-    const { form, sink, config } = setup('values', ['SHOP_TOKEN']);
+    const { form, sink, config } = await setup('values', ['SHOP_TOKEN']);
     form.id = 'shop';
     form.values.token = VALUE;
     expect(await form.create()).toBeUndefined();
@@ -141,20 +152,23 @@ describe('NewAuth', () => {
   });
 
   it('in a project asks names only and declares them, sending no value', async () => {
-    const { form, sink } = setup('names', ['SHOP_TOKEN']);
+    const { form, sink } = await setup('names', ['SHOP_TOKEN']);
     form.id = 'shop';
     expect(form.problem).toBeUndefined();
     expect(await form.create()).toEqual({
       id: 'shop',
       said: 'Added the auth shop. Kept SHOP_TOKEN.',
     });
-    expect(sink.keep).toHaveBeenCalledWith([{ name: 'SHOP_TOKEN', value: '' }]);
+    expect(sink.keep).toHaveBeenCalledWith(
+      [{ name: 'SHOP_TOKEN', value: '' }],
+      expect.any(Function),
+    );
     form.names.token = '';
     expect(form.problem).toBe('Fill in Token.');
   });
 
   it('after a failed write, says what was kept and tries the write alone again', async () => {
-    const { form, sink, config } = setup();
+    const { form, sink, config } = await setup();
     vi.mocked(config.write).mockRejectedValueOnce(new ConnectError('moved', Code.Aborted));
     form.choose('basic');
     form.id = 'shop';
@@ -175,7 +189,7 @@ describe('NewAuth', () => {
   });
 
   it('shows the engine’s words for another failure, and a type switch forgets the fields', async () => {
-    const { form, sink } = setup();
+    const { form, sink } = await setup();
     vi.mocked(sink.keep).mockRejectedValueOnce(new ConnectError('keychain locked', Code.Internal));
     form.id = 'shop';
     form.values.token = VALUE;
@@ -184,6 +198,101 @@ describe('NewAuth', () => {
     expect(form.error).toBe('keychain locked');
     form.choose('basic');
     expect([form.kind, form.values, form.names]).toEqual(['basic', {}, {}]);
+  });
+
+  it('after a keychain failure part way, names what was kept and does not refuse it again', async () => {
+    const { form, sink, config } = await setup();
+    vi.mocked(sink.keep).mockImplementationOnce(async (_secrets, kept) => {
+      kept?.('AWS_ACCESS_KEY_ID');
+      throw new ConnectError('keychain locked', Code.Internal);
+    });
+    form.choose('awsSigV4');
+    form.id = 'aws';
+    Object.assign(form.values, { region: 'eu-west-1', service: 's3' });
+    Object.assign(form.values, { accessKeyId: 'AKIA-1', secretAccessKey: VALUE });
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe('keychain locked AWS_ACCESS_KEY_ID kept; try again to add the auth.');
+    vi.mocked(sink.names).mockResolvedValueOnce(['AWS_ACCESS_KEY_ID']);
+    expect(await form.create()).toBeDefined();
+    expect(vi.mocked(config.write).mock.calls).toHaveLength(1);
+  });
+
+  it('in a project writes an optional secret only once it is given a name (D1846)', async () => {
+    const { form, sink, config } = await setup('names');
+    form.choose('awsSigV4');
+    form.id = 'aws';
+    Object.assign(form.values, { region: 'eu-west-1', service: 's3' });
+    expect(form.nameOf('sessionToken')).toBe('');
+    expect(form.suggestion('sessionToken')).toBe('AWS_SESSION_TOKEN');
+    await form.create();
+    const names = vi.mocked(sink.keep).mock.calls[0]?.[0].map(({ name }) => name);
+    expect(names).toEqual(['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']);
+    expect(firstValue(config)).toEqual([
+      {
+        id: 'aws',
+        type: 'awsSigV4',
+        region: 'eu-west-1',
+        service: 's3',
+        accessKeyId: '${secret.AWS_ACCESS_KEY_ID}',
+        secretAccessKey: '${secret.AWS_SECRET_ACCESS_KEY}',
+      },
+    ]);
+    form.names.sessionToken = 'AWS_SESSION_TOKEN';
+    expect(form.nameOf('sessionToken')).toBe('AWS_SESSION_TOKEN');
+  });
+
+  it('refuses a SigV4 region or service that vc check would (V2316), unless it is a template', async () => {
+    const { form } = await setup('names');
+    form.choose('awsSigV4');
+    form.id = 'aws';
+    Object.assign(form.values, { region: 'EU-West-1', service: 's3' });
+    expect(form.problem).toBe('Region takes lowercase letters, digits and -.');
+    form.values.region = '${var.region}';
+    expect(form.problem).toBeUndefined();
+  });
+
+  it('waits for the config before Add, and checks every ID it holds (V2001)', async () => {
+    const text = 'profiles:\n  - id: dev\nhttp:\n  tls:\n    clients:\n      - id: partnerCert\n';
+    const { form, sink, config } = await setup('values', [], text);
+    const fresh = new NewAuth({ sink, config });
+    expect(fresh.problem).toBe('Reading the config…');
+    form.id = 'dev';
+    form.values.token = VALUE;
+    expect(form.problem).toBe('The config has an ID dev already.');
+    form.choose('mtls');
+    form.id = 'partner';
+    Object.assign(form.values, { cert: 'C', key: VALUE });
+    expect(form.problem).toBe('The config has an ID partnerCert already.');
+  });
+
+  it('checks the config as it is when adding: a clash or a misfit keeps nothing', async () => {
+    const { form, sink, config } = await setup();
+    form.id = 'shop';
+    form.values.token = VALUE;
+    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth:\n  - id: shop\n', digest: 'd2' });
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe('The config has an ID shop already.');
+    form.id = 'other';
+    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth: {a: 1}\n', digest: 'd2' });
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe('auth in the config is not a list.');
+    vi.mocked(config.read).mockResolvedValueOnce({ text: 'auth: [\n', digest: 'd2' });
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe('vibranium.config.yaml does not parse; fix it in the editor first.');
+    vi.mocked(config.preview).mockRejectedValueOnce(
+      new ConnectError('edit 1 adds list items only at the end', Code.InvalidArgument),
+    );
+    expect(await form.create()).toBeUndefined();
+    expect(form.error).toBe('edit 1 adds list items only at the end');
+    expect([sink.keep, config.write].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0]);
+  });
+
+  it('says why the config could not be read, and keeps Add off', async () => {
+    const { sink, config } = await setup();
+    vi.mocked(config.read).mockRejectedValueOnce(new ConnectError('gone', Code.NotFound));
+    const form = new NewAuth({ sink, config });
+    await form.open();
+    expect([form.error, form.loaded, form.problem]).toEqual(['gone', false, 'Reading the config…']);
   });
 });
 
@@ -196,8 +305,15 @@ describe('authConfigPort', () => {
     const port = authConfigPort(client as never);
     expect(await port.read()).toEqual({ text: 'a: 1\n', digest: 'd1' });
     expect(client.readFile).toHaveBeenCalledWith({ path: 'vibranium.config.yaml' });
+    await port.preview([{ pointer: '/auth', op: 'set', value: [] }], 'd1');
+    expect(client.editFile).toHaveBeenLastCalledWith({
+      path: 'vibranium.config.yaml',
+      digest: 'd1',
+      edits: [{ pointer: '/auth', op: EditOp.SET, valueJson: '[]' }],
+      write: false,
+    });
     await port.write([{ pointer: '/auth', op: 'set', value: [] }], 'd1');
-    expect(client.editFile).toHaveBeenCalledWith({
+    expect(client.editFile).toHaveBeenLastCalledWith({
       path: 'vibranium.config.yaml',
       digest: 'd1',
       edits: [{ pointer: '/auth', op: EditOp.SET, valueJson: '[]' }],

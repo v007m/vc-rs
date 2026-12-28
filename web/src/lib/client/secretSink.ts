@@ -19,8 +19,11 @@ export interface SecretSink {
   readonly holds: SecretHolds;
   /** The names already in use. */
   names(): Promise<readonly string[]>;
-  /** Keeps each secret; gives back what was done, in words that name no value. */
-  keep(secrets: readonly Secret[]): Promise<string>;
+  /**
+   * Keeps each secret; gives back what was done, in words that name no value. `kept` hears each
+   * name as it is kept, so a failure part way says which ones were.
+   */
+  keep(secrets: readonly Secret[], kept?: (name: string) => void): Promise<string>;
 }
 
 /** The longest secret name the engine takes (`scratchpad_secrets::NAME_LIMIT`). */
@@ -76,8 +79,11 @@ export function keychainSink(port: ScratchSecretsPort): SecretSink {
     async names() {
       return (await port.list()).entries.map(({ name }) => name);
     },
-    async keep(secrets) {
-      for (const { name, value } of secrets) await port.set(name, value);
+    async keep(secrets, kept) {
+      for (const { name, value } of secrets) {
+        await port.set(name, value);
+        kept?.(name);
+      }
       return `Stored ${listed(secrets.map(({ name }) => name))} in your OS keychain.`;
     },
   };
@@ -93,34 +99,32 @@ export function schemaSink(port: SchemaPort): SecretSink {
     async names() {
       return parseSchema((await port.read()).text).map(({ name }) => name);
     },
-    async keep(secrets) {
+    async keep(secrets, kept) {
       const names = secrets.map(({ name }) => name);
       const where = `Set ${listed(names)} in .env or your secrets provider.`;
       const { text, digest } = await port.read();
-      if (digest === undefined) return where;
       const declared = new Set(parseSchema(text).map(({ name }) => name));
-      const fresh = names.filter((name) => !declared.has(name));
-      if (fresh.length === 0) return where;
-      await port.write(
-        fresh.reduce((schema, name) => declare(schema, name), text),
-        digest,
-      );
-      return `Declared ${listed(fresh)} in .env.schema. ${where}`;
+      const fresh = digest === undefined ? [] : names.filter((name) => !declared.has(name));
+      if (digest !== undefined && fresh.length > 0)
+        await port.write(
+          fresh.reduce((schema, name) => declare(schema, name), text),
+          digest,
+        );
+      names.forEach((name) => kept?.(name));
+      return fresh.length ? `Declared ${listed(fresh)} in .env.schema. ${where}` : where;
     },
   };
 }
 
-/** The sink of the workspace open now: the keychain's in the Scratch Pad, else the schema's. */
-export function workspaceSink(
-  scratchpad: () => boolean,
+/**
+ * The sink of the workspace open now: the keychain's in the Scratch Pad, the schema's in a
+ * project, and none while the shell has not said which it is (it is loading, or failed), so
+ * nothing is locked into the wrong place.
+ */
+export function sinkFor(
+  workspace: Readonly<{ name?: string | undefined; scratchpad: boolean }>,
   sinks: Readonly<Record<SecretHolds, SecretSink>>,
-): SecretSink {
-  const pick = () => sinks[scratchpad() ? 'values' : 'names'];
-  return {
-    get holds() {
-      return pick().holds;
-    },
-    names: () => pick().names(),
-    keep: (secrets) => pick().keep(secrets),
-  };
+): SecretSink | undefined {
+  if (workspace.scratchpad) return sinks.values;
+  return workspace.name ? sinks.names : undefined;
 }

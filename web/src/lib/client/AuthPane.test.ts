@@ -21,13 +21,14 @@ function setup(holds: SecretHolds = 'values') {
   };
   const config: AuthConfigPort = {
     read: vi.fn(async () => ({ text: 'auth:\n  - id: shopToken\n', digest: 'd1' })),
+    preview: vi.fn(async () => {}),
     write: vi.fn(async () => {
       auths = [...auths, 'partner'];
     }),
   };
   const secrets: ClientSecrets = { sink, config };
   render(AuthPane, { value: '', auth, secrets });
-  return { sink, config, user: userEvent.setup() };
+  return { sink, config, auth, user: userEvent.setup() };
 }
 
 const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Auth' });
@@ -55,7 +56,10 @@ describe('AuthPane New auth… (D1726)', () => {
     });
     expect(name.value).toBe('PARTNER_PASSWORD');
     await user.click(within(dialog).getByRole('button', { name: 'Add auth' }));
-    expect(sink.keep).toHaveBeenCalledWith([{ name: 'PARTNER_PASSWORD', value: VALUE }]);
+    expect(sink.keep).toHaveBeenCalledWith(
+      [{ name: 'PARTNER_PASSWORD', value: VALUE }],
+      expect.any(Function),
+    );
     expect(config.write).toHaveBeenCalledWith(
       [
         {
@@ -94,13 +98,36 @@ describe('AuthPane New auth… (D1726)', () => {
     const dialog = screen.getByRole('dialog', { name: 'New auth' });
     const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
     expect(add.disabled).toBe(true);
-    expect(within(dialog).getByRole('status').textContent).toBe(
-      'Give the auth a camelCase ID, such as shopToken.',
+    await vi.waitFor(() =>
+      expect(within(dialog).getByRole('status').textContent).toBe(
+        'Give the auth a camelCase ID, such as shopToken.',
+      ),
     );
     await user.type(within(dialog).getByLabelText('Token value'), VALUE);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull();
     expect(sink.keep).not.toHaveBeenCalled();
+  });
+
+  it('keeps Add off until the config is read (D1847)', async () => {
+    const { user, config } = setup();
+    let done = () => {};
+    vi.mocked(config.read).mockReturnValueOnce(
+      new Promise((resolve) => {
+        done = () => resolve({ text: '', digest: 'd1' });
+      }),
+    );
+    await user.selectOptions(select(), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'partner');
+    await user.type(within(dialog).getByLabelText('Token value'), VALUE);
+    const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
+    expect([add.disabled, within(dialog).getByRole('status').textContent]).toEqual([
+      true,
+      'Reading the config…',
+    ]);
+    done();
+    await vi.waitFor(() => expect(add.disabled).toBe(false));
   });
 
   it('offers no New auth… without a place to keep secrets', () => {

@@ -66,7 +66,13 @@
         </label>
       {:else if field.secret}
         <fieldset class="secret">
-          <legend>{field.label}{field.optional ? ' (optional)' : ''}</legend>
+          <legend
+            >{field.label}{field.optional
+              ? values
+                ? ' (optional)'
+                : ' (optional: name it to add it)'
+              : ''}</legend
+          >
           {#if values && field.pem}
             <label class="field">
               Value
@@ -98,6 +104,7 @@
               autocomplete="off"
               spellcheck="false"
               aria-label="{field.label} secret name"
+              placeholder={auth.suggestion(field.key)}
               bind:value={() => auth.nameOf(field.key), (name) => (auth.names[field.key] = name)}
             />
           </label>

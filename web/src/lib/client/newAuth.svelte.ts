@@ -2,6 +2,7 @@ import { Code, ConnectError, type Client } from '@connectrpc/connect';
 import type { EngineService } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { CONFIG_PATH, wireEdits, type PointerEdit } from '#lib/settings/configEdits.ts';
 import { AUTH_KINDS, authEdits, words, type AuthField, type AuthKindId } from './authKinds.ts';
+import { idsOf, parseShape } from './configShape.ts';
 import {
   secretNameProblem,
   secretRef,
@@ -13,10 +14,12 @@ import {
 /** What New auth asks of the engine: the config with its digest, and one guarded edit. */
 export interface AuthConfigPort {
   read(): Promise<{ text: string; digest: string }>;
+  /** Applies the edits without writing, so one that does not fit fails before any secret is kept. */
+  preview(edits: readonly PointerEdit[], digest: string): Promise<void>;
   write(edits: readonly PointerEdit[], digest: string): Promise<void>;
 }
 
-/** The port over ReadFile and a guarded, written EditFile of `vibranium.config.yaml`. */
+/** The port over ReadFile and a guarded EditFile of `vibranium.config.yaml`, previewed or written. */
 export function authConfigPort(
   client: Pick<Client<typeof EngineService>, 'readFile' | 'editFile'>,
 ): AuthConfigPort {
@@ -24,6 +27,9 @@ export function authConfigPort(
     async read() {
       const { text, digest } = await client.readFile({ path: CONFIG_PATH });
       return { text, digest };
+    },
+    async preview(edits, digest) {
+      await client.editFile({ path: CONFIG_PATH, digest, edits: wireEdits(edits), write: false });
     },
     async write(edits, digest) {
       await client.editFile({ path: CONFIG_PATH, digest, edits: wireEdits(edits), write: true });
@@ -56,36 +62,74 @@ export class NewAuth {
   /** Each secret field's name by key, when one was typed over the suggestion. */
   names: Record<string, string> = $state({});
   saving = $state(false);
+  /** Whether the config has been read, so the IDs it holds are known. */
+  loaded = $state(false);
   error: string | undefined = $state();
   readonly fields = $derived<readonly AuthField[]>(AUTH_KINDS[this.kind].fields);
   /** The names this form has kept already, so trying again neither refuses nor asks for them. */
   #kept: readonly string[] = $state([]);
+  /** Every ID the config holds, of any kind (V2001). */
+  #ids: readonly string[] = $state([]);
   readonly #secrets: ClientSecrets;
-  readonly #taken: readonly string[];
 
-  /** `taken` are the auth IDs the config has. */
-  constructor(secrets: ClientSecrets, taken: readonly string[]) {
+  constructor(secrets: ClientSecrets) {
     this.#secrets = secrets;
-    this.#taken = taken;
+  }
+
+  /** Reads the config for the IDs it holds; Add waits for it. */
+  async open(): Promise<void> {
+    try {
+      const shape = parseShape((await this.#secrets.config.read()).text);
+      this.#ids = shape === undefined ? [] : [...idsOf(shape)];
+      this.loaded = true;
+    } catch (error) {
+      this.error = failure(error);
+    }
   }
 
   get holds() {
     return this.#secrets.sink.holds;
   }
 
-  /** The secret name field `key` writes: the one typed, else the suggestion. */
+  /** The secret name field `key` suggests. */
+  suggestion(key: string): string {
+    return suggestedName(this.id.trim(), key);
+  }
+
+  /**
+   * The secret name field `key` writes: the one typed, else the suggestion. In a project an
+   * optional secret has none until one is typed, so it is left out unless asked for (D1846).
+   */
   nameOf(key: string): string {
     const typed = this.names[key];
-    return typed === undefined ? suggestedName(this.id.trim(), key) : typed.trim();
+    if (typed !== undefined) return typed.trim();
+    const optional = this.fields.some((field) => field.key === key && field.optional);
+    return optional && this.holds === 'names' ? '' : this.suggestion(key);
   }
 
   /** Why the form cannot be written yet, or undefined when it can. */
   get problem(): string | undefined {
-    const id = this.id.trim();
-    if (!AUTH_ID.test(id)) return 'Give the auth a camelCase ID, such as shopToken.';
-    if (this.#taken.includes(id)) return `The config has an auth ${id} already.`;
+    if (!this.loaded) return 'Reading the config…';
+    if (!AUTH_ID.test(this.id.trim())) return 'Give the auth a camelCase ID, such as shopToken.';
     const missing = this.fields.find((field) => !field.optional && !this.#filled(field));
-    return missing ? `Fill in ${missing.label}.` : this.#nameProblem([]);
+    if (missing) return `Fill in ${missing.label}.`;
+    return this.#idProblem(this.#ids) ?? this.#patternProblem() ?? this.#nameProblem([]);
+  }
+
+  /** Why an ID the auth adds is taken in the config: its own, or its client certificate's. */
+  #idProblem(ids: readonly string[]): string | undefined {
+    const { auth, client } = AUTH_KINDS[this.kind].build(this.id.trim(), this.kind, {});
+    const taken = [auth.id, client?.id].find((id) => typeof id === 'string' && ids.includes(id));
+    return taken === undefined ? undefined : `The config has an ID ${String(taken)} already.`;
+  }
+
+  /** Why a field written as text does not fit its type (V2316); a `${…}` is checked when sent. */
+  #patternProblem(): string | undefined {
+    const bad = this.fields.find(({ key, pattern }) => {
+      const text = (this.values[key] ?? '').trim();
+      return pattern && !text.includes('${') && !pattern.test.test(text);
+    });
+    return bad?.pattern ? `${bad.label} ${bad.pattern.says}.` : undefined;
   }
 
   #filled(field: AuthField): boolean {
@@ -152,18 +196,39 @@ export class NewAuth {
     const taken = (await sink.names()).filter((name) => !this.#kept.includes(name));
     this.error = this.#nameProblem(taken);
     if (this.error) return undefined;
-    const id = this.id.trim();
-    const { text, digest } = await config.read();
-    const edits = authEdits(AUTH_KINDS[this.kind].build(id, this.kind, this.#written()), text);
+    const planned = await this.#plan();
+    if (!planned) return undefined;
     const fresh = this.#secretsOf().filter(
       ({ name, value }) => value || !this.#kept.includes(name),
     );
-    const said = fresh.length ? await sink.keep(fresh) : '';
-    this.#kept = [...this.#kept, ...fresh.map(({ name }) => name)];
+    const kept = (name: string) => (this.#kept = [...this.#kept, name]);
+    const said = fresh.length ? await sink.keep(fresh, kept) : '';
     this.#forgetSecrets();
-    await config.write(edits, digest);
+    await config.write(planned.edits, planned.digest);
     this.#kept = [];
+    const id = this.id.trim();
     return { id, said: `Added the auth ${id}. ${said}`.trim() };
+  }
+
+  /**
+   * The edits over the config as it is now, previewed by the engine: every way they could not
+   * fit is found before a secret is kept. Nothing when they cannot be made (`error` says why).
+   */
+  async #plan(): Promise<{ edits: PointerEdit[]; digest: string } | undefined> {
+    const { text, digest } = await this.#secrets.config.read();
+    const shape = parseShape(text);
+    if (shape === undefined) {
+      this.error = `${CONFIG_PATH} does not parse; fix it in the editor first.`;
+      return undefined;
+    }
+    this.#ids = [...idsOf(shape)];
+    this.error = this.#idProblem(this.#ids);
+    const built = AUTH_KINDS[this.kind].build(this.id.trim(), this.kind, this.#written());
+    const planned = this.error === undefined ? authEdits(built, shape) : undefined;
+    if (planned && 'problem' in planned) this.error = planned.problem;
+    if (!planned || 'problem' in planned) return undefined;
+    await this.#secrets.config.preview(planned.edits, digest);
+    return { edits: planned.edits, digest };
   }
 
   /** Switches to the type `kind`, forgetting the fields of the one before. */

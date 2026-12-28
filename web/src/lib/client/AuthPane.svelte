@@ -47,7 +47,9 @@
       return;
     }
     select.value = value ?? '';
-    if (secrets) creating = new NewAuth(secrets, names);
+    if (!secrets) return;
+    creating = new NewAuth(secrets);
+    void creating.open();
   }
 
   async function created(id: string, done: string): Promise<void> {
