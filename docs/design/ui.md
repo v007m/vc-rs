@@ -102,7 +102,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
 
 ## 4. Client space (R43)
 
-Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this section's layout PR by PR; where they differ, that note and its rows win. Built so far: the sidebar (workspace switcher, Collections, History; D1712), Flows in Tests (D1713), open tabs kept per workspace (D1691, D1711), the tabs' dirty dot and chords (D1714), the request bar (D1715), the code panel (D1716), the request sub-tabs (D1717), the response tabs (D1718) and the ⊕ menu (D1719).
+Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this section's layout PR by PR; where they differ, that note and its rows win. Built so far: the sidebar (workspace switcher, Collections, History; D1712), Flows in Tests (D1713), open tabs kept per workspace (D1691, D1711), the tabs' dirty dot and chords (D1714), the request bar (D1715), the code panel (D1716), the request sub-tabs (D1717), the response tabs (D1718), the ⊕ menu (D1719), and the header lock and New auth… (D1842–D1845).
 
 ### Request card
 - The request and response sit side by side, with a draggable divider. Below 1100 px they stack. A toggle sets the orientation, and the choice is remembered.
@@ -119,7 +119,7 @@ Client v3 (#193, `projectless-client.md` §3, D1692–D1703) is replacing this s
   - **Save as test** prefills checks from the response.
 - **Body modes:** none, JSON, text, form, multipart (with `$file`), binary or `$base64`, and GraphQL.
   - GraphQL has a query editor, a variables pane, a schema explorer from introspection or a `.graphql` file, and an errors tab.
-- **Auth tab:** pick any auth from the registry.
+- **Auth tab:** pick any auth from the registry. New auth… adds a bearer, basic, API key, OAuth 2 client credentials, SigV4 or client certificate definition to the config, its secrets kept in the keychain (Scratch Pad) or declared in `.env.schema` (project) (D1844).
   - Shipped: basic, bearer, apiKey, oauth2 (client credentials, password, auth code with PKCE), flow, awsSigV4 and mTLS clientCert.
   - Greyed as coming: JWT, Digest, device code and token exchange. The engine runs all three since #108; the tab does not offer them yet, and a device sign-in never prompts from the UI.
   - Test auth runs the token flow and shows the redacted token's claims.

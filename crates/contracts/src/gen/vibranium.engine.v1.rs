@@ -1025,6 +1025,10 @@ pub struct EditFileRequest {
     /// Writes the file; otherwise only previews it.
     #[prost(bool, tag="4")]
     pub write: bool,
+    /// Secret names a preview reads `.env.schema` with, as if declared: the names the caller
+    /// declares before it writes (D1850). Nothing is written to the schema; a write takes none.
+    #[prost(string, repeated, tag="5")]
+    pub declaring: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct EditFileResponse {

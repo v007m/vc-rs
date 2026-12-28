@@ -4,13 +4,23 @@
   import type { BodyMode } from './apiForm.ts';
   import type { ApiRequest } from './request.svelte.ts';
   import RowsEditor from './RowsEditor.svelte';
+  import type { SecretSink } from './secretSink.ts';
 
   /**
    * One part of the open api's request as its file writes it: its query parameters, its
    * headers (with the inherited ones read-only above them) or its body. The method and path sit
    * in the request bar.
    */
-  let { request, part }: { request: ApiRequest; part: 'params' | 'headers' | 'body' } = $props();
+  let {
+    request,
+    part,
+    lock,
+  }: {
+    request: ApiRequest;
+    part: 'params' | 'headers' | 'body';
+    /** Where a header's Lock puts its value (D1726). */
+    lock?: SecretSink | undefined;
+  } = $props();
 
   const modes: readonly { id: BodyMode; label: string }[] = [
     { id: 'none', label: 'None' },
@@ -59,6 +69,7 @@
       : 'No request headers.'}
     onadd={() => request.addRow('headers')}
     onremove={(at) => request.removeRow('headers', at)}
+    {lock}
   />
 {:else}
   <div class="st-segmented" role="group" {@attach lens} aria-label="Body">

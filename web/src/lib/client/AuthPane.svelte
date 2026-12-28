@@ -1,18 +1,21 @@
 <script lang="ts">
   import { lifetime, type AuthTest } from '#lib/settings/authTest.svelte.ts';
+  import { NewAuth, type ClientSecrets } from './newAuth.svelte.ts';
+  import NewAuthDialog from './NewAuthDialog.svelte';
   import type { ApiAuthInfo } from './port.ts';
 
   /**
    * The request's Auth sub-tab (§3.4, D1698): Inherit (the collection's), None, or an auth
    * definition by name; Test auth fetches the chosen one's credentials without a call and
    * names what they fill in, never their values. The auth's fields show read-only, its secrets
-   * by name only.
+   * by name only. New auth… adds a definition to the config and picks it (D1726, D1844).
    */
   let {
     value = $bindable(),
     auth,
     profile = '',
     explained,
+    secrets,
   }: {
     /** `''` inherits, `none` sends none; undefined when the api file sets it with `use`. */
     value: string | undefined;
@@ -21,7 +24,14 @@
     profile?: string | undefined;
     /** The auth that applies now, as ExplainApi resolved it (api tabs). */
     explained?: ApiAuthInfo | undefined;
+    /** Where New auth… keeps secrets and writes the config; none hides it. */
+    secrets?: ClientSecrets | undefined;
   } = $props();
+
+  /** The select's New auth… entry; no auth ID can be it, since IDs are camelCase words. */
+  const NEW = '+new';
+  let creating: NewAuth | undefined = $state();
+  let said = $state('');
 
   const names = $derived(auth?.auths ?? []);
   const chosen = $derived(value && value !== 'none' ? value : explained?.id);
@@ -30,6 +40,24 @@
   $effect(() => {
     if (auth && auth.auths.length === 0) void auth.load();
   });
+
+  function picked(select: HTMLSelectElement): void {
+    if (select.value !== NEW) {
+      value = select.value;
+      return;
+    }
+    select.value = value ?? '';
+    if (!secrets) return;
+    creating = new NewAuth(secrets);
+    void creating.open();
+  }
+
+  async function created(id: string, done: string): Promise<void> {
+    creating = undefined;
+    await auth?.load();
+    value = id;
+    said = done;
+  }
 
   function list(items: readonly string[]): string {
     return items.length ? items.join(', ') : 'none';
@@ -43,11 +71,17 @@
 {:else}
   <div class="auth-row">
     <label for="request-auth">Auth</label>
-    <select id="request-auth" class="st-input" bind:value>
+    <select
+      id="request-auth"
+      class="st-input"
+      {value}
+      onchange={(event) => picked(event.currentTarget)}
+    >
       <option value="">Inherit (the collection’s)</option>
       <option value="none">None</option>
       {#each names as name (name)}<option value={name}>{name}</option>{/each}
       {#if value && value !== 'none' && !names.includes(value)}<option {value}>{value}</option>{/if}
+      {#if secrets}<option value={NEW}>New auth…</option>{/if}
     </select>
     {#if auth && chosen}
       <button
@@ -79,6 +113,14 @@
       ? 'No auth is sent with this request.'
       : 'The collection’s auth, or the profile’s, is applied at send time.'}
   </p>
+{/if}
+<p class="said" role="status">{said}</p>
+{#if creating}
+  <NewAuthDialog
+    auth={creating}
+    onclose={() => (creating = undefined)}
+    oncreated={(id, done) => void created(id, done)}
+  />
 {/if}
 {#if auth?.error}
   <p class="error" role="alert">{auth.error}</p>
@@ -127,5 +169,12 @@
   }
   .error {
     color: var(--vc-fail-ink);
+  }
+  .said {
+    margin: 0 0 var(--st-space-12);
+    color: var(--st-text-secondary);
+  }
+  .said:empty {
+    display: none;
   }
 </style>

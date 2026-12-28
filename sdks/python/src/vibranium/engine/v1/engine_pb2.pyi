@@ -696,16 +696,18 @@ class PointerEdit(_message.Message):
     def __init__(self, pointer: _Optional[str] = ..., op: _Optional[_Union[EditOp, str]] = ..., value_json: _Optional[str] = ...) -> None: ...
 
 class EditFileRequest(_message.Message):
-    __slots__ = ("path", "digest", "edits", "write")
+    __slots__ = ("path", "digest", "edits", "write", "declaring")
     PATH_FIELD_NUMBER: _ClassVar[int]
     DIGEST_FIELD_NUMBER: _ClassVar[int]
     EDITS_FIELD_NUMBER: _ClassVar[int]
     WRITE_FIELD_NUMBER: _ClassVar[int]
+    DECLARING_FIELD_NUMBER: _ClassVar[int]
     path: str
     digest: str
     edits: _containers.RepeatedCompositeFieldContainer[PointerEdit]
     write: bool
-    def __init__(self, path: _Optional[str] = ..., digest: _Optional[str] = ..., edits: _Optional[_Iterable[_Union[PointerEdit, _Mapping]]] = ..., write: _Optional[bool] = ...) -> None: ...
+    declaring: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, path: _Optional[str] = ..., digest: _Optional[str] = ..., edits: _Optional[_Iterable[_Union[PointerEdit, _Mapping]]] = ..., write: _Optional[bool] = ..., declaring: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EditFileResponse(_message.Message):
     __slots__ = ("diff", "digest", "written", "diagnostics", "check_error")

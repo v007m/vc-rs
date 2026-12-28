@@ -19,7 +19,7 @@ use vc_interfaces::{SourceError, content_hash};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, SourceFile, SourcePath, build_mirror};
 
 use crate::authoring::refused;
-use crate::edit::{Changes, FileChange, internal};
+use crate::edit::{Changes, FileChange, declaring, internal};
 use crate::project::sources_error;
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
@@ -128,6 +128,12 @@ impl Engine {
     /// it; [`EngineError::Stale`] as [`Engine::save_file`]; [`EngineError::Sources`] when the
     /// file or the project cannot be read.
     pub fn edit_file(&self, request: &SaveFile) -> Result<Changes, EngineError> {
+        self.edit_file_declaring(request, &[])
+    }
+
+    /// As [`Engine::edit_file`], the compile guard reading the project's `.env.schema` with
+    /// `names` declared in it (D1850); that schema change, never written, follows the file's.
+    pub(crate) fn edit_file_declaring(&self, request: &SaveFile, names: &[&str]) -> Result<Changes, EngineError> {
         let (path, _) = self.editable(&request.path)?;
         let before = self.current(&path)?;
         fresh(&path, before.as_ref(), request.expected_digest.as_deref())?;
@@ -138,7 +144,10 @@ impl Engine {
         let title = format!("{} {path}", if before.is_some() { "Edit" } else { "Create" });
         let before = before.map(|file| file.text);
         let change = FileChange { path: path.to_string(), before, after: request.text.clone(), moved_from: None };
-        self.guarded(&project, Changes { files: vec![change], titles: vec![title] })
+        let mut files = vec![change];
+        let schema = if names.is_empty() { None } else { self.secrets_schema()? };
+        files.extend(schema.and_then(|schema| declaring(&schema, names)).map(|(change, _)| change));
+        self.guarded(&project, Changes { files, titles: vec![title] })
     }
 
     /// Sends the api, test or load file at `path` to the system's trash (D683) when it is the

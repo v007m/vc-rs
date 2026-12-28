@@ -4,6 +4,7 @@
   import type { AuthTest } from '#lib/settings/authTest.svelte.ts';
   import AuthPane from './AuthPane.svelte';
   import ChecksEditor from './ChecksEditor.svelte';
+  import type { ClientSecrets } from './newAuth.svelte.ts';
   import RequestForm from './RequestForm.svelte';
   import type { ClientSession } from './session.svelte.ts';
   import VarsPanel from './VarsPanel.svelte';
@@ -18,11 +19,23 @@
     client,
     auth,
     profile,
-  }: { client: ClientSession; auth?: AuthTest | undefined; profile?: string | undefined } =
-    $props();
+    secrets,
+  }: {
+    client: ClientSession;
+    auth?: AuthTest | undefined;
+    profile?: string | undefined;
+    /** Where Lock and New auth… keep secrets (D1726). */
+    secrets?: ClientSecrets | undefined;
+  } = $props();
 
   let tab = $state('params');
   const request = $derived(client.request);
+  // In a project the lock's names are declared when the api tab saves (D1861).
+  const lock = $derived(
+    secrets && request && secrets.sink.holds === 'names'
+      ? request.deferred(secrets.sink)
+      : secrets?.sink,
+  );
   const tabs = $derived([
     { id: 'params', label: 'Params', ...count(request?.form.query.length) },
     { id: 'headers', label: 'Headers', ...count(request?.form.headers.length) },
@@ -71,13 +84,14 @@
         {#if !request?.written}
           <p class="st-secondary">{request?.state === 'loading' ? 'Reading the api…' : ''}</p>
         {:else if id === 'params' || id === 'headers' || id === 'body'}
-          <RequestForm {request} part={id} />
+          <RequestForm {request} part={id} {lock} />
         {:else if id === 'auth'}
           <AuthPane
             bind:value={request.form.auth}
             {auth}
             {profile}
             explained={request.explained?.auth}
+            {secrets}
           />
         {:else if id === 'vars'}
           <VarsPanel {client} />

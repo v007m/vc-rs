@@ -15,7 +15,7 @@ fn set(pointer: &str, value_json: &str) -> wire::PointerEdit {
 }
 
 fn request(path: &str, digest: String, edits: Vec<wire::PointerEdit>, write: bool) -> wire::EditFileRequest {
-    wire::EditFileRequest { path: path.into(), digest, edits, write }
+    wire::EditFileRequest { path: path.into(), digest, edits, write, declaring: Vec::new() }
 }
 
 fn digest_of(api: &Arc<EngineApi>, path: &str) -> String {
@@ -107,4 +107,21 @@ async fn edits_never_reach_env_files_hidden_folders_or_paths_outside_the_project
     }
     assert_eq!(fs::read_to_string(dir.path().join(".env")).unwrap(), format!("SHOP_TOKEN={SECRET}\n"));
     assert!(!dir.path().parent().unwrap().join("escape.test.yaml").exists());
+}
+
+#[tokio::test]
+async fn a_preview_reads_the_schema_with_the_names_it_declares_and_a_write_takes_none() {
+    let (dir, api) = project();
+    let digest = digest_of(&api, CONFIG_PATH);
+    let auth = set("/auth", r#"[{"id": "partner", "type": "bearer", "token": "${secret.PARTNER_TOKEN}"}]"#);
+    let mut ask = request(CONFIG_PATH, digest, vec![auth], false);
+    let undeclared = edit_file(api.clone(), ask.clone()).await.unwrap_err();
+    assert!(undeclared.code == Code::InvalidArgument && undeclared.message.contains("V2106"), "{undeclared:?}");
+    ask.declaring = vec!["PARTNER_TOKEN".into()];
+    let preview = edit_file(api.clone(), ask.clone()).await.unwrap();
+    assert!(!preview.written && preview.diff.contains("${secret.PARTNER_TOKEN}"), "{preview:?}");
+    ask.write = true;
+    let refused = edit_file(api, ask).await.unwrap_err();
+    assert_eq!(refused.code, Code::InvalidArgument, "{refused:?}");
+    assert_eq!(fs::read_to_string(dir.path().join(".env.schema")).unwrap(), "SHOP_TOKEN=\n");
 }

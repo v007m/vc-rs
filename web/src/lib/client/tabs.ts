@@ -1,5 +1,6 @@
 import type { Row } from './apiForm.ts';
 import type { ScratchBodyMode } from './scratchBody.ts';
+import { SECRET_ONLY } from './secretSink.ts';
 import type { CallType } from './seams.ts';
 
 /**
@@ -74,12 +75,15 @@ export function credentialHeader(name: string): boolean {
   return last === CREDENTIAL_WHOLE && (before === undefined || !PLAIN_KEYS.has(before));
 }
 
-/** `rows` as they are kept: a header, query param or form field named like a credential keeps its name, never its value. */
+/**
+ * `rows` as they are kept: a header, query param or form field named like a credential keeps its
+ * name, never its value, unless the value is only a `${secret.NAME}` reference (D1845).
+ */
 export function safeRows(rows: readonly Row[]): Row[] {
   return rows.map(({ name, value, on }) => ({
     name,
     on,
-    value: credentialHeader(name) ? '' : value,
+    value: credentialHeader(name) && !SECRET_ONLY.test(value.trim()) ? '' : value,
   }));
 }
 

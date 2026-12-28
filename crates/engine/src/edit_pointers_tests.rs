@@ -64,7 +64,7 @@ fn edit(pointer: &str, op: EditOp, value: &str) -> PointerEdit {
 
 fn edits(engine: &Engine, path: &str, edits: Vec<PointerEdit>) -> PointerEdits {
     let digest = engine.read_file(path).unwrap().digest;
-    PointerEdits { path: path.into(), digest, edits, write: false }
+    PointerEdits { path: path.into(), digest, edits, write: false, declaring: Vec::new() }
 }
 
 #[tokio::test]
@@ -218,10 +218,80 @@ async fn only_the_files_the_editor_opens_are_edited() {
     fs::write(dir.path().join(".env.schema"), "SHOP_TOKEN=\n").unwrap();
     let paths = ["../escape.test.yaml", ".env", ".env.schema", ".git/config", ".vibranium/x.api.yaml", "notes.txt"];
     for path in paths {
-        let request = PointerEdits { path: path.into(), digest: String::new(), edits: Vec::new(), write: true };
+        let request = PointerEdits {
+            path: path.into(),
+            digest: String::new(),
+            edits: Vec::new(),
+            write: true,
+            declaring: Vec::new(),
+        };
         let refused = engine.edit_by_pointer(&request).await.unwrap_err();
         assert!(matches!(refused, EngineError::Edit { .. }), "{path}: {refused:?}");
         assert!(!format!("{refused:?}").contains("tok-edit-31f"), "{refused:?}");
     }
     assert_eq!(fs::read_to_string(dir.path().join(".env")).unwrap(), "SHOP_TOKEN=tok-edit-31f\n");
+}
+
+/// New auth… in the Client (D1844): a missing list of maps is set whole, with the maps above it,
+/// then added to, each map's keys in name order; secrets stay references and the guard checks
+/// the written project.
+#[tokio::test]
+async fn a_set_adds_a_missing_list_of_maps_that_an_insert_then_extends() {
+    let (dir, engine) = project();
+    let token = "${secret.SHOP_TOKEN}";
+    let client = format!(r#"[{{"id": "shopCert", "cert": "{token}", "key": "{token}"}}]"#);
+    let auth = r#"[{"id": "shop", "type": "mtls", "clientCert": "shopCert"}]"#.to_owned();
+    let basic = format!(r#"{{"id": "partner", "type": "basic", "username": "ops", "password": "{token}"}}"#);
+    let set =
+        [("/http/tls/clients", EditOp::Set, client), ("/auth", EditOp::Set, auth), ("/auth/-", EditOp::Insert, basic)];
+    let mut request = edits(&engine, CONFIG_PATH, set.iter().map(|(at, op, value)| edit(at, *op, value)).collect());
+    request.write = true;
+    let edited = engine.edit_by_pointer(&request).await.unwrap();
+    assert!(!edited.check.unwrap().unwrap().diagnostics.has_errors());
+    let added = "http:\n  tls:\n    clients:\n      - cert: ${secret.SHOP_TOKEN}\n        id: shopCert\n        key: ${secret.SHOP_TOKEN}\nauth:\n  - clientCert: shopCert\n    id: shop\n    type: mtls\n  - id: partner\n    password: ${secret.SHOP_TOKEN}\n    type: basic\n    username: ops\n";
+    assert_eq!(fs::read_to_string(dir.path().join(CONFIG_PATH)).unwrap(), format!("{CONFIG}{added}"));
+}
+
+/// New auth… on a key that holds nothing (D1848): the empty key is removed, then the list is set
+/// in its place; a non-empty flow list is refused rather than replaced.
+#[tokio::test]
+async fn an_empty_key_is_removed_then_set_and_a_flow_list_is_never_replaced() {
+    let (dir, engine) = project();
+    fs::write(dir.path().join(CONFIG_PATH), format!("{CONFIG}auth:\nhttp: {{tls: {{clients: [{{id: p}}]}}}}\n"))
+        .unwrap();
+    let auth = r#"[{"id": "shop", "type": "bearer", "token": "${secret.SHOP_TOKEN}"}]"#;
+    let request =
+        edits(&engine, CONFIG_PATH, vec![edit("/auth", EditOp::Remove, ""), edit("/auth", EditOp::Set, auth)]);
+    let text = engine.edit_by_pointer(&request).await.unwrap().text;
+    let set = "  - id: shop\n    token: ${secret.SHOP_TOKEN}\n    type: bearer\n";
+    assert!(text.ends_with(&format!("http: {{tls: {{clients: [{{id: p}}]}}}}\nauth:\n{set}")), "{text}");
+    let client = r#"{"id": "shopCert", "key": "${secret.SHOP_TOKEN}"}"#;
+    let flow = edits(&engine, CONFIG_PATH, vec![edit("/http/tls/clients/-", EditOp::Insert, client)]);
+    assert!(engine.edit_by_pointer(&flow).await.is_err());
+}
+
+/// New auth… previews its edit before it keeps a secret (D1850): with a schema, a reference to a
+/// name not yet declared is V2106, so the preview reads `.env.schema` with the names it is
+/// about to declare. Nothing is written to the schema, a write takes no such names, and once
+/// they are declared the write passes the guard as it stands.
+#[tokio::test]
+async fn a_preview_takes_the_names_about_to_be_declared_and_a_write_takes_none() {
+    let (dir, engine) = project();
+    let auth = r#"[{"id": "partner", "type": "bearer", "token": "${secret.PARTNER_TOKEN}"}]"#;
+    let mut request = edits(&engine, CONFIG_PATH, vec![edit("/auth", EditOp::Set, auth)]);
+    let undeclared = engine.edit_by_pointer(&request).await.unwrap_err().to_string();
+    assert!(undeclared.contains("nothing was written") && undeclared.contains("V2106"), "{undeclared}");
+    request.declaring = vec!["PARTNER_TOKEN".into()];
+    let previewed = engine.edit_by_pointer(&request).await.unwrap();
+    assert!(previewed.diff.contains("+    token: ${secret.PARTNER_TOKEN}\n") && previewed.check.is_none());
+    assert_eq!(fs::read_to_string(dir.path().join(".env.schema")).unwrap(), "SHOP_TOKEN=\n");
+    let written = engine.edit_by_pointer(&PointerEdits { write: true, ..request.clone() }).await.unwrap_err();
+    assert!(written.to_string().contains("a write takes no names to declare"), "{written}");
+    request.declaring = vec!["PARTNER_TOKEN\nSHOP_URL".into()];
+    let bad = engine.edit_by_pointer(&request).await.unwrap_err().to_string();
+    assert!(bad.contains("is not a secret name"), "{bad}");
+    fs::write(dir.path().join(".env.schema"), "SHOP_TOKEN=\nPARTNER_TOKEN=\n").unwrap();
+    let write = PointerEdits { write: true, declaring: Vec::new(), ..request };
+    assert!(!engine.edit_by_pointer(&write).await.unwrap().check.unwrap().unwrap().diagnostics.has_errors());
+    assert!(fs::read_to_string(dir.path().join(CONFIG_PATH)).unwrap().ends_with("type: bearer\n"));
 }

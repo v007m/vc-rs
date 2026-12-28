@@ -6,6 +6,7 @@
   let {
     title,
     onclose,
+    closable = true,
     width = 640,
     onsubmit,
     children,
@@ -13,6 +14,8 @@
   }: {
     title: string;
     onclose: () => void;
+    /** Whether Close and Escape close it; off while it is busy, so it never half-closes. */
+    closable?: boolean;
     /** Its width in px, at most the window less 32px (the Run dialog is 560, D632). */
     width?: number;
     /** Makes the body and the actions one form, so Enter and a submit button send it. */
@@ -39,6 +42,7 @@
 
   /** The close button and Escape shrink the dialog into its anchor first. */
   function close(): void {
+    if (!closable) return;
     if (frame) shrinkInto(frame, anchor, onclose);
     else onclose();
   }

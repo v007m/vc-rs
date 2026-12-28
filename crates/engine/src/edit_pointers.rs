@@ -10,6 +10,7 @@ use vc_model::{SourceFileId, SourcePath};
 use vc_parser::{Document, Node, ParserError, ScalarKind, Syntax, Value};
 
 use crate::authoring::refused;
+use crate::scratchpad_secrets::is_secret_name;
 use crate::yaml_out::fragment;
 use crate::{CheckReport, Engine, EngineError, FileChange, SaveFile};
 
@@ -63,6 +64,9 @@ pub struct PointerEdits {
     pub edits: Vec<PointerEdit>,
     /// Whether to write the file; otherwise it is only previewed.
     pub write: bool,
+    /// Secret names a preview's compile guard reads `.env.schema` with, as if declared: the
+    /// names the caller declares before it writes (D1850). A write takes none.
+    pub declaring: Vec<String>,
 }
 
 /// The file after the edits.
@@ -88,8 +92,10 @@ impl Engine {
     /// As [`Engine::read_file`] for the path (the root `.env.schema` is not YAML, so it is
     /// refused too); [`EngineError::Stale`] when the file changed since it was read;
     /// [`EngineError::Edit`] for an edit that does not fit the file, or a result that adds an
-    /// error; as [`Engine::save_file`] for the write.
+    /// error; for a name to declare that is not a secret name, or any on a write; as
+    /// [`Engine::save_file`] for the write.
     pub async fn edit_by_pointer(&self, request: &PointerEdits) -> Result<EditedFile, EngineError> {
+        let declaring = declared(request)?;
         let path = self.editor_path(&request.path)?;
         let opened = self.read_file(path.as_str())?;
         if opened.digest != request.digest {
@@ -98,7 +104,7 @@ impl Engine {
         }
         let text = edited(&path, &opened.text, &request.edits)?;
         let save = SaveFile { path: path.to_string(), text, expected_digest: Some(opened.digest) };
-        let changes = self.edit_file(&save)?;
+        let changes = self.edit_file_declaring(&save, &declaring)?;
         let diff = match changes.files.first().map(FileChange::diff) {
             Some(diff) if !diff.is_empty() => self.masked_text(&diff).await,
             _ => String::new(),
@@ -110,6 +116,19 @@ impl Engine {
         let saved = self.save_file(&save)?;
         Ok(EditedFile { text: save.text, diff, digest: saved.digest, check: Some(saved.check) })
     }
+}
+
+/// The names `request` previews as declared, each a secret name; a write takes none, so what it
+/// writes is checked against the schema as it is.
+fn declared(request: &PointerEdits) -> Result<Vec<&str>, EngineError> {
+    if request.write && !request.declaring.is_empty() {
+        return Err(refused("a write takes no names to declare".to_owned(), "declare them in .env.schema first"));
+    }
+    if let Some(bad) = request.declaring.iter().find(|name| !is_secret_name(name)) {
+        let help = "use letters, digits and `_`, such as GITHUB_TOKEN";
+        return Err(refused(format!("`{bad}` is not a secret name"), help));
+    }
+    Ok(request.declaring.iter().map(String::as_str).collect())
 }
 
 /// `text` with `edits` made, one after another.

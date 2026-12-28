@@ -2,6 +2,7 @@
   import type { AuthTest } from '#lib/settings/authTest.svelte.ts';
   import Tabs from '#lib/ui/Tabs.svelte';
   import AuthPane from './AuthPane.svelte';
+  import type { ClientSecrets } from './newAuth.svelte.ts';
   import RowsEditor from './RowsEditor.svelte';
   import type { ScratchTab } from './scratch.svelte.ts';
   import ScratchBodyPane from './ScratchBodyPane.svelte';
@@ -20,11 +21,14 @@
     tab,
     auth,
     profile,
+    secrets,
   }: {
     client: ClientSession;
     tab: ScratchTab;
     auth?: AuthTest | undefined;
     profile?: string | undefined;
+    /** Where Lock and New auth… keep secrets (D1726). */
+    secrets?: ClientSecrets | undefined;
   } = $props();
 
   let part = $state('params');
@@ -87,11 +91,12 @@
           empty="No headers. The profile's headers and auth are added at send time."
           onadd={() => tab.addRow('headers')}
           onremove={(at) => tab.removeRow('headers', at)}
+          lock={secrets?.sink.holds === 'values' ? secrets.sink : undefined}
         />
       {:else if id === 'body'}
         <ScratchBodyPane {tab} />
       {:else if id === 'auth'}
-        <AuthPane bind:value={tab.auth} {auth} {profile} />
+        <AuthPane bind:value={tab.auth} {auth} {profile} {secrets} />
       {:else if id === 'vars'}
         {#if used.length}
           <p class="st-secondary">

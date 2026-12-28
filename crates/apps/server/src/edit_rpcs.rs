@@ -22,7 +22,8 @@ async fn edit_file(
     request: wire::EditFileRequest,
 ) -> Result<wire::EditFileResponse, ConnectError> {
     let edits = request.edits.iter().enumerate().map(pointer_edit).collect::<Result<Vec<_>, _>>()?;
-    let edits = PointerEdits { path: request.path, digest: request.digest, edits, write: request.write };
+    let wire::EditFileRequest { path, digest, write, declaring, .. } = request;
+    let edits = PointerEdits { path, digest, edits, write, declaring };
     let edited = api.blocking(move |engine| Handle::current().block_on(engine.edit_by_pointer(&edits))).await?;
     let (diagnostics, check_error) = match &edited.check {
         Some(Ok(report)) => (diagnostics(report), String::new()),
