@@ -1,5 +1,5 @@
 import { token, type PointerEdit } from '#lib/settings/configEdits.ts';
-import type { Shape } from './configShape.ts';
+import { isFlow, type Shape } from './configShape.ts';
 
 /** One field of the New auth form: the key it writes, and how it is asked for. */
 export type AuthField = Readonly<{
@@ -134,7 +134,8 @@ function pointerOf(path: readonly string[]): string {
  * Adds `value` to the list at `path` of the config `shape`: an item at its end when it is a
  * list; the list with it when the key is missing; and when the key, or a map above it, holds
  * nothing (`auth:`, `auth: ~`), that empty key removed first. An existing list is never
- * replaced, and a key holding anything else is a problem.
+ * replaced; a flow list with items (`auth: [{…}]`), which the engine adds to only when empty,
+ * and a key holding anything else are a problem.
  */
 function added(shape: Shape, path: readonly string[], value: unknown): Planned {
   let node: Shape = shape;
@@ -149,6 +150,10 @@ function added(shape: Shape, path: readonly string[], value: unknown): Planned {
     if (!node.has(key)) return { edits: [{ pointer: pointerOf(path), op: 'set', value: [value] }] };
     node = node.get(key) ?? null;
   }
+  if (isFlow(node) && node.length > 0)
+    return {
+      problem: `${path.join('.')} is written as a flow list; write it as a block list to add here.`,
+    };
   if (Array.isArray(node))
     return { edits: [{ pointer: `${pointerOf(path)}/-`, op: 'insert', value }] };
   if (node !== null) return { problem: `${path.join('.')} in the config is not a list.` };

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthTest } from '#lib/settings/authTest.svelte.ts';
@@ -107,6 +107,33 @@ describe('AuthPane New auth… (D1726)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull();
     expect(sink.keep).not.toHaveBeenCalled();
+  });
+
+  it('keeps Cancel and Escape from closing the form while it adds, so nothing is cleared', async () => {
+    const { user, sink, config } = setup();
+    let stored = () => {};
+    vi.mocked(sink.keep).mockReturnValueOnce(
+      new Promise((resolve) => {
+        stored = () => resolve('Stored SHOP_TOKEN.');
+      }),
+    );
+    await user.selectOptions(select(), 'New auth…');
+    const dialog = screen.getByRole('dialog', { name: 'New auth' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'ID' }), 'shop');
+    await user.type(within(dialog).getByLabelText('Token value'), VALUE);
+    const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add auth' });
+    await vi.waitFor(() => expect(add.disabled).toBe(false));
+    await user.click(add);
+    await vi.waitFor(() => expect(sink.keep).toHaveBeenCalled());
+    const cancel = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cancel' });
+    expect(cancel.disabled).toBe(true);
+    await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog', { name: 'New auth' })).toBe(dialog);
+    stored();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'New auth' })).toBeNull());
+    const written = JSON.stringify(vi.mocked(config.write).mock.calls);
+    expect(written).toContain('${secret.SHOP_TOKEN}');
   });
 
   it('keeps Add off until the config is read (D1847)', async () => {

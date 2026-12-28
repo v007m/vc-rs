@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idsOf, parseShape, type Shape } from './configShape.ts';
+import { idsOf, isFlow, parseShape, type Shape } from './configShape.ts';
 
 /** `shape` as plain JSON, maps as objects, for readable expectations. */
 function plain(shape: Shape | undefined): unknown {
@@ -47,6 +47,24 @@ http: {tls: {clients: [{id: p, hosts: ['x.test']}]}}
       n: null,
     });
     expect(parseShape('auth: [\n  - a: {')).toBeUndefined();
+  });
+
+  it('reads a document that starts with --- or a %YAML directive, or ends with ...', () => {
+    expect(plain(parseShape('---\nauth: []\n'))).toEqual({ auth: [] });
+    expect(plain(parseShape('%YAML 1.2\n---\nauth:\n  - id: a\n...\n'))).toEqual({
+      auth: [{ id: 'a' }],
+    });
+  });
+
+  it('marks a list written as flow, so New auth… can refuse to add to it', () => {
+    const shape = parseShape('a: [x]\nb:\n  - y\nc: []\n');
+    const list = (key: string) => (shape instanceof Map ? shape.get(key) : undefined);
+    expect([isFlow(list('a')), isFlow(list('b')), isFlow(list('c')), isFlow('x')]).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
   });
 });
 

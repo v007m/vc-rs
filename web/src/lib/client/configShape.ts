@@ -7,8 +7,19 @@ export type Shape = ReadonlyMap<string, Shape> | readonly Shape[] | string | nul
 
 /** The plain scalars YAML reads as null, an empty value among them. */
 const NULLS = new Set(['', '~', 'null', 'Null', 'NULL']);
-/** The tokens around a value that are not the value. */
-const MARKS = new Set([':', '?', '-', '{', '}', '[', ']', ',', 'Comment', 'Key', 'Anchor', 'Tag']);
+/** The tokens around a value that are not the value, a document's `---`, `...` and directives among them. */
+const MARKS = new Set([
+  ...[':', '?', '-', '{', '}', '[', ']', ',', 'Comment', 'Key', 'Anchor', 'Tag'],
+  ...['DirectiveEnd', 'DocEnd', 'Directive'],
+]);
+
+/** Marks a list read from a flow sequence (`[a, b]`): the engine adds an item to none but an empty one. */
+const FLOW = Symbol('flow');
+
+/** Whether `shape` is a list written as flow, `[…]`. */
+export function isFlow(shape: Shape | undefined): shape is readonly Shape[] {
+  return Array.isArray(shape) && FLOW in shape;
+}
 
 /** A quoted scalar's text: `'it''s'` is `it's`, `"a\"b"` is `a"b`. */
 function unquoted(written: string): string {
@@ -34,7 +45,11 @@ const READERS: Readonly<Record<string, Reader>> = {
   BlockMapping: mapOf,
   FlowMapping: mapOf,
   BlockSequence: listOf,
-  FlowSequence: listOf,
+  FlowSequence: (node, text) => {
+    const list = listOf(node, text);
+    Object.defineProperty(list, FLOW, { value: true });
+    return list;
+  },
   Literal: (node, text) => {
     const plain = text.slice(node.from, node.to).trim();
     return NULLS.has(plain) ? null : plain;
@@ -61,7 +76,7 @@ function mapOf(node: Node, text: string): Shape {
   return map;
 }
 
-function listOf(node: Node, text: string): Shape {
+function listOf(node: Node, text: string): Shape[] {
   return node.getChildren('Item').map((item) => valueOf(item, text));
 }
 

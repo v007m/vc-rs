@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Row } from './apiForm.ts';
@@ -79,7 +79,7 @@ describe('RowsEditor header lock (§3.4, D1726)', () => {
     expect(lock.disabled).toBe(true);
   });
 
-  it('in a project declares the name, copies the reference and links Settings › Secrets', async () => {
+  it('in a project declares the name, copies the reference and names Settings › Secrets', async () => {
     const { rows, sink, user } = setup('names');
     await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
     const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
@@ -87,9 +87,33 @@ describe('RowsEditor header lock (§3.4, D1726)', () => {
     expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: '' }]);
     expect(rows[0]?.value).toBe('${secret.X_API_KEY}');
     expect(await navigator.clipboard.readText()).toBe('${secret.X_API_KEY}');
-    expect(screen.getByRole('status').textContent).toContain('Declared X_API_KEY. Copied.');
-    const link = screen.getByRole('link', { name: 'Open Settings › Secrets' });
-    expect(link.getAttribute('href')).toBe('/settings#secrets-h');
+    expect(screen.getByRole('status').textContent?.trim()).toBe(
+      'Declared X_API_KEY. Copied. Settings › Secrets shows whether it has a value.',
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('keeps Cancel and Escape from closing the lock while it stores the value', async () => {
+    const { rows, sink, user } = setup();
+    let stored = () => {};
+    vi.mocked(sink.keep).mockReturnValueOnce(
+      new Promise((resolve) => {
+        stored = () => resolve('Stored X_API_KEY in your OS keychain.');
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Lock x-api-key' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lock x-api-key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Store and lock' }));
+    await vi.waitFor(() => expect(sink.keep).toHaveBeenCalled());
+    const cancel = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cancel' });
+    expect(cancel.disabled).toBe(true);
+    await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog', { name: 'Lock x-api-key' })).toBe(dialog);
+    stored();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sink.keep).toHaveBeenCalledWith([{ name: 'X_API_KEY', value: VALUE }]);
+    expect(rows[0]?.value).toBe('${secret.X_API_KEY}');
   });
 
   it('shows no Lock without a sink', () => {

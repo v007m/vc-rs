@@ -25,6 +25,8 @@
     onlocked: (said: string) => void;
   } = $props();
 
+  /** Where a project's secret gets its value checked; the Client does not go there (D1842). */
+  const SETTINGS = 'Settings › Secrets shows whether it has a value.';
   const uid = $props.id();
   const values = $derived(sink.holds === 'values');
   // The suggestion is taken once, from the header's name when the dialog opens.
@@ -33,17 +35,23 @@
   let error = $state('');
   const problem = $derived(secretNameProblem(name.trim(), [], sink.holds));
 
+  /** Cancel, Close and Escape; ignored while the value is being kept. */
+  function close(): void {
+    if (!busy) onclose();
+  }
+
   async function lock(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    const chosen = name.trim();
+    const [chosen, value] = [name.trim(), values ? row.value : ''];
     if (problem || busy) return;
     busy = true;
     try {
       error = secretNameProblem(chosen, await sink.names(), sink.holds) ?? '';
       if (error) return;
-      const said = await sink.keep([{ name: chosen, value: values ? row.value : '' }]);
+      const said = await sink.keep([{ name: chosen, value }]);
       row.value = secretRef(chosen);
-      onlocked(values ? said : `${said} ${await copyText(secretRef(chosen))}`);
+      const copied = values ? '' : ` ${await copyText(secretRef(chosen))} ${SETTINGS}`;
+      onlocked(`${said}${copied}`);
     } catch (failed) {
       error = message(failed);
     } finally {
@@ -55,7 +63,7 @@
 <Dialog
   title="Lock {row.name || 'header'}"
   width={480}
-  {onclose}
+  onclose={close}
   onsubmit={(event) => void lock(event)}
 >
   <label class="field">
@@ -78,7 +86,7 @@
   {#if problem && name.trim() !== ''}<p class="error">{problem}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#snippet actions()}
-    <button type="button" class="st-btn" onclick={onclose}>Cancel</button>
+    <button type="button" class="st-btn" disabled={busy} onclick={close}>Cancel</button>
     <button type="submit" class="st-btn st-btn--primary" disabled={busy || problem !== undefined}
       >{busy ? 'Locking…' : values ? 'Store and lock' : 'Lock and copy'}</button
     >

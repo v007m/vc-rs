@@ -71,17 +71,21 @@ describe('authEdits', () => {
     });
   });
 
-  it('adds to a list written as flow, quoted or with a space before its colon, never replacing it', () => {
+  it('adds to a list written quoted, with a space before its colon or as an empty flow list', () => {
     const insert = { edits: [{ pointer: '/auth/-', op: 'insert', value: auth }] };
     expect(plan('"auth":\n  - id: partner\n', { auth })).toEqual(insert);
     expect(plan('auth :\n  - id: partner\n', { auth })).toEqual(insert);
-    expect(plan('{"auth": [{"id": "partner"}]}', { auth })).toEqual(insert);
-    expect(plan('http: {tls: {clients: [{id: partner}]}}\n')).toEqual({
-      edits: [
-        { pointer: '/http/tls/clients/-', op: 'insert', value: client },
-        { pointer: '/auth', op: 'set', value: [auth] },
-      ],
+    expect(plan('auth: []\n', { auth })).toEqual(insert);
+    expect(plan('{"auth": []}', { auth })).toEqual(insert);
+  });
+
+  it('refuses a flow list with items, which the engine cannot add to, never replacing it', () => {
+    const says = (list: string) => ({
+      problem: `${list} is written as a flow list; write it as a block list to add here.`,
     });
+    expect(plan('{"auth": [{"id": "partner"}]}', { auth })).toEqual(says('auth'));
+    expect(plan('auth: [{id: partner}]\n', { auth })).toEqual(says('auth'));
+    expect(plan('http: {tls: {clients: [{id: partner}]}}\n')).toEqual(says('http.tls.clients'));
   });
 
   it('sets a new list, with the maps above it, where the config has none', () => {

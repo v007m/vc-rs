@@ -28,7 +28,9 @@
     if (made) oncreated(made.id, made.said);
   }
 
+  /** Cancel, Close and Escape; ignored while adding, which works on the form as it was. */
   function close(): void {
+    if (auth.saving) return;
     auth.clear();
     onclose();
   }
@@ -132,7 +134,7 @@
     <p class="problem" role="status">{auth.problem ?? ''}</p>
   </div>
   {#snippet actions()}
-    <button type="button" class="st-btn" onclick={close}>Cancel</button>
+    <button type="button" class="st-btn" disabled={auth.saving} onclick={close}>Cancel</button>
     <button
       type="submit"
       class="st-btn st-btn--primary"

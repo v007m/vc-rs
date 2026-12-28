@@ -14,8 +14,15 @@ import {
 /** What New auth asks of the engine: the config with its digest, and one guarded edit. */
 export interface AuthConfigPort {
   read(): Promise<{ text: string; digest: string }>;
-  /** Applies the edits without writing, so one that does not fit fails before any secret is kept. */
-  preview(edits: readonly PointerEdit[], digest: string): Promise<void>;
+  /**
+   * Applies the edits without writing, so one that does not fit fails before any secret is kept;
+   * the compile guard reads `.env.schema` with `declaring`, the names kept next (D1850).
+   */
+  preview(
+    edits: readonly PointerEdit[],
+    digest: string,
+    declaring: readonly string[],
+  ): Promise<void>;
   write(edits: readonly PointerEdit[], digest: string): Promise<void>;
 }
 
@@ -28,8 +35,14 @@ export function authConfigPort(
       const { text, digest } = await client.readFile({ path: CONFIG_PATH });
       return { text, digest };
     },
-    async preview(edits, digest) {
-      await client.editFile({ path: CONFIG_PATH, digest, edits: wireEdits(edits), write: false });
+    async preview(edits, digest, declaring) {
+      const wired = {
+        path: CONFIG_PATH,
+        digest,
+        edits: wireEdits(edits),
+        declaring: [...declaring],
+      };
+      await client.editFile({ ...wired, write: false });
     },
     async write(edits, digest) {
       await client.editFile({ path: CONFIG_PATH, digest, edits: wireEdits(edits), write: true });
@@ -39,6 +52,22 @@ export function authConfigPort(
 
 /** What the Client needs to lock a value or add an auth: the workspace's sink and its config. */
 export type ClientSecrets = Readonly<{ sink: SecretSink; config: AuthConfigPort }>;
+
+/**
+ * The form as typed. `create` works on a copy taken when it starts, so nothing typed or cleared
+ * meanwhile changes what is kept or written.
+ */
+type Form = Readonly<{
+  kind: AuthKindId;
+  id: string;
+  values: Readonly<Record<string, string>>;
+  names: Readonly<Record<string, string>>;
+}>;
+
+/** The fields of the type `kind`, in order. */
+function fieldsOf(kind: AuthKindId): readonly AuthField[] {
+  return AUTH_KINDS[kind].fields;
+}
 
 /** An auth ID: a camelCase word, as every ID is. */
 const AUTH_ID = /^[a-z][A-Za-z0-9]*$/;
@@ -65,7 +94,7 @@ export class NewAuth {
   /** Whether the config has been read, so the IDs it holds are known. */
   loaded = $state(false);
   error: string | undefined = $state();
-  readonly fields = $derived<readonly AuthField[]>(AUTH_KINDS[this.kind].fields);
+  readonly fields = $derived(fieldsOf(this.kind));
   /** The names this form has kept already, so trying again neither refuses nor asks for them. */
   #kept: readonly string[] = $state([]);
   /** Every ID the config holds, of any kind (V2001). */
@@ -91,6 +120,11 @@ export class NewAuth {
     return this.#secrets.sink.holds;
   }
 
+  /** The form as it is now. */
+  get #now(): Form {
+    return { kind: this.kind, id: this.id.trim(), values: this.values, names: this.names };
+  }
+
   /** The secret name field `key` suggests. */
   suggestion(key: string): string {
     return suggestedName(this.id.trim(), key);
@@ -101,55 +135,65 @@ export class NewAuth {
    * optional secret has none until one is typed, so it is left out unless asked for (D1846).
    */
   nameOf(key: string): string {
-    const typed = this.names[key];
+    return this.#nameIn(this.#now, key);
+  }
+
+  #nameIn(form: Form, key: string): string {
+    const typed = form.names[key];
     if (typed !== undefined) return typed.trim();
-    const optional = this.fields.some((field) => field.key === key && field.optional);
-    return optional && this.holds === 'names' ? '' : this.suggestion(key);
+    const optional = fieldsOf(form.kind).some((f) => f.key === key && f.optional);
+    return optional && this.holds === 'names' ? '' : suggestedName(form.id, key);
   }
 
   /** Why the form cannot be written yet, or undefined when it can. */
   get problem(): string | undefined {
     if (!this.loaded) return 'Reading the config…';
-    if (!AUTH_ID.test(this.id.trim())) return 'Give the auth a camelCase ID, such as shopToken.';
-    const missing = this.fields.find((field) => !field.optional && !this.#filled(field));
+    const form = this.#now;
+    if (!AUTH_ID.test(form.id)) return 'Give the auth a camelCase ID, such as shopToken.';
+    const missing = this.fields.find((field) => !field.optional && !this.#filled(form, field));
     if (missing) return `Fill in ${missing.label}.`;
-    return this.#idProblem(this.#ids) ?? this.#patternProblem() ?? this.#nameProblem([]);
+    return (
+      this.#idProblem(form, this.#ids) ?? this.#patternProblem(form) ?? this.#nameProblem(form, [])
+    );
   }
 
   /** Why an ID the auth adds is taken in the config: its own, or its client certificate's. */
-  #idProblem(ids: readonly string[]): string | undefined {
-    const { auth, client } = AUTH_KINDS[this.kind].build(this.id.trim(), this.kind, {});
+  #idProblem(form: Form, ids: readonly string[]): string | undefined {
+    const { auth, client } = AUTH_KINDS[form.kind].build(form.id, form.kind, {});
     const taken = [auth.id, client?.id].find((id) => typeof id === 'string' && ids.includes(id));
     return taken === undefined ? undefined : `The config has an ID ${String(taken)} already.`;
   }
 
   /** Why a field written as text does not fit its type (V2316); a `${…}` is checked when sent. */
-  #patternProblem(): string | undefined {
-    const bad = this.fields.find(({ key, pattern }) => {
-      const text = (this.values[key] ?? '').trim();
+  #patternProblem(form: Form): string | undefined {
+    const bad = fieldsOf(form.kind).find(({ key, pattern }) => {
+      const text = (form.values[key] ?? '').trim();
       return pattern && !text.includes('${') && !pattern.test.test(text);
     });
     return bad?.pattern ? `${bad.label} ${bad.pattern.says}.` : undefined;
   }
 
-  #filled(field: AuthField): boolean {
+  #filled(form: Form, field: AuthField): boolean {
     if (field.choices) return true;
-    const typed = (this.values[field.key] ?? '').trim() !== '';
+    const typed = (form.values[field.key] ?? '').trim() !== '';
     if (!field.secret) return typed;
-    const name = this.nameOf(field.key);
+    const name = this.#nameIn(form, field.key);
     return this.holds === 'names' ? name !== '' : typed || this.#kept.includes(name);
   }
 
   /** The secrets the form keeps: each secret field filled in, with its name. */
-  #secretsOf(): Secret[] {
-    return this.fields
-      .filter((field) => field.secret && this.#filled(field))
-      .map((field) => ({ name: this.nameOf(field.key), value: this.values[field.key] ?? '' }));
+  #secretsOf(form: Form): Secret[] {
+    return fieldsOf(form.kind)
+      .filter((field) => field.secret && this.#filled(form, field))
+      .map((field) => ({
+        name: this.#nameIn(form, field.key),
+        value: form.values[field.key] ?? '',
+      }));
   }
 
   /** Why a secret's name is bad, given the names in use; undefined when none is. */
-  #nameProblem(taken: readonly string[]): string | undefined {
-    const names = this.#secretsOf().map(({ name }) => name);
+  #nameProblem(form: Form, taken: readonly string[]): string | undefined {
+    const names = this.#secretsOf(form).map(({ name }) => name);
     const twice = names.find((name, at) => names.indexOf(name) !== at);
     if (twice) return `Two fields name the secret ${twice}.`;
     for (const name of names) {
@@ -160,12 +204,12 @@ export class NewAuth {
   }
 
   /** Each field as the file writes it; a secret as its reference, never its value. */
-  #written(): Record<string, string | string[]> {
+  #written(form: Form): Record<string, string | string[]> {
     const written: Record<string, string | string[]> = {};
-    for (const field of this.fields) {
-      const text = (this.values[field.key] ?? field.choices?.[0] ?? '').trim();
-      if (!this.#filled(field)) continue;
-      if (field.secret) written[field.key] = secretRef(this.nameOf(field.key));
+    for (const field of fieldsOf(form.kind)) {
+      const text = (form.values[field.key] ?? field.choices?.[0] ?? '').trim();
+      if (!this.#filled(form, field)) continue;
+      if (field.secret) written[field.key] = secretRef(this.#nameIn(form, field.key));
       else written[field.key] = field.list ? words(text) : text;
     }
     return written;
@@ -178,8 +222,10 @@ export class NewAuth {
   async create(): Promise<{ id: string; said: string } | undefined> {
     if (this.problem || this.saving) return undefined;
     this.saving = true;
+    const { values, names } = this;
+    const form: Form = { ...this.#now, values: { ...values }, names: { ...names } };
     try {
-      return await this.#create();
+      return await this.#create(form);
     } catch (error) {
       const kept = this.#kept.length
         ? ` ${this.#kept.join(', ')} kept; try again to add the auth.`
@@ -191,30 +237,29 @@ export class NewAuth {
     }
   }
 
-  async #create(): Promise<{ id: string; said: string } | undefined> {
+  async #create(form: Form): Promise<{ id: string; said: string } | undefined> {
     const { sink, config } = this.#secrets;
     const taken = (await sink.names()).filter((name) => !this.#kept.includes(name));
-    this.error = this.#nameProblem(taken);
+    this.error = this.#nameProblem(form, taken);
     if (this.error) return undefined;
-    const planned = await this.#plan();
+    const planned = await this.#plan(form);
     if (!planned) return undefined;
-    const fresh = this.#secretsOf().filter(
+    const fresh = this.#secretsOf(form).filter(
       ({ name, value }) => value || !this.#kept.includes(name),
     );
     const kept = (name: string) => (this.#kept = [...this.#kept, name]);
     const said = fresh.length ? await sink.keep(fresh, kept) : '';
-    this.#forgetSecrets();
+    this.#forgetSecrets(form.kind);
     await config.write(planned.edits, planned.digest);
     this.#kept = [];
-    const id = this.id.trim();
-    return { id, said: `Added the auth ${id}. ${said}`.trim() };
+    return { id: form.id, said: `Added the auth ${form.id}. ${said}`.trim() };
   }
 
   /**
    * The edits over the config as it is now, previewed by the engine: every way they could not
    * fit is found before a secret is kept. Nothing when they cannot be made (`error` says why).
    */
-  async #plan(): Promise<{ edits: PointerEdit[]; digest: string } | undefined> {
+  async #plan(form: Form): Promise<{ edits: PointerEdit[]; digest: string } | undefined> {
     const { text, digest } = await this.#secrets.config.read();
     const shape = parseShape(text);
     if (shape === undefined) {
@@ -222,12 +267,13 @@ export class NewAuth {
       return undefined;
     }
     this.#ids = [...idsOf(shape)];
-    this.error = this.#idProblem(this.#ids);
-    const built = AUTH_KINDS[this.kind].build(this.id.trim(), this.kind, this.#written());
+    this.error = this.#idProblem(form, this.#ids);
+    const built = AUTH_KINDS[form.kind].build(form.id, form.kind, this.#written(form));
     const planned = this.error === undefined ? authEdits(built, shape) : undefined;
     if (planned && 'problem' in planned) this.error = planned.problem;
     if (!planned || 'problem' in planned) return undefined;
-    await this.#secrets.config.preview(planned.edits, digest);
+    const declaring = this.#secretsOf(form).map(({ name }) => name);
+    await this.#secrets.config.preview(planned.edits, digest, declaring);
     return { edits: planned.edits, digest };
   }
 
@@ -238,9 +284,11 @@ export class NewAuth {
     this.clear();
   }
 
-  /** Forgets the secret fields' values, keeping the rest for another try. */
-  #forgetSecrets(): void {
-    const secret = this.fields.filter((f) => f.secret).map((f) => f.key);
+  /** Forgets the values of the secret fields of `kind`, keeping the rest for another try. */
+  #forgetSecrets(kind: AuthKindId): void {
+    const secret = fieldsOf(kind)
+      .filter((f) => f.secret)
+      .map((f) => f.key);
     this.values = Object.fromEntries(
       Object.entries(this.values).filter(([key]) => !secret.includes(key)),
     );

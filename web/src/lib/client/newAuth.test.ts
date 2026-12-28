@@ -96,8 +96,32 @@ describe('NewAuth', () => {
     expect(config.write).toHaveBeenCalledWith(edits, 'd1');
     expect(JSON.stringify(vi.mocked(config.write).mock.calls)).not.toContain(VALUE);
     expect(order).toEqual(['preview', 'keep', 'write']);
-    expect(config.preview).toHaveBeenCalledWith(edits, 'd1');
+    expect(config.preview).toHaveBeenCalledWith(edits, 'd1', ['SHOP_TOKEN']);
+    expect(JSON.stringify(vi.mocked(config.preview).mock.calls)).not.toContain(VALUE);
     expect(form.values).toEqual({});
+  });
+
+  it('works on the form as it was when Add was pressed, whatever is cleared meanwhile', async () => {
+    const { form, sink, config } = await setup();
+    form.id = 'shop';
+    form.values.token = VALUE;
+    vi.mocked(sink.names).mockImplementationOnce(async () => {
+      form.clear();
+      form.id = 'other';
+      form.names.token = 'OTHER_TOKEN';
+      return [];
+    });
+    expect(await form.create()).toEqual({
+      id: 'shop',
+      said: 'Added the auth shop. Kept SHOP_TOKEN.',
+    });
+    expect(sink.keep).toHaveBeenCalledWith(
+      [{ name: 'SHOP_TOKEN', value: VALUE }],
+      expect.any(Function),
+    );
+    expect(firstValue(config)).toEqual([
+      { id: 'shop', type: 'bearer', token: '${secret.SHOP_TOKEN}' },
+    ]);
   });
 
   it('writes choices, lists and optional fields as typed, leaving out the empty ones', async () => {
@@ -305,11 +329,12 @@ describe('authConfigPort', () => {
     const port = authConfigPort(client as never);
     expect(await port.read()).toEqual({ text: 'a: 1\n', digest: 'd1' });
     expect(client.readFile).toHaveBeenCalledWith({ path: 'vibranium.config.yaml' });
-    await port.preview([{ pointer: '/auth', op: 'set', value: [] }], 'd1');
+    await port.preview([{ pointer: '/auth', op: 'set', value: [] }], 'd1', ['SHOP_TOKEN']);
     expect(client.editFile).toHaveBeenLastCalledWith({
       path: 'vibranium.config.yaml',
       digest: 'd1',
       edits: [{ pointer: '/auth', op: EditOp.SET, valueJson: '[]' }],
+      declaring: ['SHOP_TOKEN'],
       write: false,
     });
     await port.write([{ pointer: '/auth', op: 'set', value: [] }], 'd1');

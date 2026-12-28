@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { MASKED } from '#lib/settings/port.ts';
   import type { Row } from './apiForm.ts';
   import LockDialog from './LockDialog.svelte';
@@ -30,7 +29,6 @@
   // raw: the row itself, so the lock writes the reference into the list it came from
   let locking: Row | undefined = $state.raw();
   let said = $state('');
-  const secretsHref = `${resolve('/settings')}#secrets-h`;
 </script>
 
 <table class="rows" aria-label={`${noun}s`}>
@@ -104,13 +102,7 @@
 </table>
 <button type="button" class="st-btn st-btn--sm add" onclick={onadd}>Add {noun}</button>
 {#if lock}
-  <p class="said" role="status">
-    {said}
-    {#if said && lock.holds === 'names'}
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- secretsHref is resolve('/settings') plus a hash -->
-      <a href={secretsHref}>Open Settings › Secrets</a>
-    {/if}
-  </p>
+  <p class="said" role="status">{said}</p>
 {/if}
 {#if lock && locking}
   <LockDialog
