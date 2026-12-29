@@ -15,7 +15,7 @@ const WRITTEN: &str = r#"type: graphql
 baseUrl: ${var.accountsUrl}
 graphql:
   schema:
-    $file: schema.graphql
+    $file: accounts.schema.graphql
 
 apis:
   - id: user
@@ -84,11 +84,11 @@ async fn a_schema_becomes_an_api_file_beside_its_copy_that_checks_clean() {
     let paths: Vec<&str> = changes.files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(
         paths,
-        ["services/accounts/accounts.api.yaml", "services/accounts/schema.graphql", "vibranium.config.yaml"]
+        ["services/accounts/accounts.api.yaml", "services/accounts/accounts.schema.graphql", "vibranium.config.yaml"]
     );
     let api = file(&changes, "services/accounts/accounts.api.yaml");
     assert!(api.starts_with("# ") && api.ends_with(WRITTEN), "{api}");
-    assert_eq!(file(&changes, "services/accounts/schema.graphql"), SDL);
+    assert_eq!(file(&changes, "services/accounts/accounts.schema.graphql"), SDL);
     assert!(file(&changes, "vibranium.config.yaml").contains("accountsUrl: http://localhost\n"));
     assert_eq!(changes.titles[0], format!("Import 3 apis from {AT}"));
     let note = format!("{AT}: the schema names no server; set `accountsUrl` in the config to its origin");
@@ -112,8 +112,8 @@ async fn an_introspection_result_from_a_url_is_copied_as_json_with_the_url_origi
     let engine = engine(&[("vibranium.config.yaml", CONFIG)], vec![served(&introspected)]);
     let changes = engine.import(&request("http://localhost:7421/graphql/schema.json")).await.unwrap();
     let api = file(&changes, "services/accounts/accounts.api.yaml");
-    assert!(api.contains("  schema:\n    $file: schema.json\n"), "{api}");
-    assert_eq!(file(&changes, "services/accounts/schema.json"), introspected);
+    assert!(api.contains("  schema:\n    $file: accounts.schema.json\n"), "{api}");
+    assert_eq!(file(&changes, "services/accounts/accounts.schema.json"), introspected);
     assert!(file(&changes, "vibranium.config.yaml").contains("accountsUrl: http://localhost:7421\n"));
 }
 
@@ -121,17 +121,17 @@ async fn an_introspection_result_from_a_url_is_copied_as_json_with_the_url_origi
 async fn sdl_from_a_url_is_read_as_sdl() {
     let engine = engine(&[("vibranium.config.yaml", CONFIG)], vec![served(SDL)]);
     let changes = engine.import(&request(URL)).await.unwrap();
-    assert_eq!(file(&changes, "services/accounts/schema.graphql"), SDL);
+    assert_eq!(file(&changes, "services/accounts/accounts.schema.graphql"), SDL);
     assert!(changes.titles.iter().all(|title| !title.contains("names no server")), "{:?}", changes.titles);
 }
 
 #[tokio::test]
 async fn a_file_at_the_schema_path_is_never_overwritten() {
     let kept = "type Query { kept: Int }\n";
-    let files = [("vibranium.config.yaml", CONFIG), (AT, SDL), ("services/accounts/schema.graphql", kept)];
+    let files = [("vibranium.config.yaml", CONFIG), (AT, SDL), ("services/accounts/accounts.schema.graphql", kept)];
     let (reason, help) = refusal(engine(&files, vec![]).import(&request(AT)).await);
-    assert_eq!(reason, "`services/accounts/schema.graphql` exists");
-    assert_eq!(help, "import under another `--id`, or move that file away first");
+    assert_eq!(reason, "`services/accounts/accounts.schema.graphql` exists and holds another file");
+    assert_eq!(help, "move that file away, or import under an `--id` whose last word differs");
 }
 
 #[tokio::test]
@@ -208,11 +208,42 @@ async fn a_schema_saved_at_its_path_after_the_draft_is_never_overwritten() {
     let engine = crate::sample::builder(vc_testkit::FakeVcs::default()).sources(folder.clone()).writer(folder);
     let engine = engine.build().unwrap();
     let changes = engine.import(&request(AT)).await.unwrap();
-    let saved = dir.path().join("services/accounts/schema.graphql");
+    let saved = dir.path().join("services/accounts/accounts.schema.graphql");
     std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
     std::fs::write(&saved, "type Query { mine: Int }\n").unwrap();
     assert!(engine.write(&changes).is_err(), "the file saved since the draft is not replaced");
     assert_eq!(std::fs::read_to_string(&saved).unwrap(), "type Query { mine: Int }\n");
+}
+
+#[tokio::test]
+async fn two_imports_into_one_folder_each_copy_their_schema_and_share_an_identical_one() {
+    let files = [("vibranium.config.yaml", CONFIG), (AT, SDL)];
+    let catalog = ImportRequest { file_id: Some("shop.catalog".to_owned()), ..request(AT) };
+    let first = engine(&files, vec![]).import(&catalog).await.unwrap();
+    let api = file(&first, "services/shop/catalog.api.yaml");
+    assert!(api.contains("    $file: catalog.schema.graphql\n"), "{api}");
+    let mut written: Vec<(&str, &str)> =
+        first.files.iter().map(|file| (file.path.as_str(), file.after.as_str())).collect();
+    written.push((AT, SDL));
+    let orders = ImportRequest { file_id: Some("shop.orders".to_owned()), ..request(AT) };
+    let second = engine(&written, vec![]).import(&orders).await.unwrap();
+    assert_eq!(file(&second, "services/shop/orders.schema.graphql"), SDL);
+    written.push(("services/shop/refunds.schema.graphql", SDL));
+    let refunds = ImportRequest { file_id: Some("shop.refunds".to_owned()), ..request(AT) };
+    let third = engine(&written, vec![]).import(&refunds).await.unwrap();
+    let paths: Vec<&str> = third.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["services/shop/refunds.api.yaml", "vibranium.config.yaml"], "the identical copy is reused");
+    assert!(file(&third, "services/shop/refunds.api.yaml").contains("    $file: refunds.schema.graphql\n"));
+}
+
+#[tokio::test]
+async fn an_argument_the_config_already_sets_reads_the_configs_var() {
+    let config = format!("{CONFIG}vars:\n  tenantId: acme\ndefaults:\n  headers:\n    x-tenant: ${{var.tenantId}}\n");
+    let sdl = "type Query {\n  orders(tenantId: ID!, status: String!): Int\n}\n";
+    let changes = engine(&[("vibranium.config.yaml", &config), (AT, sdl)], vec![]).import(&request(AT)).await.unwrap();
+    let api = file(&changes, "services/accounts/accounts.api.yaml");
+    assert!(api.contains("    vars:\n      status: \"\"\n    graphql:"), "only the var the config lacks: {api}");
+    assert!(api.contains("        status: ${var.status}\n        tenantId: ${var.tenantId}\n"), "{api}");
 }
 
 fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {

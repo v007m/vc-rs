@@ -6,45 +6,57 @@ use vc_interfaces::{DraftGraphql, DraftOperation, ImportDraft};
 
 use crate::authoring::{Authoring, refused};
 use crate::create::sentence;
-use crate::create_api::{LOCAL, base_var};
+use crate::create_api::{LOCAL, base_var, config};
+use crate::create_vars::vars_set;
 use crate::edit::FileChange;
 use crate::yaml_out::{entry, fields_item};
 use crate::{Changes, Engine, EngineError, ImportRequest, import_write};
 
 impl Engine {
     /// As [`Engine::import`], for a draft of GraphQL api files: each is written with its schema
-    /// file, and refused when a file is at a path it would write.
+    /// copy `<last word>.schema.graphql` (or `.json`) beside it, an identical copy already there
+    /// reused, and refused when another file is at a path it would write.
     pub(crate) fn graphql_import(
         &self,
         project: &Authoring,
         (draft, request): (&ImportDraft, &ImportRequest),
     ) -> Result<Changes, EngineError> {
-        let (draft, unset) = unshadowed(project, draft)?;
+        let (draft, unset) = settled(project, draft)?;
         let (mut changes, _) = import_write::drafted(project, &draft, request)?;
+        changes.files.retain(|file| file.before.is_some() || self.kept_text(&file.path).as_ref() != Some(&file.after));
         let at = request.shown_source();
         let said =
             unset.map(|var| format!("{at}: the schema names no server; set `{var}` in the config to its origin"));
         changes.titles.splice(1..1, said);
         let taken = changes.files.iter().find(|file| file.before.is_none() && self.kept_text(&file.path).is_some());
         if let Some(file) = taken {
-            let help = "import under another `--id`, or move that file away first";
-            return Err(refused(format!("`{}` exists", file.path), help));
+            let help = "move that file away, or import under an `--id` whose last word differs";
+            return Err(refused(format!("`{}` exists and holds another file", file.path), help));
         }
         self.guarded(project, changes)
     }
 }
 
-/// `draft` with no api var named as the config var its file's `baseUrl` reads, the one
-/// [`base_var`] picks, since an api's var would hide it where the base URL renders; and that
+/// `draft` as the project takes it: each schema copy named after its file ID's last word, so
+/// two imports into one folder do not collide; no api var hiding a var the config or a profile
+/// sets, since an api's var outranks it where headers, auth and the base URL render: one named
+/// as the config var its file's `baseUrl` reads (the one [`base_var`] picks) is renamed, any
+/// other the config sets is dropped so its `variables` entry reads the config's. Also that base
 /// var's name when it is added holding the placeholder [`LOCAL`], for the note to set it.
-fn unshadowed(project: &Authoring, draft: &ImportDraft) -> Result<(ImportDraft, Option<String>), EngineError> {
+fn settled(project: &Authoring, draft: &ImportDraft) -> Result<(ImportDraft, Option<String>), EngineError> {
     let mut draft = draft.clone();
     let mut unset = None;
+    let set = vars_set(Authoring::open(config(project)?)?.document.root());
     for group in &mut draft.groups {
         let Some(origin) = group.config_vars.values().next().and_then(Value::as_str) else { continue };
         let (var, added) = base_var(project, &group.file_id, origin)?;
-        for operation in group.graphql.iter_mut().flat_map(|graphql| graphql.operations.iter_mut()) {
-            renamed(operation, &var);
+        let last = group.file_id.rsplit('.').next().unwrap_or_default().to_owned();
+        if let Some(graphql) = &mut group.graphql {
+            graphql.schema_file = format!("{last}.{}", graphql.schema_file);
+            for operation in &mut graphql.operations {
+                renamed(operation, &var);
+                operation.vars.retain(|name, _| !set.contains(name));
+            }
         }
         if origin == LOCAL && added.is_some() {
             unset = Some(var);
