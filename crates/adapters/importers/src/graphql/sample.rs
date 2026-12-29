@@ -75,16 +75,7 @@ mod tests {
 
     use super::sample;
     use crate::graphql::schema::{Schema, Ty};
-
-    fn named(kind: &str, name: &str) -> Value {
-        json!({ "kind": kind, "name": name, "ofType": null })
-    }
-
-    fn wrapped(kind: &str, inner: Value) -> Value {
-        let mut out = json!({ "kind": kind, "name": null });
-        out["ofType"] = inner;
-        out
-    }
+    use crate::testing::{named, wrapped};
 
     fn input(name: &str, fields: &[(&str, Value)]) -> Value {
         let fields: Vec<Value> = fields.iter().map(|(field, ty)| json!({ "name": field, "type": ty })).collect();

@@ -10,7 +10,7 @@ use vc_interfaces::{
 };
 
 use super::GraphqlImporter;
-use crate::testing::reason;
+use crate::testing::{named, reason, wrapped};
 
 /// The accounts schema as an introspection result (`crates/parser/tests/graphql/accounts.graphql`).
 const ACCOUNTS: &str = include_str!("../../../../parser/tests/graphql/accounts.json");
@@ -125,16 +125,6 @@ async fn sdl_is_read_through_the_fetcher_and_a_url_gives_the_origin() {
     assert_eq!(notes[1], OPTIONAL_USERS);
     assert_eq!(notes[2], "a GraphQL import drafts no tests; call the apis from a test file");
     assert!(!format!("{draft:?}").contains("pw@"), "the password is never drafted");
-}
-
-fn named(kind: &str, name: &str) -> Value {
-    json!({ "kind": kind, "name": name, "ofType": null })
-}
-
-fn wrapped(kind: &str, inner: Value) -> Value {
-    let mut out = json!({ "kind": kind, "name": null });
-    out["ofType"] = inner;
-    out
 }
 
 fn field(name: &str, ty: Value, args: Value) -> Value {
