@@ -266,14 +266,16 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
 
    This is a warning, not an error: the test still runs, and fails. Add `role` to the document's selection, or drop the line. A path under `data` is checked against the operation's own fields, its aliases and its fragments; a check outside `data`, or into a field the document leaves open, isn't.
 
-7. **Draft the api file from the schema.** You wrote `accounts.api.yaml` by hand. For a larger schema, `vc import graphql` writes it for you: the schema copied beside the api file, and one api per query and mutation with its variables as vars. Try it under another ID, so it doesn't touch your file:
+7. **Draft the api file from the schema.** You wrote `accounts.api.yaml` by hand. For a larger schema, `vc import graphql` writes it for you: the schema copied beside the api file, and one api per query and mutation with its required arguments as vars. Try it under another ID, so it doesn't touch your file:
 
    ```console
    $ vc import graphql http://localhost:7421/graphql/schema.graphql --id directory --dry-run
    Import 3 apis from http://localhost:7421/graphql/schema.graphql
+   query users: its optional arguments are left out: `limit`; add one to the document and `variables` to send it
+   mutation createUser: its optional arguments are left out: `name`, `role`; add one to the document and `variables` to send it
    --- /dev/null
    +++ b/services/directory/directory.api.yaml
-   @@ -0,0 +1,64 @@
+   @@ -0,0 +1,56 @@
    …
    --- /dev/null
    +++ b/services/directory/schema.graphql
@@ -303,7 +305,7 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
            id: ${var.userId}
    ```
 
-   Each api selects every field two levels deep, `secretNote` included, so a run of `user` fails with `FORBIDDEN` until you trim its document to what a screen needs. Run it again without `--dry-run` to write the files. See [`vc import`](/vc-rs/reference/cli/import/#a-graphql-schema) for the samples it fills in.
+   Each api selects every field two levels deep, `secretNote` included, so a run of `user` fails with `FORBIDDEN` until you trim its document to what a screen needs. Run it again without `--dry-run` to write the files. Optional arguments, such as `users`' `limit`, are left out so a drafted call never narrows what it returns; the notes list them. See [`vc import`](/vc-rs/reference/cli/import/#a-graphql-schema) for the samples it fills in.
 
 </Steps>
 

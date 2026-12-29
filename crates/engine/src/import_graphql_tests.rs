@@ -37,12 +37,10 @@ apis:
         id: ${var.userId}
   - id: users
     name: Users
-    vars:
-      limit: 1
     graphql:
       document: |
-        query Users($limit: Int) {
-          users(limit: $limit) {
+        query Users {
+          users {
             id
             name
             email
@@ -50,18 +48,14 @@ apis:
             secretNote
           }
         }
-      variables:
-        limit: ${var.limit}
   - id: createUser
     name: Create user
     vars:
       email: ""
-      name: ""
-      role: ""
     graphql:
       document: |
-        mutation CreateUser($name: String, $email: String!, $role: String) {
-          createUser(name: $name, email: $email, role: $role) {
+        mutation CreateUser($email: String!) {
+          createUser(email: $email) {
             id
             name
             email
@@ -71,8 +65,6 @@ apis:
         }
       variables:
         email: ${var.email}
-        name: ${var.name}
-        role: ${var.role}
 "#;
 
 fn request(source: &str) -> ImportRequest {
@@ -100,7 +92,12 @@ async fn a_schema_becomes_an_api_file_beside_its_copy_that_checks_clean() {
     assert!(file(&changes, "vibranium.config.yaml").contains("accountsUrl: http://localhost\n"));
     assert_eq!(changes.titles[0], format!("Import 3 apis from {AT}"));
     let note = format!("{AT}: the schema names no server; set `accountsUrl` in the config to its origin");
-    assert!(changes.titles.contains(&note), "{:?}", changes.titles);
+    let optional = |args: &str| {
+        format!("its optional arguments are left out: {args}; add one to the document and `variables` to send it")
+    };
+    let users = format!("query users: {}", optional("`limit`"));
+    let create = format!("mutation createUser: {}", optional("`name`, `role`"));
+    assert_eq!(changes.titles[1..], [note, users, create], "{:?}", changes.titles);
     let written: Vec<(&str, &str)> =
         changes.files.iter().map(|file| (file.path.as_str(), file.after.as_str())).collect();
     let report = engine(&[written.as_slice(), &[(AT, SDL)]].concat(), vec![]).check(&CheckRequest::default()).unwrap();
@@ -169,6 +166,36 @@ async fn an_argument_nested_in_nine_wrappers_is_declared_whole() {
     let changes = engine(&files, vec![]).import(&request(AT)).await.unwrap();
     let api = file(&changes, "services/accounts/accounts.api.yaml");
     assert!(api.contains("query Find($keys: [[[[ID!]!]!]!]!) {\n          find(keys: $keys)\n"), "{api}");
+}
+
+/// A schema whose mutation takes the argument `arg`.
+fn registering(arg: &str) -> String {
+    format!("type Query {{\n  ping: Int\n}}\n\ntype Mutation {{\n  register({arg}: String!): Boolean\n}}\n")
+}
+
+#[tokio::test]
+async fn the_base_url_var_is_the_configs_and_no_argument_takes_its_name() {
+    let sdl = registering("refundsUrl");
+    let id = Some("payments.refunds".to_owned());
+    let request = ImportRequest { file_id: id, ..request(AT) };
+    let changes = engine(&[("vibranium.config.yaml", CONFIG), (AT, &sdl)], vec![]).import(&request).await.unwrap();
+    assert!(file(&changes, "vibranium.config.yaml").contains("refundsUrl: http://localhost\n"));
+    let note = format!("{AT}: the schema names no server; set `refundsUrl` in the config to its origin");
+    assert_eq!(changes.titles[1], note);
+    let api = file(&changes, "services/payments/refunds.api.yaml");
+    assert!(api.contains("baseUrl: ${var.refundsUrl}\n"), "{api}");
+    assert!(api.contains("      refundsUrl2: \"\"\n") && api.contains("refundsUrl: ${var.refundsUrl2}\n"), "{api}");
+}
+
+#[tokio::test]
+async fn an_argument_never_takes_the_name_of_a_reused_base_url_var() {
+    let config = format!("{CONFIG}vars:\n  usersUrl: http://localhost:7421\n");
+    let engine = engine(&[("vibranium.config.yaml", &config)], vec![served(&registering("usersUrl"))]);
+    let changes = engine.import(&request(URL)).await.unwrap();
+    let api = file(&changes, "services/accounts/accounts.api.yaml");
+    assert!(api.contains("baseUrl: ${var.usersUrl}\n"), "{api}");
+    assert!(api.contains("      usersUrl2: \"\"\n") && api.contains("usersUrl: ${var.usersUrl2}\n"), "{api}");
+    assert!(changes.titles.iter().all(|title| !title.contains("names no server")), "{:?}", changes.titles);
 }
 
 fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {

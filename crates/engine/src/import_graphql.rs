@@ -1,11 +1,12 @@
 //! `vc import graphql` (D348, D1866): a `type: graphql` api file from a schema, an api per root
 //! field, with the schema copied beside it under the name its `graphql.schema` gives.
 
-use serde_json::json;
+use serde_json::{Value, json};
 use vc_interfaces::{DraftGraphql, DraftOperation, ImportDraft};
 
 use crate::authoring::{Authoring, refused};
 use crate::create::sentence;
+use crate::create_api::{LOCAL, base_var};
 use crate::edit::FileChange;
 use crate::yaml_out::{entry, fields_item};
 use crate::{Changes, Engine, EngineError, ImportRequest, import_write};
@@ -18,7 +19,12 @@ impl Engine {
         project: &Authoring,
         (draft, request): (&ImportDraft, &ImportRequest),
     ) -> Result<Changes, EngineError> {
-        let (changes, _) = import_write::drafted(project, draft, request)?;
+        let (draft, unset) = unshadowed(project, draft)?;
+        let (mut changes, _) = import_write::drafted(project, &draft, request)?;
+        let at = request.shown_source();
+        let said =
+            unset.map(|var| format!("{at}: the schema names no server; set `{var}` in the config to its origin"));
+        changes.titles.splice(1..1, said);
         let taken = changes.files.iter().find(|file| file.before.is_none() && self.kept_text(&file.path).is_some());
         if let Some(file) = taken {
             let help = "import under another `--id`, or move that file away first";
@@ -26,6 +32,46 @@ impl Engine {
         }
         self.guarded(project, changes)
     }
+}
+
+/// `draft` with no api var named as the config var its file's `baseUrl` reads, the one
+/// [`base_var`] picks, since an api's var would hide it where the base URL renders; and that
+/// var's name when it is added holding the placeholder [`LOCAL`], for the note to set it.
+fn unshadowed(project: &Authoring, draft: &ImportDraft) -> Result<(ImportDraft, Option<String>), EngineError> {
+    let mut draft = draft.clone();
+    let mut unset = None;
+    for group in &mut draft.groups {
+        let Some(origin) = group.config_vars.values().next().and_then(Value::as_str) else { continue };
+        let (var, added) = base_var(project, &group.file_id, origin)?;
+        for operation in group.graphql.iter_mut().flat_map(|graphql| graphql.operations.iter_mut()) {
+            renamed(operation, &var);
+        }
+        if origin == LOCAL && added.is_some() {
+            unset = Some(var);
+        }
+    }
+    Ok((draft, unset))
+}
+
+/// `operation` with its var `var`, if it has one, renamed to the first of `<var>2`, `<var>3`…
+/// it does not have, and the variables that read it reading that.
+fn renamed(operation: &mut DraftOperation, var: &str) {
+    if !operation.vars.contains_key(var) {
+        return;
+    }
+    let free = (2..=operation.vars.len() + 2)
+        .map(|n| format!("{var}{n}"))
+        .find(|name| !operation.vars.contains_key(name))
+        .unwrap_or_default();
+    let vars = std::mem::take(&mut operation.vars);
+    operation.vars =
+        vars.into_iter().map(|(name, value)| (if name == var { free.clone() } else { name }, value)).collect();
+    let (from, to) = (format!("${{var.{var}}}"), format!("${{var.{free}}}"));
+    operation
+        .variables
+        .values_mut()
+        .filter(|template| **template == from)
+        .for_each(|template| template.clone_from(&to));
 }
 
 /// The `graphql` block: the schema file beside the api file.

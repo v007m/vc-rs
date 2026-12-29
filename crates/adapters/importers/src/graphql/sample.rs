@@ -8,7 +8,7 @@ use super::schema::{Schema, Ty, name};
 const MAX_DEPTH: usize = 3;
 
 /// A sample of `ty`: `"1"` for an `ID`, `""` for a `String` or a custom scalar, `1`, `1.5`,
-/// `true`, an enum's first value, an input object's fields, a list of one.
+/// `true`, an enum's first value, an input object's required fields, a list of one.
 pub fn sample(schema: &Schema<'_>, ty: &Ty<'_>) -> Value {
     within(schema, ty, MAX_DEPTH)
 }
@@ -41,11 +41,16 @@ fn typed(schema: &Schema<'_>, named: &str, left: usize) -> Value {
     }
 }
 
+/// The input object `named` with each of its required fields (non-null, with no default) filled
+/// while `left` lasts: an optional one, such as a filter's `_and`, `_or` and column comparisons,
+/// would only narrow what the call matches, and a field of its own type is never filled.
 fn fields(schema: &Schema<'_>, named: &str, left: usize) -> Value {
     let Some(left) = left.checked_sub(1) else { return json!({}) };
     let mut out = Map::new();
     for field in schema.list(named, "inputFields") {
-        if let (Some(key), Some(ty)) = (name(field), field.get("type").and_then(Ty::read)) {
+        let defaulted = field.get("defaultValue").is_some_and(|value| !value.is_null());
+        let (Some(key), Some(ty)) = (name(field), field.get("type").and_then(Ty::read)) else { continue };
+        if ty.required() && !defaulted && ty.named() != named {
             out.insert(key.to_owned(), within(schema, &ty, left));
         }
     }

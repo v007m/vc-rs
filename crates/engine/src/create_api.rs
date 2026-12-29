@@ -32,7 +32,7 @@ pub struct NewApi {
 }
 
 /// The base URL a new api file from `--path` gets when the config has no var for it.
-const LOCAL: &str = "http://localhost";
+pub const LOCAL: &str = "http://localhost";
 
 /// Where an api sends its request: the origin (empty for a bare path), path and query.
 #[derive(Debug, PartialEq, Eq)]

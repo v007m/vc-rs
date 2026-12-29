@@ -11,6 +11,14 @@ use crate::naming::capitalised;
 /// The arguments of a root field, each with its type.
 pub type Arguments<'a> = Vec<(&'a str, Ty<'a>)>;
 
+/// A root field's operation: its document, the required arguments it declares and passes, and
+/// the optional ones it leaves out.
+pub struct Operation<'a> {
+    pub document: String,
+    pub arguments: Arguments<'a>,
+    pub optional: Vec<&'a str>,
+}
+
 /// How many levels of fields are selected below a root field.
 const DEPTH: usize = 2;
 
@@ -35,19 +43,23 @@ impl<'s, 'a> Writer<'s, 'a> {
         Self { schema, unread: Vec::new() }
     }
 
-    /// The operation of root `field` under `keyword` (`query`, `mutation`), as lines, and its
-    /// arguments with their types; `None` when its type or an argument it needs cannot be read.
-    pub fn operation(&mut self, keyword: &str, field: &'a Value) -> Option<(String, Arguments<'a>)> {
+    /// The operation of root `field` under `keyword` (`query`, `mutation`), declaring and
+    /// passing only its required arguments (non-null, with no default); `None` when its type or
+    /// an argument it needs cannot be read.
+    pub fn operation(&mut self, keyword: &str, field: &'a Value) -> Option<Operation<'a>> {
         let field_name = name(field)?;
         let ty = Ty::read(field.get("type")?)?;
-        let arguments: Arguments<'_> = args(field)?.into_iter().map(|(arg, ty, _)| (arg, ty)).collect();
+        let (required, optional): (Vec<_>, Vec<_>) =
+            args(field)?.into_iter().partition(|(_, ty, defaulted)| ty.required() && !defaulted);
+        let arguments: Arguments<'_> = required.into_iter().map(|(arg, ty, _)| (arg, ty)).collect();
         let declared: Vec<String> = arguments.iter().map(|(arg, ty)| format!("${arg}: {}", ty.text())).collect();
         let passed: Vec<String> = arguments.iter().map(|(arg, _)| format!("{arg}: ${arg}")).collect();
         let mut out = format!("{keyword} {}{} {{\n", capitalised(field_name), listed(&declared));
         let _ = write!(out, "  {field_name}{}", listed(&passed));
         out.push_str(&self.selection(ty.named(), Level { left: DEPTH, indent: 2 }));
         out.push_str("\n}\n");
-        Some((out, arguments))
+        let optional = optional.into_iter().map(|(arg, ..)| arg).collect();
+        Some(Operation { document: out, arguments, optional })
     }
 
     /// ` { … }` selecting the fields of the type `named` at `at`; nothing for a scalar or an enum.

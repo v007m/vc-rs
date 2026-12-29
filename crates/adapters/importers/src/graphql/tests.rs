@@ -63,6 +63,10 @@ fn op(id: &str, document: &str, vars: &Value, variables: &[(&str, &str)]) -> Dra
     DraftOperation { id: id.to_owned(), document: document.to_owned(), vars, variables }
 }
 
+/// The note on the optional arguments of the accounts schema's `users`.
+const OPTIONAL_USERS: &str =
+    "its optional arguments are left out: `limit`, `roles`; add one to the document and `variables` to send it";
+
 const USER: &str = "    id\n    name\n    email\n    role\n    createdAt\n";
 
 fn accounts_operations() -> Vec<DraftOperation> {
@@ -73,14 +77,7 @@ fn accounts_operations() -> Vec<DraftOperation> {
             &json!({ "userId": "1" }),
             &[("id", "${var.userId}")],
         ),
-        op(
-            "users",
-            &format!(
-                "query Users($limit: Int, $roles: [Role!]) {{\n  users(limit: $limit, roles: $roles) {{\n{USER}  }}\n}}\n"
-            ),
-            &json!({ "limit": 1, "roles": ["ADMIN"] }),
-            &[("limit", "${var.limit}"), ("roles", "${var.roles}")],
-        ),
+        op("users", &format!("query Users {{\n  users {{\n{USER}  }}\n}}\n"), &json!({}), &[]),
         op(
             "search",
             "query Search($text: String!) {\n  search(text: $text) {\n    __typename\n  }\n}\n",
@@ -90,7 +87,7 @@ fn accounts_operations() -> Vec<DraftOperation> {
         op(
             "createUser",
             &format!("mutation CreateUser($input: NewUser!) {{\n  createUser(input: $input) {{\n{USER}  }}\n}}\n"),
-            &json!({ "input": { "name": "", "role": "ADMIN" } }),
+            &json!({ "input": { "name": "" } }),
             &[("input", "${var.input}")],
         ),
     ]
@@ -106,8 +103,8 @@ async fn an_introspection_result_drafts_an_api_per_query_and_mutation_field() {
     let graphql = group.graphql.as_ref().unwrap();
     assert_eq!((graphql.schema_file.as_str(), graphql.schema.as_str()), ("schema.json", ACCOUNTS));
     assert_eq!(graphql.operations, accounts_operations());
-    let note = "the schema names no server; set `accountsUrl` in the config to its origin";
-    assert_eq!(draft.notes, [ImportNote { at: "specs/accounts.json".to_owned(), message: note.to_owned() }]);
+    let message = OPTIONAL_USERS.to_owned();
+    assert_eq!(draft.notes, [ImportNote { at: "query users".to_owned(), message }]);
 }
 
 #[tokio::test]
@@ -123,9 +120,10 @@ async fn sdl_is_read_through_the_fetcher_and_a_url_gives_the_origin() {
     let graphql = group.graphql.as_ref().unwrap();
     assert_eq!((graphql.schema_file.as_str(), graphql.schema.as_str()), ("schema.graphql", "type Query { a: Int }"));
     let notes: Vec<&str> = draft.notes.iter().map(|note| note.message.as_str()).collect();
-    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert_eq!(notes.len(), 3, "{notes:?}");
     assert!(notes[0].starts_with("the URL's user and password"), "{notes:?}");
-    assert_eq!(notes[1], "a GraphQL import drafts no tests; call the apis from a test file");
+    assert_eq!(notes[1], OPTIONAL_USERS);
+    assert_eq!(notes[2], "a GraphQL import drafts no tests; call the apis from a test file");
     assert!(!format!("{draft:?}").contains("pw@"), "the password is never drafted");
 }
 
@@ -190,7 +188,7 @@ async fn a_selection_goes_two_levels_deep_and_leaves_out_required_arguments() {
     let document = "query Order {\n  order {\n    id\n    preview\n    customer {\n      name\n    }\n  }\n}\n";
     assert_eq!(operations, &[op("order", document, &json!({}), &[])]);
     let notes: Vec<(&str, &str)> = draft.notes.iter().map(|note| (note.at.as_str(), note.message.as_str())).collect();
-    assert_eq!(notes[1], ("subscription orderPlaced", "not drafted: vc sends queries and mutations over HTTP"));
+    assert_eq!(notes, [("subscription orderPlaced", "not drafted: vc sends queries and mutations over HTTP")]);
 }
 
 #[tokio::test]
@@ -229,9 +227,9 @@ async fn two_arguments_that_name_one_var_get_a_var_each() {
     let arg = |name: &str, ty: Value| json!({ "name": name, "type": ty });
     let args = json!([
         arg("id", wrapped("NON_NULL", named("SCALAR", "ID"))),
-        arg("userId", named("SCALAR", "Int")),
-        arg("first_name", named("SCALAR", "String")),
-        arg("firstName", named("SCALAR", "Boolean")),
+        arg("userId", wrapped("NON_NULL", named("SCALAR", "Int"))),
+        arg("first_name", wrapped("NON_NULL", named("SCALAR", "String"))),
+        arg("firstName", wrapped("NON_NULL", named("SCALAR", "Boolean"))),
     ]);
     let types = json!([object("Query", json!([field("user", named("SCALAR", "Int"), args)]))]);
     let schema = json!({ "__schema": { "queryType": { "name": "Query" }, "types": types } });
@@ -257,7 +255,7 @@ async fn two_arguments_that_name_one_var_get_a_var_each() {
 
 #[tokio::test]
 async fn a_placeholder_field_or_argument_named_underscore_gets_a_usable_name() {
-    let arg = json!([{ "name": "_", "type": named("SCALAR", "Int") }]);
+    let arg = json!([{ "name": "_", "type": wrapped("NON_NULL", named("SCALAR", "Int")) }]);
     let types = json!([
         object(
             "Query",
@@ -310,7 +308,7 @@ async fn a_field_whose_type_or_required_argument_cannot_be_read_is_left_out_with
     let drafted = "not drafted: the type of the field or of an argument it needs could not be read";
     let selected = "not selected: the type of the field or of an argument it needs could not be read";
     assert_eq!(
-        notes[1..],
+        notes,
         [("query find", drafted), ("query all", drafted), ("Item.tagged", selected), ("Item.lost", selected)]
     );
 }
@@ -327,18 +325,34 @@ async fn an_introspection_result_with_a_byte_order_mark_is_read_as_json() {
 }
 
 #[tokio::test]
-async fn an_argument_never_takes_the_name_of_the_base_url_var() {
-    let arg = json!([{ "name": "webhookUrl", "type": wrapped("NON_NULL", named("SCALAR", "String")) }]);
-    let types = json!([
-        object("Query", json!([field("ping", named("SCALAR", "Int"), json!([]))])),
-        object("Mutation", json!([field("register", named("SCALAR", "Boolean"), arg)])),
+async fn a_filter_input_fills_only_its_required_fields() {
+    let input = |name: &str, fields: Value| json!({ "kind": "INPUT_OBJECT", "name": name, "inputFields": fields });
+    let item = |name: &str, ty: Value| json!({ "name": name, "type": ty, "defaultValue": null });
+    let list = |inner: &str| wrapped("LIST", wrapped("NON_NULL", named("INPUT_OBJECT", inner)));
+    let comparison = json!([item("_eq", named("SCALAR", "Int")), item("_in", wrapped("LIST", named("SCALAR", "Int")))]);
+    let filter = json!([
+        item("_and", list("users_bool_exp")),
+        item("_or", list("users_bool_exp")),
+        item("_not", named("INPUT_OBJECT", "users_bool_exp")),
+        item("id", named("INPUT_OBJECT", "Int_comparison_exp")),
+        item("tenant", wrapped("NON_NULL", named("SCALAR", "ID"))),
     ]);
-    let roots = json!({ "queryType": { "name": "Query" }, "mutationType": { "name": "Mutation" }, "types": types });
-    let draft =
-        read(fetcher(json!(null)), ("a.json", &json!({ "__schema": roots }).to_string()), &opts("webhook")).await;
-    let group = draft.unwrap().groups.remove(0);
-    assert_eq!(group.base_url.as_deref(), Some("${var.webhookUrl}"));
-    let register = &group.graphql.unwrap().operations[1];
-    assert_eq!(register.vars.keys().collect::<Vec<_>>(), ["webhookUrl2"]);
-    assert_eq!(register.variables["webhookUrl"], "${var.webhookUrl2}");
+    let args = json!([
+        item("where", wrapped("NON_NULL", named("INPUT_OBJECT", "users_bool_exp"))),
+        item("limit", named("SCALAR", "Int")),
+        { "name": "offset", "type": wrapped("NON_NULL", named("SCALAR", "Int")), "defaultValue": "0" },
+    ]);
+    let types = json!([
+        object("Query", json!([field("users", named("SCALAR", "Int"), args)])),
+        input("users_bool_exp", filter),
+        input("Int_comparison_exp", comparison),
+    ]);
+    let schema = json!({ "__schema": { "queryType": { "name": "Query" }, "types": types } });
+    let draft = read(fetcher(json!(null)), ("a.json", &schema.to_string()), &opts("a")).await.unwrap();
+    let document = "query Users($where: users_bool_exp!) {\n  users(where: $where)\n}\n";
+    let wanted = op("users", document, &json!({ "where": { "tenant": "1" } }), &[("where", "${var.where}")]);
+    assert_eq!(draft.groups[0].graphql.as_ref().unwrap().operations, [wanted]);
+    let message =
+        "its optional arguments are left out: `limit`, `offset`; add one to the document and `variables` to send it";
+    assert_eq!(draft.notes, [ImportNote { at: "query users".to_owned(), message: message.to_owned() }]);
 }
