@@ -1,0 +1,201 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { main } from '../src/build/cli.js';
+import { type Diagnostic } from '../src/engine/diagnostics.js';
+import { type AddedFile } from '../src/engine/project.js';
+import {
+  DIAGNOSED,
+  type DiagnoseAnswer,
+  diagnoseCommand,
+  diagnosed,
+} from '../src/editor/diagnose.js';
+
+const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
+const SDK = pathToFileURL(fileURLToPath(new URL('../src/index.ts', import.meta.url))).href;
+const BUFFERS = pathToFileURL(
+  fileURLToPath(new URL('../src/editor/buffers.ts', import.meta.url)),
+).href;
+
+function projectWith(files: Readonly<Record<string, string>>): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-diagnose-')));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text.replaceAll('@v007m/vibranium-sdk', SDK));
+  }
+  return root;
+}
+
+const lineIn = (text: string, marker: string): number =>
+  text.split('\n').findIndex((line) => line.includes(marker)) + 1;
+
+const env = (bin = FAKE): NodeJS.ProcessEnv => ({ ...process.env, VIBRANIUM_BIN: bin });
+const MISSING = '/no/such/vc';
+
+async function answer(root: string, input: string, bin = FAKE): Promise<DiagnoseAnswer> {
+  const line = await diagnoseCommand(input, { root, env: env(bin) });
+  expect(line.startsWith(DIAGNOSED)).toBe(true);
+  return JSON.parse(line.slice(DIAGNOSED.length)) as DiagnoseAnswer;
+}
+
+const BROKEN = `import { test, testFile } from '@v007m/vibranium-sdk';
+
+export const broken = testFile('Broken').tests(
+  test('callsNothing').call('BROKEN'), // SITE:broken
+);
+`;
+
+describe('vibranium-sdk diagnose', () => {
+  it('answers each diagnostic at its builder call, with a fix as string scalars', async () => {
+    const root = projectWith({ 'services/users/broken.vc.ts': BROKEN });
+    expect(await answer(root, '{"buffers":{}}')).toMatchObject({
+      root,
+      diagnostics: [
+        {
+          code: 'V2001',
+          severity: 'error',
+          message: 'unknown api BROKEN',
+          text: 'no api has this ID',
+          site: {
+            file: join(root, 'services/users/broken.vc.ts'),
+            line: lineIn(BROKEN, 'SITE:broken'),
+          },
+          at: { file: '.vibranium/build/ts/services/users/broken.test.yaml' },
+          secondary: [{ at: { file: 'services/users/users.api.yaml' }, text: 'apis are here' }],
+          notes: ['IDs are case-sensitive'],
+          help: ['call an api that exists'],
+          fixes: [
+            { title: 'use users#get', certain: true, edits: [{ from: 'BROKEN', to: 'users#get' }] },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('reports a module that throws at its first frame in the project, and compiles nothing', async () => {
+    const throws = `const n = 1;\nthrow new Error('no fixtures ' + n); // SITE:throws\n`;
+    const root = projectWith({ 'services/a/a.vc.ts': throws });
+    expect(await answer(root, '{}', MISSING)).toEqual({
+      root,
+      diagnostics: [
+        {
+          code: 'load',
+          severity: 'error',
+          message: 'Error: no fixtures 1',
+          site: {
+            file: join(root, 'services/a/a.vc.ts'),
+            line: lineIn(throws, 'SITE:throws'),
+            column: expect.any(Number),
+          },
+          text: '',
+          secondary: [],
+          notes: [],
+          help: [],
+          fixes: [],
+        },
+      ],
+    });
+  });
+
+  it('starts no sidecar with no code module, and says why when it cannot start one', async () => {
+    const empty = projectWith({ 'services/a/a.test.yaml': 'tests: []\n' });
+    expect(await answer(empty, '{}', MISSING)).toEqual({ root: empty, diagnostics: [] });
+
+    const root = projectWith({ 'services/users/broken.vc.ts': BROKEN });
+    const failed = await answer(root, '{}', MISSING);
+    expect(failed).toHaveProperty('error');
+  });
+
+  it('refuses input that is not a map of texts', async () => {
+    const root = projectWith({});
+    for (const input of ['not json', '{"buffers":{"a.vc.ts":1}}', '{"buffers":"a"}']) {
+      const failed = (await answer(root, input)) as { error: string };
+      expect(failed.error).toMatch(/^bad input: /);
+    }
+  });
+
+  it('prints its answer on one prefixed line from `vibranium-sdk diagnose`', async () => {
+    const root = projectWith({ 'services/users/broken.vc.ts': BROKEN });
+    const lines: string[] = [];
+    const exit = await main(['diagnose'], {
+      root,
+      env: env(),
+      input: '{"buffers":{}}',
+      print: (line) => lines.push(line),
+    });
+    expect(exit).toBe(0);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^vibranium-diagnostics \{"root":/);
+
+    const usage: string[] = [];
+    await main(['--help'], { print: (line) => usage.push(line) });
+    expect(usage[0]).toContain('| diagnose');
+  });
+
+  it('keeps a fix whole only when every edit replaces a whole string scalar', () => {
+    const text = 'tests:\n  - id: callsNothing\n    call: "BROKEN"\n    repeat: 2\n';
+    const file = '.vibranium/build/ts/a.test.yaml';
+    const added = new Map([[file, { text } as AddedFile]]);
+    const at = (word: string) => Buffer.byteLength(text.slice(0, text.indexOf(word)));
+    const fix = (start: number, end: number, newText: string) => ({
+      title: 't',
+      certain: true,
+      edits: [{ file, start, end, newText }],
+    });
+    const item = {
+      fixes: [
+        fix(at('"BROKEN"'), at('"BROKEN"') + 8, "'users#get'"),
+        fix(at('BROKEN'), at('BROKEN') + 3, 'x'),
+        fix(at('2'), at('2') + 1, '3'),
+        fix(at('callsNothing'), at('callsNothing') + 12, '[a]'),
+      ],
+    } as unknown as Diagnostic;
+    expect(diagnosed(item, added).fixes.map((each) => each.edits)).toEqual([
+      [{ from: 'BROKEN', to: 'users#get' }],
+      [],
+      [],
+      [],
+    ]);
+  });
+});
+
+describe('the buffer load hook', () => {
+  it('serves unsaved texts in place of the files, keeping their lines', () => {
+    const root = projectWith({
+      'a.vc.ts': "export const value = 'disk';\n",
+      'helper.ts': "export const helper = 'disk';\n",
+      'other.vc.mts': "export const other = 'disk';\n",
+      'package.json': '{"type":"module"}\n',
+    });
+    const buffers = {
+      'a.vc.ts': [
+        "import { helper } from './helper.ts';",
+        'interface Shape { readonly a: string }',
+        "const shape: Shape = { a: 'buffer' };",
+        'export const value: string = `${shape.a} ${helper}`;',
+        'export const where = (): string => String(new Error().stack).split("\\n")[1] ?? "";',
+      ].join('\n'),
+      'helper.ts': "export const helper: string = 'unsaved';\n",
+      'other.vc.mts': 'export const other: number = 1;\n',
+    };
+    const script = `
+      const { serveBuffers } = await import(${JSON.stringify(BUFFERS)});
+      serveBuffers(process.cwd(), ${JSON.stringify(buffers)});
+      const a = await import('./a.vc.ts');
+      const other = await import('./other.vc.mts');
+      console.log(JSON.stringify({ value: a.value, where: a.where(), other: other.other }));
+    `;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(child.stderr).toBe('');
+    const out = JSON.parse(child.stdout) as { value: string; where: string; other: number };
+    expect(out.value).toBe('buffer unsaved');
+    expect(out.where).toContain(`${pathToFileURL(join(root, 'a.vc.ts')).href}:5:`);
+    expect(out.other).toBe(1);
+  });
+});
