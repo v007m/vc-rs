@@ -72,11 +72,16 @@ impl Engine {
         if value.trim().is_empty() {
             return Err(setting("a secret's value cannot be blank", "type the value, or remove the secret"));
         }
-        let schema = match self.secrets_schema()? {
+        let found = self.secrets_schema()?;
+        let fresh = found.is_none();
+        let schema = match found {
             Some(schema) => schema,
             None => empty_schema()?,
         };
-        if let Some((change, _)) = declaring(&schema, &[name]) {
+        if let Some((mut change, _)) = declaring(&schema, &[name]) {
+            if fresh {
+                change.before = None;
+            }
             self.write_each(&Changes { files: vec![change], titles: Vec::new() }, false)?;
         }
         keychain.set(SCRATCHPAD_SERVICE, name, &Secret::new(value)).map_err(|error| keychain_error(&error))

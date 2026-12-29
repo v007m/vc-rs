@@ -213,6 +213,8 @@ async fn a_schema_saved_at_its_path_after_the_draft_is_never_overwritten() {
     std::fs::write(&saved, "type Query { mine: Int }\n").unwrap();
     assert!(engine.write(&changes).is_err(), "the file saved since the draft is not replaced");
     assert_eq!(std::fs::read_to_string(&saved).unwrap(), "type Query { mine: Int }\n");
+    assert!(!dir.path().join("services/accounts/accounts.api.yaml").exists(), "nothing else is written either");
+    assert_eq!(std::fs::read_to_string(dir.path().join("vibranium.config.yaml")).unwrap(), CONFIG);
 }
 
 #[tokio::test]
