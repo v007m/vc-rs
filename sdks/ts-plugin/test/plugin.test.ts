@@ -1,0 +1,251 @@
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import init from '../src/index.js';
+import { rebased } from '../src/worker/index.js';
+import { answered, fakeChild, harness, scratchRoot, siteOf } from './harness.js';
+
+const DECLARE = `declare function testFile(name: string): { tests(...tests: unknown[]): unknown };
+declare function test(id: string): { call(id: string): { expect(...checks: unknown[]): unknown } };
+`;
+
+const CRUD = `${DECLARE}
+export const crud = testFile('Users CRUD').tests(
+  test('getsUser').call('BROKEN'),
+  test('failsLogin').call(
+    'users#login',
+  ),
+);
+`;
+
+const HELPER = `${DECLARE}
+export const shared = () => test('shared').call('BROKEN');
+`;
+
+const settle = async (child: ReturnType<typeof fakeChild>, runs: number) =>
+  vi.waitFor(() => expect(child.runs).toHaveLength(runs));
+
+describe('the tsserver plugin', () => {
+  it('shows a diagnostic at the builder call, from its name to the end of its arguments', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(
+      root,
+      { 'a.vc.ts': CRUD, 'closed.vc.ts': CRUD },
+      { ...child, open: ['a.vc.ts'] },
+    );
+    expect(h.vc('a.vc.ts')).toEqual([]);
+    await settle(child, 1);
+    expect(Object.keys(child.runs[0]?.request.buffers ?? {})).toEqual(['a.vc.ts']);
+    expect(child.runs[0]?.request).toMatchObject({ root, timeoutMs: 10_000 });
+
+    const file = join(root, 'a.vc.ts');
+    child.runs[0]?.answer([
+      answered(siteOf(file, CRUD, ".call('BROKEN')", 1), {
+        secondary: [
+          {
+            text: 'apis are here',
+            at: { file: 'services/users/users.api.yaml', line: 4, column: 3 },
+          },
+        ],
+        help: ['call an api that exists'],
+        notes: ['IDs are case-sensitive'],
+      }),
+    ]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    const [shown] = h.vc('a.vc.ts');
+    expect(shown).toMatchObject({
+      start: CRUD.indexOf("call('BROKEN')"),
+      length: "call('BROKEN')".length,
+      code: 902001,
+      category: ts.DiagnosticCategory.Error,
+      source: 'vc',
+      messageText: [
+        'V2001 unknown api BROKEN',
+        'no api has this ID',
+        'apis are here (in services/users/users.api.yaml:4:3)',
+        'help: call an api that exists',
+        'note: IDs are case-sensitive',
+      ].join('\n'),
+    });
+    expect(h.vc('closed.vc.ts')).toEqual([]);
+  });
+
+  it("covers only the name of a call over lines, and shows a helper module's own", async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD, 'helper.ts': HELPER }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    const [a, helper] = [join(root, 'a.vc.ts'), join(root, 'helper.ts')];
+    child.runs[0]?.answer([
+      answered(siteOf(a, CRUD, '.call(\n', 1), { code: 'V2002', severity: 'warning' }),
+      answered(siteOf(helper, HELPER, ".call('BROKEN')", 1), { code: 'load', severity: 'info' }),
+      answered(undefined, { code: 'V1001' }),
+    ]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(h.vc('a.vc.ts')).toMatchObject([
+      {
+        start: CRUD.indexOf('call(\n'),
+        length: 4,
+        code: 902002,
+        category: ts.DiagnosticCategory.Warning,
+      },
+    ]);
+    expect(h.vc('helper.ts')).toMatchObject([
+      {
+        start: HELPER.indexOf("call('BROKEN')"),
+        code: 900000,
+        category: ts.DiagnosticCategory.Message,
+        messageText: 'unknown api BROKEN\nno api has this ID',
+      },
+    ]);
+  });
+
+  it('gives secondary labels in code files as related information', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD, 'helper.ts': HELPER }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    const [a, helper] = [join(root, 'a.vc.ts'), join(root, 'helper.ts')];
+    const label = { text: 'defined here', site: siteOf(helper, HELPER, "test('shared')") };
+    child.runs[0]?.answer([
+      answered(siteOf(a, CRUD, ".call('BROKEN')", 1), { secondary: [label] }),
+    ]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    const [shown] = h.vc('a.vc.ts');
+    expect(shown?.relatedInformation).toMatchObject([
+      {
+        start: HELPER.indexOf("test('shared')"),
+        length: "test('shared')".length,
+        messageText: 'defined here',
+        code: 902001,
+      },
+    ]);
+    expect(shown?.relatedInformation?.[0]?.file?.fileName).toBe(helper);
+  });
+
+  it('runs one child at a time, the waiting check sending the latest text', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    h.vc('a.vc.ts');
+    h.edit('a.vc.ts', `${CRUD}// two\n`);
+    h.vc('a.vc.ts');
+    h.edit('a.vc.ts', `${CRUD}// three\n`);
+    h.vc('a.vc.ts');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(child.runs).toHaveLength(1);
+    child.runs[0]?.answer([]);
+    await settle(child, 2);
+    expect(child.runs[1]?.request.buffers['a.vc.ts']).toBe(`${CRUD}// three\n`);
+    child.runs[1]?.answer([]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(child.runs).toHaveLength(2);
+  });
+
+  it('skips a check while a code module will not parse, and keeps the last results', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    child.runs[0]?.answer([answered(siteOf(join(root, 'a.vc.ts'), CRUD, "testFile('Users"))]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    h.edit('a.vc.ts', `${CRUD}export const = ;\n`);
+    expect(h.vc('a.vc.ts')).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(child.runs).toHaveLength(1);
+    expect(h.vc('a.vc.ts')).toHaveLength(1);
+  });
+
+  it('logs a failed check and keeps the last results', async () => {
+    const root = scratchRoot();
+    let calls = 0;
+    const run = async (request: { root: string }) => {
+      calls += 1;
+      return calls === 1
+        ? {
+            root: request.root,
+            diagnostics: [answered(siteOf(join(root, 'a.vc.ts'), CRUD, 'test('))],
+          }
+        : { root: request.root, error: 'vibranium-sdk diagnose exited 1' };
+    };
+    const h = harness(root, { 'a.vc.ts': CRUD }, { run });
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    h.edit('a.vc.ts', `${CRUD}// edited\n`);
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.logs).toContain('[vibranium] vibranium-sdk diagnose exited 1'));
+    expect(h.refreshes()).toBe(1);
+    expect(h.vc('a.vc.ts')).toHaveLength(1);
+  });
+
+  it('stays off with one log line: disabled, no config root, or no SDK', () => {
+    const files = { 'a.vc.ts': CRUD };
+    const off = harness(scratchRoot(), files, { config: { enabled: false } });
+    expect(off.service).toBe(off.languageService);
+    expect(off.logs).toEqual(['[vibranium] off in tsconfig']);
+
+    const bare = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-plugin-bare-')));
+    const noRoot = harness(bare, files);
+    expect(noRoot.service).toBe(noRoot.languageService);
+    expect(noRoot.logs).toEqual([
+      '[vibranium] no vibranium.config.yaml at or above the tsconfig: off',
+    ]);
+
+    const noSdk = harness(
+      scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' }),
+      files,
+    );
+    expect(noSdk.service).toBe(noSdk.languageService);
+    expect(noSdk.logs).toEqual([
+      '[vibranium] @v007m/vibranium-sdk has no `vibranium-sdk` bin: vc diagnostics are off',
+    ]);
+  });
+
+  it('says Node 22.18 is needed on each code module when no Node fits', () => {
+    const host = {
+      execPath: '/electron',
+      version: 'v20.0.0',
+      electron: true,
+      path: '',
+      windows: false,
+      versionOf: () => undefined,
+    };
+    const h = harness(scratchRoot(), { 'a.vc.ts': CRUD, 'helper.ts': HELPER }, { host });
+    expect(h.vc('a.vc.ts')).toMatchObject([
+      { start: 0, length: 0, code: 900000, category: ts.DiagnosticCategory.Message },
+    ]);
+    expect(String(h.vc('a.vc.ts')[0]?.messageText)).toMatch(/need Node 22\.18 or later/);
+    expect(h.vc('helper.ts')).toEqual([]);
+  });
+
+  it('is the factory tsserver calls with its own typescript module', () => {
+    const root = scratchRoot();
+    const plain = harness(root, { 'a.vc.ts': CRUD }, { config: { enabled: false } });
+    const module = init({ typescript: ts });
+    const info = {
+      languageService: plain.languageService,
+      config: { enabled: false },
+      project: { projectService: { logger: { info: () => undefined } } },
+    } as unknown as ts.server.PluginCreateInfo;
+    expect(module.create(info)).toBe(plain.languageService);
+  });
+
+  it('moves a landed span past an edit until the next check replaces it', () => {
+    const before = 'ab call(x) cd';
+    const span = { start: 3, length: 7 };
+    expect(rebased(span, before, before)).toEqual(span);
+    expect(rebased(span, before, `\n${before}`)).toEqual({ start: 4, length: 7 });
+    expect(rebased(span, before, 'ab call(x) cd!')).toEqual(span);
+    expect(rebased(span, before, 'ab call(yy) cd')).toEqual({ start: 3, length: 8 });
+    expect(rebased(span, before, 'cd')).toEqual({ start: 0, length: 0 });
+    expect(rebased({ start: 20, length: 5 }, undefined, 'short')).toEqual({ start: 5, length: 0 });
+  });
+});
