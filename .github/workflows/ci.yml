@@ -87,10 +87,13 @@ jobs:
       - name: report-check
         run: mise run report:check
       # D117: the public API of vc-model, vc-interfaces and vc-engine matches its snapshot.
-      # cargo-public-api reads rustdoc JSON, which needs a nightly toolchain.
+      # cargo-public-api reads rustdoc JSON, which needs a nightly toolchain. A dated nightly, so an
+      # upstream nightly regression (asn1-rs 0.7.2 stopped compiling on 2026-12-29's) can't fail it.
       - name: public-api
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2026-12-27
         run: |
-          rustup toolchain install nightly --profile minimal
+          rustup toolchain install nightly-2026-12-27 --profile minimal
           mise run public-api:check
       # D101: the checked-in code of vc-contracts and the web UI is what proto/ generates
       # (GATE-PROTO above runs buf lint).
