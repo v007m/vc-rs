@@ -139,7 +139,7 @@ fn local_base(project: &Authoring, file: &str) -> Result<Based, EngineError> {
 }
 
 /// The base-URL var named after the last word of the file ID `file`: `usersUrl`.
-fn base_name(file: &str) -> String {
+pub fn base_name(file: &str) -> String {
     format!("{}Url", camel_id(file.rsplit('.').next().unwrap_or(file)))
 }
 

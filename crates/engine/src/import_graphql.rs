@@ -1,12 +1,16 @@
 //! `vc import graphql` (D348, D1866): a `type: graphql` api file from a schema, an api per root
 //! field, with the schema copied beside it under the name its `graphql.schema` gives.
 
-use serde_json::{Value, json};
-use vc_interfaces::{DraftGraphql, DraftOperation, ImportDraft};
+use std::collections::BTreeSet;
+
+use serde_json::json;
+use vc_interfaces::{DraftGraphql, DraftGroup, DraftOperation, ImportDraft};
+use vc_model::SourceFileId;
+use vc_parser::Syntax;
 
 use crate::authoring::{Authoring, refused};
 use crate::create::sentence;
-use crate::create_api::{LOCAL, base_var, config};
+use crate::create_api::{LOCAL, base_name, base_var, config};
 use crate::create_vars::vars_set;
 use crate::edit::FileChange;
 use crate::yaml_out::{entry, fields_item};
@@ -22,6 +26,11 @@ impl Engine {
         (draft, request): (&ImportDraft, &ImportRequest),
     ) -> Result<Changes, EngineError> {
         let (draft, unset) = settled(project, draft)?;
+        if let Some(reason) = draft.groups.iter().filter_map(|group| group.graphql.as_ref()).find_map(unreadable) {
+            let help = "fix that in the schema, or save it as SDL (`.graphql`) and import that";
+            let source = request.shown_source();
+            return Err(refused(format!("`{source}` cannot be copied as the api file's schema: {reason}"), help));
+        }
         let (mut changes, _) = import_write::drafted(project, &draft, request)?;
         changes.files.retain(|file| file.before.is_some() || self.kept_text(&file.path).as_ref() != Some(&file.after));
         let at = request.shown_source();
@@ -48,8 +57,7 @@ fn settled(project: &Authoring, draft: &ImportDraft) -> Result<(ImportDraft, Opt
     let mut unset = None;
     let set = vars_set(Authoring::open(config(project)?)?.document.root());
     for group in &mut draft.groups {
-        let Some(origin) = group.config_vars.values().next().and_then(Value::as_str) else { continue };
-        let (var, added) = base_var(project, &group.file_id, origin)?;
+        let Some((var, added)) = base_of(project, group, &set)? else { continue };
         let last = group.file_id.rsplit('.').next().unwrap_or_default().to_owned();
         if let Some(graphql) = &mut group.graphql {
             graphql.schema_file = format!("{last}.{}", graphql.schema_file);
@@ -58,11 +66,50 @@ fn settled(project: &Authoring, draft: &ImportDraft) -> Result<(ImportDraft, Opt
                 operation.vars.retain(|name, _| !set.contains(name));
             }
         }
-        if origin == LOCAL && added.is_some() {
+        if added {
             unset = Some(var);
         }
     }
     Ok((draft, unset))
+}
+
+/// A base-URL config var's name, and whether the import adds it holding the placeholder.
+type BaseVar = (String, bool);
+
+/// The config var `group`'s `baseUrl` reads, and whether it is added holding the placeholder
+/// [`LOCAL`], so the user is told to set it; none for a group with no base-URL var. A schema
+/// read from a file has only that placeholder, so a `<last word>Url` the config or a profile
+/// already sets (one per environment, say) is read as it is: `group` then names it and needs
+/// no config change.
+fn base_of(
+    project: &Authoring,
+    group: &mut DraftGroup,
+    set: &BTreeSet<String>,
+) -> Result<Option<BaseVar>, EngineError> {
+    let Some((draft_var, origin)) = group.config_vars.iter().next() else { return Ok(None) };
+    let (draft_var, origin) = (draft_var.clone(), origin.as_str().unwrap_or_default().to_owned());
+    let named = base_name(&group.file_id);
+    if origin == LOCAL && set.contains(&named) {
+        let base = group.base_url.take().unwrap_or_default();
+        group.base_url = Some(base.replace(&format!("${{var.{draft_var}}}"), &format!("${{var.{named}}}")));
+        group.config_vars.clear();
+        return Ok(Some((named, false)));
+    }
+    let (var, added) = base_var(project, &group.file_id, &origin)?;
+    Ok(Some((var, origin == LOCAL && added.is_some())))
+}
+
+/// What vc's schema reader refuses in the introspection result `graphql` copies, which would
+/// leave the api file naming a schema `vc check` cannot read; none for SDL, which the engine
+/// has already read, and for a copy it reads.
+fn unreadable(graphql: &DraftGraphql) -> Option<String> {
+    let json =
+        std::path::Path::new(&graphql.schema_file).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
+    if !json {
+        return None;
+    }
+    let (root, _) = vc_parser::parse(SourceFileId::new(0), Syntax::Json, &graphql.schema);
+    vc_parser::schema_from_introspection(&root?).err().map(|problem| problem.message)
 }
 
 /// `operation` with its var `var`, if it has one, renamed to the first of `<var>2`, `<var>3`…

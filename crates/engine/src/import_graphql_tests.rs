@@ -248,6 +248,31 @@ async fn an_argument_the_config_already_sets_reads_the_configs_var() {
     assert!(api.contains("        status: ${var.status}\n        tenantId: ${var.tenantId}\n"), "{api}");
 }
 
+#[tokio::test]
+async fn a_schema_from_a_file_reads_a_base_url_var_a_profile_sets() {
+    let config = format!("{CONFIG}    vars:\n      accountsUrl: http://localhost:7421\n");
+    let changes = engine(&[("vibranium.config.yaml", &config), (AT, SDL)], vec![]).import(&request(AT)).await.unwrap();
+    let paths: Vec<&str> = changes.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["services/accounts/accounts.api.yaml", "services/accounts/accounts.schema.graphql"]);
+    assert!(file(&changes, "services/accounts/accounts.api.yaml").contains("baseUrl: ${var.accountsUrl}\n"));
+    assert!(changes.titles.iter().all(|title| !title.contains("names no server")), "{:?}", changes.titles);
+}
+
+#[tokio::test]
+async fn an_introspection_result_the_schema_reader_refuses_is_refused_before_anything_is_drafted() {
+    let mut introspected: serde_json::Value =
+        serde_json::from_str(&vc_parser::parse_schema(SDL).unwrap().introspection().unwrap()).unwrap();
+    let schema = &mut introspected["__schema"];
+    schema["subscriptionType"] = serde_json::json!({ "name": "subscription_root" });
+    let empty = serde_json::json!({ "kind": "OBJECT", "name": "subscription_root", "fields": [] });
+    schema["types"].as_array_mut().unwrap().push(empty);
+    let text = introspected.to_string();
+    let files = [("vibranium.config.yaml", CONFIG), ("specs/schema.json", text.as_str())];
+    let (reason, help) = refusal(engine(&files, vec![]).import(&request("specs/schema.json")).await);
+    assert!(reason.starts_with("`specs/schema.json` cannot be copied as the api file's schema: "), "{reason}");
+    assert_eq!(help, "fix that in the schema, or save it as SDL (`.graphql`) and import that");
+}
+
 fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {
     engine(&[("vibranium.config.yaml", CONFIG)], answers)
 }
