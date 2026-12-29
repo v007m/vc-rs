@@ -64,8 +64,8 @@ impl Engine {
     ///
     /// [`EngineError::Sources`] naming the first file that could not be written; the files
     /// before it are written. A moved file is written at its new path before the old one is
-    /// removed. A spec snapshot `openapi/<fileId>.yaml` replaces the file there only while it is
-    /// still the one read, or still not there.
+    /// removed. A new file, and a spec snapshot `openapi/<fileId>.yaml`, is written only while
+    /// the file there is still the one read, or still not there.
     pub fn write(&self, changes: &Changes) -> Result<(), EngineError> {
         self.write_each(changes, false)
     }
@@ -169,16 +169,17 @@ impl Engine {
     }
 }
 
-/// Writes `change` at `path`. A spec snapshot `openapi/<fileId>.yaml`, and with `every` any
-/// file, is written only while the file there is still the one read, or still not there, and
-/// it replaces that file rather than writing into it: a hard link there leaves the file it
-/// shares as it was, and a file or link put there since the guard ran is refused.
+/// Writes `change` at `path`. A new file, a spec snapshot `openapi/<fileId>.yaml`, and with
+/// `every` any file, is written only while the file there is still the one read, or still not
+/// there, and it replaces that file rather than writing into it: a hard link there leaves the
+/// file it shares as it was, and a file or link put there since the guard ran is refused, so a
+/// file saved between a draft and its write (an import's schema copy, say) is never replaced.
 fn written(
     writer: &dyn SourceWriter,
     path: &SourcePath,
     (change, every): (&FileChange, bool),
 ) -> Result<(), SourceError> {
-    if !every && !is_snapshot(&change.path) {
+    if !every && change.before.is_some() && !is_snapshot(&change.path) {
         return writer.write(path, &change.after);
     }
     let was = change.before.as_deref().map(|before| vc_interfaces::content_hash(before.as_bytes()));

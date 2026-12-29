@@ -198,6 +198,23 @@ async fn an_argument_never_takes_the_name_of_a_reused_base_url_var() {
     assert!(changes.titles.iter().all(|title| !title.contains("names no server")), "{:?}", changes.titles);
 }
 
+#[tokio::test]
+async fn a_schema_saved_at_its_path_after_the_draft_is_never_overwritten() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("vibranium.config.yaml"), CONFIG).unwrap();
+    std::fs::create_dir_all(dir.path().join("specs")).unwrap();
+    std::fs::write(dir.path().join(AT), SDL).unwrap();
+    let folder = std::sync::Arc::new(vc_adapter_system::FsSources::new(dir.path()).unwrap());
+    let engine = crate::sample::builder(vc_testkit::FakeVcs::default()).sources(folder.clone()).writer(folder);
+    let engine = engine.build().unwrap();
+    let changes = engine.import(&request(AT)).await.unwrap();
+    let saved = dir.path().join("services/accounts/schema.graphql");
+    std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
+    std::fs::write(&saved, "type Query { mine: Int }\n").unwrap();
+    assert!(engine.write(&changes).is_err(), "the file saved since the draft is not replaced");
+    assert_eq!(std::fs::read_to_string(&saved).unwrap(), "type Query { mine: Int }\n");
+}
+
 fn engine_with_answers(answers: Vec<HttpResponse>) -> crate::Engine {
     engine(&[("vibranium.config.yaml", CONFIG)], answers)
 }
