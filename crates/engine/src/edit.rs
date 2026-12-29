@@ -62,18 +62,28 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`EngineError::Sources`] naming the first file that could not be written; the files
-    /// before it are written. A moved file is written at its new path before the old one is
-    /// removed. A spec snapshot `openapi/<fileId>.yaml` replaces the file there only while it is
-    /// still the one read, or still not there.
+    /// [`EngineError::Sources`] naming the first file that could not be written. Every file is
+    /// checked before any is written (a new file's path still free, a changed file still the
+    /// text it was made from), so a file saved since the change was made refuses the whole
+    /// write; a failure past that check leaves the files before it written. A moved file is
+    /// written at its new path before the old one is removed. A new file, and a spec snapshot
+    /// `openapi/<fileId>.yaml`, is written only while the file there is still the one read, or
+    /// still not there.
     pub fn write(&self, changes: &Changes) -> Result<(), EngineError> {
         self.write_each(changes, false)
     }
 
     /// Writes each file of `changes`, every one only while it is the text the change was made
-    /// from when `every` is set, else only a spec snapshot.
+    /// from when `every` is set, else only a new file and a spec snapshot. Every change's file is
+    /// checked first (a new file's path still free, a changed file still the text it was made
+    /// from), so one that fails refuses the whole write and nothing is written; each is checked
+    /// again as it is written.
     pub(crate) fn write_each(&self, changes: &Changes, every: bool) -> Result<(), EngineError> {
         let writer = self.writer.as_ref().ok_or_else(|| internal("this engine has no folder to write into"))?;
+        if let Some(moved) = changes.files.iter().find(|change| !self.still_as_read(change)) {
+            let path = moved.path.clone();
+            return Err(if every { changed(&path) } else { sources_error(SourceError::Changed { path }) });
+        }
         for change in &changes.files {
             let path = SourcePath::new(&change.path).map_err(internal)?;
             written(writer.as_ref(), &path, (change, every)).map_err(|error| match error {
@@ -85,6 +95,20 @@ impl Engine {
             }
         }
         Ok(())
+    }
+
+    /// Whether the file `change` writes is still as the change was made from: the text it
+    /// started from, or, for a new file, nothing there. A moved file's text is read where it
+    /// was, and its new path must be free (or hold that same text, as a rename that changes only
+    /// the case does on a case-insensitive disk).
+    fn still_as_read(&self, change: &FileChange) -> bool {
+        let now = |path: &str| {
+            let path = SourcePath::new(path).ok()?;
+            self.sources.read_bytes(&path).ok().map(|bytes| content_hash(&bytes))
+        };
+        let was = change.before.as_deref().map(|before| content_hash(before.as_bytes()));
+        let there = now(&change.path);
+        change.moved_from.as_deref().map_or(there == was, |from| now(from) == was && (there.is_none() || there == was))
     }
 
     /// The digest of the files `changes` change, as they are now: what a preview of them gives
@@ -169,16 +193,17 @@ impl Engine {
     }
 }
 
-/// Writes `change` at `path`. A spec snapshot `openapi/<fileId>.yaml`, and with `every` any
-/// file, is written only while the file there is still the one read, or still not there, and
-/// it replaces that file rather than writing into it: a hard link there leaves the file it
-/// shares as it was, and a file or link put there since the guard ran is refused.
+/// Writes `change` at `path`. A new file, a spec snapshot `openapi/<fileId>.yaml`, and with
+/// `every` any file, is written only while the file there is still the one read, or still not
+/// there, and it replaces that file rather than writing into it: a hard link there leaves the
+/// file it shares as it was, and a file or link put there since the guard ran is refused, so a
+/// file saved between a draft and its write (an import's schema copy, say) is never replaced.
 fn written(
     writer: &dyn SourceWriter,
     path: &SourcePath,
     (change, every): (&FileChange, bool),
 ) -> Result<(), SourceError> {
-    if !every && !is_snapshot(&change.path) {
+    if !every && change.before.is_some() && !is_snapshot(&change.path) {
         return writer.write(path, &change.after);
     }
     let was = change.before.as_deref().map(|before| vc_interfaces::content_hash(before.as_bytes()));
@@ -266,6 +291,10 @@ pub fn stale_unless(expected: &str, digest: &str, reason: &str) -> Result<(), En
 fn changed(path: &str) -> EngineError {
     EngineError::Stale { reason: format!("{path}: changed since the preview; nothing was written") }
 }
+
+#[cfg(test)]
+#[path = "edit_write_tests.rs"]
+mod write_tests;
 
 #[cfg(test)]
 mod tests {

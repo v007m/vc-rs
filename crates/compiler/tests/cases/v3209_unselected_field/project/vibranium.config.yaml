@@ -1,0 +1,7 @@
+syntaxVersion: 2
+project: shop
+vars:
+  baseUrl: http://localhost:7421
+profiles:
+  - id: dev
+    default: true

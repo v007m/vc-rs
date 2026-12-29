@@ -19,7 +19,7 @@ use crate::import_scratchpad::SCRATCHPAD;
 use crate::import_titles::origin_of;
 use crate::snapshot_guard::SnapshotGuard;
 use crate::spec_headers::SpecHeaders;
-use crate::{Changes, Engine, EngineError, import_write};
+use crate::{Changes, Engine, EngineError, import_shown, import_write};
 
 /// What `vc import <kind> <url-or-file>` reads and what it makes of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -99,6 +99,11 @@ impl Engine {
     /// given for a recording of several origins; [`EngineError::Invalid`] when the result would
     /// not compile.
     pub async fn import(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
+        import_shown::shown(self.import_given(request).await)
+    }
+
+    /// As [`Engine::import`], showing the source as it was given.
+    async fn import_given(&self, request: &ImportRequest) -> Result<Changes, EngineError> {
         let project = self.authoring()?;
         if let Some(ids) = request.source.strip_prefix(SCRATCHPAD) {
             let draft = self.scratchpad_draft(ids, request).await?;
@@ -123,20 +128,35 @@ impl Engine {
         opts.recording.hosts = hosts(&homes);
         let help = importer.read_help().unwrap_or(READ_HELP);
         let draft = importer.read(&source, &opts).await.map_err(|error| refused(error.to_string(), help))?;
+        if draft.snapshot.is_some() {
+            guard.check(&request.source, &opts.file_id)?;
+        }
+        self.draft_changes(&project, (draft, request))
+    }
+
+    /// The changes `draft` makes: dataset files, GraphQL api files with their schema, a
+    /// recording merged into the api files, else a spec's api file with its snapshot.
+    fn draft_changes(
+        &self,
+        project: &Authoring,
+        (draft, request): (ImportDraft, &ImportRequest),
+    ) -> Result<Changes, EngineError> {
         if !draft.datasets.is_empty() {
-            return self.dataset_changes(&project, &draft, request);
+            return self.dataset_changes(project, &draft, request);
+        }
+        if draft.groups.iter().any(|group| group.graphql.is_some()) {
+            return self.graphql_import(project, (&draft, request));
         }
         if draft.snapshot.is_none() {
-            return self.recorded_import(&project, (draft, request));
+            return self.recorded_import(project, (draft, request));
         }
-        guard.check(&request.source, &opts.file_id)?;
         matched(&draft, request)?;
-        let (mut changes, mut snapshots) = import_write::drafted(&project, &draft, request)?;
+        let (mut changes, mut snapshots) = import_write::drafted(project, &draft, request)?;
         for snapshot in &mut snapshots {
             snapshot.before = self.kept_text(&snapshot.path);
         }
         changes.files.extend(snapshots);
-        self.guarded(&project, changes)
+        self.guarded(project, changes)
     }
 
     /// Where to read the spec `source` names, as [`ImportRequest::source`] takes it: a URL as

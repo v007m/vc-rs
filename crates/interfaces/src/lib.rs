@@ -78,6 +78,7 @@ mod hooks;
 mod host;
 mod import;
 mod import_dataset;
+mod import_graphql;
 mod import_grpc;
 mod keychain;
 mod listen;
@@ -132,6 +133,7 @@ pub use import::{
     ImportError, ImportNote, ImportOptions, ImportSource, Importer, RecordingFilter, SecretFinding,
 };
 pub use import_dataset::{DatasetOptions, DraftDataset};
+pub use import_graphql::{DraftGraphql, DraftOperation};
 pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
 pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal};

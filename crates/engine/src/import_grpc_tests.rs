@@ -1,12 +1,9 @@
-use std::sync::Arc;
-
 use http::{HeaderMap, HeaderValue};
-use vc_interfaces::SourceProvider;
 use vc_model::HttpResponse;
-use vc_testkit::{FakeTransport, FakeVcs, MemorySources, status};
+use vc_testkit::status;
 
-use crate::sample::builder;
-use crate::{Changes, Engine, EngineError, ImportRequest};
+use crate::ImportRequest;
+use crate::import_sample::{engine, file, refusal};
 
 const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";
 const PROTO: &str = include_str!("../../../bench/mock/proto/orders/v1/orders.proto");
@@ -61,26 +58,8 @@ apis:
             match: {}
 "#;
 
-fn engine(files: &[(&str, &str)], answers: Vec<HttpResponse>) -> Engine {
-    let files: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (*path, text.as_bytes())).collect();
-    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
-    let transport = FakeTransport::scripted(answers.into_iter().map(Ok).collect());
-    builder(FakeVcs::default()).sources(sources).transport(Arc::new(transport)).build().unwrap()
-}
-
 fn request(source: &str) -> ImportRequest {
     ImportRequest { kind: "grpc".to_owned(), source: source.to_owned(), ..ImportRequest::default() }
-}
-
-fn file<'c>(changes: &'c Changes, path: &str) -> &'c str {
-    changes.files.iter().find(|file| file.path == path).map_or("", |file| file.after.as_str())
-}
-
-fn refusal(result: Result<Changes, EngineError>) -> (String, String) {
-    match result {
-        Err(EngineError::Edit { reason, help }) => (reason, help.unwrap_or_default()),
-        other => panic!("expected a refusal: {other:?}"),
-    }
 }
 
 #[tokio::test]

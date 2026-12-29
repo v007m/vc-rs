@@ -1,9 +1,11 @@
 //! An importer's draft as definition files: a new api file with its `source`, a test file for
 //! the generated tests, the config's base-URL var and the spec snapshot `openapi/<fileId>.yaml`.
+//! A protocol's api file (gRPC, GraphQL) is written by its [`Drafted`] strategy.
 
 use serde_json::{Map, Value, json};
 use vc_interfaces::{
-    DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGroup, DraftGrpc, DraftRpc, DraftTest, ImportDraft,
+    DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGraphql, DraftGroup, DraftGrpc, DraftRpc, DraftTest,
+    ImportDraft,
 };
 use vc_model::{FileKind, Method, Protocol};
 
@@ -13,7 +15,7 @@ use crate::create_api::base_var;
 use crate::edit::FileChange;
 use crate::snapshot_guard::snapshot_path;
 use crate::yaml_out::{body, entry, fields_item};
-use crate::{Changes, EngineError, ImportRequest, import_titles};
+use crate::{Changes, EngineError, ImportRequest, import_graphql, import_titles};
 
 /// The file ID the generated tests go in, under the api file's.
 const TESTS: &str = "openapi";
@@ -32,8 +34,8 @@ pub fn drafted(
         snapshots.extend(draft.snapshot.as_ref().map(|doc| snapshot(&group.file_id, &request.source, doc)));
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    let rpcs = |group: &DraftGroup| group.grpc.as_ref().map_or(0, |grpc| grpc.rpcs.len());
-    let count: usize = draft.groups.iter().map(|group| group.apis.len() + rpcs(group)).sum();
+    let drafted = |group: &DraftGroup| protocol(group).map_or(0, Drafted::count);
+    let count: usize = draft.groups.iter().map(|group| group.apis.len() + drafted(group)).sum();
     let mut titles = vec![import_titles::heading(count, &request.source)];
     titles.extend(draft.notes.iter().map(|note| format!("{}: {}", note.at, note.message)));
     Ok((Changes { files, titles }, snapshots))
@@ -61,7 +63,9 @@ fn group_files(
         files.extend(change);
     }
     let fetched = synced.filter(|request| request.text.is_none());
-    files.push(new_file(FileKind::Api, id, &api_file(group, &base, fetched))?);
+    let api = new_file(FileKind::Api, id, &api_file(group, &base, fetched))?;
+    files.extend(protocol(group).map(|drafted| drafted.beside(&api.path)).unwrap_or_default());
+    files.push(api);
     if !group.tests.is_empty() {
         files.push(tests_file(project, group, synced.is_some())?);
     }
@@ -91,11 +95,14 @@ pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) 
     if let Some(name) = &group.name {
         entry(&mut out, 0, ("name", &json!(name)));
     }
-    if group.grpc.is_some() {
-        entry(&mut out, 0, ("type", &json!("grpc")));
+    let drafted = protocol(group);
+    if let Some(drafted) = drafted {
+        entry(&mut out, 0, ("type", &json!(drafted.kind())));
     }
     entry(&mut out, 0, ("baseUrl", &json!(base)));
-    group.grpc.iter().for_each(|grpc| grpc_block(&mut out, grpc));
+    if let Some(drafted) = drafted {
+        drafted.block(&mut out);
+    }
     if let Some(request) = synced {
         out.push_str("source:\n");
         let from_root = !request.source.contains("://") && !request.source.starts_with('/');
@@ -113,20 +120,82 @@ pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) 
     }
     out.push_str("\napis:\n");
     group.apis.iter().for_each(|item| api(&mut out, item));
-    group.grpc.iter().flat_map(|grpc| &grpc.rpcs).for_each(|rpc| fields_item(&mut out, 2, &rpc_fields(rpc)));
+    if let Some(drafted) = drafted {
+        drafted.items(&mut out);
+    }
     out
 }
 
-/// The `grpc` block: the service, and the `.proto` it is in or `reflection: true`.
-fn grpc_block(out: &mut String, grpc: &DraftGrpc) {
-    out.push_str(
-        "grpc:
-",
-    );
-    entry(out, 2, ("service", &json!(grpc.service)));
-    match &grpc.proto {
-        Some(proto) => entry(out, 2, ("proto", &json!(proto))),
-        None => entry(out, 2, ("reflection", &json!(true))),
+/// What a protocol's drafted api file writes beside the house keys: its `type`, its block,
+/// its apis and the files it names (D1866).
+pub trait Drafted {
+    /// The file's `type`.
+    fn kind(&self) -> &'static str;
+
+    /// The protocol's file-level block (`grpc:`, `graphql:`).
+    fn block(&self, out: &mut String);
+
+    /// Its apis, as items of `apis`.
+    fn items(&self, out: &mut String);
+
+    /// How many apis it drafts.
+    fn count(&self) -> usize;
+
+    /// The files written beside the api file at `api_path`.
+    fn beside(&self, _api_path: &str) -> Vec<FileChange> {
+        Vec::new()
+    }
+}
+
+/// The protocol `group` drafts an api file of, if any.
+fn protocol(group: &DraftGroup) -> Option<&dyn Drafted> {
+    let grpc = group.grpc.as_ref().map(|grpc| grpc as &dyn Drafted);
+    grpc.or_else(|| group.graphql.as_ref().map(|graphql| graphql as &dyn Drafted))
+}
+
+impl Drafted for DraftGrpc {
+    fn kind(&self) -> &'static str {
+        "grpc"
+    }
+
+    /// The service, and the `.proto` it is in or `reflection: true`.
+    fn block(&self, out: &mut String) {
+        out.push_str("grpc:\n");
+        entry(out, 2, ("service", &json!(self.service)));
+        match &self.proto {
+            Some(proto) => entry(out, 2, ("proto", &json!(proto))),
+            None => entry(out, 2, ("reflection", &json!(true))),
+        }
+    }
+
+    fn items(&self, out: &mut String) {
+        self.rpcs.iter().for_each(|rpc| fields_item(out, 2, &rpc_fields(rpc)));
+    }
+
+    fn count(&self) -> usize {
+        self.rpcs.len()
+    }
+}
+
+impl Drafted for DraftGraphql {
+    fn kind(&self) -> &'static str {
+        "graphql"
+    }
+
+    fn block(&self, out: &mut String) {
+        import_graphql::block(out, self);
+    }
+
+    fn items(&self, out: &mut String) {
+        self.operations.iter().for_each(|operation| import_graphql::item(out, operation));
+    }
+
+    fn count(&self) -> usize {
+        self.operations.len()
+    }
+
+    fn beside(&self, api_path: &str) -> Vec<FileChange> {
+        vec![import_graphql::schema_file(api_path, self)]
     }
 }
 

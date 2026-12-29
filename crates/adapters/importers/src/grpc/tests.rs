@@ -4,6 +4,7 @@ use vc_interfaces::{DraftGrpc, DraftRpc, ImportDraft, ImportError, ImportNote, I
 
 use super::GrpcImporter;
 use super::fixture::{ORDERS, compiled};
+use crate::testing::reason;
 
 const TWO: &str = r#"
 syntax = "proto3";
@@ -23,13 +24,6 @@ fn reflected(url: &str) -> ImportSource {
 
 async fn read(source: &ImportSource, opts: &ImportOptions) -> Result<ImportDraft, ImportError> {
     GrpcImporter.read(source, opts).await
-}
-
-fn reason(result: Result<ImportDraft, ImportError>) -> String {
-    match result {
-        Err(ImportError::Invalid { reason, .. }) => reason,
-        other => panic!("expected an invalid import: {other:?}"),
-    }
 }
 
 fn orders_rpcs() -> Vec<DraftRpc> {

@@ -57,6 +57,14 @@ impl SpecFetcher for ProjectFetcher {
         let doc = node.map(|node| vc_compiler::to_json(&node)).filter(|doc| !doc.is_null());
         doc.ok_or_else(|| undecodable("it is empty".to_owned()))
     }
+
+    fn introspect(&self, location: &str, bytes: &[u8]) -> Result<Value, FetchError> {
+        let undecodable = |reason: String| FetchError::Undecodable { location: location.to_owned(), reason };
+        let text = std::str::from_utf8(bytes).map_err(|error| undecodable(error.to_string()))?;
+        let schema = vc_parser::parse_schema(text).map_err(|problem| undecodable(problem.message))?;
+        let introspected = schema.introspection().ok_or_else(|| undecodable("its introspection failed".to_owned()))?;
+        serde_json::from_str(&introspected).map_err(|error| undecodable(error.to_string()))
+    }
 }
 
 impl ProjectFetcher {

@@ -32,7 +32,7 @@ pub struct NewApi {
 }
 
 /// The base URL a new api file from `--path` gets when the config has no var for it.
-const LOCAL: &str = "http://localhost";
+pub const LOCAL: &str = "http://localhost";
 
 /// Where an api sends its request: the origin (empty for a bare path), path and query.
 #[derive(Debug, PartialEq, Eq)]
@@ -139,7 +139,7 @@ fn local_base(project: &Authoring, file: &str) -> Result<Based, EngineError> {
 }
 
 /// The base-URL var named after the last word of the file ID `file`: `usersUrl`.
-fn base_name(file: &str) -> String {
+pub fn base_name(file: &str) -> String {
     format!("{}Url", camel_id(file.rsplit('.').next().unwrap_or(file)))
 }
 

@@ -197,6 +197,7 @@ cases!(
     v3201_shared_write,
     v3202_test_cache,
     v3203_deprecated_call,
+    v3209_unselected_field,
     fakes_clean,
     v1005_generator_kind,
     v2002_unknown_fake,

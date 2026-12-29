@@ -97,10 +97,14 @@ mod format;
 mod history;
 mod import;
 mod import_dataset;
+mod import_graphql;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;
+#[cfg(test)]
+mod import_sample;
 mod import_scratchpad;
+mod import_shown;
 mod import_titles;
 mod import_write;
 mod init;

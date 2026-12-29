@@ -1,0 +1,9 @@
+tests:
+  - id: readsAda
+    name: Reads Ada
+    call: accounts#getUser
+    expect:
+      body:
+        match:
+          data.user.name: Ada Lovelace
+          data.user.role: admin

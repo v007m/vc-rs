@@ -190,7 +190,7 @@ impl ImportScreen {
             _ => None,
         };
         self.note = None;
-        self.phase = ImportPhase::Drafting(clean(&request.source));
+        self.phase = ImportPhase::Drafting(clean(&request.shown_source()));
         Some(Ask::Import(Box::new(request)))
     }
 

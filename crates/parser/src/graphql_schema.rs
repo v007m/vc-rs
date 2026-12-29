@@ -6,9 +6,10 @@ use std::path::Path;
 
 use apollo_compiler::diagnostic::{Diagnostic, ToCliReport};
 use apollo_compiler::executable::{DirectiveList, Operation, Selection, SelectionSet, VariableDefinition};
+use apollo_compiler::introspection::partial_execute;
 use apollo_compiler::parser::SourceSpan;
 use apollo_compiler::request::coerce_variable_values;
-use apollo_compiler::response::serde_json_bytes::serde_json::Number;
+use apollo_compiler::response::serde_json_bytes::serde_json::{self, Number};
 use apollo_compiler::response::{JsonMap, JsonValue};
 use apollo_compiler::schema::{DirectiveDefinition, DirectiveLocation, ExtendedType};
 use apollo_compiler::validation::{DiagnosticData, DiagnosticList, Valid};
@@ -25,6 +26,10 @@ const SCHEMA_PATH: &str = "schema.graphql";
 
 /// The name `apollo-compiler` is given for a document's text.
 const DOCUMENT_PATH: &str = "document.graphql";
+
+/// The introspection query a server is asked (D1866): the roots, and each type's kind, name,
+/// fields with their arguments, input fields, enum values and possible types.
+const INTROSPECTION_QUERY: &str = include_str!("introspection.graphql");
 
 /// How deep selections are searched for the type an unknown field was asked of; past it, no
 /// close name is given.
@@ -148,6 +153,20 @@ impl GraphqlSchema {
     #[must_use]
     pub fn sdl(&self) -> &str {
         &self.sdl
+    }
+
+    /// The schema as the introspection result a server would answer, `{"__schema": …}` as JSON
+    /// text (D1866), so a reader of introspection results reads SDL too; `None` should the query
+    /// not run on it.
+    #[must_use]
+    pub fn introspection(&self) -> Option<String> {
+        let document = ExecutableDocument::parse_and_validate(&self.valid, INTROSPECTION_QUERY, DOCUMENT_PATH).ok()?;
+        let operation = document.operations.get(None).ok()?;
+        let variables = Valid::assume_valid(JsonMap::new());
+        let implementers = self.valid.implementers_map();
+        let response = partial_execute(&self.valid, &implementers, &document, operation, &variables).ok()?;
+        response.errors.is_empty().then_some(())?;
+        serde_json::to_string(&response.data?).ok()
     }
 
     /// Where the document of `operations` does not fit the schema, by the GraphQL spec's
