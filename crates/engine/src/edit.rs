@@ -293,6 +293,10 @@ fn changed(path: &str) -> EngineError {
 }
 
 #[cfg(test)]
+#[path = "edit_write_tests.rs"]
+mod write_tests;
+
+#[cfg(test)]
 mod tests {
     use vc_model::{ContentHash, SourceFile, SourcePath};
 
