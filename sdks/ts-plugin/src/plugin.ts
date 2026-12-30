@@ -20,6 +20,7 @@ import {
   loadNote,
   shownByFile,
   stales,
+  ChangeGate,
 } from './worker/index.js';
 
 /** The plugin's entry in tsconfig's `compilerOptions.plugins` (D1872, D1876, D1877). */
@@ -30,15 +31,19 @@ export interface PluginConfig {
 }
 
 /**
- * What tests swap: the child run, what the Node choice sees, the platform's paths, and how long
- * after a failed check a diagnostics request checks again.
+ * What tests swap: the child run, what the Node choice sees, the platform's paths, how long after
+ * a failed check a diagnostics request checks again, and the quiet window after a check.
  */
 export interface Seams {
   readonly run?: RunChild;
   readonly host?: NodeHost;
   readonly windows?: boolean;
   readonly retryMs?: number;
+  readonly quietMs?: number;
 }
+
+/** How long after a check a change on disk is still taken as the check's own (D1872). */
+const QUIET_MS = 1_000;
 
 /** How long after a failed check a diagnostics request checks again (D1872). */
 const RETRY_MS = 5_000;
@@ -74,6 +79,7 @@ class RootChecks {
   #failedAt: number | undefined;
   readonly #retryMs: number;
   readonly #watch: TS.FileWatcher | undefined;
+  readonly #gate: ChangeGate;
 
   constructor(ts: typeof TS, service: TS.server.ProjectService, setup: Setup) {
     this.#ts = ts;
@@ -91,6 +97,7 @@ class RootChecks {
             (answer, buffers) => this.#land(answer, buffers),
           );
     this.#retryMs = seams.retryMs ?? RETRY_MS;
+    this.#gate = new ChangeGate(seams.quietMs ?? QUIET_MS);
     this.#watch = this.#worker
       ? service.host.watchDirectory?.(root, (file) => this.#changed(file), true)
       : undefined;
@@ -99,7 +106,7 @@ class RootChecks {
   /** A file under the root changed on disk: check again when it can change what a check finds. */
   #changed(file: string): void {
     const open = this.#service.getScriptInfo(file)?.isScriptOpen() ?? false;
-    if (stales(this.paths.project(file), open)) this.#worker?.request();
+    if (stales(this.paths.project(file), open) && this.#gate.passes(file)) this.#worker?.request();
   }
 
   /** Asks for a check when `file` under the root has a new version. */
@@ -133,6 +140,7 @@ class RootChecks {
       ).length === 0;
     if (open.some(({ name, text }) => CODE_TEST.test(name) && !parses(name, text)))
       return undefined;
+    this.#gate.started();
     return Object.fromEntries(open.map(({ name, text }) => [this.paths.project(name), text]));
   }
 
@@ -141,6 +149,7 @@ class RootChecks {
    * load puts one note on each code module.
    */
   #land(given: Answer, buffers: Buffers): void {
+    this.#gate.ended();
     const answer = checked(given);
     if ('error' in answer) {
       this.#service.logger.info(`[vibranium] ${answer.error}`);

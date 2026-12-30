@@ -1,6 +1,13 @@
-import { mkdtempSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import init from '../src/index.js';
@@ -452,6 +459,35 @@ describe('the tsserver plugin', () => {
     }
     h.service.dispose();
     expect(watch?.closed).toBe(true);
+  });
+
+  it('never loops on a file a module writes as it loads, yet sees a real change to it later', async () => {
+    const root = scratchRoot();
+    const seed = join(root, 'fixtures', 'seed.yaml');
+    mkdirSync(dirname(seed), { recursive: true });
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, { ...child, quietMs: 100 });
+    const [watch] = h.world.watches;
+    const loads = () => {
+      writeFileSync(seed, 'users: [ada]\n');
+      watch?.changed(seed);
+    };
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    loads();
+    child.runs[0]?.answer([]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    loads();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    loads();
+    watch?.changed(join(root, 'dist', 'bundle.js'));
+    watch?.changed(join(root, 'coverage', 'lcov.yaml'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(child.runs).toHaveLength(1);
+
+    writeFileSync(seed, 'users: [ada, grace]\n');
+    watch?.changed(seed);
+    await settle(child, 2);
   });
 
   it('checks again when diagnostics are asked for a while after a failed check', async () => {

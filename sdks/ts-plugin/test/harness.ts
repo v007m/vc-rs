@@ -140,7 +140,8 @@ export function harness(root: string, files: Record<string, string>, options: Op
       refreshDiagnostics: () => (refreshes += 1),
     },
   } as unknown as ts.server.PluginCreateInfo;
-  const service = decorate(ts, info, options);
+  // Tests fire file changes right after a check; the quiet window after one is its own test.
+  const service = decorate(ts, info, { quietMs: 0, ...options });
   return {
     service,
     languageService,
