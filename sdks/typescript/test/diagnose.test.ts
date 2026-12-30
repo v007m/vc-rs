@@ -14,6 +14,7 @@ import {
   diagnosed,
   loadError,
 } from '../src/editor/diagnose.js';
+import { bufferFormat } from '../src/editor/buffers.js';
 
 const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
 const SDK = pathToFileURL(fileURLToPath(new URL('../src/index.ts', import.meta.url))).href;
@@ -238,6 +239,54 @@ describe('a module that will not load', () => {
 });
 
 describe('the buffer load hook', () => {
+  it("takes a buffer's module format from its own text when the package has no type", () => {
+    const root = projectWith({
+      'esm-now.vc.ts': 'const value = 1;\nmodule.exports = { value };\n',
+      'cjs-now.ts': "export const value = 'disk';\n",
+      'package.json': '{"name":"untyped"}\n',
+    });
+    const buffers = {
+      'esm-now.vc.ts':
+        "import { join } from 'node:path';\nexport const value: string = join('a', 'b');\n",
+      'cjs-now.ts': "const value: string = 'buffer';\nmodule.exports = { value };\n",
+    };
+    const script = `
+      const { serveBuffers } = await import(${JSON.stringify(BUFFERS)});
+      serveBuffers(process.cwd(), ${JSON.stringify(buffers)});
+      const esm = await import('./esm-now.vc.ts');
+      const cjs = await import('./cjs-now.ts');
+      console.log(JSON.stringify({ esm: esm.value, cjs: cjs.default.value }));
+    `;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(child.stdout ? JSON.parse(child.stdout) : child.stderr).toEqual({
+      esm: join('a', 'b'),
+      cjs: 'buffer',
+    });
+  });
+
+  it('keeps the disk format where Node never detects one', () => {
+    const typed = projectWith({ 'package.json': '{"type":"commonjs"}\n', 'a.ts': '', 'b.mts': '' });
+    const untyped = projectWith({ 'package.json': '{}\n', 'b.mts': '', 'c.ts': '' });
+    const url = (root: string, path: string) => pathToFileURL(join(root, path)).href;
+    const esm = 'export const a: number = 1;\n';
+    expect(bufferFormat(url(typed, 'a.ts'), esm, 'commonjs-typescript')).toBe(
+      'commonjs-typescript',
+    );
+    expect(bufferFormat(url(untyped, 'b.mts'), 'module.exports = 1;\n', 'module-typescript')).toBe(
+      'module-typescript',
+    );
+    expect(bufferFormat(url(untyped, 'c.ts'), esm, 'commonjs-typescript')).toBe(
+      'module-typescript',
+    );
+    expect(bufferFormat(url(untyped, 'c.ts'), 'const = ;', 'commonjs-typescript')).toBe(
+      'commonjs-typescript',
+    );
+    expect(bufferFormat(url(untyped, 'c.ts'), esm, 'json')).toBe('json');
+  });
+
   it('serves unsaved texts in place of the files, keeping their lines', () => {
     const root = projectWith({
       'a.vc.ts': "export const value = 'disk';\n",
