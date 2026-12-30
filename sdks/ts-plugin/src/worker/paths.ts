@@ -57,13 +57,13 @@ export class Paths {
     return folded(this.#moved(path), this.#windows);
   }
 
-  /** Whether `path` is under the root and outside `node_modules`. */
+  /** Whether `path` is under the root and outside its `node_modules` (the root may be in one). */
   ours(path: string): boolean {
     const file = this.#moved(path);
     return (
       inside(file, this.root, this.#windows) &&
       !this.#same(file, this.root) &&
-      !folded(file, this.#windows).includes('/node_modules/')
+      !folded(file.slice(this.root.length), this.#windows).includes('/node_modules/')
     );
   }
 

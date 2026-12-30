@@ -537,6 +537,21 @@ describe('the tsserver plugin', () => {
     expect(landed.shown.get('c:/proj/a.vc.ts')?.[0]?.start).toBe(text.indexOf('call'));
   });
 
+  it('sees a project that itself lives under a node_modules folder, but not its own', () => {
+    const paths = new Paths('/x/node_modules/proj', {
+      real: '/x/node_modules/proj',
+      windows: false,
+    });
+    expect(paths.ours('/x/node_modules/proj/services/a.vc.ts')).toBe(true);
+    expect(paths.ours('/x/node_modules/proj/node_modules/dep/index.ts')).toBe(false);
+    const windows = new Paths('c:/Node_Modules/Proj', {
+      real: 'c:/Node_Modules/Proj',
+      windows: true,
+    });
+    expect(windows.ours('C:\\node_modules\\proj\\a.vc.ts')).toBe(true);
+    expect(windows.ours('C:\\node_modules\\proj\\Node_Modules\\x.ts')).toBe(false);
+  });
+
   it('sends a Windows path in its own case, and still reads its buffer back by key', () => {
     const windows = new Paths('c:/Proj', { real: 'C:/Proj', windows: true });
     expect(windows.project('C:\\Proj\\Services\\Users\\Crud.vc.ts')).toBe(

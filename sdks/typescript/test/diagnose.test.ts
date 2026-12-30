@@ -13,6 +13,7 @@ import {
   diagnoseCommand,
   diagnosed,
   loadError,
+  loadSite,
 } from '../src/editor/diagnose.js';
 import { bufferFormat } from '../src/editor/buffers.js';
 
@@ -223,6 +224,17 @@ describe('a module that will not load', () => {
       message: expect.stringMatching(/^SyntaxError: /),
       site: { file: at('helper.ts'), line: 2, column: 14 },
     });
+  });
+
+  it('places a load error in a project that itself lives under a node_modules folder', () => {
+    const root = join(tmpdir(), 'node_modules', 'proj');
+    const error = new Error('boom');
+    error.stack = [
+      'Error: boom',
+      `    at dep (${join(root, 'node_modules', 'dep', 'index.js')}:1:1)`,
+      `    at ${pathToFileURL(join(root, 'a.vc.ts')).href}:2:3`,
+    ].join('\n');
+    expect(loadSite(root, error)).toEqual({ file: join(root, 'a.vc.ts'), line: 2, column: 3 });
   });
 
   it('shows a missing import or a thrown string at the loading module, 1:1', () => {

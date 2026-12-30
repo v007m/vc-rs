@@ -80,8 +80,8 @@ function inProject(root: string, file: string): boolean {
     // The root as given is all there is.
   }
   const vendored = `${sep}node_modules${sep}`;
-  const under = [root, real].some((dir) => file.startsWith(`${dir}${sep}`));
-  return under && !file.includes(vendored);
+  const dir = [root, real].find((folder) => file.startsWith(`${folder}${sep}`));
+  return dir !== undefined && !file.slice(dir.length).includes(vendored);
 }
 
 /** A parse error's place: its stack's first line `file:///x.ts:3`, at its caret's column. */
