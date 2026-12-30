@@ -73,7 +73,8 @@ tests:
 ```
 
 - An api's `graphql:` block holds `document` (text, or `{$file: getUser.graphql}` next to the api file; literal, no `${}`), `variables` (templates go here) and `operationName`. `body: {query, …}` is the old form (V1019). There is no `method` and no `body` (V2213): the request is always a POST to `graphql.path` (an api's own `path` overrides it). A test changes the operation through `vars`.
-- `graphql.schema: {$file: schema.graphql}` (file level) lets `vc check` check each document and its literal variables against the schema (V2314, V2315). Name every operation (V4010).
+- `graphql.schema: {$file: schema.graphql}` (file level) lets `vc check` check each document and its literal variables against the schema (V2314, V2315). Name every operation (V4010). A `body.match` path the document does not select can never pass (V3209, a warning).
+- `vc import graphql <schema-url-or-file> --id <fileId>` drafts the api file from SDL or an introspection JSON: one named operation per `Query` and `Mutation` root field, a var per required argument, the schema copied beside it. No tests are written.
 - `expect.errors`: `[]` (none), `{$empty: false}` (at least one), a list of expected errors (`message`, `path` dotted, `code` from `extensions.code`, `extensions`; each pairs with one error, in any order), or a matcher over the whole list such as `{$some: {code: TIMEOUT}}` or `{$length: 2}`. `none` and `any` are the old words (V1019). Unwritten, a response with `errors` fails (V5123), so write `errors: []` only to be explicit; a test's `errors` replaces the api's.
 
 ## JSON-RPC

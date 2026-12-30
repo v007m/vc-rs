@@ -2673,6 +2673,12 @@ Round 177 (30 December 2026; #202, the nightly overhead budget; Sarath chose 0.1
 | --- | --- | --- | --- |
 | D1881 | The nightly overhead budget is 100 µs | `request/overhead`'s wall-clock budget in `scripts/bench-budgets.sh` is 0.1 ms at the median. On GitHub's shared runners, the median of 30 nightlies swung between about 25 and 97 µs, clustering near 30, 56 and 75 µs. One commit alone ranged from 35 to 77 µs, and 50 µs breached on about 24 of the 30 nights with no regression. Real regressions are still caught on PRs by the instruction-count benches (D120). The budget script prints three decimals, so a breach never reads as equal to its budget. | D120's and D769's 50 µs for `request/overhead` |
 
+Round 178 (30 December 2026; the 0.4.0 release; Sarath approved releasing 0.4.0 on 30 December 2026; numbered from D1882):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1882 | Version 0.4.0 | The workspace version moves to 0.4.0 for the release of everything merged since `v0.3.0`: the project-free Client with the Scratch Pad and Client v3 (#193), the desktop app preview (#98), the richer TUI (#96, #113), `vc import graphql` and V3209 (#129), vc diagnostics in TypeScript editors with `vibranium-ts-lsp` (#168), capture mode (#187), the request-overhead work (#160) and the fixes beside them. As D1621 set out: docs examples that print the running version show 0.4.0, while CTRF's `specVersion`, plugin manifest versions (the web audit's `shopAuth` fixture included), the desktop app's update-prompt test fixtures and the SDK packages' `0.0.0` (D1133) are not the CLI's and stay. The repo keeps no changelog file, so the GitHub release body is hand-written notes, with breaking changes listed; the tap and npm packages are published from the release by hand (D1130). | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

@@ -36,7 +36,7 @@ Evaluating an LLM or agent API (the `ai` block, `expect.scores`, judges, `summar
 | `datasets/*.csv`, `*.json`, `*.yaml` | `datasets/` | Rows for data-driven tests: `examples: ${dataset.<id>}` |
 | `hooks/*.ts`, `*.js` | Anywhere, often `hooks/` | Functions that `script:` actions, `custom` checks and request hooks run; hook types come from `@v007m/vibranium-sdk` |
 
-A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`) writes the api file for you.
+A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`, `graphql`) writes the api file for you.
 
 A new project: `vc init` writes a config and a sample that runs green offline (`vc init --no-sample` for the config and folders only). `vc demo start --detach` starts a small users service on http://localhost:7421 (`GET`/`POST /users`, `GET`/`DELETE /users/{id}`, `ANY /echo`, SSE at `/events`, a WebSocket at `/ws`, GraphQL at `/graphql`, a gRPC `demo.v1.GreeterService` with reflection) to try things against; `vc demo stop` stops it.
 
@@ -222,6 +222,7 @@ Authoring shortcuts, each followed by `vc check`:
 - `vc new auth <id> --type bearer` adds an auth definition to the config.
 - `vc call users#listUsers --save-as-test users.crud#listsUsers --expect-field body.id` writes a test from a real response.
 - `vc import openapi specs/users.yaml --id users --tests` writes apis (and tests) from a spec; `vc sync users` merges later spec changes and keeps your edits.
+- `vc import graphql <schema-url-or-file> --id accounts` writes a `type: graphql` api file, one api per root field; `vc import vibranium scratchpad:<collection>` copies requests the user saved in the Client's Scratch Pad (outside any project) into the project.
 - `vc rename users#create users#createUser` renames an ID and every reference; `vc fmt` rewrites files in the house style and keeps comments.
 - `vc skip users.crud#listsUsers --reason "…" --until 2026-12-31` skips a test with a reason; `vc unskip` takes it back.
 
