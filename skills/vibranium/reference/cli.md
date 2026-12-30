@@ -7,11 +7,11 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | Job | Commands |
 | --- | --- |
 | Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>`, `vc version` (build info; `--check` asks for a newer release) |
-| Write | `vc new api\|test\|auth\|file`, `vc new suite safety --target <api>` (a starter safety suite for an LLM api), `vc call`, `vc import openapi\|grpc\|har\|curl\|http\|postman\|bruno`, `vc import dataset <file>` (rows for `examples:`), `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
+| Write | `vc new api\|test\|auth\|file`, `vc new suite safety --target <api>` (a starter safety suite for an LLM api), `vc call`, `vc import openapi\|graphql\|grpc\|har\|curl\|http\|postman\|bruno`, `vc import vibranium scratchpad:<collection>` (copies requests saved in the Scratch Pad into the project), `vc import dataset <file>` (rows for `examples:`), `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
 | Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
 | Run | `vc run` (`--by-tag <ns>` adds a rollup by tag namespace), `vc watch` (reruns on save), `vc load`, `vc mock` (serves the http apis on :7422 until Ctrl-C; point tests at it with `--set vars.<name>=<url>`) |
 | Look back | `vc history`, `vc report`, `vc cache list\|clear` |
-| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc sdk serve` (the SDKs' engine sidecar), `vc sdk generate` (typed code from the api files), `vc build` (writes the TS and Python SDK tests as YAML), `vc approvals` / `vc approve`, `vc plugin` |
+| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`; outside a project it opens the Client on the Scratch Pad, whose secrets `vc secrets … --scratchpad` manages), `vc mcp` (MCP over stdio), `vc sdk serve` (the SDKs' engine sidecar), `vc sdk generate` (typed code from the api files), `vc build` (writes the TS and Python SDK tests as YAML), `vc approvals` / `vc approve`, `vc plugin` |
 
 ## Exit codes
 
@@ -88,6 +88,7 @@ Also read: `VC_CACHE_KEY` (encrypts the run cache, for CI), `HTTPS_PROXY`/`HTTP_
 | `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
 | `vc new auth <id> --type bearer` | Adds an auth definition; `--field key=value` sets a key (repeat it), a credential only as a template such as `${secret.PARTNER_TOKEN}` |
 | `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--operation <operationId>` (repeat for more), `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
+| `vc import graphql <schema> --id <fileId>` | SDL or introspection JSON, a URL or a path: one api per `Query` and `Mutation` root field with a var per required argument; the schema is copied beside the api file. No tests |
 | `vc import grpc <file.proto \| grpc(s)://host:port> [--id <fileId>]` | Writes an api file per service: the `grpc` block (`service` and `proto` or `reflection: true`), one api per rpc with a zero-value `body`, an `exchange` stub for streaming rpcs. A `.proto` must sit under a `grpc.protoRoots` folder (default `proto/`); a server is asked by reflection. No tests are written; a `.proto` of several services needs `--id` |
 | `vc import har\|curl\|http\|postman\|bruno <file>` | `--flow <fileId>#<testId>` also writes a test replaying the recording (har, postman, bruno); `--dry-run` |
 | `vc sync [service] [--check]` | Merges spec changes into the api files and keeps your edits; `--check` exits 4 on drift |
