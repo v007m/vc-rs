@@ -84,14 +84,18 @@ function inProject(root: string, file: string): boolean {
   return dir !== undefined && !file.slice(dir.length).includes(vendored);
 }
 
-/** A parse error's place: its stack's first line `file:///x.ts:3`, at its caret's column. */
+/** A parse error's first stack line: a file URL, or (CommonJS on some Nodes) an absolute path. */
+const PLACE = /^(file:\/\/.+|\/.+|[A-Za-z]:\\.+):(\d+)$/;
+
+/** A parse error's place: its stack's first line `file:///x.ts:3` or `/x.cts:3`, at its caret. */
 function parsePlace(stack: string): CallSite | undefined {
   const lines = stack.split('\n');
-  const match = /^(file:\/\/.+):(\d+)$/.exec(lines[0]?.trim() ?? '');
+  const match = PLACE.exec(lines[0]?.trim() ?? '');
   if (!match?.[1]) return undefined;
   const caret = lines.find((line) => /^\s*\^+\s*$/.test(line));
   const column = caret === undefined ? 1 : caret.indexOf('^') + 1;
-  return { file: fileURLToPath(match[1]), line: Number(match[2]), column };
+  const file = match[1].startsWith('file://') ? fileURLToPath(match[1]) : match[1];
+  return { file, line: Number(match[2]), column };
 }
 
 /**

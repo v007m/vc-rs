@@ -184,9 +184,17 @@ describe('vibranium-sdk diagnose', () => {
   });
 });
 
-/** What a plain `node` throws importing `path` in `root`, rebuilt here with its stack. */
-function thrownBy(root: string, path: string): unknown {
-  const script = `import(${JSON.stringify(pathToFileURL(join(root, path)).href)}).catch((e) =>
+/**
+ * What a plain `node` throws importing (or, as CommonJS loads it, requiring) `path` in `root`,
+ * rebuilt here with its stack: a require names files by path, an import by URL.
+ */
+function thrownBy(root: string, path: string, how: 'import' | 'require' = 'import'): unknown {
+  const target =
+    how === 'import'
+      ? `import(${JSON.stringify(pathToFileURL(join(root, path)).href)})`
+      : `Promise.resolve().then(() => createRequire(import.meta.url)(${JSON.stringify(join(root, path))}))`;
+  const script = `import { createRequire } from 'node:module';
+${target}.catch((e) =>
     console.log(JSON.stringify({ error: e instanceof Error, name: e?.name, message: e?.message, stack: e?.stack, value: String(e) })));`;
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     cwd: root,
@@ -211,6 +219,9 @@ describe('a module that will not load', () => {
     'helper.ts': 'export const h = 1;\nexport const = ;\n',
     'missing.vc.ts': "import { x } from './gone.ts';\nexport const a = x;\n",
     'string.vc.ts': "throw 'plain';\n",
+    'enum.vc.cts': 'const a = 1;\n  enum Color { Red }\nmodule.exports = { a, b: Color.Red };\n',
+    'requires.vc.cts': "const { h } = require('./helper.cts');\nmodule.exports = { a: h };\n",
+    'helper.cts': 'const h = 1;\nconst = ;\nmodule.exports = { h };\n',
   });
   const at = (path: string) => join(root, path);
 
@@ -235,6 +246,39 @@ describe('a module that will not load', () => {
       `    at ${pathToFileURL(join(root, 'a.vc.ts')).href}:2:3`,
     ].join('\n');
     expect(loadSite(root, error)).toEqual({ file: join(root, 'a.vc.ts'), line: 2, column: 3 });
+  });
+
+  it('shows a CommonJS enum, and a syntax error in a required helper, where they are', () => {
+    expect(
+      loadError(root, thrownBy(root, 'enum.vc.cts', 'require'), at('enum.vc.cts')),
+    ).toMatchObject({
+      code: 'load',
+      site: { file: at('enum.vc.cts'), line: 2, column: 3 },
+    });
+    expect(
+      loadError(root, thrownBy(root, 'requires.vc.cts', 'require'), at('requires.vc.cts')),
+    ).toMatchObject({
+      code: 'load',
+      site: { file: at('helper.cts'), line: 2, column: 7 },
+    });
+  });
+
+  it('reads a parse error named by a plain POSIX or Windows path, as some Nodes give CommonJS', () => {
+    const posix = new Error('Unexpected token');
+    posix.stack = [`${at('helper.cts')}:2`, 'const = ;', '      ^', '', 'SyntaxError: x'].join(
+      '\n',
+    );
+    expect(loadSite(root, posix)).toEqual({ file: at('helper.cts'), line: 2, column: 7 });
+
+    const winRoot = 'C:\\proj';
+    const windows = new Error('Unexpected token');
+    windows.stack = ['C:\\proj\\enum.vc.cts:3', 'enum A {}', '', 'SyntaxError: x'].join('\n');
+    const site = loadSite(winRoot, windows);
+    if (process.platform === 'win32') {
+      expect(site).toEqual({ file: 'C:\\proj\\enum.vc.cts', line: 3, column: 1 });
+    } else {
+      expect(site).toBeUndefined();
+    }
   });
 
   it('shows a missing import or a thrown string at the loading module, 1:1', () => {
