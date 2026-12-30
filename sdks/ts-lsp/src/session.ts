@@ -1,0 +1,233 @@
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type TS from 'typescript';
+import {
+  type CodeAction,
+  CodeActionKind,
+  type Diagnostic,
+  type DiagnosticRelatedInformation,
+  DiagnosticSeverity,
+  type Range,
+} from 'vscode-languageserver';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+import {
+  type Answer,
+  BASE_CODE,
+  type Buffers,
+  CODE_TEST,
+  DiagnoseWorker,
+  type Landed,
+  Paths,
+  type RunChild,
+  SCRIPT,
+  type Shown,
+  type Span,
+  literalFix,
+  rebased,
+  sdkScript,
+  shownByFile,
+} from '@v007m/vibranium-ts-plugin/worker';
+
+/** Where the session sends what it finds. */
+export interface Sink {
+  publish(uri: string, diagnostics: Diagnostic[]): void;
+  log(line: string): void;
+}
+
+/** What a session runs checks with, once the server has found it. */
+export interface SessionSetup {
+  readonly root: string;
+  readonly node: string | undefined;
+  readonly debounce?: number;
+  readonly run?: RunChild;
+  readonly windows?: boolean;
+}
+
+const SEVERITY = {
+  error: DiagnosticSeverity.Error,
+  warning: DiagnosticSeverity.Warning,
+  info: DiagnosticSeverity.Information,
+} as const;
+
+const NO_NODE =
+  'vc diagnostics need Node 22.18 or later: set the "node" initialization option to one, or put one on PATH';
+
+const EMPTY: Landed = { shown: new Map(), texts: new Map() };
+const ORIGIN = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+
+/** One open document. */
+interface Doc {
+  readonly uri: string;
+  readonly path: string;
+  readonly text: string;
+}
+
+/**
+ * The vc diagnostics of one workspace over LSP (D1880): the open documents, what the last check
+ * landed, and the same worker, placing, codes and quick fixes as the tsserver plugin.
+ */
+export class Session {
+  readonly #ts: typeof TS;
+  readonly #paths: Paths;
+  readonly #sink: Sink;
+  readonly #docs = new Map<string, Doc>();
+  readonly #worker: DiagnoseWorker | undefined;
+  #landed = EMPTY;
+  #failure: string | undefined;
+  #published = new Set<string>();
+
+  constructor(ts: typeof TS, setup: SessionSetup, sink: Sink) {
+    this.#ts = ts;
+    this.#sink = sink;
+    const { root, node, debounce, run, windows } = setup;
+    this.#paths = new Paths(root, windows === undefined ? {} : { windows });
+    this.#worker =
+      node === undefined
+        ? undefined
+        : new DiagnoseWorker(
+            { node, root, script: () => sdkScript(root), debounceMs: debounce, run },
+            () => this.#collect(),
+            (answer, buffers) => this.#land(answer, buffers),
+          );
+  }
+
+  /** A document opened or edited: check after the pause, and keep landed spans on their calls. */
+  updated(uri: string, text: string): void {
+    const path = pathOf(uri);
+    if (path === undefined || !this.#paths.ours(path) || !SCRIPT.test(path)) return;
+    const key = this.#paths.key(path);
+    this.#docs.set(key, { uri, path, text });
+    if (this.#worker) this.#worker.request();
+    if (!this.#worker || this.#failure !== undefined || this.#landed.shown.has(key)) {
+      this.#sink.publish(uri, this.#diagnostics(key));
+    }
+  }
+
+  closed(uri: string): void {
+    const path = pathOf(uri);
+    if (path !== undefined) this.#docs.delete(this.#paths.key(path));
+  }
+
+  dispose(): void {
+    this.#worker?.dispose();
+  }
+
+  /** Every open document under the root; none while a code module will not parse. */
+  #collect(): Buffers | undefined {
+    const open = [...this.#docs.values()];
+    const parses = (doc: Doc) =>
+      (
+        this.#ts.transpileModule(doc.text, { fileName: doc.path, reportDiagnostics: true })
+          .diagnostics ?? []
+      ).length === 0;
+    if (open.some((doc) => CODE_TEST.test(doc.path) && !parses(doc))) return undefined;
+    return Object.fromEntries(open.map((doc) => [this.#paths.project(doc.path), doc.text]));
+  }
+
+  /** Takes a check's answer; a failed check clears the results and says so on each code module. */
+  #land(answer: Answer, buffers: Buffers): void {
+    if ('error' in answer) {
+      this.#sink.log(answer.error);
+      this.#failure = answer.error.split('\n')[0] ?? answer.error;
+      this.#landed = EMPTY;
+    } else {
+      this.#failure = undefined;
+      this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.#paths, buffers });
+    }
+    const keys = new Set([...this.#published, ...this.#landed.shown.keys(), ...this.#docs.keys()]);
+    this.#published = new Set();
+    for (const key of keys) {
+      const diagnostics = this.#diagnostics(key);
+      if (diagnostics.length > 0) this.#published.add(key);
+      this.#sink.publish(this.#uriOf(key), diagnostics);
+    }
+  }
+
+  #uriOf(key: string): string {
+    return this.#docs.get(key)?.uri ?? pathToFileURL(key).href;
+  }
+
+  #note(message: string): Diagnostic {
+    return {
+      range: ORIGIN,
+      severity: DiagnosticSeverity.Information,
+      code: BASE_CODE,
+      source: 'vc',
+      message,
+    };
+  }
+
+  /** A file's diagnostics now: the landed ones, or one note when there can be none. */
+  #diagnostics(key: string): Diagnostic[] {
+    const own = CODE_TEST.test(key) && this.#docs.has(key);
+    if (!this.#worker) return own ? [this.#note(NO_NODE)] : [];
+    if (this.#failure !== undefined) {
+      return own ? [this.#note(`vc diagnostics failed: ${this.#failure}`)] : [];
+    }
+    return (this.#landed.shown.get(key) ?? []).map((shown) => this.#diagnosticOf(key, shown));
+  }
+
+  /** A span of the text the check read, as a range of the text the editor holds now. */
+  #range(key: string, span: Span): Range | undefined {
+    const text = this.#docs.get(key)?.text ?? this.#landed.texts.get(key);
+    if (text === undefined) return undefined;
+    const doc = TextDocument.create('', 'typescript', 0, text);
+    const at = rebased(span, this.#landed.texts.get(key), text);
+    return { start: doc.positionAt(at.start), end: doc.positionAt(at.start + at.length) };
+  }
+
+  #diagnosticOf(key: string, shown: Shown): Diagnostic {
+    const related: DiagnosticRelatedInformation[] = [];
+    const elsewhere: string[] = [];
+    for (const label of shown.related) {
+      const range = this.#range(label.file, label);
+      const location = { uri: this.#uriOf(label.file), range: range ?? ORIGIN };
+      if (range) related.push({ location, message: label.text });
+      else elsewhere.push(`${label.text} (in ${label.where})`);
+    }
+    return {
+      range: this.#range(key, shown) ?? ORIGIN,
+      severity: SEVERITY[shown.severity],
+      code: shown.code,
+      source: 'vc',
+      message: [shown.message, ...elsewhere].join('\n'),
+      ...(related.length > 0 ? { relatedInformation: related } : {}),
+    };
+  }
+
+  /** The literal quick fixes of the landed diagnostics that touch `range` (D1875). */
+  codeActions(uri: string, range: Range): CodeAction[] {
+    const path = pathOf(uri);
+    const key = path === undefined ? undefined : this.#paths.key(path);
+    const text = key === undefined ? undefined : this.#docs.get(key)?.text;
+    if (key === undefined || text === undefined) return [];
+    const doc = TextDocument.create(uri, 'typescript', 0, text);
+    const source = this.#ts.createSourceFile(key, text, this.#ts.ScriptTarget.Latest, true);
+    const [from, to] = [doc.offsetAt(range.start), doc.offsetAt(range.end)];
+    const rangeOf = (start: number, length: number): Range => ({
+      start: doc.positionAt(start),
+      end: doc.positionAt(start + length),
+    });
+    return (this.#landed.shown.get(key) ?? []).flatMap((shown) => {
+      const span = rebased(shown, this.#landed.texts.get(key), text);
+      if (from > span.start + span.length || to < span.start) return [];
+      const diagnostics = [this.#diagnosticOf(key, shown)];
+      return shown.fixes.flatMap((fix): CodeAction[] => {
+        const edits = literalFix(this.#ts, source, span.start, fix);
+        if (!edits) return [];
+        const changes = edits.map((edit) => ({
+          range: rangeOf(edit.start, edit.length),
+          newText: edit.newText,
+        }));
+        const kind = CodeActionKind.QuickFix;
+        return [
+          { title: `vc: ${fix.title}`, kind, diagnostics, edit: { changes: { [uri]: changes } } },
+        ];
+      });
+    });
+  }
+}
+
+/** A `file:` URI's path. */
+function pathOf(uri: string): string | undefined {
+  return uri.startsWith('file:') ? fileURLToPath(uri) : undefined;
+}

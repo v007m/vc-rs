@@ -1,0 +1,233 @@
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+import { type Diagnostic } from 'vscode-languageserver';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  type AnswerDiagnostic,
+  type ChildRequest,
+  type NodeHost,
+} from '@v007m/vibranium-ts-plugin/worker';
+import { startSession, typescriptFor } from '../src/server.js';
+import { Session, type Sink } from '../src/session.js';
+
+function scratchRoot(files: Readonly<Record<string, string>> = {}): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-')));
+  const all: Record<string, string> = {
+    'vibranium.config.yaml': 'name: scratch\n',
+    'node_modules/@v007m/vibranium-sdk/package.json': '{"bin":{"vibranium-sdk":"./cli.js"}}\n',
+    'node_modules/@v007m/vibranium-sdk/cli.js': '',
+    ...files,
+  };
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+const CRUD = `declare function test(id: string): { call(id: string, ...rest: unknown[]): unknown };
+export const a = [
+  test('getsUser').call('BROKEN'),
+];
+`;
+
+const answered = (file: string, extra: Partial<AnswerDiagnostic> = {}): AnswerDiagnostic => {
+  const line = CRUD.split('\n').findIndex((text) => text.includes(".call('BROKEN')"));
+  const column = (CRUD.split('\n')[line]?.indexOf("call('BROKEN')") ?? 0) + 1;
+  return {
+    code: 'V2001',
+    severity: 'error',
+    message: 'unknown api BROKEN',
+    text: 'no api has this ID',
+    site: { file, line: line + 1, column },
+    secondary: [],
+    notes: [],
+    help: [],
+    fixes: [],
+    ...extra,
+  };
+};
+
+/** A session over a scratch root with a fake child each test answers, recording what it sends. */
+function session(root: string, extra: { node?: string | undefined } = {}) {
+  const runs: { request: ChildRequest; answer: (value: unknown) => void }[] = [];
+  const run = (request: ChildRequest) =>
+    new Promise<never>((resolve) =>
+      runs.push({ request, answer: resolve as (value: unknown) => void }),
+    );
+  const published = new Map<string, Diagnostic[]>();
+  const logs: string[] = [];
+  const sink: Sink = {
+    publish: (uri, diagnostics) => published.set(uri, diagnostics),
+    log: (line) => logs.push(line),
+  };
+  const node = 'node' in extra ? extra.node : process.execPath;
+  const s = new Session(ts, { root, node, debounce: 1, run }, sink);
+  return { s, runs, published, logs, uri: (path: string) => pathToFileURL(join(root, path)).href };
+}
+
+describe('the LSP session', () => {
+  it('checks the open files under the root and publishes at the builder call', async () => {
+    const root = scratchRoot();
+    const { s, runs, published, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('notes.json'), '{}');
+    s.updated(uri('node_modules/x/y.ts'), '');
+    s.updated(pathToFileURL(join(tmpdir(), 'elsewhere.vc.ts')).href, CRUD);
+    s.updated('untitled:Untitled-1', CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(runs[0]?.request.buffers).toEqual({ 'a.vc.ts': CRUD });
+    runs[0]?.answer({
+      root,
+      diagnostics: [answered(join(root, 'a.vc.ts'), { help: ['call one'] })],
+    });
+    await vi.waitFor(() => expect(published.get(uri('a.vc.ts'))).toHaveLength(1));
+    const line = CRUD.split('\n').findIndex((text) => text.includes("call('BROKEN')"));
+    const character = CRUD.split('\n')[line]?.indexOf("call('BROKEN')") ?? -1;
+    expect(published.get(uri('a.vc.ts'))).toEqual([
+      {
+        range: {
+          start: { line, character },
+          end: { line, character: character + "call('BROKEN')".length },
+        },
+        severity: 1,
+        code: 902001,
+        source: 'vc',
+        message: 'V2001 unknown api BROKEN\nno api has this ID\nhelp: call one',
+      },
+    ]);
+
+    s.updated(uri('a.vc.ts'), `// moved\n${CRUD}`);
+    expect(published.get(uri('a.vc.ts'))?.[0]?.range.start).toEqual({ line: line + 1, character });
+    s.dispose();
+  });
+
+  it('offers the literal quick fix as a code action', async () => {
+    const root = scratchRoot();
+    const { s, runs, published, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const fixes = [
+      { title: 'use users#get', certain: true, edits: [{ from: 'BROKEN', to: 'users#get' }] },
+    ];
+    runs[0]?.answer({ root, diagnostics: [answered(join(root, 'a.vc.ts'), { fixes })] });
+    await vi.waitFor(() => expect(published.get(uri('a.vc.ts'))).toHaveLength(1));
+    const range = published.get(uri('a.vc.ts'))?.[0]?.range;
+    if (!range) throw new Error('no range');
+    const [action] = s.codeActions(uri('a.vc.ts'), range);
+    const line = range.start.line;
+    const literal = CRUD.split('\n')[line]?.indexOf("'BROKEN'") ?? -1;
+    expect(action).toMatchObject({
+      title: 'vc: use users#get',
+      kind: 'quickfix',
+      edit: {
+        changes: {
+          [uri('a.vc.ts')]: [
+            {
+              range: { start: { line, character: literal }, end: { line, character: literal + 8 } },
+              newText: "'users#get'",
+            },
+          ],
+        },
+      },
+    });
+    const far = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+    expect(s.codeActions(uri('a.vc.ts'), far)).toEqual([]);
+    expect(s.codeActions(uri('b.vc.ts'), range)).toEqual([]);
+    s.dispose();
+  });
+
+  it('clears what a failed check leaves, with one note on each open code module', async () => {
+    const root = scratchRoot();
+    const { s, runs, published, logs, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('helper.ts'), 'export const h = 1;\n');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    runs[0]?.answer({ root, diagnostics: [answered(join(root, 'a.vc.ts'))] });
+    await vi.waitFor(() => expect(published.get(uri('a.vc.ts'))).toHaveLength(1));
+    s.updated(uri('a.vc.ts'), `${CRUD}// edited\n`);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    runs[1]?.answer({ root, error: 'vibranium-sdk diagnose exited 1\nstack' });
+    await vi.waitFor(() =>
+      expect(published.get(uri('a.vc.ts'))).toMatchObject([
+        {
+          severity: 3,
+          code: 900000,
+          message: 'vc diagnostics failed: vibranium-sdk diagnose exited 1',
+        },
+      ]),
+    );
+    expect(published.get(uri('helper.ts'))).toEqual([]);
+    expect(logs).toEqual(['vibranium-sdk diagnose exited 1\nstack']);
+    s.dispose();
+  });
+
+  it('skips a check while an open code module will not parse', async () => {
+    const root = scratchRoot();
+    const { s, runs, uri } = session(root);
+    s.updated(uri('a.vc.ts'), 'export const = ;\n');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(runs).toHaveLength(0);
+    s.dispose();
+  });
+
+  it('says Node 22.18 is needed on each code module when no Node fits', () => {
+    const root = scratchRoot();
+    const { s, runs, published, uri } = session(root, { node: undefined });
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('helper.ts'), '');
+    expect(runs).toHaveLength(0);
+    expect(published.get(uri('a.vc.ts'))?.[0]?.message).toMatch(/need Node 22\.18 or later/);
+    expect(published.get(uri('helper.ts'))).toEqual([]);
+  });
+});
+
+describe('starting the LSP', () => {
+  const sink: Sink = { publish: () => undefined, log: () => undefined };
+  const host: NodeHost = {
+    execPath: process.execPath,
+    version: process.version,
+    electron: false,
+    path: undefined,
+    windows: false,
+    versionOf: () => undefined,
+  };
+
+  it('starts in a folder under a project root with its SDK', () => {
+    const root = scratchRoot({ 'api/x.ts': '' });
+    const started = startSession(join(root, 'api'), {}, sink, host);
+    expect(started).toBeInstanceOf(Session);
+    (started as Session).dispose();
+  });
+
+  it('stays off, saying why: disabled, no config root, no SDK, no TypeScript 5 or 6', () => {
+    expect(startSession(scratchRoot(), { enabled: false }, sink, host)).toBe(
+      'off in the initialization options',
+    );
+    const bare = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-bare-')));
+    expect(startSession(bare, {}, sink, host)).toBe(
+      'no vibranium.config.yaml at or above the workspace: off',
+    );
+    const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
+    expect(startSession(noSdk, {}, sink, host)).toBe(
+      '@v007m/vibranium-sdk has no `vibranium-sdk` bin: vc diagnostics are off',
+    );
+    const seven = scratchRoot({
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript/index.js':
+        "module.exports = { version: '7.0.0', versionMajorMinor: '7.0' };",
+    });
+    expect(startSession(seven, {}, sink, host)).toBe(
+      'typescript 7.0.0 is not 5 or 6: vc diagnostics are off',
+    );
+  });
+
+  it("parses with the project's typescript, else the one beside the server", () => {
+    // pnpm's bin shim sets NODE_PATH to its store, so "not installed" cannot happen here.
+    const root = scratchRoot();
+    expect(typescriptFor(root).versionMajorMinor).toBe(ts.versionMajorMinor);
+  });
+});
