@@ -15,6 +15,7 @@ export {
   answerOf,
 } from './answer.js';
 export { type ChildRequest, type RunChild, runDiagnose } from './child.js';
+export { type LiteralEdit, literalFix, quoted } from './fixes.js';
 export { type NodeHost, chooseNode, recentEnough, versionOf } from './node.js';
 export { Paths, inside, slashed } from './paths.js';
 export { projectRoot, sdkScript } from './root.js';
@@ -25,7 +26,9 @@ export {
   type ShownRelated,
   type Span,
   callAt,
+  callAtOffset,
   codeOf,
+  type FoundCall,
   messageOf,
   rebased,
   checked,

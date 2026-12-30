@@ -12,11 +12,20 @@ import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import init from '../src/index.js';
 import { decorate } from '../src/plugin.js';
-import { Paths, inside, rebased, shownByFile } from '../src/worker/index.js';
+import {
+  type AnswerFix,
+  Paths,
+  inside,
+  quoted,
+  rebased,
+  shownByFile,
+} from '../src/worker/index.js';
 import { answered, fakeChild, harness, scratchRoot, siteOf, world } from './harness.js';
 
 const DECLARE = `declare function testFile(name: string): { tests(...tests: unknown[]): unknown };
-declare function test(id: string): { call(id: string): { expect(...checks: unknown[]): unknown } };
+declare function test(id: string): {
+  call(id: string, ...rest: unknown[]): { expect(...checks: unknown[]): unknown };
+};
 `;
 
 const CRUD = `${DECLARE}
@@ -689,5 +698,141 @@ describe('the tsserver plugin', () => {
     expect(inside('c:/project2/cli.js', 'c:/proj', true)).toBe(false);
     expect(inside('/Work/proj/cli.js', '/work/proj', false)).toBe(false);
     expect(inside('/work/proj/cli.js', '/work/proj', false)).toBe(true);
+  });
+
+  describe('quick fixes', () => {
+    const FIXABLE = `${DECLARE}
+export const crud = testFile('Users CRUD').tests(
+  test('getsUser').call('BROKEN'),
+  test('twice').call("TWICE", { again: 'TWICE' }),
+);
+`;
+    const certain = (from: string, to: string, extra: Partial<AnswerFix> = {}): AnswerFix => ({
+      title: `use ${to}`,
+      certain: true,
+      edits: [{ from, to }],
+      ...extra,
+    });
+
+    async function landed(fixes: readonly AnswerFix[], marker: string, source = FIXABLE) {
+      const root = scratchRoot();
+      const child = fakeChild();
+      const h = harness(root, { 'a.vc.ts': source }, child);
+      const file = join(root, 'a.vc.ts');
+      h.vc('a.vc.ts');
+      await settle(child, 1);
+      child.runs[0]?.answer([answered(siteOf(file, source, marker, 1), { fixes })]);
+      await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+      const at = (codes: number[] = [902001], text = source) => {
+        const start = text.indexOf(marker.slice(1));
+        return h.service.getCodeFixesAtPosition(file, start, start + 4, codes, {}, {});
+      };
+      return { h, file, at, child };
+    }
+
+    it('rewrites the one string literal a certain fix names, keeping its quotes', async () => {
+      const { h, file, at } = await landed([certain('BROKEN', 'users#get')], ".call('BROKEN')");
+      expect(at()).toEqual([
+        {
+          fixName: 'vibranium',
+          description: 'vc: use users#get',
+          changes: [
+            {
+              fileName: file,
+              textChanges: [
+                { span: { start: FIXABLE.indexOf("'BROKEN'"), length: 8 }, newText: "'users#get'" },
+              ],
+            },
+          ],
+        },
+      ]);
+      expect(h.service.getSupportedCodeFixes(file)).toContain('902001');
+      expect(h.service.getSupportedCodeFixes()).toContain('902001');
+
+      const edited = `// moved\n${FIXABLE}`;
+      h.edit('a.vc.ts', edited);
+      const start = edited.indexOf("call('BROKEN')");
+      const [moved] = h.service.getCodeFixesAtPosition(file, start, start, [902001], {}, {});
+      expect(moved?.changes[0]?.textChanges[0]?.span.start).toBe(edited.indexOf("'BROKEN'"));
+    });
+
+    it('leaves every other fix as text', async () => {
+      const fixes = [
+        certain('BROKEN', 'users#get', { certain: false }),
+        certain('BROKEN', 'users#get', { edits: [] }),
+        certain('MISSING', 'users#get'),
+      ];
+      const { at } = await landed(fixes, ".call('BROKEN')");
+      expect(at()).toEqual([]);
+      const right = await landed([certain('BROKEN', 'users#get')], ".call('BROKEN')");
+      expect(right.at([902002])).toEqual([]);
+
+      const twice = await landed([certain('TWICE', 'x')], '.call("TWICE"');
+      expect(twice.at()).toEqual([]);
+    });
+
+    it('names every vc code as fixable before anything lands, as an editor asks once, first', () => {
+      const h = harness(scratchRoot(), { 'a.vc.ts': FIXABLE }, fakeChild());
+      const supported = h.service.getSupportedCodeFixes();
+      for (const code of ['902001', '901019', '903101', '904028', '905159']) {
+        expect(supported).toContain(code);
+      }
+      expect(supported).not.toContain('900000');
+      expect(
+        h.service.getSupportedCodeFixes(join(h.info.project.getCurrentDirectory(), 'a.vc.ts')),
+      ).toContain('902001');
+    });
+
+    it('rewrites only a direct argument or a top-level property value, never a key, a nested value or a closure', async () => {
+      const elsewhere = `${DECLARE}
+const api = 'BROKEN';
+export const crud = testFile('x').tests(
+  test('t').call(api, { headers: { 'x-api': 'BROKEN' } }),
+  test('k').call(api, { BROKEN: 1, make: () => 'BROKEN' }),
+  test('v').call('users#get', { userId: 'BROKN' }),
+);
+`;
+      const header = await landed([certain('BROKEN', 'users#get')], '.call(api, { h', elsewhere);
+      expect(header.at()).toEqual([]);
+      const keys = await landed([certain('BROKEN', 'users#get')], '.call(api, { B', elsewhere);
+      expect(keys.at()).toEqual([]);
+      const value = await landed([certain('BROKN', 'u1')], ".call('users#get'", elsewhere);
+      expect(value.at()[0]?.changes[0]?.textChanges).toEqual([
+        { span: { start: elsewhere.indexOf("'BROKN'"), length: 7 }, newText: "'u1'" },
+      ]);
+    });
+
+    it('applies a refactor action only while the fix it names is still there', async () => {
+      const fixes = [certain('BROKEN', 'users#get'), certain('BROKEN', 'users#list')];
+      const { h, file, child } = await landed(fixes, ".call('BROKEN')");
+      const start = FIXABLE.indexOf("call('BROKEN')");
+      const [vc] = h.service
+        .getApplicableRefactors(file, start, {})
+        .filter((refactor) => refactor.name === 'vibranium');
+      const [first, second] = vc?.actions ?? [];
+      expect([first?.description, second?.description]).toEqual([
+        'vc: use users#get',
+        'vc: use users#list',
+      ]);
+      const apply = (name: string | undefined) =>
+        h.service.getEditsForRefactor(file, {}, start, 'vibranium', name ?? '', {});
+      expect(apply(second?.name)?.edits[0]?.textChanges[0]?.newText).toBe("'users#list'");
+
+      h.edit('a.vc.ts', `${FIXABLE}// edited\n`);
+      h.vc('a.vc.ts');
+      await settle(child, 2);
+      child.runs[1]?.answer([
+        answered(siteOf(file, FIXABLE, ".call('BROKEN')", 1), { fixes: [fixes[1] as AnswerFix] }),
+      ]);
+      await vi.waitFor(() => expect(h.refreshes()).toBe(2));
+      expect(apply(first?.name)).toBeUndefined();
+      expect(apply(second?.name)?.edits[0]?.textChanges[0]?.newText).toBe("'users#list'");
+    });
+
+    it('writes the new value in the quotes the literal had', () => {
+      expect(quoted("it's", "'")).toBe("'it\\'s'");
+      expect(quoted('say "hi"\n', '"')).toBe('"say \\"hi\\"\\n"');
+      expect(quoted('${a} `b` \\', '`')).toBe('`\\${a} \\`b\\` \\\\`');
+    });
   });
 });

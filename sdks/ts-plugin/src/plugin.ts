@@ -13,6 +13,7 @@ import {
   SCRIPT,
   type Shown,
   chooseNode,
+  literalFix,
   projectRoot,
   rebased,
   sdkScript,
@@ -222,6 +223,64 @@ class RootChecks {
     this.#watch?.close();
     this.#worker?.dispose();
   }
+
+  /**
+   * The quick fixes of the landed diagnostics that touch `start`–`end` (D1875), of `codes` only
+   * when given (a code fix request names them; a refactor request does not).
+   */
+  fixesAt(file: TS.SourceFile, range: Range, codes?: readonly number[]): TS.CodeFixAction[] {
+    const landed = this.#landed;
+    const key = this.paths.key(file.fileName);
+    return (landed.shown.get(key) ?? []).flatMap((shown) => {
+      const span = rebased(shown, landed.texts.get(key), file.text);
+      const touches = range.start <= span.start + span.length && range.end >= span.start;
+      if (!touches || (codes !== undefined && !codes.includes(shown.code))) return [];
+      return shown.fixes.flatMap((fix) => {
+        const edits = literalFix(this.#ts, file, span.start, fix);
+        if (!edits) return [];
+        const textChanges = edits.map(({ start, length, newText }) => ({
+          span: { start, length },
+          newText,
+        }));
+        const changes = [{ fileName: file.fileName, textChanges }];
+        return [{ fixName: 'vibranium', description: `vc: ${fix.title}`, changes }];
+      });
+    });
+  }
+}
+
+/** The part of a file an editor asks for quick fixes in. */
+interface Range {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The refactor the quick fixes are also offered as (D1875). */
+const REFACTOR = 'vibranium';
+
+/** The code action kind of that refactor: VS Code shows it with its other refactors. */
+const REFACTOR_KIND = 'refactor.rewrite.vibranium';
+
+/** A position or range a refactor request names, as a range. */
+const rangeOf = (at: number | TS.TextRange): Range =>
+  typeof at === 'number' ? { start: at, end: at } : { start: at.pos, end: at.end };
+
+/**
+ * A quick fix's refactor action name: the fix itself (its title and where its first edit starts),
+ * so a check that lands between listing and applying can never swap in another fix.
+ */
+const actionOf = (fix: TS.CodeFixAction): string =>
+  `${fix.description}@${fix.changes[0]?.textChanges[0]?.span.start ?? -1}`;
+
+/** Each quick fix as an action of the `vibranium` refactor, named by the fix. */
+function refactorsOf(fixes: readonly TS.CodeFixAction[]): TS.ApplicableRefactorInfo[] {
+  if (fixes.length === 0) return [];
+  const actions = fixes.map((fix) => ({
+    name: actionOf(fix),
+    description: fix.description,
+    kind: REFACTOR_KIND,
+  }));
+  return [{ name: REFACTOR, description: 'vc fixes', actions }];
 }
 
 const CATEGORY = { error: 'Error', warning: 'Warning', info: 'Message' } as const;
@@ -306,6 +365,15 @@ function left(checks: RootChecks, project: TS.server.Project): void {
   for (const [key, value] of ROOTS) if (value === checks) ROOTS.delete(key);
 }
 
+/**
+ * Every code a vc diagnostic can show with (900000 plus V1001–V5999), all of which may carry a
+ * certain fix: an editor asks for the fixable codes once, before anything lands, and caches them
+ * (D1875).
+ */
+const FIXABLE_CODES: readonly string[] = [1, 2, 3, 4, 5].flatMap((kind) =>
+  Array.from({ length: 999 }, (_, index) => String(BASE_CODE + kind * 1000 + index + 1)),
+);
+
 /** Marks a service this plugin decorated: what it wraps, its checks, and how to let go of them. */
 const DECORATED = Symbol('vibranium.decorated');
 
@@ -356,6 +424,36 @@ export function decorate(
       const program = service.getProgram();
       const file = program?.getSourceFile(fileName);
       return file ? [...found, ...checks.diagnosticsOf(file, program)] : found;
+    },
+    getCodeFixesAtPosition(fileName, start, end, errorCodes, format, preferences) {
+      const found = service.getCodeFixesAtPosition(
+        fileName,
+        start,
+        end,
+        errorCodes,
+        format,
+        preferences,
+      );
+      const file = service.getProgram()?.getSourceFile(fileName);
+      return file ? [...found, ...checks.fixesAt(file, { start, end }, errorCodes)] : found;
+    },
+    getSupportedCodeFixes(fileName) {
+      return [...service.getSupportedCodeFixes(fileName), ...FIXABLE_CODES];
+    },
+    // VS Code asks `getSupportedCodeFixes` with no file, which tsserver answers from TypeScript's
+    // own list, so it never asks this plugin for a code fix: each fix is a refactor too (D1875).
+    getApplicableRefactors(fileName, at, ...rest) {
+      const found = service.getApplicableRefactors(fileName, at, ...rest);
+      const file = service.getProgram()?.getSourceFile(fileName);
+      return file ? [...found, ...refactorsOf(checks.fixesAt(file, rangeOf(at)))] : found;
+    },
+    getEditsForRefactor(fileName, format, at, refactor, action, ...rest) {
+      const file = service.getProgram()?.getSourceFile(fileName);
+      if (refactor !== REFACTOR || !file) {
+        return service.getEditsForRefactor(fileName, format, at, refactor, action, ...rest);
+      }
+      const fix = checks.fixesAt(file, rangeOf(at)).find((found) => actionOf(found) === action);
+      return fix ? { edits: [...fix.changes] } : undefined;
     },
     dispose() {
       release(true);
