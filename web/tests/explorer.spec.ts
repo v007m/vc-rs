@@ -35,8 +35,16 @@ test('filters by text and runs one test from its detail', async ({ page }) => {
     page.getByRole('heading', { name: 'Creates a user with the given email' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Run this test' }).click();
-  // The detail links to the run; a reload would drop the page's live run.
-  await page.getByRole('link', { name: 'See it in Runs' }).click();
+  // See it in Runs shows only while the run goes, and a run of one test can end first, so go
+  // through Runs › Recent in the app: a reload would drop the page's live run.
+  await page
+    .getByRole('navigation', { name: 'Spaces' })
+    .getByRole('link', { name: 'Runs' })
+    .click();
+  await page
+    .getByRole('list', { name: 'Recent runs' })
+    .getByRole('link', { name: /^(Live run|Last live run)/ })
+    .click();
   await expect(runStatus(page)).toHaveText(/Running|Passed|Failed/, { timeout: 30_000 });
 });
 

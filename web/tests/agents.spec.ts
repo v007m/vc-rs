@@ -39,7 +39,7 @@ test('shows the /mcp URL and the agent token vc ui printed, masked until shown',
 test('keeps a call and a run made in the browser out of the agent log', async ({ page }) => {
   await page.goto('/client');
   await page
-    .getByRole('tree', { name: 'Apis' })
+    .getByRole('tree', { name: 'Collections' })
     .getByRole('treeitem', { name: 'List users' })
     .click();
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -51,7 +51,8 @@ test('keeps a call and a run made in the browser out of the agent log', async ({
 
   await page.goto('/agents');
   const log = page.getByRole('region', { name: 'Activity' });
-  await expect(log.getByRole('button', { name: 'list_definitions' })).toBeVisible();
+  // A retry calls it again on the same vc ui, so the log may hold more than one.
+  await expect(log.getByRole('button', { name: 'list_definitions' }).first()).toBeVisible();
   await expect(log.getByRole('combobox', { name: 'Agent' })).toContainText(e2eAgent);
   await expect(log.getByRole('button', { name: 'call_api' })).toHaveCount(0);
   await expect(log.getByRole('button', { name: 'run_tests' })).toHaveCount(0);
