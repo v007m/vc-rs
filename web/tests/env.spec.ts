@@ -35,6 +35,8 @@ test('opens the environment picker with the profile, its vars and the merged con
 
 solo('adds an environment in Manage environments and picks it', async ({ page }) => {
   await page.goto('/client');
+  // The page loads before the app mounts; a chord pressed before then reaches no listener.
+  await expect(page.getByRole('button', { name: /^Env/ })).toBeVisible();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+e' : 'Control+e');
   const picker = page.getByRole('dialog', { name: 'Environment' });
   await picker.getByRole('button', { name: 'Manage environments…' }).click();
