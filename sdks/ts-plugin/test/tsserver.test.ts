@@ -185,8 +185,8 @@ describe('in a real tsserver', () => {
 });
 
 describe('the built diagnose', () => {
-  it('exits once it has answered, though a module leaves a timer running', () => {
-    const lingers = `${BROKEN}setInterval(() => undefined, 1000);\n`;
+  it('exits once it has answered, on a line of its own, though a module leaves a timer and half a line', () => {
+    const lingers = `${BROKEN}setInterval(() => undefined, 1000);\nprocess.stdout.write('no newline');\n`;
     const root = projectWith({ 'services/users/broken.vc.ts': lingers });
     const started = performance.now();
     const child = spawnSync(process.execPath, [sdkScript(root), 'diagnose'], {
@@ -198,7 +198,7 @@ describe('the built diagnose', () => {
     });
     expect(child.signal).toBeNull();
     expect(child.status).toBe(0);
-    expect(child.stdout).toMatch(/^vibranium-diagnostics .*"code":"V2001"/m);
+    expect(child.stdout).toMatch(/^no newline\nvibranium-diagnostics .*"code":"V2001"/m);
     expect(performance.now() - started).toBeLessThan(10_000);
   });
 });

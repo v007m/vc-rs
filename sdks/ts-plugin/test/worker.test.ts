@@ -79,6 +79,13 @@ describe('running vibranium-sdk diagnose', () => {
     expect(await pending).toEqual({ root: hangs.root, error: 'the check was cancelled' });
   });
 
+  it('finds the answer after output a module left without a newline', async () => {
+    const glued = scriptRoot(
+      `process.stdout.write('half a line' + 'vibranium-diagnostics ' + JSON.stringify({ root: process.cwd(), diagnostics: [] }) + '\\n');`,
+    );
+    expect(await check(glued.root, glued.script)).toEqual({ root: glued.root, diagnostics: [] });
+  });
+
   it('reads an older or newer answer: missing lists are empty, any other shape a failed check', async () => {
     const answer = (diagnostics: unknown) =>
       `console.log('vibranium-diagnostics ' + JSON.stringify({ root: process.cwd(), diagnostics: ${JSON.stringify(diagnostics)} }));`;

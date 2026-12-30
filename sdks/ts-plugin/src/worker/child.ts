@@ -17,13 +17,16 @@ export type RunChild = (request: ChildRequest) => Promise<Answer>;
 /** The most of the child's stderr an error keeps. */
 const STDERR_KEPT = 2_000;
 
+/** The line the answer is on: the prefix may follow output a module left without a newline. */
+const answerLine = (text: string): boolean => text.includes(DIAGNOSED);
+
 /** The answer on the child's prefixed line, or why there is none. */
 function answerIn(root: string, stdout: string, why: string): Answer {
-  const line = stdout.split('\n').find((text) => text.startsWith(DIAGNOSED));
+  const line = stdout.split('\n').find(answerLine);
   if (line === undefined) return { root, error: why };
   let parsed: unknown;
   try {
-    parsed = JSON.parse(line.slice(DIAGNOSED.length));
+    parsed = JSON.parse(line.slice(line.indexOf(DIAGNOSED) + DIAGNOSED.length));
   } catch {
     return { root, error: 'vibranium-sdk diagnose printed an answer that is not JSON' };
   }
@@ -63,7 +66,7 @@ export const runDiagnose: RunChild = (request) =>
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk;
       const lines = stdout.split('\n');
-      const at = lines.findIndex((text) => text.startsWith(DIAGNOSED));
+      const at = lines.findIndex(answerLine);
       if (at < 0 || at === lines.length - 1) return;
       child.kill('SIGKILL');
       finish(answerIn(root, stdout, ''));

@@ -37,8 +37,9 @@ export async function main(args: readonly string[], options: MainOptions = {}): 
       options.print(line);
       return 0;
     }
-    // A module may leave a timer or server open; the answer is out, so nothing else matters.
-    await new Promise<void>((done) => process.stdout.write(`${line}\n`, () => done()));
+    // A module may leave half a line, or a timer or server open: the answer gets a line of its
+    // own, and once it is out nothing else matters.
+    await new Promise<void>((done) => process.stdout.write(`\n${line}\n`, () => done()));
     process.exit(0);
   }
   const unknown = flags.filter((flag) => flag !== '--portable');
