@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { type Answer, type Buffers, DIAGNOSED } from './answer.js';
+import { type Answer, type Buffers, DIAGNOSED, answerOf } from './answer.js';
 
 /** One `vibranium-sdk diagnose` run. */
 export interface ChildRequest {
@@ -21,11 +21,13 @@ const STDERR_KEPT = 2_000;
 function answerIn(root: string, stdout: string, why: string): Answer {
   const line = stdout.split('\n').find((text) => text.startsWith(DIAGNOSED));
   if (line === undefined) return { root, error: why };
+  let parsed: unknown;
   try {
-    return JSON.parse(line.slice(DIAGNOSED.length)) as Answer;
+    parsed = JSON.parse(line.slice(DIAGNOSED.length));
   } catch {
     return { root, error: 'vibranium-sdk diagnose printed an answer that is not JSON' };
   }
+  return answerOf(parsed, root);
 }
 
 /**

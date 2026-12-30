@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
+import { inside } from './paths.js';
 
 const CONFIG = 'vibranium.config.yaml';
 const SDK = '@v007m/vibranium-sdk';
@@ -12,9 +13,6 @@ export function projectRoot(from: string): string | undefined {
     if (dirname(dir) === dir) return undefined;
   }
 }
-
-const within = (path: string, dir: string): boolean =>
-  path === dir || path.startsWith(dir.endsWith(sep) ? dir : `${dir}${sep}`);
 
 const real = (path: string, missing: string): string => {
   try {
@@ -32,7 +30,7 @@ const real = (path: string, missing: string): string => {
 export function sdkScript(root: string): string {
   const realRoot = real(root, `the project root ${root} is gone`);
   const pkg = real(join(root, 'node_modules', SDK), `${SDK} is not installed`);
-  if (!within(pkg, realRoot)) throw new Error(`${SDK} resolves to a folder outside the project`);
+  if (!inside(pkg, realRoot)) throw new Error(`${SDK} resolves to a folder outside the project`);
   let bin: unknown;
   try {
     const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as {
@@ -44,6 +42,6 @@ export function sdkScript(root: string): string {
   }
   if (typeof bin !== 'string') throw new Error(`${SDK} has no \`${BIN}\` bin`);
   const script = real(join(pkg, bin), `the \`${BIN}\` bin is missing`);
-  if (!within(script, pkg)) throw new Error(`the \`${BIN}\` bin leads outside ${SDK}`);
+  if (!inside(script, pkg)) throw new Error(`the \`${BIN}\` bin leads outside ${SDK}`);
   return script;
 }

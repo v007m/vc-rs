@@ -38,12 +38,14 @@ describe('running vibranium-sdk diagnose', () => {
   it('sends the buffers on stdin and reads the prefixed answer line', async () => {
     const { root, script } = scriptRoot(`
       console.log('module output');
+      const message = JSON.stringify({ argv: process.argv.slice(2), buffers: input.buffers });
       console.log('vibranium-diagnostics ' + JSON.stringify({
-        root: process.cwd(), diagnostics: [], argv: process.argv.slice(2), buffers: input.buffers,
+        root: process.cwd(), diagnostics: [{ code: 'V0', severity: 'info', message }],
       }));`);
-    expect(await check(root, script)).toEqual({
-      root,
-      diagnostics: [],
+    const answer = await check(root, script);
+    if (!('diagnostics' in answer)) throw new Error(answer.error);
+    expect(answer.root).toBe(root);
+    expect(JSON.parse(answer.diagnostics[0]?.message ?? '')).toEqual({
       argv: ['diagnose'],
       buffers: { 'a.vc.ts': 'x' },
     });
@@ -75,6 +77,33 @@ describe('running vibranium-sdk diagnose', () => {
     const pending = check(hangs.root, hangs.script, 10_000, cancelled.signal);
     cancelled.abort();
     expect(await pending).toEqual({ root: hangs.root, error: 'the check was cancelled' });
+  });
+
+  it('reads an older or newer answer: missing lists are empty, any other shape a failed check', async () => {
+    const answer = (diagnostics: unknown) =>
+      `console.log('vibranium-diagnostics ' + JSON.stringify({ root: process.cwd(), diagnostics: ${JSON.stringify(diagnostics)} }));`;
+    const lean = {
+      code: 'V2001',
+      severity: 'error',
+      message: 'unknown api',
+      site: { file: '/x.vc.ts', line: 1, column: 2 },
+    };
+    const older = scriptRoot(answer([lean]));
+    expect(await check(older.root, older.script)).toEqual({
+      root: older.root,
+      diagnostics: [{ ...lean, text: '', secondary: [], notes: [], help: [], fixes: [] }],
+    });
+    for (const bad of [
+      'x',
+      [{ ...lean, severity: 'fatal' }],
+      [{ ...lean, help: 'one' }],
+      [{ ...lean, site: { file: 1 } }],
+    ]) {
+      const odd = scriptRoot(answer(bad));
+      expect(await check(odd.root, odd.script)).toMatchObject({
+        error: /^vibranium-sdk diagnose answered in a shape this plugin does not read: /,
+      });
+    }
   });
 
   it('says so when Node cannot start', async () => {

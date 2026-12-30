@@ -83,6 +83,23 @@ export class DiagnoseWorker {
     } catch (error) {
       answer = { root, error: error instanceof Error ? error.message : String(error) };
     }
-    if (!this.#disposed) this.#land(answer, buffers);
+    if (!this.#disposed) this.#landSafely(answer, buffers);
+  }
+
+  /** Lands an answer; one that throws while it is shown lands as a failed check instead. */
+  #landSafely(answer: Answer, buffers: Buffers): void {
+    try {
+      this.#land(answer, buffers);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      try {
+        this.#land(
+          { root: this.#options.root, error: `the answer could not be shown: ${why}` },
+          buffers,
+        );
+      } catch {
+        // Nothing more can be shown; the next check starts afresh.
+      }
+    }
   }
 }

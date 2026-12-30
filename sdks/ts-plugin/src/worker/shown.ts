@@ -134,11 +134,14 @@ export function shownByFile(
   read: (file: string) => string | undefined = fromDisk,
 ): Landed {
   const { paths, buffers } = check;
+  const sent = new Map(
+    Object.entries(buffers).map(([path, text]) => [paths.key(paths.under(path)), text]),
+  );
   const sources = new Map<string, TS.SourceFile | undefined>();
   const sourceOf = (file: string): TS.SourceFile | undefined => {
     const key = paths.key(file);
     if (!sources.has(key)) {
-      const text = buffers[paths.project(file)] ?? read(file);
+      const text = sent.get(key) ?? read(file);
       const parsed =
         text === undefined
           ? undefined

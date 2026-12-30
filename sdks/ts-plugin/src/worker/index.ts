@@ -12,10 +12,11 @@ export {
   CODE_TEST,
   DIAGNOSED,
   SCRIPT,
+  answerOf,
 } from './answer.js';
 export { type ChildRequest, type RunChild, runDiagnose } from './child.js';
 export { type NodeHost, chooseNode, recentEnough, versionOf } from './node.js';
-export { Paths, slashed } from './paths.js';
+export { Paths, inside, slashed } from './paths.js';
 export { projectRoot, sdkScript } from './root.js';
 export {
   BASE_CODE,

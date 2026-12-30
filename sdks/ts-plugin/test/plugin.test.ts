@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import init from '../src/index.js';
-import { Paths, rebased, shownByFile } from '../src/worker/index.js';
+import { Paths, inside, rebased, shownByFile } from '../src/worker/index.js';
 import { answered, fakeChild, harness, scratchRoot, siteOf, world } from './harness.js';
 
 const DECLARE = `declare function testFile(name: string): { tests(...tests: unknown[]): unknown };
@@ -197,6 +197,27 @@ describe('the tsserver plugin', () => {
     expect(h.vc('helper.ts')).toEqual([]);
   });
 
+  it('lands an answer that cannot be shown as a failed check, never a stale result', async () => {
+    const root = scratchRoot();
+    const run = async (request: { root: string }) => {
+      const full = answered(siteOf(join(root, 'a.vc.ts'), CRUD, 'test('));
+      return { root: request.root, diagnostics: [{ ...full, secondary: undefined }] } as never;
+    };
+    const h = harness(root, { 'a.vc.ts': CRUD }, { run });
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(h.vc('a.vc.ts')).toMatchObject([
+      {
+        code: 900000,
+        category: ts.DiagnosticCategory.Message,
+        messageText: expect.stringMatching(
+          /^vc diagnostics failed: the answer could not be shown: /,
+        ),
+      },
+    ]);
+    expect(h.logs.some((line) => line.includes('the answer could not be shown'))).toBe(true);
+  });
+
   it('finds the SDK again before each check, so an upgrade is picked up', async () => {
     const root = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/cli2.js': '' });
     const child = fakeChild();
@@ -367,5 +388,31 @@ describe('the tsserver plugin', () => {
     );
     expect([...landed.shown.keys()]).toEqual([windows.key('c:/proj/a.vc.ts')]);
     expect(landed.shown.get('c:/proj/a.vc.ts')?.[0]?.start).toBe(text.indexOf('call'));
+  });
+
+  it('sends a Windows path in its own case, and still reads its buffer back by key', () => {
+    const windows = new Paths('c:/Proj', { real: 'C:/Proj', windows: true });
+    expect(windows.project('C:\\Proj\\Services\\Users\\Crud.vc.ts')).toBe(
+      'Services/Users/Crud.vc.ts',
+    );
+    expect(windows.project('c:/Proj/Services/Users/Crud.vc.ts')).toBe('Services/Users/Crud.vc.ts');
+    const text = "// unsaved\ntest('x').call('BROKEN');\n";
+    const landed = shownByFile(
+      ts,
+      [answered({ file: 'C:\\PROJ\\Services\\Users\\Crud.vc.ts', line: 2, column: 11 })],
+      { paths: windows, buffers: { 'Services/Users/Crud.vc.ts': text } },
+      () => 'disk text, never read',
+    );
+    const key = windows.key('c:/Proj/Services/Users/Crud.vc.ts');
+    expect(landed.texts.get(key)).toBe(text);
+    expect(landed.shown.get(key)?.[0]?.start).toBe(text.indexOf('call'));
+  });
+
+  it("compares folders as the platform does, so pnpm's C:\\ path is inside c:\\proj", () => {
+    expect(inside('C:\\proj\\node_modules\\.pnpm\\sdk\\cli.js', 'c:\\proj', true)).toBe(true);
+    expect(inside('c:/proj', 'C:/Proj/', true)).toBe(true);
+    expect(inside('c:/project2/cli.js', 'c:/proj', true)).toBe(false);
+    expect(inside('/Work/proj/cli.js', '/work/proj', false)).toBe(false);
+    expect(inside('/work/proj/cli.js', '/work/proj', false)).toBe(true);
   });
 });
