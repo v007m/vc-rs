@@ -28,6 +28,7 @@ import {
   loadNote,
   shownByFile,
   stales,
+  ChangeGate,
 } from '@v007m/vibranium-ts-plugin/worker';
 
 /** Where the session sends what it finds. */
@@ -43,6 +44,8 @@ export interface SessionSetup {
   readonly debounce?: number;
   readonly run?: RunChild;
   readonly windows?: boolean;
+  /** How long after a check a change on disk is still taken as the check's own (D1872). */
+  readonly quietMs?: number;
 }
 
 const SEVERITY = {
@@ -74,6 +77,7 @@ export class Session {
   readonly #sink: Sink;
   readonly #docs = new Map<string, Doc>();
   readonly #worker: DiagnoseWorker | undefined;
+  readonly #gate: ChangeGate;
   #landed = EMPTY;
   /** The note each open code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
@@ -84,6 +88,7 @@ export class Session {
     this.#sink = sink;
     const { root, node, debounce, run, windows } = setup;
     this.#paths = new Paths(root, windows === undefined ? {} : { windows });
+    this.#gate = new ChangeGate(setup.quietMs ?? 1_000);
     this.#worker =
       node === undefined
         ? undefined
@@ -111,7 +116,9 @@ export class Session {
     const path = pathOf(uri);
     if (path === undefined) return;
     const open = this.#docs.has(this.#paths.key(path));
-    if (stales(this.#paths.project(path), open)) this.#worker?.request();
+    if (stales(this.#paths.project(path), open) && this.#gate.passes(path)) {
+      this.#worker?.request();
+    }
   }
 
   closed(uri: string): void {
@@ -132,6 +139,7 @@ export class Session {
           .diagnostics ?? []
       ).length === 0;
     if (open.some((doc) => CODE_TEST.test(doc.path) && !parses(doc))) return undefined;
+    this.#gate.started();
     return Object.fromEntries(open.map((doc) => [this.#paths.project(doc.path), doc.text]));
   }
 
@@ -140,6 +148,7 @@ export class Session {
    * load puts one note on each open code module.
    */
   #land(given: Answer, buffers: Buffers): void {
+    this.#gate.ended();
     const answer = checked(given);
     if ('error' in answer) {
       this.#sink.log(answer.error);

@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type TS from 'typescript';
 import {
@@ -61,7 +61,11 @@ export function startSession(
     const ts = typescriptFor(root);
     const setup: SessionSetup = {
       root,
-      node: chooseNode(options.node, host),
+      // A relative `node` is the workspace folder's, as the plugin's is the tsconfig's.
+      node: chooseNode(
+        options.node === undefined ? undefined : resolve(folder, options.node),
+        host,
+      ),
       ...(options.debounce === undefined ? {} : { debounce: options.debounce }),
     };
     return new Session(ts, setup, sink);

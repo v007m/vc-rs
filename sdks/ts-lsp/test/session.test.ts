@@ -52,7 +52,7 @@ const answered = (file: string, extra: Partial<AnswerDiagnostic> = {}): AnswerDi
 };
 
 /** A session over a scratch root with a fake child each test answers, recording what it sends. */
-function session(root: string, extra: { node?: string | undefined } = {}) {
+function session(root: string, extra: { node?: string | undefined; quietMs?: number } = {}) {
   const runs: { request: ChildRequest; answer: (value: unknown) => void }[] = [];
   const run = (request: ChildRequest) =>
     new Promise<never>((resolve) =>
@@ -65,7 +65,7 @@ function session(root: string, extra: { node?: string | undefined } = {}) {
     log: (line) => logs.push(line),
   };
   const node = 'node' in extra ? extra.node : process.execPath;
-  const s = new Session(ts, { root, node, debounce: 1, run }, sink);
+  const s = new Session(ts, { root, node, debounce: 1, run, quietMs: extra.quietMs ?? 0 }, sink);
   return { s, runs, published, logs, uri: (path: string) => pathToFileURL(join(root, path)).href };
 }
 
@@ -208,9 +208,52 @@ describe('the LSP session', () => {
     s.changed(uri('services/users/users.api.yaml'));
     await vi.waitFor(() => expect(runs).toHaveLength(2));
     runs[1]?.answer({ root, diagnostics: [] });
+    // A change before the answer lands is the check's own; this one comes after.
+    await new Promise((resolve) => setTimeout(resolve, 10));
     s.changed(uri('lib/helper.ts'));
     await vi.waitFor(() => expect(runs).toHaveLength(3));
     s.dispose();
+  });
+
+  it('never loops on a file a module writes as it loads, yet sees a real change to it later', async () => {
+    const root = scratchRoot();
+    const seed = join(root, 'fixtures', 'seed.yaml');
+    mkdirSync(dirname(seed), { recursive: true });
+    const { s, runs, uri } = session(root, { quietMs: 100 });
+    const loads = () => {
+      writeFileSync(seed, 'users: [ada]\n');
+      s.changed(pathToFileURL(seed).href);
+    };
+    s.updated(uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    loads();
+    runs[0]?.answer({ root, diagnostics: [] });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    loads();
+    s.changed(uri('dist/bundle.js'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(runs).toHaveLength(1);
+    writeFileSync(seed, 'users: [ada, grace]\n');
+    s.changed(pathToFileURL(seed).href);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    s.dispose();
+  });
+
+  it('takes a relative node option from the workspace folder', () => {
+    const root = scratchRoot({ 'api/x.ts': '' });
+    const folder = join(root, 'api');
+    const asked: string[] = [];
+    const sink: Sink = { publish: () => undefined, log: () => undefined };
+    const started = startSession(folder, { node: 'bin/node' }, sink, {
+      execPath: '/electron',
+      version: 'v20.0.0',
+      electron: true,
+      path: '',
+      windows: false,
+      versionOf: (path) => (asked.push(path), 'v22.18.0'),
+    });
+    expect(asked).toEqual([join(folder, 'bin', 'node')]);
+    (started as Session).dispose();
   });
 
   it('starts without the SDK and says so until it is installed', () => {
