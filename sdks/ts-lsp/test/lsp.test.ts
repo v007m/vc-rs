@@ -43,6 +43,8 @@ function projectWith(files: Readonly<Record<string, string>>): string {
 class Client {
   readonly #child: ChildProcess;
   readonly published = new Map<string, Diagnostic[]>();
+  /** The requests the server sent the client, each answered with `null`. */
+  readonly asked: { method: string; params: unknown }[] = [];
   readonly #answers = new Map<number, (result: unknown) => void>();
   #id = 0;
   #pending = Buffer.alloc(0);
@@ -68,13 +70,16 @@ class Client {
         id?: number;
         method?: string;
         result?: unknown;
-        params?: { uri: string; diagnostics: Diagnostic[] };
+        params?: { uri: string; diagnostics: Diagnostic[] } & Record<string, unknown>;
       };
       this.#pending = this.#pending.subarray(end);
       if (message.method === 'textDocument/publishDiagnostics' && message.params) {
         this.published.set(message.params.uri, message.params.diagnostics);
       } else if (message.id !== undefined && message.method === undefined) {
         this.#answers.get(message.id)?.(message.result);
+      } else if (message.id !== undefined && message.method !== undefined) {
+        this.asked.push({ method: message.method, params: message.params });
+        this.#write({ id: message.id, result: null });
       }
     }
   }
@@ -135,11 +140,25 @@ describe('vibranium-ts-lsp over stdio', () => {
       processId: process.pid,
       rootUri: pathToFileURL(root).href,
       workspaceFolders: [{ uri: pathToFileURL(root).href, name: 'scratch' }],
-      capabilities: {},
+      capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } },
       initializationOptions: { debounce: 50 },
     })) as { capabilities: { codeActionProvider?: unknown } };
     expect(init.capabilities.codeActionProvider).toEqual({ codeActionKinds: ['quickfix'] });
     client.notify('initialized', {});
+    await expect
+      .poll(() => client.asked.find((asked) => asked.method === 'client/registerCapability'))
+      .toMatchObject({
+        params: {
+          registrations: [
+            {
+              method: 'workspace/didChangeWatchedFiles',
+              registerOptions: {
+                watchers: expect.arrayContaining([{ globPattern: '**/*.{yaml,yml}' }]),
+              },
+            },
+          ],
+        },
+      });
     client.notify('textDocument/didOpen', {
       textDocument: { uri, languageId: 'typescript', version: 1, text: BROKEN },
     });

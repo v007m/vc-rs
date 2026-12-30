@@ -5,18 +5,14 @@ import type TS from 'typescript';
 import {
   CodeActionKind,
   type Connection,
+  DidChangeWatchedFilesNotification,
   ProposedFeatures,
   TextDocumentSyncKind,
   TextDocuments,
   createConnection,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import {
-  type NodeHost,
-  chooseNode,
-  projectRoot,
-  sdkScript,
-} from '@v007m/vibranium-ts-plugin/worker';
+import { type NodeHost, chooseNode, projectRoot } from '@v007m/vibranium-ts-plugin/worker';
 import { Session, type SessionSetup, type Sink } from './session.js';
 
 /** The LSP's `initializationOptions`, as the plugin's tsconfig entry (D1872, D1876, D1877). */
@@ -48,7 +44,10 @@ export function typescriptFor(root: string, beside: string = import.meta.url): t
   return ts;
 }
 
-/** The session for a workspace folder, or why the server stays quiet (D1869). */
+/**
+ * The session for a workspace folder, or why the server stays quiet (D1869). A missing SDK is no
+ * reason: each check finds it again, and says so until it is installed.
+ */
 export function startSession(
   folder: string,
   options: LspOptions,
@@ -60,7 +59,6 @@ export function startSession(
   if (root === undefined) return 'no vibranium.config.yaml at or above the workspace: off';
   try {
     const ts = typescriptFor(root);
-    sdkScript(root);
     const setup: SessionSetup = {
       root,
       node: chooseNode(options.node, host),
@@ -72,6 +70,14 @@ export function startSession(
   }
 }
 
+/** What the client watches for the server (D1872): files whose change can change a check. */
+const WATCHED = [
+  '**/*.{yaml,yml}',
+  '**/.env.schema',
+  '**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}',
+  '**/node_modules/@v007m/vibranium-sdk/package.json',
+].map((globPattern) => ({ globPattern }));
+
 /** Wires a session to a connection: documents in, diagnostics and quick fixes out. */
 export function serve(connection: Connection = createConnection(ProposedFeatures.all)): void {
   const documents = new TextDocuments(TextDocument);
@@ -80,7 +86,9 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
     publish: (uri, diagnostics) => void connection.sendDiagnostics({ uri, diagnostics }),
     log: (line) => connection.console.info(`[vibranium] ${line}`),
   };
+  let watches = false;
   connection.onInitialize((params) => {
+    watches = params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
     const uri = params.workspaceFolders?.[0]?.uri ?? params.rootUri;
     const folder = uri?.startsWith('file:') ? fileURLToPath(uri) : undefined;
     const options = (params.initializationOptions ?? {}) as LspOptions;
@@ -94,6 +102,15 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
       },
       serverInfo: { name: 'vibranium-ts-lsp' },
     };
+  });
+  connection.onInitialized(() => {
+    if (session && watches)
+      void connection.client.register(DidChangeWatchedFilesNotification.type, {
+        watchers: WATCHED,
+      });
+  });
+  connection.onDidChangeWatchedFiles(({ changes }) => {
+    for (const change of changes) session?.changed(change.uri);
   });
   documents.onDidChangeContent(({ document }) =>
     session?.updated(document.uri, document.getText()),

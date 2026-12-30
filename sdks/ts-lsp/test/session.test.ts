@@ -194,6 +194,33 @@ describe('the LSP session', () => {
     s.dispose();
   });
 
+  it('checks again when a watched api file or a closed helper changes, never for noise', async () => {
+    const root = scratchRoot();
+    const { s, runs, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    runs[0]?.answer({ root, diagnostics: [] });
+    for (const noise of ['a.vc.ts', 'node_modules/x/y.yaml', '.git/config.yaml', 'notes.md']) {
+      s.changed(uri(noise));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(runs).toHaveLength(1);
+    s.changed(uri('services/users/users.api.yaml'));
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    runs[1]?.answer({ root, diagnostics: [] });
+    s.changed(uri('lib/helper.ts'));
+    await vi.waitFor(() => expect(runs).toHaveLength(3));
+    s.dispose();
+  });
+
+  it('starts without the SDK and says so until it is installed', () => {
+    const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
+    const sink: Sink = { publish: () => undefined, log: () => undefined };
+    const started = startSession(noSdk, {}, sink);
+    expect(started).toBeInstanceOf(Session);
+    (started as Session).dispose();
+  });
+
   it('skips a check while an open code module will not parse', async () => {
     const root = scratchRoot();
     const { s, runs, uri } = session(root);
@@ -232,17 +259,13 @@ describe('starting the LSP', () => {
     (started as Session).dispose();
   });
 
-  it('stays off, saying why: disabled, no config root, no SDK, no TypeScript 5 or 6', () => {
+  it('stays off, saying why: disabled, no config root, no TypeScript 5 or 6', () => {
     expect(startSession(scratchRoot(), { enabled: false }, sink, host)).toBe(
       'off in the initialization options',
     );
     const bare = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-bare-')));
     expect(startSession(bare, {}, sink, host)).toBe(
       'no vibranium.config.yaml at or above the workspace: off',
-    );
-    const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
-    expect(startSession(noSdk, {}, sink, host)).toBe(
-      '@v007m/vibranium-sdk has no `vibranium-sdk` bin: vc diagnostics are off',
     );
     const seven = scratchRoot({
       'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',

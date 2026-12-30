@@ -27,6 +27,7 @@ import {
   checked,
   loadNote,
   shownByFile,
+  stales,
 } from '@v007m/vibranium-ts-plugin/worker';
 
 /** Where the session sends what it finds. */
@@ -103,6 +104,14 @@ export class Session {
     if (!this.#worker || this.#notice !== undefined || this.#landed.shown.has(key)) {
       this.#sink.publish(uri, this.#diagnostics(key));
     }
+  }
+
+  /** A watched file changed on disk: check again when it can change what a check finds. */
+  changed(uri: string): void {
+    const path = pathOf(uri);
+    if (path === undefined) return;
+    const open = this.#docs.has(this.#paths.key(path));
+    if (stales(this.#paths.project(path), open)) this.#worker?.request();
   }
 
   closed(uri: string): void {
