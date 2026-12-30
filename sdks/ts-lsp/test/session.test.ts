@@ -324,6 +324,18 @@ describe('the LSP session', () => {
     failing.s.dispose();
   });
 
+  it('never sends an open declaration file or checks for it', async () => {
+    const root = scratchRoot();
+    const { s, runs, uri } = session(root);
+    s.updated(uri('types.d.ts'), 'export declare const x: number;\n');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(runs).toHaveLength(0);
+    s.updated(uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(Object.keys(runs[0]?.request.buffers ?? {})).toEqual(['a.vc.ts']);
+    s.dispose();
+  });
+
   it('starts without the SDK and says so until it is installed', () => {
     const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
     const sink: Sink = { publish: () => undefined, log: () => undefined };
@@ -457,6 +469,67 @@ describe('starting the LSP', () => {
     expect(Object.keys(runs[0]?.buffers ?? {}).sort()).toEqual(['a.vc.ts', 'b.vc.ts']);
     expect(runs[0]?.buffers['b.vc.ts']).toContain('// edited');
     roots.dispose();
+  });
+
+  it("leaves a nested project's files to its own session, for buffers, publishes and watches", async () => {
+    const outer = scratchRoot({
+      'inner/vibranium.config.yaml': 'name: inner\n',
+      'inner/node_modules/@v007m/vibranium-sdk/package.json':
+        '{"bin":{"vibranium-sdk":"./cli.js"}}\n',
+      'inner/node_modules/@v007m/vibranium-sdk/cli.js': '',
+    });
+    const inner = join(outer, 'inner');
+    const innerDoc = pathToFileURL(join(inner, 'b.vc.ts')).href;
+    const outerDoc = pathToFileURL(join(outer, 'a.vc.ts')).href;
+    const runs: ChildRequest[] = [];
+    const run = (request: ChildRequest) => {
+      runs.push(request);
+      const diagnostics =
+        request.root === outer
+          ? [answered(join(inner, 'b.vc.ts'), { message: 'found by the outer check' })]
+          : [];
+      return Promise.resolve({ root: request.root, diagnostics });
+    };
+    const publishes: { uri: string; count: number }[] = [];
+    const record: Sink = {
+      publish: (uri, diagnostics) => publishes.push({ uri, count: diagnostics.length }),
+      log: () => undefined,
+    };
+    const open = [
+      { uri: outerDoc, getText: () => CRUD },
+      { uri: innerDoc, getText: () => CRUD },
+    ];
+    const roots = new Workspace(outer, { debounce: 1 }, record, { host, run, open: () => open });
+    const outerSession = roots.sessionFor(outerDoc);
+    const innerSession = roots.sessionFor(innerDoc);
+    expect(innerSession).not.toBe(outerSession);
+    outerSession?.updated(innerDoc, CRUD);
+    await vi.waitFor(() =>
+      expect(runs.map((request) => request.root).sort()).toEqual([outer, inner]),
+    );
+    const sent = (root: string) =>
+      Object.keys(runs.find((request) => request.root === root)?.buffers ?? {});
+    expect(sent(outer)).toEqual(['a.vc.ts']);
+    expect(sent(inner)).toEqual(['b.vc.ts']);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(
+      publishes.filter((published) => published.uri === innerDoc && published.count > 0),
+    ).toEqual([]);
+
+    roots.dispose();
+
+    // A watched change under the inner project starts only the inner check.
+    runs.length = 0;
+    const watched = new Workspace(outer, { debounce: 1 }, sink, { host, run, open: () => [] });
+    watched.sessionFor(outerDoc);
+    watched.sessionFor(innerDoc);
+    mkdirSync(join(inner, 'services'), { recursive: true });
+    writeFileSync(join(inner, 'services', 'users.api.yaml'), 'apis: []\n');
+    watched.changed(pathToFileURL(join(inner, 'services', 'users.api.yaml')).href);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(runs.map((request) => request.root)).toEqual([inner]);
+    watched.dispose();
   });
 
   it('finds the root of each document, one session per root, in a monorepo', () => {

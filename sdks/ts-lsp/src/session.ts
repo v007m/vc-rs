@@ -47,6 +47,11 @@ export interface SessionSetup {
   readonly windows?: boolean;
   /** How long after a check a change on disk is still taken as the check's own (D1872). */
   readonly quietMs?: number;
+  /**
+   * Whether a file is this session's: under its root and not under a nested project's own
+   * `vibranium.config.yaml`. Every file under the root when left out.
+   */
+  readonly owns?: (path: string) => boolean;
 }
 
 const SEVERITY = {
@@ -79,6 +84,7 @@ export class Session {
   readonly #docs = new Map<string, Doc>();
   readonly #worker: DiagnoseWorker | undefined;
   readonly #gate: ChangeGate;
+  readonly #owns: (path: string) => boolean;
   #landed = EMPTY;
   /** The note each open code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
@@ -92,6 +98,7 @@ export class Session {
     const { root, node, debounce, run, windows } = setup;
     this.#paths = new Paths(root, windows === undefined ? {} : { windows });
     this.#gate = new ChangeGate(setup.quietMs ?? 1_000);
+    this.#owns = setup.owns ?? (() => true);
     this.#worker =
       node === undefined
         ? undefined
@@ -105,7 +112,13 @@ export class Session {
   /** A document opened or edited: check after the pause, and keep landed spans on their calls. */
   updated(uri: string, text: string): void {
     const path = pathOf(uri);
-    if (path === undefined || !this.#paths.ours(path) || !SCRIPT.test(path)) return;
+    const skipped =
+      path === undefined ||
+      !this.#paths.ours(path) ||
+      !SCRIPT.test(path) ||
+      path.endsWith('.d.ts') ||
+      !this.#owns(path);
+    if (skipped) return;
     const key = this.#paths.key(path);
     this.#docs.set(key, { uri, path, text });
     if (this.#worker) this.#worker.request();
@@ -125,7 +138,7 @@ export class Session {
   /** A watched file changed on disk: check again when it can change what a check finds. */
   changed(uri: string): void {
     const path = pathOf(uri);
-    if (path === undefined) return;
+    if (path === undefined || !this.#owns(path)) return;
     const open = this.#docs.has(this.#paths.key(path));
     if (stales(this.#paths.project(path), open) && this.#gate.passes(path)) {
       this.#worker?.request();
@@ -175,7 +188,10 @@ export class Session {
       this.#name(answer.diagnostics);
     }
     const keys = new Set([...this.#published, ...this.#landed.shown.keys(), ...this.#docs.keys()]);
-    for (const key of keys) this.#publish(key);
+    // A nested project's files are its own session's to publish, though this check found them.
+    for (const key of keys) {
+      if (this.#owns(this.#pathOf(key))) this.#publish(key);
+    }
   }
 
   /** Keeps the own-case path of every file a check's diagnostics name, under the editor's root. */
@@ -192,6 +208,10 @@ export class Session {
   }
 
   /** A key's URI: the client's for an open document, else from the path in its own case. */
+  #pathOf(key: string): string {
+    return this.#docs.get(key)?.path ?? this.#names.get(key) ?? key;
+  }
+
   #uriOf(key: string): string {
     return this.#docs.get(key)?.uri ?? pathToFileURL(this.#names.get(key) ?? key).href;
   }

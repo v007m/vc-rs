@@ -69,6 +69,8 @@ export function typescriptFor(root: string, beside: string = import.meta.url): t
 export interface StartSeams {
   readonly host?: NodeHost;
   readonly run?: RunChild;
+  /** Which files the session takes, when a workspace has nested projects. */
+  readonly owns?: (path: string) => boolean;
 }
 
 export function startSession(
@@ -77,7 +79,7 @@ export function startSession(
   sink: Sink,
   seams: StartSeams = {},
 ): Session | string {
-  const { host, run } = seams;
+  const { host, run, owns } = seams;
   if (options.enabled === false) return 'off in the initialization options';
   const root = projectRoot(folder);
   if (root === undefined) return 'no vibranium.config.yaml at or above the document: off';
@@ -91,6 +93,7 @@ export function startSession(
       ),
       ...(options.debounce === undefined ? {} : { debounce: options.debounce }),
       ...(run === undefined ? {} : { run }),
+      ...(owns === undefined ? {} : { owns }),
     };
     return new Session(ts, setup, sink);
   } catch (error) {
@@ -142,24 +145,42 @@ export class Workspace {
    * miss is not remembered: after `vc init` or `pnpm install`, the next open or edit starts it.
    */
   sessionFor(uri: string): Session | undefined {
-    if (!uri.startsWith('file:')) return undefined;
-    const folder = dirname(fileURLToPath(uri));
-    const root = this.#roots.get(folder) ?? projectRoot(folder);
+    const root = this.#rootOf(uri);
     if (root === undefined) return undefined;
-    this.#roots.set(folder, root);
     const running = this.#sessions.get(root);
     if (running) return running;
-    const started = startSession(root, this.#options, this.#sink, this.#seams);
+    const owns = (path: string) => this.#rootOfPath(path) === root;
+    const started = startSession(root, this.#options, this.#sink, { ...this.#seams, owns });
     if (typeof started !== 'string') {
       this.#off.delete(root);
       this.#sessions.set(root, started);
-      // A session that starts late takes every document already open (it filters to its root).
-      for (const doc of this.#seams.open?.() ?? []) started.updated(doc.uri, doc.getText());
+      // A session that starts late takes every document already open whose nearest root it is.
+      for (const doc of this.#seams.open?.() ?? []) {
+        if (this.#rootOf(doc.uri) === root) started.updated(doc.uri, doc.getText());
+      }
       return started;
     }
     if (this.#off.get(root) !== started) this.#sink.log(`${root}: ${started}`);
     this.#off.set(root, started);
     return undefined;
+  }
+
+  /** The nearest project root of the file at `uri`: a nested project's own, not its parent's. */
+  #rootOf(uri: string): string | undefined {
+    return uri.startsWith('file:') ? this.#rootOfPath(fileURLToPath(uri)) : undefined;
+  }
+
+  #rootOfPath(path: string): string | undefined {
+    const folder = dirname(path);
+    const root = this.#roots.get(folder) ?? projectRoot(folder);
+    if (root !== undefined) this.#roots.set(folder, root);
+    return root;
+  }
+
+  /** A watched file changed: only its nearest root's running session hears of it. */
+  changed(uri: string): void {
+    const root = this.#rootOf(uri);
+    if (root !== undefined) this.#sessions.get(root)?.changed(uri);
   }
 
   /** Every session started so far. */
@@ -215,9 +236,7 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
       .catch((error: unknown) => sink.log(`the client refused file watches: ${String(error)}`));
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    for (const session of workspace?.all() ?? []) {
-      for (const change of changes) session.changed(change.uri);
-    }
+    for (const change of changes) workspace?.changed(change.uri);
   });
   documents.onDidChangeContent(({ document }) =>
     workspace?.sessionFor(document.uri)?.updated(document.uri, document.getText()),
