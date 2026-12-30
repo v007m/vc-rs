@@ -204,6 +204,38 @@ describe('in a real tsserver', () => {
       }),
     ]);
 
+    // VS Code asks once, with no file, and tsserver answers that from TypeScript's own list, so
+    // the plugin's codes never count as fixable there: VS Code takes the fix as a refactor.
+    const supported = (await server.request('getSupportedCodeFixes', null)) as string[];
+    expect(supported).not.toContain('902001');
+    const span = {
+      file,
+      startLine: shown.start.line,
+      startOffset: shown.start.offset + 1,
+      endLine: shown.start.line,
+      endOffset: shown.start.offset + 1,
+    };
+    const refactors = (await server.request('getApplicableRefactors', {
+      ...span,
+      triggerReason: 'implicit',
+      includeInteractiveActions: true,
+    })) as { name: string; actions: { name: string; description: string; kind?: string }[] }[];
+    const vc = refactors.find((refactor) => refactor.name === 'vibranium');
+    expect(vc?.actions).toEqual([
+      expect.objectContaining({
+        description: 'vc: use users#get',
+        kind: 'refactor.rewrite.vibranium',
+      }),
+    ]);
+    const edits = (await server.request('getEditsForRefactor', {
+      ...span,
+      refactor: 'vibranium',
+      action: vc?.actions[0]?.name,
+    })) as { edits: { fileName: string; textChanges: { newText: string }[] }[] };
+    expect(edits.edits).toEqual([
+      { fileName: file, textChanges: [expect.objectContaining({ newText: "'users#get'" })] },
+    ]);
+
     server.send('change', {
       file,
       line: 3,
