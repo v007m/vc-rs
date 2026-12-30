@@ -493,6 +493,32 @@ describe('the tsserver plugin', () => {
     expect(h.vc('helper.ts')).toEqual([]);
   });
 
+  it("takes a relative node option from the tsconfig's folder, for the check and the run", async () => {
+    const root = scratchRoot({ 'api/tsconfig.json': '{}' });
+    const folder = join(root, 'api');
+    const node = join(folder, 'bin', 'node');
+    expect(process.cwd()).not.toBe(folder);
+    const asked: string[] = [];
+    const host = {
+      execPath: '/electron',
+      version: 'v20.0.0',
+      electron: true,
+      path: '',
+      windows: false,
+      versionOf: (path: string) => (asked.push(path), path === node ? 'v22.18.0' : undefined),
+    };
+    const child = fakeChild();
+    const h = harness(
+      root,
+      { 'a.vc.ts': CRUD },
+      { ...child, host, folder, config: { debounce: 1, node: 'bin/node' } },
+    );
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    expect(asked).toEqual([node]);
+    expect(child.runs[0]?.request.node).toBe(node);
+  });
+
   it('is the factory tsserver calls with its own typescript module', () => {
     const root = scratchRoot();
     const plain = harness(root, { 'a.vc.ts': CRUD }, { config: { enabled: false } });

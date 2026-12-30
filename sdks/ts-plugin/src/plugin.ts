@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type TS from 'typescript';
 import {
   type Answer,
@@ -241,7 +242,10 @@ function setUp(info: TS.server.PluginCreateInfo, seams: Seams): Setup | string {
   if (config.enabled === false) return 'off in tsconfig';
   const root = projectRoot(info.project.getCurrentDirectory());
   if (root === undefined) return 'no vibranium.config.yaml at or above the tsconfig: off';
-  return { root, node: chooseNode(config.node, seams.host), debounce: config.debounce, seams };
+  // A relative `node` is the tsconfig's, not tsserver's working folder's or the root's.
+  const folder = info.project.getCurrentDirectory();
+  const option = config.node === undefined ? undefined : resolve(folder, config.node);
+  return { root, node: chooseNode(option, seams.host), debounce: config.debounce, seams };
 }
 
 /** The root's shared checks, made by the first project under it. */
