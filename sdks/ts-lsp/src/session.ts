@@ -11,6 +11,7 @@ import {
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
   type Answer,
+  type AnswerDiagnostic,
   BASE_CODE,
   type Buffers,
   CODE_TEST,
@@ -82,6 +83,8 @@ export class Session {
   /** The note each open code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
   #published = new Set<string>();
+  /** Each landed key's path in its own case, as keys fold case on Windows: URIs come from it. */
+  readonly #names = new Map<string, string>();
 
   constructor(ts: typeof TS, setup: SessionSetup, sink: Sink) {
     this.#ts = ts;
@@ -121,9 +124,12 @@ export class Session {
     }
   }
 
+  /** A document closed: its unsaved text stops counting, so check again with the file on disk. */
   closed(uri: string): void {
     const path = pathOf(uri);
-    if (path !== undefined) this.#docs.delete(this.#paths.key(path));
+    if (path === undefined || !this.#docs.delete(this.#paths.key(path))) return;
+    this.#names.set(this.#paths.key(path), path);
+    this.#worker?.request();
   }
 
   dispose(): void {
@@ -157,6 +163,7 @@ export class Session {
     } else {
       this.#notice = loadNote(answer, this.#paths);
       this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.#paths, buffers });
+      this.#name(answer.diagnostics);
     }
     const keys = new Set([...this.#published, ...this.#landed.shown.keys(), ...this.#docs.keys()]);
     this.#published = new Set();
@@ -167,8 +174,22 @@ export class Session {
     }
   }
 
+  /** Keeps the own-case path of every file a check's diagnostics name, under the editor's root. */
+  #name(diagnostics: readonly AnswerDiagnostic[]): void {
+    const places = diagnostics.flatMap((found) => [
+      found.site,
+      ...found.secondary.map((label) => label.site),
+    ]);
+    for (const place of places) {
+      if (place === undefined || !this.#paths.ours(place.file)) continue;
+      const path = this.#paths.under(this.#paths.project(place.file));
+      this.#names.set(this.#paths.key(path), path);
+    }
+  }
+
+  /** A key's URI: the client's for an open document, else from the path in its own case. */
   #uriOf(key: string): string {
-    return this.#docs.get(key)?.uri ?? pathToFileURL(key).href;
+    return this.#docs.get(key)?.uri ?? pathToFileURL(this.#names.get(key) ?? key).href;
   }
 
   #note(message: string): Diagnostic {

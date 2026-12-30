@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type TS from 'typescript';
 import {
@@ -22,31 +22,40 @@ export interface LspOptions {
   readonly debounce?: number;
 }
 
+/** Where a project may keep TypeScript 5 or 6 beside a TypeScript 7: an npm alias. */
+const ALIASES = ['typescript', 'typescript6', 'typescript5'];
+
 /**
- * The `typescript` package the server parses with (a peer dependency, 5 or 6): the project
- * root's, else the one installed beside the server; native TypeScript 7 has no JavaScript API
- * (D1880).
+ * The `typescript` package the server parses with, 5 or 6 (a peer dependency; native TypeScript 7
+ * has no JavaScript API, D1880): the project root's `typescript`, else an aliased copy there such
+ * as `typescript6@npm:typescript@6`, else the one installed beside the server. A candidate of
+ * another major is passed over.
  */
 export function typescriptFor(root: string, beside: string = import.meta.url): typeof TS {
-  const load = (from: string) => createRequire(from)('typescript') as typeof TS;
-  let ts: typeof TS | undefined;
-  for (const from of [join(root, 'package.json'), beside]) {
+  const candidates = [
+    ...ALIASES.map((name) => ({ from: join(root, 'package.json'), name })),
+    { from: beside, name: 'typescript' },
+  ];
+  const passed: string[] = [];
+  for (const { from, name } of candidates) {
+    let ts: typeof TS;
     try {
-      ts = load(from);
-      break;
+      ts = createRequire(from)(name) as typeof TS;
     } catch {
-      // Not resolvable from there.
+      continue; // Not resolvable from there.
     }
+    const major = Number(ts.versionMajorMinor.split('.')[0]);
+    if (major === 5 || major === 6) return ts;
+    passed.push(`${name} ${ts.version}`);
   }
-  if (!ts) throw new Error('the typescript package (5 or 6) is not installed');
-  const major = Number(ts.versionMajorMinor.split('.')[0]);
-  if (major < 5 || major > 6) throw new Error(`typescript ${ts.version} is not 5 or 6`);
-  return ts;
+  const why = passed.length > 0 ? ` (found ${passed.join(', ')})` : '';
+  throw new Error(`no typescript 5 or 6 is installed${why}`);
 }
 
 /**
- * The session for a workspace folder, or why the server stays quiet (D1869). A missing SDK is no
- * reason: each check finds it again, and says so until it is installed.
+ * The session for the project root at or above `folder`, or why the server stays quiet there
+ * (D1869). A missing SDK is no reason: each check finds it again, and says so until it is
+ * installed. A relative `node` option is resolved by the caller, against the workspace folder.
  */
 export function startSession(
   folder: string,
@@ -56,12 +65,11 @@ export function startSession(
 ): Session | string {
   if (options.enabled === false) return 'off in the initialization options';
   const root = projectRoot(folder);
-  if (root === undefined) return 'no vibranium.config.yaml at or above the workspace: off';
+  if (root === undefined) return 'no vibranium.config.yaml at or above the document: off';
   try {
     const ts = typescriptFor(root);
     const setup: SessionSetup = {
       root,
-      // A relative `node` is the workspace folder's, as the plugin's is the tsconfig's.
       node: chooseNode(
         options.node === undefined ? undefined : resolve(folder, options.node),
         host,
@@ -74,6 +82,56 @@ export function startSession(
   }
 }
 
+/**
+ * The sessions of a workspace, one per project root, found from each document's folder, as the
+ * plugin shares one per root (D1880), so a project in a monorepo's subfolder is seen.
+ */
+export class Workspace {
+  readonly #options: LspOptions;
+  readonly #sink: Sink;
+  readonly #host: NodeHost | undefined;
+  /** Each document folder's root, or `null` with none: found once. */
+  readonly #roots = new Map<string, string | null>();
+  /** Each root's session, or why it stays off (logged once). */
+  readonly #sessions = new Map<string, Session | string>();
+
+  constructor(folder: string | undefined, options: LspOptions, sink: Sink, host?: NodeHost) {
+    const node = options.node;
+    const base = folder ?? process.cwd();
+    this.#options = node === undefined ? options : { ...options, node: resolve(base, node) };
+    this.#sink = sink;
+    this.#host = host;
+  }
+
+  /** The session for the document at `uri`, started with its root; none outside any project. */
+  sessionFor(uri: string): Session | undefined {
+    if (!uri.startsWith('file:')) return undefined;
+    const folder = dirname(fileURLToPath(uri));
+    let root = this.#roots.get(folder);
+    if (root === undefined) {
+      root = projectRoot(folder) ?? null;
+      this.#roots.set(folder, root);
+    }
+    if (root === null) return undefined;
+    let session = this.#sessions.get(root);
+    if (session === undefined) {
+      session = startSession(root, this.#options, this.#sink, this.#host);
+      if (typeof session === 'string') this.#sink.log(`${root}: ${session}`);
+      this.#sessions.set(root, session);
+    }
+    return typeof session === 'string' ? undefined : session;
+  }
+
+  /** Every session started so far. */
+  all(): Session[] {
+    return [...this.#sessions.values()].filter((found) => typeof found !== 'string');
+  }
+
+  dispose(): void {
+    for (const session of this.all()) session.dispose();
+  }
+}
+
 /** What the client watches for the server (D1872): files whose change can change a check. */
 const WATCHED = [
   '**/*.{yaml,yml}',
@@ -82,10 +140,10 @@ const WATCHED = [
   '**/node_modules/@v007m/vibranium-sdk/package.json',
 ].map((globPattern) => ({ globPattern }));
 
-/** Wires a session to a connection: documents in, diagnostics and quick fixes out. */
+/** Wires a workspace to a connection: documents in, diagnostics and quick fixes out. */
 export function serve(connection: Connection = createConnection(ProposedFeatures.all)): void {
   const documents = new TextDocuments(TextDocument);
-  let session: Session | undefined;
+  let workspace: Workspace | undefined;
   const sink: Sink = {
     publish: (uri, diagnostics) => void connection.sendDiagnostics({ uri, diagnostics }),
     log: (line) => connection.console.info(`[vibranium] ${line}`),
@@ -96,9 +154,8 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
     const uri = params.workspaceFolders?.[0]?.uri ?? params.rootUri;
     const folder = uri?.startsWith('file:') ? fileURLToPath(uri) : undefined;
     const options = (params.initializationOptions ?? {}) as LspOptions;
-    const started = folder ? startSession(folder, options, sink) : 'no workspace folder: off';
-    if (typeof started === 'string') connection.console.info(`[vibranium] ${started}`);
-    else session = started;
+    if (options.enabled === false) sink.log('off in the initialization options');
+    else workspace = new Workspace(folder, options, sink);
     return {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -108,22 +165,25 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
     };
   });
   connection.onInitialized(() => {
-    if (session && watches)
+    if (workspace && watches)
       void connection.client.register(DidChangeWatchedFilesNotification.type, {
         watchers: WATCHED,
       });
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    for (const change of changes) session?.changed(change.uri);
+    for (const session of workspace?.all() ?? []) {
+      for (const change of changes) session.changed(change.uri);
+    }
   });
   documents.onDidChangeContent(({ document }) =>
-    session?.updated(document.uri, document.getText()),
+    workspace?.sessionFor(document.uri)?.updated(document.uri, document.getText()),
   );
-  documents.onDidClose(({ document }) => session?.closed(document.uri));
+  documents.onDidClose(({ document }) => workspace?.sessionFor(document.uri)?.closed(document.uri));
   connection.onCodeAction(
-    ({ textDocument, range }) => session?.codeActions(textDocument.uri, range) ?? [],
+    ({ textDocument, range }) =>
+      workspace?.sessionFor(textDocument.uri)?.codeActions(textDocument.uri, range) ?? [],
   );
-  connection.onShutdown(() => session?.dispose());
+  connection.onShutdown(() => workspace?.dispose());
   documents.listen(connection);
   connection.listen();
 }

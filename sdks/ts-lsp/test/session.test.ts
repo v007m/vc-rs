@@ -10,7 +10,7 @@ import {
   type ChildRequest,
   type NodeHost,
 } from '@v007m/vibranium-ts-plugin/worker';
-import { startSession, typescriptFor } from '../src/server.js';
+import { Workspace, startSession, typescriptFor } from '../src/server.js';
 import { Session, type Sink } from '../src/session.js';
 
 function scratchRoot(files: Readonly<Record<string, string>> = {}): string {
@@ -52,7 +52,10 @@ const answered = (file: string, extra: Partial<AnswerDiagnostic> = {}): AnswerDi
 };
 
 /** A session over a scratch root with a fake child each test answers, recording what it sends. */
-function session(root: string, extra: { node?: string | undefined; quietMs?: number } = {}) {
+function session(
+  root: string,
+  extra: { node?: string | undefined; quietMs?: number; windows?: boolean } = {},
+) {
   const runs: { request: ChildRequest; answer: (value: unknown) => void }[] = [];
   const run = (request: ChildRequest) =>
     new Promise<never>((resolve) =>
@@ -65,7 +68,12 @@ function session(root: string, extra: { node?: string | undefined; quietMs?: num
     log: (line) => logs.push(line),
   };
   const node = 'node' in extra ? extra.node : process.execPath;
-  const s = new Session(ts, { root, node, debounce: 1, run, quietMs: extra.quietMs ?? 0 }, sink);
+  const windows = extra.windows === undefined ? {} : { windows: extra.windows };
+  const s = new Session(
+    ts,
+    { root, node, debounce: 1, run, quietMs: extra.quietMs ?? 0, ...windows },
+    sink,
+  );
   return { s, runs, published, logs, uri: (path: string) => pathToFileURL(join(root, path)).href };
 }
 
@@ -256,6 +264,44 @@ describe('the LSP session', () => {
     (started as Session).dispose();
   });
 
+  it('publishes an unopened file in its own case, though keys fold case as on Windows', async () => {
+    const root = scratchRoot({ 'Lib/Helper.ts': 'export const h = 1;\n' });
+    const { s, runs, published, uri } = session(root, { windows: true });
+    s.updated(uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const helper = join(root, 'Lib', 'Helper.ts');
+    const site = { file: helper, line: 1, column: 14 };
+    const label = { text: 'used here', site: { file: helper, line: 1, column: 1 } };
+    runs[0]?.answer({
+      root,
+      diagnostics: [
+        answered(join(root, 'a.vc.ts'), { secondary: [label] }),
+        answered('', { site }),
+      ],
+    });
+    await vi.waitFor(() => expect(published.get(uri('Lib/Helper.ts'))).toHaveLength(1));
+    expect(
+      [...published.keys()].every((key) => key === uri('a.vc.ts') || key === uri('Lib/Helper.ts')),
+    ).toBe(true);
+    const [shown] = published.get(uri('a.vc.ts')) ?? [];
+    expect(shown?.relatedInformation?.[0]?.location.uri).toBe(uri('Lib/Helper.ts'));
+    s.dispose();
+  });
+
+  it('checks again when a document closes, so its unsaved text stops counting', async () => {
+    const root = scratchRoot();
+    const { s, runs, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('helper.ts'), 'export const h = 1;\n');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    runs[0]?.answer({ root, diagnostics: [] });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    s.closed(uri('helper.ts'));
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    expect(Object.keys(runs[1]?.request.buffers ?? {})).toEqual(['a.vc.ts']);
+    s.dispose();
+  });
+
   it('starts without the SDK and says so until it is installed', () => {
     const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
     const sink: Sink = { publish: () => undefined, log: () => undefined };
@@ -302,21 +348,13 @@ describe('starting the LSP', () => {
     (started as Session).dispose();
   });
 
-  it('stays off, saying why: disabled, no config root, no TypeScript 5 or 6', () => {
+  it('stays off, saying why: disabled, or no config root', () => {
     expect(startSession(scratchRoot(), { enabled: false }, sink, host)).toBe(
       'off in the initialization options',
     );
     const bare = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-bare-')));
     expect(startSession(bare, {}, sink, host)).toBe(
-      'no vibranium.config.yaml at or above the workspace: off',
-    );
-    const seven = scratchRoot({
-      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',
-      'node_modules/typescript/index.js':
-        "module.exports = { version: '7.0.0', versionMajorMinor: '7.0' };",
-    });
-    expect(startSession(seven, {}, sink, host)).toBe(
-      'typescript 7.0.0 is not 5 or 6: vc diagnostics are off',
+      'no vibranium.config.yaml at or above the document: off',
     );
   });
 
@@ -324,5 +362,37 @@ describe('starting the LSP', () => {
     // pnpm's bin shim sets NODE_PATH to its store, so "not installed" cannot happen here.
     const root = scratchRoot();
     expect(typescriptFor(root).versionMajorMinor).toBe(ts.versionMajorMinor);
+  });
+
+  it('passes over a TypeScript 7 project copy to an aliased TypeScript 6 beside it', () => {
+    const fake = (version: string) =>
+      `module.exports = { version: '${version}', versionMajorMinor: '${version.slice(0, 3)}' };`;
+    const root = scratchRoot({
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript/index.js': fake('7.0.0'),
+      'node_modules/typescript6/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript6/index.js': fake('6.0.9'),
+    });
+    expect(typescriptFor(root).version).toBe('6.0.9');
+    const seven = scratchRoot({
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript/index.js': fake('7.0.0'),
+    });
+    expect(typescriptFor(seven).versionMajorMinor).toBe(ts.versionMajorMinor);
+  });
+
+  it('finds the root of each document, one session per root, in a monorepo', () => {
+    const top = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-mono-')));
+    const api = scratchRoot();
+    const web = scratchRoot();
+    const roots = new Workspace(top, {}, sink, host);
+    const inApi = roots.sessionFor(pathToFileURL(join(api, 'services', 'a.vc.ts')).href);
+    expect(inApi).toBeInstanceOf(Session);
+    expect(roots.sessionFor(pathToFileURL(join(api, 'b.vc.ts')).href)).toBe(inApi);
+    const inWeb = roots.sessionFor(pathToFileURL(join(web, 'c.vc.ts')).href);
+    expect(inWeb).toBeInstanceOf(Session);
+    expect(inWeb).not.toBe(inApi);
+    expect(roots.sessionFor(pathToFileURL(join(top, 'loose.ts')).href)).toBeUndefined();
+    roots.dispose();
   });
 });

@@ -572,10 +572,10 @@ If a check fails, for example because the SDK is not installed, each code test s
 Native TypeScript 7 has no plugin API. For it, and for editors without the TypeScript server, use the language server `@v007m/vibranium-ts-lsp`. It runs beside your editor's own TypeScript support and shows the same diagnostics and quick fixes:
 
 ```sh
-pnpm add -D @v007m/vibranium-ts-lsp typescript@6
+pnpm add -D @v007m/vibranium-ts-lsp typescript6@npm:typescript@6
 ```
 
-Start it as `vibranium-ts-lsp --stdio` from your editor's language-server settings for TypeScript files. It reads the same options (`enabled`, `node`, `debounce`) from its initialization options; a relative `node` path is taken from the workspace folder. It parses your code with the `typescript` package, version 5 or 6, so a project on TypeScript 7 alone installs TypeScript 6 too.
+Start it as `vibranium-ts-lsp --stdio` from your editor's language-server settings for TypeScript files. It reads the same options (`enabled`, `node`, `debounce`) from its initialization options; a relative `node` path is taken from the workspace folder. It parses your code with the `typescript` package, version 5 or 6. A project on TypeScript 7 keeps it: the server passes over TypeScript 7 and uses the `typescript6` alias above. In a monorepo it finds the project of each file you open, from the folder nearest the file that holds `vibranium.config.yaml`.
 
 ## Drive the engine from code
 
