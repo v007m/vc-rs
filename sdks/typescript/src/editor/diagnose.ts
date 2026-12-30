@@ -130,7 +130,8 @@ export function loadError(root: string, error: unknown, loading?: string): Diagn
  * Compiles the code test modules under the root as the editor holds them (D1870): `buffers` stand
  * in for their files on disk, every module loads as `collect` loads them, and the project compiles
  * with `Project.check()`; nothing runs and nothing is written. A module that throws is the one
- * diagnostic, as the files it would build are missing from the compile.
+ * diagnostic, as the files it would build are missing from the compile; loading that fails with
+ * no place to show it (a folder it cannot read) is an error answer, never an empty one.
  */
 export async function diagnose(
   buffers: Buffers,
@@ -147,7 +148,9 @@ export async function diagnose(
         return import(pathToFileURL(module).href);
       });
     } catch (error) {
-      return { root, diagnostics: [loadError(root, error, loading)] };
+      const failed = loadError(root, error, loading);
+      if (failed.site === undefined) return { root, error: `nothing compiled: ${failed.message}` };
+      return { root, diagnostics: [failed] };
     }
     if (p.added().size === 0) return { root, diagnostics: [] };
     const found = await p.check();

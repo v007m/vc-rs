@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -100,6 +100,23 @@ describe('vibranium-sdk diagnose', () => {
       ],
     });
   });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'answers a failed check, never an empty one, when loading fails with no place to show it',
+    async () => {
+      const root = projectWith({ 'services/a/a.vc.ts': BROKEN, 'services/locked/x.ts': '' });
+      chmodSync(join(root, 'services/locked'), 0o000);
+      try {
+        const found = await answer(root, '{}', MISSING);
+        expect(found).toEqual({
+          root,
+          error: expect.stringMatching(/^nothing compiled: Error: EACCES/),
+        });
+      } finally {
+        chmodSync(join(root, 'services/locked'), 0o755);
+      }
+    },
+  );
 
   it('starts no sidecar with no code module, and says why when it cannot start one', async () => {
     const empty = projectWith({ 'services/a/a.test.yaml': 'tests: []\n' });
