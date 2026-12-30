@@ -165,6 +165,35 @@ describe('the LSP session', () => {
     s.dispose();
   });
 
+  it('says nothing compiled on each open code module when a closed helper throws at load', async () => {
+    const root = scratchRoot();
+    const { s, runs, published, uri } = session(root);
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('helper.ts'), '');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const load = answered(join(root, 'lib/boom.ts'), {
+      code: 'load',
+      message: 'Error: boom',
+      text: '',
+    });
+    runs[0]?.answer({
+      root,
+      diagnostics: [{ ...load, site: { file: join(root, 'lib/boom.ts'), line: 2, column: 1 } }],
+    });
+    await vi.waitFor(() =>
+      expect(published.get(uri('a.vc.ts'))).toMatchObject([
+        {
+          severity: 3,
+          code: 900000,
+          message:
+            'vc diagnostics: nothing compiled \u2014 lib/boom.ts:2 failed to load: Error: boom',
+        },
+      ]),
+    );
+    expect(published.get(uri('helper.ts'))).toEqual([]);
+    s.dispose();
+  });
+
   it('skips a check while an open code module will not parse', async () => {
     const root = scratchRoot();
     const { s, runs, uri } = session(root);

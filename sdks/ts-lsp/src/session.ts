@@ -24,6 +24,8 @@ import {
   literalFix,
   rebased,
   sdkScript,
+  checked,
+  loadNote,
   shownByFile,
 } from '@v007m/vibranium-ts-plugin/worker';
 
@@ -72,7 +74,8 @@ export class Session {
   readonly #docs = new Map<string, Doc>();
   readonly #worker: DiagnoseWorker | undefined;
   #landed = EMPTY;
-  #failure: string | undefined;
+  /** The note each open code module shows: a failed check, or a module that failed to load. */
+  #notice: string | undefined;
   #published = new Set<string>();
 
   constructor(ts: typeof TS, setup: SessionSetup, sink: Sink) {
@@ -97,7 +100,7 @@ export class Session {
     const key = this.#paths.key(path);
     this.#docs.set(key, { uri, path, text });
     if (this.#worker) this.#worker.request();
-    if (!this.#worker || this.#failure !== undefined || this.#landed.shown.has(key)) {
+    if (!this.#worker || this.#notice !== undefined || this.#landed.shown.has(key)) {
       this.#sink.publish(uri, this.#diagnostics(key));
     }
   }
@@ -123,14 +126,18 @@ export class Session {
     return Object.fromEntries(open.map((doc) => [this.#paths.project(doc.path), doc.text]));
   }
 
-  /** Takes a check's answer; a failed check clears the results and says so on each code module. */
-  #land(answer: Answer, buffers: Buffers): void {
+  /**
+   * Takes a check's answer; a failed check clears the results, and it or a module that failed to
+   * load puts one note on each open code module.
+   */
+  #land(given: Answer, buffers: Buffers): void {
+    const answer = checked(given);
     if ('error' in answer) {
       this.#sink.log(answer.error);
-      this.#failure = answer.error.split('\n')[0] ?? answer.error;
+      this.#notice = `vc diagnostics failed: ${answer.error.split('\n')[0] ?? answer.error}`;
       this.#landed = EMPTY;
     } else {
-      this.#failure = undefined;
+      this.#notice = loadNote(answer, this.#paths);
       this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.#paths, buffers });
     }
     const keys = new Set([...this.#published, ...this.#landed.shown.keys(), ...this.#docs.keys()]);
@@ -160,10 +167,11 @@ export class Session {
   #diagnostics(key: string): Diagnostic[] {
     const own = CODE_TEST.test(key) && this.#docs.has(key);
     if (!this.#worker) return own ? [this.#note(NO_NODE)] : [];
-    if (this.#failure !== undefined) {
-      return own ? [this.#note(`vc diagnostics failed: ${this.#failure}`)] : [];
-    }
-    return (this.#landed.shown.get(key) ?? []).map((shown) => this.#diagnosticOf(key, shown));
+    const notes = own && this.#notice !== undefined ? [this.#note(this.#notice)] : [];
+    const shown = (this.#landed.shown.get(key) ?? []).map((found) =>
+      this.#diagnosticOf(key, found),
+    );
+    return [...notes, ...shown];
   }
 
   /** A span of the text the check read, as a range of the text the editor holds now. */
