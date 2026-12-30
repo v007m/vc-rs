@@ -72,17 +72,19 @@ jobs:
           cargo nextest run -p vc-cli -p vc-server -p vc-mcp -p vc-demo --features vc-cli/web-ui --locked
       # #100 (D339, D1131): the contract suite runs each scenario as YAML, as Python code tests and
       # as TypeScript code tests through the vc the step above built, and compares the CTRF
-      # reports. It runs here, not in the SDK jobs, so vc is built once.
+      # reports. It runs here, not in the SDK jobs, so vc is built once. #168 (D1879): then the
+      # editor plugin's tsserver e2e runs against that vc, with diagnose's 1 s budget.
       - name: sdk-contract
         working-directory: sdks/python
         run: |
-          pnpm --filter @v007m/vibranium-sdk run build
+          pnpm --filter @v007m/vibranium-sdk --filter @v007m/vibranium-ts-plugin run build
           pipx install uv==0.13.6
           uv sync --locked
           VIBRANIUM_NODE=$(command -v node)
           export VIBRANIUM_BIN="$GITHUB_WORKSPACE/target/debug/vc" VIBRANIUM_NODE
           test -x "$VIBRANIUM_BIN" && test -x "$VIBRANIUM_NODE"
           uv run pytest -q -p no:cacheprovider ../contract/test_contract.py
+          VC_E2E=1 pnpm --filter @v007m/vibranium-ts-plugin exec vitest run test/tsserver.test.ts
       # The HTML report's committed script and style match a fresh build of `web/report`.
       - name: report-check
         run: mise run report:check
@@ -158,7 +160,8 @@ jobs:
               - '.github/workflows/**'
 
   # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check, then
-  # the Vitest and Jest plugins' (D338), which pnpm runs after the SDK they build on.
+  # the Vitest and Jest plugins' (D338) and the editor plugin's (D1878), which pnpm runs after the
+  # SDK they build on.
   # Runs only when the SDK, proto/ or the JS toolchain changes.
   sdk-typescript:
     needs: changes
@@ -170,7 +173,7 @@ jobs:
         with:
           install_args: "node pnpm buf"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @v007m/vibranium-sdk --filter @v007m/vibranium-vitest --filter @v007m/vibranium-jest run ci
+      - run: pnpm --filter @v007m/vibranium-sdk --filter @v007m/vibranium-vitest --filter @v007m/vibranium-jest --filter @v007m/vibranium-ts-plugin run ci
 
   # #100: the Python SDK's format, lint, strict typecheck, tests, the protobuf staleness check and
   # a wheel build (D339). uv is pinned by sdks/python's `required-version`; buf and protoc by mise.

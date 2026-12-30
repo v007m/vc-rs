@@ -101,6 +101,8 @@ const diagnosticsFor = (overlay) => {
     lines.forEach((line, index) => {
       const at = line.indexOf('BROKEN');
       if (at < 0) return;
+      // The fix replaces the BROKEN scalar whole, by UTF-8 byte offsets, as vc's fixes do.
+      const start = Buffer.byteLength(lines.slice(0, index).map((l) => `${l}\n`).join('') + line.slice(0, at));
       out.push({
         code: 'V2001',
         severity: 'SEVERITY_ERROR',
@@ -112,7 +114,7 @@ const diagnosticsFor = (overlay) => {
         secondary: [{ span: { file: 'services/users/users.api.yaml', startLine: 4, startColumn: 3 }, text: 'apis are here' }],
         notes: ['IDs are case-sensitive'],
         help: ['call an api that exists'],
-        fixes: [{ title: 'use users#get', certain: true, edits: [{ file, start: 1, end: 2, newText: 'users#get' }] }],
+        fixes: [{ title: 'use users#get', certain: true, edits: [{ file, start, end: start + 6, newText: 'users#get' }] }],
       });
     });
     const checkOnly = lines.findIndex((line) => line.includes('CHECKONLY'));

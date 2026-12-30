@@ -247,7 +247,7 @@ export const two = testFile('Two').tests(test('b').call('x#y'));
     expect(lines.join('\n')).toMatch(/^no code tests: no module under .* exports a file builder$/);
   });
 
-  it('takes `build [--portable]` or `collect <file>`, and nothing else', async () => {
+  it('takes `build [--portable]`, `collect <file>` or `diagnose`, and nothing else', async () => {
     const root = projectWith({ 'services/a/a.vc.ts': 'export {};\n' });
     const lines: string[] = [];
     const print = (line: string) => lines.push(line);
@@ -257,9 +257,9 @@ export const two = testFile('Two').tests(test('b').call('x#y'));
     expect(await main(['build', '--portable'], { root, print })).toBe(0);
     expect(lines.slice(0, 4)).toEqual([
       'error: unknown flag --watch',
-      'usage: vibranium-sdk build [--portable] | collect <file>',
+      'usage: vibranium-sdk build [--portable] | collect <file> | diagnose',
       'error: no command',
-      'usage: vibranium-sdk build [--portable] | collect <file>',
+      'usage: vibranium-sdk build [--portable] | collect <file> | diagnose',
     ]);
   });
 });
