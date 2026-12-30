@@ -39,14 +39,17 @@ export function typescriptFor(root: string, beside: string = import.meta.url): t
   const passed: string[] = [];
   for (const { from, name } of candidates) {
     let ts: typeof TS;
+    let version: unknown;
     try {
       ts = createRequire(from)(name) as typeof TS;
+      version = (ts as { versionMajorMinor?: unknown } | undefined)?.versionMajorMinor;
     } catch {
       continue; // Not resolvable from there.
     }
-    const major = Number(ts.versionMajorMinor.split('.')[0]);
+    // TypeScript 7's package may have no JavaScript API at all, nor a version on it.
+    const major = typeof version === 'string' ? Number(version.split('.')[0]) : undefined;
     if (major === 5 || major === 6) return ts;
-    passed.push(`${name} ${ts.version}`);
+    passed.push(`${name} ${typeof version === 'string' ? ts.version : 'with no JavaScript API'}`);
   }
   const why = passed.length > 0 ? ` (found ${passed.join(', ')})` : '';
   throw new Error(`no typescript 5 or 6 is installed${why}`);
@@ -90,10 +93,12 @@ export class Workspace {
   readonly #options: LspOptions;
   readonly #sink: Sink;
   readonly #host: NodeHost | undefined;
-  /** Each document folder's root, or `null` with none: found once. */
-  readonly #roots = new Map<string, string | null>();
-  /** Each root's session, or why it stays off (logged once). */
-  readonly #sessions = new Map<string, Session | string>();
+  /** Each document folder's root, once found; a folder without one is looked at again. */
+  readonly #roots = new Map<string, string>();
+  /** Each root's session, once one starts; a root that stays off is tried again. */
+  readonly #sessions = new Map<string, Session>();
+  /** Why each root stays off, so each reason is logged once. */
+  readonly #off = new Map<string, string>();
 
   constructor(folder: string | undefined, options: LspOptions, sink: Sink, host?: NodeHost) {
     const node = options.node;
@@ -103,28 +108,32 @@ export class Workspace {
     this.#host = host;
   }
 
-  /** The session for the document at `uri`, started with its root; none outside any project. */
+  /**
+   * The session for the document at `uri`, started with its root; none outside any project. A
+   * miss is not remembered: after `vc init` or `pnpm install`, the next open or edit starts it.
+   */
   sessionFor(uri: string): Session | undefined {
     if (!uri.startsWith('file:')) return undefined;
     const folder = dirname(fileURLToPath(uri));
-    let root = this.#roots.get(folder);
-    if (root === undefined) {
-      root = projectRoot(folder) ?? null;
-      this.#roots.set(folder, root);
+    const root = this.#roots.get(folder) ?? projectRoot(folder);
+    if (root === undefined) return undefined;
+    this.#roots.set(folder, root);
+    const running = this.#sessions.get(root);
+    if (running) return running;
+    const started = startSession(root, this.#options, this.#sink, this.#host);
+    if (typeof started !== 'string') {
+      this.#off.delete(root);
+      this.#sessions.set(root, started);
+      return started;
     }
-    if (root === null) return undefined;
-    let session = this.#sessions.get(root);
-    if (session === undefined) {
-      session = startSession(root, this.#options, this.#sink, this.#host);
-      if (typeof session === 'string') this.#sink.log(`${root}: ${session}`);
-      this.#sessions.set(root, session);
-    }
-    return typeof session === 'string' ? undefined : session;
+    if (this.#off.get(root) !== started) this.#sink.log(`${root}: ${started}`);
+    this.#off.set(root, started);
+    return undefined;
   }
 
   /** Every session started so far. */
   all(): Session[] {
-    return [...this.#sessions.values()].filter((found) => typeof found !== 'string');
+    return [...this.#sessions.values()];
   }
 
   dispose(): void {

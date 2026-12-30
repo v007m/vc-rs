@@ -38,6 +38,11 @@
     "@v007m/vibranium-sdk": "workspace:^",
     "typescript": ">=5.0 <7"
   },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.6",

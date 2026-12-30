@@ -82,7 +82,7 @@ export class Session {
   #landed = EMPTY;
   /** The note each open code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
-  #published = new Set<string>();
+  readonly #published = new Set<string>();
   /** Each landed key's path in its own case, as keys fold case on Windows: URIs come from it. */
   readonly #names = new Map<string, string>();
 
@@ -110,8 +110,16 @@ export class Session {
     this.#docs.set(key, { uri, path, text });
     if (this.#worker) this.#worker.request();
     if (!this.#worker || this.#notice !== undefined || this.#landed.shown.has(key)) {
-      this.#sink.publish(uri, this.#diagnostics(key));
+      this.#publish(key, uri);
     }
+  }
+
+  /** Publishes a file's diagnostics now, and remembers it while any are up, to clear later. */
+  #publish(key: string, uri: string = this.#uriOf(key)): void {
+    const diagnostics = this.#diagnostics(key);
+    if (diagnostics.length > 0) this.#published.add(key);
+    else this.#published.delete(key);
+    this.#sink.publish(uri, diagnostics);
   }
 
   /** A watched file changed on disk: check again when it can change what a check finds. */
@@ -129,6 +137,7 @@ export class Session {
     const path = pathOf(uri);
     if (path === undefined || !this.#docs.delete(this.#paths.key(path))) return;
     this.#names.set(this.#paths.key(path), path);
+    this.#publish(this.#paths.key(path), uri);
     this.#worker?.request();
   }
 
@@ -166,12 +175,7 @@ export class Session {
       this.#name(answer.diagnostics);
     }
     const keys = new Set([...this.#published, ...this.#landed.shown.keys(), ...this.#docs.keys()]);
-    this.#published = new Set();
-    for (const key of keys) {
-      const diagnostics = this.#diagnostics(key);
-      if (diagnostics.length > 0) this.#published.add(key);
-      this.#sink.publish(this.#uriOf(key), diagnostics);
-    }
+    for (const key of keys) this.#publish(key);
   }
 
   /** Keeps the own-case path of every file a check's diagnostics name, under the editor's root. */

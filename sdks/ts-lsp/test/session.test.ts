@@ -302,6 +302,26 @@ describe('the LSP session', () => {
     s.dispose();
   });
 
+  it('takes down the note a document showed when it closes, with or without a worker', async () => {
+    const root = scratchRoot();
+    const quiet = session(root, { node: undefined });
+    quiet.s.updated(quiet.uri('a.vc.ts'), CRUD);
+    expect(quiet.published.get(quiet.uri('a.vc.ts'))).toHaveLength(1);
+    quiet.s.closed(quiet.uri('a.vc.ts'));
+    expect(quiet.published.get(quiet.uri('a.vc.ts'))).toEqual([]);
+
+    const failing = session(root);
+    failing.s.updated(failing.uri('a.vc.ts'), CRUD);
+    await vi.waitFor(() => expect(failing.runs).toHaveLength(1));
+    failing.runs[0]?.answer({ root, error: 'vc sidecar crashed' });
+    await vi.waitFor(() => expect(failing.published.get(failing.uri('a.vc.ts'))).toHaveLength(1));
+    failing.s.updated(failing.uri('b.vc.ts'), CRUD);
+    expect(failing.published.get(failing.uri('b.vc.ts'))).toHaveLength(1);
+    failing.s.closed(failing.uri('b.vc.ts'));
+    expect(failing.published.get(failing.uri('b.vc.ts'))).toEqual([]);
+    failing.s.dispose();
+  });
+
   it('starts without the SDK and says so until it is installed', () => {
     const noSdk = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' });
     const sink: Sink = { publish: () => undefined, log: () => undefined };
@@ -379,6 +399,33 @@ describe('starting the LSP', () => {
       'node_modules/typescript/index.js': fake('7.0.0'),
     });
     expect(typescriptFor(seven).versionMajorMinor).toBe(ts.versionMajorMinor);
+  });
+
+  it('passes over a typescript with no JavaScript API to the aliased copy', () => {
+    const root = scratchRoot({
+      'node_modules/typescript/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript/index.js': 'module.exports = {};',
+      'node_modules/typescript6/package.json': '{"name":"typescript","main":"index.js"}',
+      'node_modules/typescript6/index.js':
+        "module.exports = { version: '6.0.9', versionMajorMinor: '6.0' };",
+    });
+    expect(typescriptFor(root).version).toBe('6.0.9');
+  });
+
+  it('starts a session once the folder becomes a project, without a restart', () => {
+    const top = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-later-')));
+    const logs: string[] = [];
+    const roots = new Workspace(
+      top,
+      {},
+      { publish: () => undefined, log: (line) => logs.push(line) },
+      host,
+    );
+    const doc = pathToFileURL(join(top, 'a.vc.ts')).href;
+    expect(roots.sessionFor(doc)).toBeUndefined();
+    writeFileSync(join(top, 'vibranium.config.yaml'), 'name: later\n');
+    expect(roots.sessionFor(doc)).toBeInstanceOf(Session);
+    roots.dispose();
   });
 
   it('finds the root of each document, one session per root, in a monorepo', () => {
