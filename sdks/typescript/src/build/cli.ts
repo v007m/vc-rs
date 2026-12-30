@@ -29,14 +29,17 @@ export async function main(args: readonly string[], options: MainOptions = {}): 
     return 0;
   }
   if (command === 'diagnose' && flags.length === 0) {
-    const print = options.print ?? ((line: string) => process.stdout.write(`${line}\n`));
-    print(
-      await diagnoseCommand(options.input ?? (await readInput()), {
-        root: options.root ?? process.cwd(),
-        ...(options.env ? { env: options.env } : {}),
-      }),
-    );
-    return 0;
+    const line = await diagnoseCommand(options.input ?? (await readInput()), {
+      root: options.root ?? process.cwd(),
+      ...(options.env ? { env: options.env } : {}),
+    });
+    if (options.print) {
+      options.print(line);
+      return 0;
+    }
+    // A module may leave a timer or server open; the answer is out, so nothing else matters.
+    await new Promise<void>((done) => process.stdout.write(`${line}\n`, () => done()));
+    process.exit(0);
   }
   const unknown = flags.filter((flag) => flag !== '--portable');
   if (command !== 'build' || unknown.length > 0) {

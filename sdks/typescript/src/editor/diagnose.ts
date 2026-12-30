@@ -1,5 +1,6 @@
+import { realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type Node as YamlNode, parse, parseDocument, visit } from 'yaml';
 import { type CallSite, parseFrame } from '../builders/site.js';
 import { type Diagnostic, type TextEdit } from '../engine/diagnostics.js';
@@ -38,12 +39,19 @@ const utf16At = (bytes: Buffer, offset: number): number =>
 /** The string scalar `edit` replaces whole and the string it writes, else `undefined`. */
 function scalarEdit(edit: TextEdit, added: ReadonlyMap<string, AddedFile>): ScalarEdit | undefined {
   const text = added.get(edit.file)?.text;
-  const to: unknown = parse(edit.newText);
-  if (text === undefined || typeof to !== 'string') return undefined;
+  let to: unknown;
+  let doc: ReturnType<typeof parseDocument> | undefined;
+  try {
+    to = parse(edit.newText);
+    doc = text === undefined ? undefined : parseDocument(text);
+  } catch {
+    return undefined;
+  }
+  if (text === undefined || doc === undefined || typeof to !== 'string') return undefined;
   const bytes = Buffer.from(text, 'utf8');
   const [start, end] = [utf16At(bytes, edit.start), utf16At(bytes, edit.end)];
   let from: string | undefined;
-  visit(parseDocument(text), {
+  visit(doc, {
     Scalar(_, node: YamlNode & { value?: unknown }) {
       if (node.range?.[0] !== start || node.range[1] !== end) return undefined;
       if (typeof node.value === 'string') from = node.value;
@@ -63,25 +71,53 @@ export function diagnosed(item: Diagnostic, added: ReadonlyMap<string, AddedFile
   return { ...item, fixes };
 }
 
-/** The first stack frame in the project's own code, outside `node_modules`. */
-function projectFrame(root: string, error: unknown): CallSite | undefined {
-  const stack = error instanceof Error ? (error.stack ?? '') : '';
-  const inside = `${root}${sep}`;
+/** Whether `file` is the project's own code: under the root (as given or real), not vendored. */
+function inProject(root: string, file: string): boolean {
+  let real = root;
+  try {
+    real = realpathSync(root);
+  } catch {
+    // The root as given is all there is.
+  }
   const vendored = `${sep}node_modules${sep}`;
-  return stack
-    .split('\n')
-    .map(parseFrame)
-    .find((site) => site?.file.startsWith(inside) && !site.file.includes(vendored));
+  const under = [root, real].some((dir) => file.startsWith(`${dir}${sep}`));
+  return under && !file.includes(vendored);
 }
 
-/** A module that threw while loading, at its first frame in the project's code. */
-function loadError(root: string, error: unknown): Diagnosed {
+/** A parse error's place: its stack's first line `file:///x.ts:3`, at its caret's column. */
+function parsePlace(stack: string): CallSite | undefined {
+  const lines = stack.split('\n');
+  const match = /^(file:\/\/.+):(\d+)$/.exec(lines[0]?.trim() ?? '');
+  if (!match?.[1]) return undefined;
+  const caret = lines.find((line) => /^\s*\^+\s*$/.test(line));
+  const column = caret === undefined ? 1 : caret.indexOf('^') + 1;
+  return { file: fileURLToPath(match[1]), line: Number(match[2]), column };
+}
+
+/**
+ * Where a load error shows: a parse error's place (an enum Node cannot strip, a syntax error in an
+ * imported helper), else the first stack frame in the project's code, else the module that was
+ * loading at 1:1 (a module not found, a thrown string), so the error is never dropped.
+ */
+export function loadSite(root: string, error: unknown, loading?: string): CallSite | undefined {
+  const stack = error instanceof Error ? (error.stack ?? '') : '';
+  const place = parsePlace(stack);
+  if (place && inProject(root, place.file)) return place;
+  const frame = stack
+    .split('\n')
+    .map(parseFrame)
+    .find((site) => site !== undefined && inProject(root, site.file));
+  return frame ?? (loading === undefined ? undefined : { file: loading, line: 1, column: 1 });
+}
+
+/** A module that threw while loading, at `loadSite`. */
+export function loadError(root: string, error: unknown, loading?: string): Diagnosed {
   const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   return {
     code: 'load',
     severity: 'error',
     message: message.split('\n')[0] ?? message,
-    site: projectFrame(root, error),
+    site: loadSite(root, error, loading),
     text: '',
     secondary: [],
     notes: [],
@@ -104,10 +140,14 @@ export async function diagnose(
   serveBuffers(root, buffers);
   try {
     await using p = new Project({ ...options, root });
+    let loading: string | undefined;
     try {
-      await addModules(p, (module) => import(pathToFileURL(module).href));
+      await addModules(p, (module) => {
+        loading = module;
+        return import(pathToFileURL(module).href);
+      });
     } catch (error) {
-      return { root, diagnostics: [loadError(root, error)] };
+      return { root, diagnostics: [loadError(root, error, loading)] };
     }
     if (p.added().size === 0) return { root, diagnostics: [] };
     const found = await p.check();

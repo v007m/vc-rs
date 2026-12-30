@@ -12,6 +12,7 @@ import {
   type DiagnoseAnswer,
   diagnoseCommand,
   diagnosed,
+  loadError,
 } from '../src/editor/diagnose.js';
 
 const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
@@ -151,6 +152,7 @@ describe('vibranium-sdk diagnose', () => {
         fix(at('BROKEN'), at('BROKEN') + 3, 'x'),
         fix(at('2'), at('2') + 1, '3'),
         fix(at('callsNothing'), at('callsNothing') + 12, '[a]'),
+        fix(at('"BROKEN"'), at('"BROKEN"') + 8, '[unclosed'),
       ],
     } as unknown as Diagnostic;
     expect(diagnosed(item, added).fixes.map((each) => each.edits)).toEqual([
@@ -158,7 +160,63 @@ describe('vibranium-sdk diagnose', () => {
       [],
       [],
       [],
+      [],
     ]);
+  });
+});
+
+/** What a plain `node` throws importing `path` in `root`, rebuilt here with its stack. */
+function thrownBy(root: string, path: string): unknown {
+  const script = `import(${JSON.stringify(pathToFileURL(join(root, path)).href)}).catch((e) =>
+    console.log(JSON.stringify({ error: e instanceof Error, name: e?.name, message: e?.message, stack: e?.stack, value: String(e) })));`;
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  const caught = JSON.parse(child.stdout) as {
+    error: boolean;
+    name: string;
+    message: string;
+    stack: string;
+    value: string;
+  };
+  if (!caught.error) return caught.value;
+  return Object.assign(new Error(caught.message), { name: caught.name, stack: caught.stack });
+}
+
+describe('a module that will not load', () => {
+  const root = projectWith({
+    'package.json': '{"type":"module"}\n',
+    'enum.vc.ts': 'export const a = 1;\n  enum Color { Red }\nexport const b = Color.Red;\n',
+    'uses.vc.ts': "import { h } from './helper.ts';\nexport const a = h;\n",
+    'helper.ts': 'export const h = 1;\nexport const = ;\n',
+    'missing.vc.ts': "import { x } from './gone.ts';\nexport const a = x;\n",
+    'string.vc.ts': "throw 'plain';\n",
+  });
+  const at = (path: string) => join(root, path);
+
+  it('shows an enum Node cannot strip, and a syntax error in a helper, where they are', () => {
+    expect(loadError(root, thrownBy(root, 'enum.vc.ts'), at('enum.vc.ts'))).toMatchObject({
+      code: 'load',
+      message: 'SyntaxError: TypeScript enum is not supported in strip-only mode',
+      site: { file: at('enum.vc.ts'), line: 2, column: 3 },
+    });
+    expect(loadError(root, thrownBy(root, 'uses.vc.ts'), at('uses.vc.ts'))).toMatchObject({
+      message: expect.stringMatching(/^SyntaxError: /),
+      site: { file: at('helper.ts'), line: 2, column: 14 },
+    });
+  });
+
+  it('shows a missing import or a thrown string at the loading module, 1:1', () => {
+    expect(loadError(root, thrownBy(root, 'missing.vc.ts'), at('missing.vc.ts'))).toMatchObject({
+      message: expect.stringMatching(/^Error: Cannot find module /),
+      site: { file: at('missing.vc.ts'), line: 1, column: 1 },
+    });
+    expect(loadError(root, thrownBy(root, 'string.vc.ts'), at('string.vc.ts'))).toMatchObject({
+      message: 'plain',
+      site: { file: at('string.vc.ts'), line: 1, column: 1 },
+    });
+    expect(loadError(root, 'plain').site).toBeUndefined();
   });
 });
 
