@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import init from '../src/index.js';
+import { decorate } from '../src/plugin.js';
 import { Paths, inside, rebased, shownByFile } from '../src/worker/index.js';
 import { answered, fakeChild, harness, scratchRoot, siteOf, world } from './harness.js';
 
@@ -261,6 +262,32 @@ describe('the tsserver plugin', () => {
           'vc diagnostics failed: nothing compiled: Error: EACCES: denied (more in the TS server log)',
       },
     ]);
+  });
+
+  it('wraps the inner service again when tsserver re-creates the plugin on a tsconfig reload', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    child.runs[0]?.answer([answered(siteOf(join(root, 'a.vc.ts'), CRUD, 'test('))]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+
+    const reloaded = decorate(ts, { ...h.info, languageService: h.service }, child);
+    const file = join(root, 'a.vc.ts');
+    const vc = (service: ts.LanguageService) =>
+      service.getSemanticDiagnostics(file).filter((item) => item.source === 'vc');
+    expect(vc(reloaded).map((item) => item.code)).toEqual([902001]);
+    expect(h.world.watches.filter((watch) => !watch.closed)).toHaveLength(1);
+
+    const off = decorate(
+      ts,
+      { ...h.info, languageService: reloaded, config: { enabled: false } },
+      child,
+    );
+    expect(off).toBe(h.languageService);
+    expect(vc(off)).toEqual([]);
+    expect(h.world.watches.every((watch) => watch.closed)).toBe(true);
   });
 
   it('finds the SDK again before each check, so an upgrade is picked up', async () => {

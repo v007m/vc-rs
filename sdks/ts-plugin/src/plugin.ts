@@ -264,6 +264,22 @@ function left(checks: RootChecks, project: TS.server.Project): void {
   for (const [key, value] of ROOTS) if (value === checks) ROOTS.delete(key);
 }
 
+/** Marks a service this plugin decorated: what it wraps, its checks, and how to let go of them. */
+const DECORATED = Symbol('vibranium.decorated');
+
+/**
+ * A language service as tsserver may hand it to `create` again on a tsconfig reload: one this
+ * plugin already decorated, which is unwrapped first so diagnostics never double.
+ */
+interface Decorated extends TS.LanguageService {
+  [DECORATED]?: {
+    readonly inner: TS.LanguageService;
+    readonly checks: RootChecks;
+    /** Lets go of the checks; `leave` false when the new decoration took them over. */
+    readonly release: (leave: boolean) => void;
+  };
+}
+
 /**
  * The language service with vc's diagnostics added to `getSemanticDiagnostics` (D1868); the
  * service itself when the plugin stays off, with one log line saying why.
@@ -273,15 +289,25 @@ export function decorate(
   info: TS.server.PluginCreateInfo,
   seams: Seams = {},
 ): TS.LanguageService {
-  const service = info.languageService;
+  const given = info.languageService as Decorated;
+  const previous = given[DECORATED];
+  const service = previous?.inner ?? given;
   const setup = setUp(info, seams);
   if (typeof setup === 'string') {
+    previous?.release(true);
     info.project.projectService.logger.info(`[vibranium] ${setup}`);
     return service;
   }
   const checks = joined(ts, info, setup);
-  return {
+  previous?.release(previous.checks !== checks);
+  let released = false;
+  const release = (leave: boolean) => {
+    if (!released && leave) left(checks, info.project);
+    released = true;
+  };
+  const decorated: Decorated = {
     ...service,
+    [DECORATED]: { inner: service, checks, release },
     getSemanticDiagnostics(fileName) {
       const found = service.getSemanticDiagnostics(fileName);
       checks.seen(fileName, info.languageServiceHost.getScriptVersion(fileName));
@@ -290,8 +316,9 @@ export function decorate(
       return file ? [...found, ...checks.diagnosticsOf(file, program)] : found;
     },
     dispose() {
-      left(checks, info.project);
+      release(true);
       service.dispose();
     },
   };
+  return decorated;
 }

@@ -144,6 +144,7 @@ export function harness(root: string, files: Record<string, string>, options: Op
   return {
     service,
     languageService,
+    info,
     logs: shared.logs,
     world: shared,
     refreshes: () => refreshes,
