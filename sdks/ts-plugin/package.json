@@ -24,7 +24,8 @@
     },
     "./worker": {
       "types": "./dist/worker.d.cts",
-      "require": "./dist/worker.cjs"
+      "require": "./dist/worker.cjs",
+      "default": "./dist/worker.cjs"
     },
     "./package.json": "./package.json"
   },

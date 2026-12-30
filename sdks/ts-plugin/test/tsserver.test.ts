@@ -185,6 +185,20 @@ describe('in a real tsserver', () => {
 });
 
 describe('the built diagnose', () => {
+  it('resolves `./worker` from an ES module, as the LSP imports it', () => {
+    const child = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "const m = await import('@v007m/vibranium-ts-plugin/worker'); console.log(typeof m.DiagnoseWorker);",
+      ],
+      { cwd: PLUGIN, encoding: 'utf8' },
+    );
+    expect(child.stderr).toBe('');
+    expect(child.stdout.trim()).toBe('function');
+  });
+
   it('exits once it has answered, on a line of its own, though a module leaves a timer and half a line', () => {
     const lingers = `${BROKEN}setInterval(() => undefined, 1000);\nprocess.stdout.write('no newline');\n`;
     const root = projectWith({ 'services/users/broken.vc.ts': lingers });
