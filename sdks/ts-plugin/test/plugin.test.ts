@@ -348,6 +348,57 @@ describe('the tsserver plugin', () => {
     expect(shown?.relatedInformation?.[0]?.file?.fileName).toBe(join(link, 'helper.ts'));
   });
 
+  it('takes up a usable Node when a later create brings one, clearing the Node note', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const old = {
+      execPath: '/electron',
+      version: 'v20.0.0',
+      electron: true,
+      path: '',
+      windows: false,
+      versionOf: () => undefined,
+    };
+    const h = harness(root, { 'a.vc.ts': CRUD }, { ...child, host: old });
+    expect(String(h.vc('a.vc.ts')[0]?.messageText)).toMatch(/need Node 22\.18 or later/);
+    expect(h.world.watches).toHaveLength(0);
+
+    const reloaded = decorate(
+      ts,
+      { ...h.info, languageService: h.service },
+      { ...child, quietMs: 0 },
+    );
+    const file = join(root, 'a.vc.ts');
+    const vc = () => reloaded.getSemanticDiagnostics(file).filter((item) => item.source === 'vc');
+    expect(vc()).toEqual([]);
+    await settle(child, 1);
+    child.runs[0]?.answer([answered(siteOf(file, CRUD, 'test('))]);
+    await vi.waitFor(() => expect(vc().map((item) => item.code)).toEqual([902001]));
+    expect(h.world.watches).toHaveLength(1);
+    expect(h.logs.some((line) => line.includes('the last tsconfig loaded wins'))).toBe(true);
+  });
+
+  it("applies a later tsconfig's debounce to the root's shared worker", async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const shared = world();
+    const api = harness(
+      root,
+      { 'api/a.vc.ts': CRUD },
+      { ...child, world: shared, folder: join(root, 'api') },
+    );
+    const web = harness(
+      root,
+      { 'web/b.vc.ts': CRUD },
+      { ...child, world: shared, folder: join(root, 'web'), config: { debounce: 400 } },
+    );
+    web.vc('web/b.vc.ts');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(child.runs).toHaveLength(0);
+    await settle(child, 1);
+    expect(api.logs.some((line) => line.includes('400 ms pause'))).toBe(true);
+  });
+
   it('runs one worker per root for every tsconfig under it, with all their open files', async () => {
     const root = scratchRoot();
     const child = fakeChild();

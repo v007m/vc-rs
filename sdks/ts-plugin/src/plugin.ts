@@ -71,14 +71,16 @@ class RootChecks {
   readonly #ts: typeof TS;
   readonly #service: TS.server.ProjectService;
   readonly #versions = new Map<string, string>();
-  readonly #worker: DiagnoseWorker | undefined;
+  #worker: DiagnoseWorker | undefined;
+  /** The setup the worker was built with: a later tsconfig's `node` or `debounce` rebuilds it. */
+  #built: Setup;
   #landed = EMPTY;
   /** The note each code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
   /** When the last check failed; a diagnostics request a while later checks again. */
   #failedAt: number | undefined;
   readonly #retryMs: number;
-  readonly #watch: TS.FileWatcher | undefined;
+  #watch: TS.FileWatcher | undefined;
   readonly #gate: ChangeGate;
 
   constructor(ts: typeof TS, service: TS.server.ProjectService, setup: Setup) {
@@ -87,7 +89,16 @@ class RootChecks {
     this.paths = new Paths(setup.root, {
       ...(setup.seams.windows === undefined ? {} : { windows: setup.seams.windows }),
     });
+    this.#retryMs = setup.seams.retryMs ?? RETRY_MS;
+    this.#gate = new ChangeGate(setup.seams.quietMs ?? QUIET_MS);
+    this.#built = setup;
+    this.#build(setup);
+  }
+
+  /** The worker of `setup` (none without a usable Node), and the root's watch once it has one. */
+  #build(setup: Setup): void {
     const { root, node, debounce, seams } = setup;
+    this.#built = setup;
     this.#worker =
       node === undefined
         ? undefined
@@ -96,11 +107,27 @@ class RootChecks {
             () => this.#collect(),
             (answer, buffers) => this.#land(answer, buffers),
           );
-    this.#retryMs = seams.retryMs ?? RETRY_MS;
-    this.#gate = new ChangeGate(seams.quietMs ?? QUIET_MS);
-    this.#watch = this.#worker
-      ? service.host.watchDirectory?.(root, (file) => this.#changed(file), true)
+    this.#watch ??= this.#worker
+      ? this.#service.host.watchDirectory?.(root, (file) => this.#changed(file), true)
       : undefined;
+  }
+
+  /**
+   * Takes a later tsconfig's `node` and `debounce` (D1876): the last one loaded wins, so a reload
+   * or a second tsconfig rebuilds the shared worker, and a Node found later ends the Node note.
+   */
+  reconfigure(setup: Setup): void {
+    if (setup.node === this.#built.node && setup.debounce === this.#built.debounce) return;
+    const pause = setup.debounce ?? 400;
+    const node = setup.node ?? 'no usable Node';
+    this.#service.logger.info(
+      `[vibranium] vc diagnostics now run on ${node} with a ${pause} ms pause (the last tsconfig loaded wins)`,
+    );
+    this.#worker?.dispose();
+    this.#gate.ended(); // a check the old worker was running is gone with it
+    this.#build(setup);
+    this.#worker?.request();
+    for (const project of this.projects) project.refreshDiagnostics();
   }
 
   /** A file under the root changed on disk: check again when it can change what a check finds. */
@@ -263,7 +290,9 @@ function joined(ts: typeof TS, info: TS.server.PluginCreateInfo, setup: Setup): 
   const key = new Paths(setup.root, {
     ...(setup.seams.windows === undefined ? {} : { windows: setup.seams.windows }),
   }).key(setup.root);
-  const checks = ROOTS.get(key) ?? new RootChecks(ts, service, setup);
+  const existing = ROOTS.get(key);
+  existing?.reconfigure(setup);
+  const checks = existing ?? new RootChecks(ts, service, setup);
   ROOTS.set(key, checks);
   checks.projects.add(info.project);
   return checks;
