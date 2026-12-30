@@ -34,3 +34,4 @@ export {
   spanAt,
 } from './shown.js';
 export { type Collect, DiagnoseWorker, type Land, type WorkerOptions } from './worker.js';
+export { stales } from './watch.js';

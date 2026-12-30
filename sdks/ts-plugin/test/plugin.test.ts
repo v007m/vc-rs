@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -363,15 +363,90 @@ describe('the tsserver plugin', () => {
     expect(noRoot.logs).toEqual([
       '[vibranium] no vibranium.config.yaml at or above the tsconfig: off',
     ]);
+  });
 
-    const noSdk = harness(
-      scratchRoot({ 'node_modules/@v007m/vibranium-sdk/package.json': '{}' }),
-      files,
+  it('stays on without the SDK, says so, and checks again once it is installed', async () => {
+    const root = scratchRoot();
+    const sdk = join(root, 'node_modules/@v007m/vibranium-sdk');
+    renameSync(sdk, `${sdk}-later`);
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    expect(h.service).not.toBe(h.languageService);
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(child.runs).toHaveLength(0);
+    expect(h.vc('a.vc.ts')[0]?.messageText).toBe(
+      'vc diagnostics failed: @v007m/vibranium-sdk is not installed (more in the TS server log)',
     );
-    expect(noSdk.service).toBe(noSdk.languageService);
-    expect(noSdk.logs).toEqual([
-      '[vibranium] @v007m/vibranium-sdk has no `vibranium-sdk` bin: vc diagnostics are off',
+    renameSync(`${sdk}-later`, sdk);
+    const [watch] = h.world.watches;
+    watch?.changed(sdk);
+    await settle(child, 1);
+    child.runs[0]?.answer([]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(2));
+    expect(h.vc('a.vc.ts')).toEqual([]);
+  });
+
+  it('checks again when an api file, a closed helper or the env schema changes, never for noise', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    child.runs[0]?.answer([]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(h.world.watches.map(({ path, recursive }) => ({ path, recursive }))).toEqual([
+      { path: root, recursive: true },
     ]);
+    const [watch] = h.world.watches;
+    for (const noise of [
+      'node_modules/left-pad/index.js',
+      '.git/index',
+      '.vibranium/cache/x.json',
+      'a.vc.ts',
+      'notes.md',
+      'types.d.ts',
+    ]) {
+      watch?.changed(join(root, noise));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(child.runs).toHaveLength(1);
+    const changes = [
+      'services/users/users.api.yaml',
+      'vibranium.config.yml',
+      '.env.schema',
+      'lib/helper.ts',
+    ];
+    for (const [index, change] of changes.entries()) {
+      watch?.changed(join(root, change));
+      await settle(child, index + 2);
+      child.runs[index + 1]?.answer([]);
+      await vi.waitFor(() => expect(h.refreshes()).toBe(index + 2));
+    }
+    h.service.dispose();
+    expect(watch?.closed).toBe(true);
+  });
+
+  it('checks again when diagnostics are asked for a while after a failed check', async () => {
+    const root = scratchRoot();
+    let calls = 0;
+    const run = async (request: { root: string }) => {
+      calls += 1;
+      return calls === 1
+        ? { root: request.root, error: 'vc sidecar crashed' }
+        : { root: request.root, diagnostics: [] };
+    };
+    const h = harness(root, { 'a.vc.ts': CRUD }, { run, retryMs: 300 });
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    h.vc('a.vc.ts');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(2));
+    expect(calls).toBe(2);
+    expect(h.vc('a.vc.ts')).toEqual([]);
   });
 
   it('says Node 22.18 is needed on each code module when no Node fits', () => {

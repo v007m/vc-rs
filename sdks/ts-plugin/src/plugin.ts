@@ -18,6 +18,7 @@ import {
   checked,
   loadNote,
   shownByFile,
+  stales,
 } from './worker/index.js';
 
 /** The plugin's entry in tsconfig's `compilerOptions.plugins` (D1872, D1876, D1877). */
@@ -27,12 +28,19 @@ export interface PluginConfig {
   readonly debounce?: number;
 }
 
-/** What tests swap: the child run, what the Node choice sees, and the platform's paths. */
+/**
+ * What tests swap: the child run, what the Node choice sees, the platform's paths, and how long
+ * after a failed check a diagnostics request checks again.
+ */
 export interface Seams {
   readonly run?: RunChild;
   readonly host?: NodeHost;
   readonly windows?: boolean;
+  readonly retryMs?: number;
 }
+
+/** How long after a failed check a diagnostics request checks again (D1872). */
+const RETRY_MS = 5_000;
 
 const NO_NODE =
   'vc diagnostics need Node 22.18 or later: set the plugin\'s "node" option to one, or put one on PATH';
@@ -61,6 +69,10 @@ class RootChecks {
   #landed = EMPTY;
   /** The note each code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
+  /** When the last check failed; a diagnostics request a while later checks again. */
+  #failedAt: number | undefined;
+  readonly #retryMs: number;
+  readonly #watch: TS.FileWatcher | undefined;
 
   constructor(ts: typeof TS, service: TS.server.ProjectService, setup: Setup) {
     this.#ts = ts;
@@ -77,11 +89,26 @@ class RootChecks {
             () => this.#collect(),
             (answer, buffers) => this.#land(answer, buffers),
           );
+    this.#retryMs = seams.retryMs ?? RETRY_MS;
+    this.#watch = this.#worker
+      ? service.host.watchDirectory?.(root, (file) => this.#changed(file), true)
+      : undefined;
+  }
+
+  /** A file under the root changed on disk: check again when it can change what a check finds. */
+  #changed(file: string): void {
+    const open = this.#service.getScriptInfo(file)?.isScriptOpen() ?? false;
+    if (stales(this.paths.project(file), open)) this.#worker?.request();
   }
 
   /** Asks for a check when `file` under the root has a new version. */
   seen(file: string, version: string): void {
     if (!this.paths.ours(file) || !SCRIPT.test(file) || file.endsWith('.d.ts')) return;
+    const failedAt = this.#failedAt;
+    if (failedAt !== undefined && Date.now() - failedAt >= this.#retryMs) {
+      this.#failedAt = Date.now();
+      this.#worker?.request();
+    }
     const key = this.paths.key(file);
     if (this.#versions.get(key) === version) return;
     this.#versions.set(key, version);
@@ -118,9 +145,11 @@ class RootChecks {
       this.#service.logger.info(`[vibranium] ${answer.error}`);
       const why = answer.error.split('\n')[0] ?? answer.error;
       this.#notice = `vc diagnostics failed: ${why} (more in the TS server log)`;
+      this.#failedAt = Date.now();
       this.#landed = EMPTY;
     } else {
       this.#notice = loadNote(answer, this.paths);
+      this.#failedAt = undefined;
       this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.paths, buffers });
     }
     for (const project of this.projects) project.refreshDiagnostics();
@@ -153,6 +182,7 @@ class RootChecks {
   }
 
   dispose(): void {
+    this.#watch?.close();
     this.#worker?.dispose();
   }
 }
@@ -202,18 +232,16 @@ function diagnosticOf(ts: typeof TS, target: Target, shown: Shown): TS.Diagnosti
 /** The checks of each project root, shared by the tsserver projects under it. */
 const ROOTS = new Map<string, RootChecks>();
 
-/** The project's root, its SDK and Node, or why the plugin stays off (D1869). */
+/**
+ * The project's root and Node, or why the plugin stays off (D1869). A missing SDK is no reason:
+ * each check finds it again, and says so until it is installed.
+ */
 function setUp(info: TS.server.PluginCreateInfo, seams: Seams): Setup | string {
   const config = (info.config ?? {}) as PluginConfig;
   if (config.enabled === false) return 'off in tsconfig';
   const root = projectRoot(info.project.getCurrentDirectory());
   if (root === undefined) return 'no vibranium.config.yaml at or above the tsconfig: off';
-  try {
-    sdkScript(root);
-    return { root, node: chooseNode(config.node, seams.host), debounce: config.debounce, seams };
-  } catch (error) {
-    return `${error instanceof Error ? error.message : String(error)}: vc diagnostics are off`;
-  }
+  return { root, node: chooseNode(config.node, seams.host), debounce: config.debounce, seams };
 }
 
 /** The root's shared checks, made by the first project under it. */

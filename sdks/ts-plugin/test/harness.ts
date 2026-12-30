@@ -51,7 +51,17 @@ export interface World {
   readonly versions: Map<string, number>;
   readonly open: Set<string>;
   readonly logs: string[];
+  /** The directory watches the plugin asked tsserver's host for. */
+  readonly watches: Watch[];
   readonly projectService: unknown;
+}
+
+/** A directory watch: tests call `changed` as the host would. */
+export interface Watch {
+  readonly path: string;
+  readonly recursive: boolean | undefined;
+  readonly changed: (file: string) => void;
+  closed: boolean;
 }
 
 export function world(): World {
@@ -59,8 +69,16 @@ export function world(): World {
   const versions = new Map<string, number>();
   const open = new Set<string>();
   const logs: string[] = [];
+  const watches: Watch[] = [];
   const projectService = {
     logger: { info: (line: string) => logs.push(line) },
+    host: {
+      watchDirectory(path: string, changed: (file: string) => void, recursive?: boolean) {
+        const watch: Watch = { path, recursive, changed, closed: false };
+        watches.push(watch);
+        return { close: () => (watch.closed = true) };
+      },
+    },
     get openFiles() {
       return new Map([...open].map((file) => [file, undefined]));
     },
@@ -74,7 +92,7 @@ export function world(): World {
       };
     },
   };
-  return { texts, versions, open, logs, projectService };
+  return { texts, versions, open, logs, watches, projectService };
 }
 
 interface Options extends Seams {
