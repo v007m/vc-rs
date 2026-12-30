@@ -253,12 +253,14 @@ describe('the LSP session', () => {
     const asked: string[] = [];
     const sink: Sink = { publish: () => undefined, log: () => undefined };
     const started = startSession(folder, { node: 'bin/node' }, sink, {
-      execPath: '/electron',
-      version: 'v20.0.0',
-      electron: true,
-      path: '',
-      windows: false,
-      versionOf: (path) => (asked.push(path), 'v22.18.0'),
+      host: {
+        execPath: '/electron',
+        version: 'v20.0.0',
+        electron: true,
+        path: '',
+        windows: false,
+        versionOf: (path) => (asked.push(path), 'v22.18.0'),
+      },
     });
     expect(asked).toEqual([join(folder, 'bin', 'node')]);
     (started as Session).dispose();
@@ -363,17 +365,17 @@ describe('starting the LSP', () => {
 
   it('starts in a folder under a project root with its SDK', () => {
     const root = scratchRoot({ 'api/x.ts': '' });
-    const started = startSession(join(root, 'api'), {}, sink, host);
+    const started = startSession(join(root, 'api'), {}, sink, { host });
     expect(started).toBeInstanceOf(Session);
     (started as Session).dispose();
   });
 
   it('stays off, saying why: disabled, or no config root', () => {
-    expect(startSession(scratchRoot(), { enabled: false }, sink, host)).toBe(
+    expect(startSession(scratchRoot(), { enabled: false }, sink, { host })).toBe(
       'off in the initialization options',
     );
     const bare = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-bare-')));
-    expect(startSession(bare, {}, sink, host)).toBe(
+    expect(startSession(bare, {}, sink, { host })).toBe(
       'no vibranium.config.yaml at or above the document: off',
     );
   });
@@ -419,7 +421,7 @@ describe('starting the LSP', () => {
       top,
       {},
       { publish: () => undefined, log: (line) => logs.push(line) },
-      host,
+      { host },
     );
     const doc = pathToFileURL(join(top, 'a.vc.ts')).href;
     expect(roots.sessionFor(doc)).toBeUndefined();
@@ -428,11 +430,40 @@ describe('starting the LSP', () => {
     roots.dispose();
   });
 
+  it('gives a session that starts late every document already open under its root', async () => {
+    const top = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-late-')));
+    const runs: ChildRequest[] = [];
+    const run = (request: ChildRequest) => {
+      runs.push(request);
+      return Promise.resolve({ root: request.root, diagnostics: [] });
+    };
+    const open = [
+      { uri: pathToFileURL(join(top, 'a.vc.ts')).href, getText: () => CRUD },
+      { uri: pathToFileURL(join(top, 'b.vc.ts')).href, getText: () => CRUD },
+      { uri: pathToFileURL(join(tmpdir(), 'elsewhere.vc.ts')).href, getText: () => CRUD },
+    ];
+    const roots = new Workspace(top, { debounce: 1 }, sink, { host, run, open: () => open });
+    expect(roots.sessionFor(open[0]?.uri ?? '')).toBeUndefined();
+    expect(roots.sessionFor(open[1]?.uri ?? '')).toBeUndefined();
+    writeFileSync(join(top, 'vibranium.config.yaml'), 'name: late\n');
+    mkdirSync(join(top, 'node_modules/@v007m/vibranium-sdk'), { recursive: true });
+    writeFileSync(
+      join(top, 'node_modules/@v007m/vibranium-sdk/package.json'),
+      '{"bin":{"vibranium-sdk":"./cli.js"}}\n',
+    );
+    writeFileSync(join(top, 'node_modules/@v007m/vibranium-sdk/cli.js'), '');
+    roots.sessionFor(open[1]?.uri ?? '')?.updated(open[1]?.uri ?? '', `${CRUD}// edited\n`);
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(Object.keys(runs[0]?.buffers ?? {}).sort()).toEqual(['a.vc.ts', 'b.vc.ts']);
+    expect(runs[0]?.buffers['b.vc.ts']).toContain('// edited');
+    roots.dispose();
+  });
+
   it('finds the root of each document, one session per root, in a monorepo', () => {
     const top = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-mono-')));
     const api = scratchRoot();
     const web = scratchRoot();
-    const roots = new Workspace(top, {}, sink, host);
+    const roots = new Workspace(top, {}, sink, { host });
     const inApi = roots.sessionFor(pathToFileURL(join(api, 'services', 'a.vc.ts')).href);
     expect(inApi).toBeInstanceOf(Session);
     expect(roots.sessionFor(pathToFileURL(join(api, 'b.vc.ts')).href)).toBe(inApi);

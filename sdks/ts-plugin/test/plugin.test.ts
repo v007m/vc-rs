@@ -727,7 +727,7 @@ export const crud = testFile('Users CRUD').tests(
         const start = text.indexOf(marker.slice(1));
         return h.service.getCodeFixesAtPosition(file, start, start + 4, codes, {}, {});
       };
-      return { h, file, at };
+      return { h, file, at, child };
     }
 
     it('rewrites the one string literal a certain fix names, keeping its quotes', async () => {
@@ -800,6 +800,33 @@ export const crud = testFile('x').tests(
       expect(value.at()[0]?.changes[0]?.textChanges).toEqual([
         { span: { start: elsewhere.indexOf("'BROKN'"), length: 7 }, newText: "'u1'" },
       ]);
+    });
+
+    it('applies a refactor action only while the fix it names is still there', async () => {
+      const fixes = [certain('BROKEN', 'users#get'), certain('BROKEN', 'users#list')];
+      const { h, file, child } = await landed(fixes, ".call('BROKEN')");
+      const start = FIXABLE.indexOf("call('BROKEN')");
+      const [vc] = h.service
+        .getApplicableRefactors(file, start, {})
+        .filter((refactor) => refactor.name === 'vibranium');
+      const [first, second] = vc?.actions ?? [];
+      expect([first?.description, second?.description]).toEqual([
+        'vc: use users#get',
+        'vc: use users#list',
+      ]);
+      const apply = (name: string | undefined) =>
+        h.service.getEditsForRefactor(file, {}, start, 'vibranium', name ?? '', {});
+      expect(apply(second?.name)?.edits[0]?.textChanges[0]?.newText).toBe("'users#list'");
+
+      h.edit('a.vc.ts', `${FIXABLE}// edited\n`);
+      h.vc('a.vc.ts');
+      await settle(child, 2);
+      child.runs[1]?.answer([
+        answered(siteOf(file, FIXABLE, ".call('BROKEN')", 1), { fixes: [fixes[1] as AnswerFix] }),
+      ]);
+      await vi.waitFor(() => expect(h.refreshes()).toBe(2));
+      expect(apply(first?.name)).toBeUndefined();
+      expect(apply(second?.name)?.edits[0]?.textChanges[0]?.newText).toBe("'users#list'");
     });
 
     it('writes the new value in the quotes the literal had', () => {

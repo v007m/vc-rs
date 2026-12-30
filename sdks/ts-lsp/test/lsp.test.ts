@@ -49,6 +49,9 @@ class Client {
   #id = 0;
   #pending = Buffer.alloc(0);
 
+  /** Server requests the client refuses with an error, as a client may refuse a watcher. */
+  readonly refuse = new Set<string>();
+
   constructor(root: string) {
     this.#child = spawn(process.execPath, [CLI, '--stdio'], {
       cwd: root,
@@ -79,7 +82,11 @@ class Client {
         this.#answers.get(message.id)?.(message.result);
       } else if (message.id !== undefined && message.method !== undefined) {
         this.asked.push({ method: message.method, params: message.params });
-        this.#write({ id: message.id, result: null });
+        if (this.refuse.has(message.method)) {
+          this.#write({ id: message.id, error: { code: -32603, message: 'refused' } });
+        } else {
+          this.#write({ id: message.id, result: null });
+        }
       }
     }
   }
@@ -190,6 +197,33 @@ describe('vibranium-ts-lsp over stdio', () => {
       contentChanges: [{ text: fixed }],
     });
     expect(await client.until(uri, (found) => found.length === 0)).toEqual([]);
+    await client.request('shutdown', null);
+  });
+
+  it('keeps running when the client refuses the file watches', async () => {
+    const root = projectWith({ 'services/users/broken.vc.ts': BROKEN });
+    const client = new Client(root);
+    clients.push(client);
+    client.refuse.add('client/registerCapability');
+    await client.request('initialize', {
+      processId: process.pid,
+      rootUri: pathToFileURL(root).href,
+      workspaceFolders: [{ uri: pathToFileURL(root).href, name: 'scratch' }],
+      capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } },
+      initializationOptions: { debounce: 50 },
+    });
+    client.notify('initialized', {});
+    await expect
+      .poll(() => client.asked.some((asked) => asked.method === 'client/registerCapability'))
+      .toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const uri = pathToFileURL(join(root, 'services/users/broken.vc.ts')).href;
+    const actions = await client.request('textDocument/codeAction', {
+      textDocument: { uri },
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+      context: { diagnostics: [] },
+    });
+    expect(actions).toEqual([]);
     await client.request('shutdown', null);
   });
 });

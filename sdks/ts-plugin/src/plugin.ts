@@ -265,11 +265,18 @@ const REFACTOR_KIND = 'refactor.rewrite.vibranium';
 const rangeOf = (at: number | TS.TextRange): Range =>
   typeof at === 'number' ? { start: at, end: at } : { start: at.pos, end: at.end };
 
-/** Each quick fix as an action of the `vibranium` refactor, named by its place in the list. */
+/**
+ * A quick fix's refactor action name: the fix itself (its title and where its first edit starts),
+ * so a check that lands between listing and applying can never swap in another fix.
+ */
+const actionOf = (fix: TS.CodeFixAction): string =>
+  `${fix.description}@${fix.changes[0]?.textChanges[0]?.span.start ?? -1}`;
+
+/** Each quick fix as an action of the `vibranium` refactor, named by the fix. */
 function refactorsOf(fixes: readonly TS.CodeFixAction[]): TS.ApplicableRefactorInfo[] {
   if (fixes.length === 0) return [];
-  const actions = fixes.map((fix, index) => ({
-    name: `${index}`,
+  const actions = fixes.map((fix) => ({
+    name: actionOf(fix),
     description: fix.description,
     kind: REFACTOR_KIND,
   }));
@@ -445,7 +452,7 @@ export function decorate(
       if (refactor !== REFACTOR || !file) {
         return service.getEditsForRefactor(fileName, format, at, refactor, action, ...rest);
       }
-      const fix = checks.fixesAt(file, rangeOf(at))[Number(action)];
+      const fix = checks.fixesAt(file, rangeOf(at)).find((found) => actionOf(found) === action);
       return fix ? { edits: [...fix.changes] } : undefined;
     },
     dispose() {

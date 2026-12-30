@@ -12,7 +12,12 @@ import {
   createConnection,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { type NodeHost, chooseNode, projectRoot } from '@v007m/vibranium-ts-plugin/worker';
+import {
+  type NodeHost,
+  type RunChild,
+  chooseNode,
+  projectRoot,
+} from '@v007m/vibranium-ts-plugin/worker';
 import { Session, type SessionSetup, type Sink } from './session.js';
 
 /** The LSP's `initializationOptions`, as the plugin's tsconfig entry (D1872, D1876, D1877). */
@@ -60,12 +65,19 @@ export function typescriptFor(root: string, beside: string = import.meta.url): t
  * (D1869). A missing SDK is no reason: each check finds it again, and says so until it is
  * installed. A relative `node` option is resolved by the caller, against the workspace folder.
  */
+/** What tests swap when a session starts: what the Node choice sees, and the child run. */
+export interface StartSeams {
+  readonly host?: NodeHost;
+  readonly run?: RunChild;
+}
+
 export function startSession(
   folder: string,
   options: LspOptions,
   sink: Sink,
-  host?: NodeHost,
+  seams: StartSeams = {},
 ): Session | string {
+  const { host, run } = seams;
   if (options.enabled === false) return 'off in the initialization options';
   const root = projectRoot(folder);
   if (root === undefined) return 'no vibranium.config.yaml at or above the document: off';
@@ -78,11 +90,23 @@ export function startSession(
         host,
       ),
       ...(options.debounce === undefined ? {} : { debounce: options.debounce }),
+      ...(run === undefined ? {} : { run }),
     };
     return new Session(ts, setup, sink);
   } catch (error) {
     return `${error instanceof Error ? error.message : String(error)}: vc diagnostics are off`;
   }
+}
+
+/** An open document, as the server's document list holds it. */
+export interface OpenDocument {
+  readonly uri: string;
+  getText(): string;
+}
+
+/** What a workspace starts sessions with, besides the options: the open documents too. */
+export interface WorkspaceSeams extends StartSeams {
+  readonly open?: () => Iterable<OpenDocument>;
 }
 
 /**
@@ -92,7 +116,7 @@ export function startSession(
 export class Workspace {
   readonly #options: LspOptions;
   readonly #sink: Sink;
-  readonly #host: NodeHost | undefined;
+  readonly #seams: WorkspaceSeams;
   /** Each document folder's root, once found; a folder without one is looked at again. */
   readonly #roots = new Map<string, string>();
   /** Each root's session, once one starts; a root that stays off is tried again. */
@@ -100,12 +124,17 @@ export class Workspace {
   /** Why each root stays off, so each reason is logged once. */
   readonly #off = new Map<string, string>();
 
-  constructor(folder: string | undefined, options: LspOptions, sink: Sink, host?: NodeHost) {
+  constructor(
+    folder: string | undefined,
+    options: LspOptions,
+    sink: Sink,
+    seams: WorkspaceSeams = {},
+  ) {
     const node = options.node;
     const base = folder ?? process.cwd();
     this.#options = node === undefined ? options : { ...options, node: resolve(base, node) };
     this.#sink = sink;
-    this.#host = host;
+    this.#seams = seams;
   }
 
   /**
@@ -120,10 +149,12 @@ export class Workspace {
     this.#roots.set(folder, root);
     const running = this.#sessions.get(root);
     if (running) return running;
-    const started = startSession(root, this.#options, this.#sink, this.#host);
+    const started = startSession(root, this.#options, this.#sink, this.#seams);
     if (typeof started !== 'string') {
       this.#off.delete(root);
       this.#sessions.set(root, started);
+      // A session that starts late takes every document already open (it filters to its root).
+      for (const doc of this.#seams.open?.() ?? []) started.updated(doc.uri, doc.getText());
       return started;
     }
     if (this.#off.get(root) !== started) this.#sink.log(`${root}: ${started}`);
@@ -154,7 +185,11 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
   const documents = new TextDocuments(TextDocument);
   let workspace: Workspace | undefined;
   const sink: Sink = {
-    publish: (uri, diagnostics) => void connection.sendDiagnostics({ uri, diagnostics }),
+    publish: (uri, diagnostics) => {
+      connection
+        .sendDiagnostics({ uri, diagnostics })
+        .catch((error: unknown) => sink.log(`publishing diagnostics failed: ${String(error)}`));
+    },
     log: (line) => connection.console.info(`[vibranium] ${line}`),
   };
   let watches = false;
@@ -164,7 +199,7 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
     const folder = uri?.startsWith('file:') ? fileURLToPath(uri) : undefined;
     const options = (params.initializationOptions ?? {}) as LspOptions;
     if (options.enabled === false) sink.log('off in the initialization options');
-    else workspace = new Workspace(folder, options, sink);
+    else workspace = new Workspace(folder, options, sink, { open: () => documents.all() });
     return {
       capabilities: {
         textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -174,10 +209,10 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
     };
   });
   connection.onInitialized(() => {
-    if (workspace && watches)
-      void connection.client.register(DidChangeWatchedFilesNotification.type, {
-        watchers: WATCHED,
-      });
+    if (!workspace || !watches) return;
+    connection.client
+      .register(DidChangeWatchedFilesNotification.type, { watchers: WATCHED })
+      .catch((error: unknown) => sink.log(`the client refused file watches: ${String(error)}`));
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
     for (const session of workspace?.all() ?? []) {
