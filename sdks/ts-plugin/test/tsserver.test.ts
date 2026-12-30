@@ -73,6 +73,7 @@ class Tsserver {
   readonly latest = new Map<string, Diag[]>();
   #seq = 0;
   #pending = Buffer.alloc(0);
+  readonly #answers = new Map<number, (body: unknown) => void>();
 
   constructor(root: string, bin: string) {
     const args = [TSSERVER, '--pluginProbeLocations', root, '--disableAutomaticTypingAcquisition'];
@@ -94,18 +95,29 @@ class Tsserver {
       if (this.#pending.length < end) return;
       const message = JSON.parse(this.#pending.subarray(start, end).toString('utf8')) as {
         event?: string;
+        type?: string;
+        request_seq?: number;
         body?: { file: string; diagnostics: Diag[] };
       };
       this.#pending = this.#pending.subarray(end);
+      if (message.type === 'response' && message.request_seq !== undefined) {
+        this.#answers.get(message.request_seq)?.(message.body);
+      }
       if (message.event === 'semanticDiag' && message.body) {
         this.latest.set(message.body.file, message.body.diagnostics);
       }
     }
   }
 
-  send(command: string, args: unknown): void {
+  send(command: string, args: unknown): number {
     const request = { seq: (this.#seq += 1), type: 'request', command, arguments: args };
     this.#child.stdin?.write(`${JSON.stringify(request)}\n`);
+    return request.seq;
+  }
+
+  /** Sends a request and gives its response's body. */
+  request(command: string, args: unknown): Promise<unknown> {
+    return new Promise((resolve) => this.#answers.set(this.send(command, args), resolve));
   }
 
   /** Asks for `file`'s diagnostics until its vc ones pass `done`. */
@@ -165,6 +177,32 @@ describe('in a real tsserver', () => {
       category: 'error',
     });
     expect(shown.text).toMatch(/^V2001 unknown api BROKEN\n/);
+    const fixes = await server.request('getCodeFixes', {
+      file,
+      startLine: shown.start.line,
+      startOffset: shown.start.offset,
+      endLine: shown.end.line,
+      endOffset: shown.end.offset,
+      errorCodes: [902001],
+    });
+    expect(fixes).toEqual([
+      expect.objectContaining({
+        fixName: 'vibranium',
+        description: 'vc: use users#get',
+        changes: [
+          {
+            fileName: file,
+            textChanges: [
+              {
+                start: { line: 4, offset: offset + 1 + "call('".length - 1 },
+                end: { line: 4, offset: offset + 1 + "call('BROKEN'".length },
+                newText: "'users#get'",
+              },
+            ],
+          },
+        ],
+      }),
+    ]);
 
     server.send('change', {
       file,

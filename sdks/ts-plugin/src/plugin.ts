@@ -13,6 +13,7 @@ import {
   SCRIPT,
   type Shown,
   chooseNode,
+  literalFix,
   projectRoot,
   rebased,
   sdkScript,
@@ -222,6 +223,42 @@ class RootChecks {
     this.#watch?.close();
     this.#worker?.dispose();
   }
+
+  /** The codes of the landed diagnostics, of `fileName` or of every file. */
+  codes(fileName?: string): string[] {
+    const files =
+      fileName === undefined
+        ? [...this.#landed.shown.values()]
+        : [this.#landed.shown.get(this.paths.key(fileName)) ?? []];
+    return [...new Set(files.flat().map((shown) => String(shown.code)))];
+  }
+
+  /** The quick fixes of the landed diagnostics with `codes` that touch `start`–`end` (D1875). */
+  fixesAt(file: TS.SourceFile, range: Range, codes: readonly number[]): TS.CodeFixAction[] {
+    const landed = this.#landed;
+    const key = this.paths.key(file.fileName);
+    return (landed.shown.get(key) ?? []).flatMap((shown) => {
+      const span = rebased(shown, landed.texts.get(key), file.text);
+      const touches = range.start <= span.start + span.length && range.end >= span.start;
+      if (!touches || !codes.includes(shown.code)) return [];
+      return shown.fixes.flatMap((fix) => {
+        const edits = literalFix(this.#ts, file, span.start, fix);
+        if (!edits) return [];
+        const textChanges = edits.map(({ start, length, newText }) => ({
+          span: { start, length },
+          newText,
+        }));
+        const changes = [{ fileName: file.fileName, textChanges }];
+        return [{ fixName: 'vibranium', description: `vc: ${fix.title}`, changes }];
+      });
+    });
+  }
+}
+
+/** The part of a file an editor asks for quick fixes in. */
+interface Range {
+  readonly start: number;
+  readonly end: number;
 }
 
 const CATEGORY = { error: 'Error', warning: 'Warning', info: 'Message' } as const;
@@ -356,6 +393,21 @@ export function decorate(
       const program = service.getProgram();
       const file = program?.getSourceFile(fileName);
       return file ? [...found, ...checks.diagnosticsOf(file, program)] : found;
+    },
+    getCodeFixesAtPosition(fileName, start, end, errorCodes, format, preferences) {
+      const found = service.getCodeFixesAtPosition(
+        fileName,
+        start,
+        end,
+        errorCodes,
+        format,
+        preferences,
+      );
+      const file = service.getProgram()?.getSourceFile(fileName);
+      return file ? [...found, ...checks.fixesAt(file, { start, end }, errorCodes)] : found;
+    },
+    getSupportedCodeFixes(fileName) {
+      return [...service.getSupportedCodeFixes(fileName), ...checks.codes(fileName)];
     },
     dispose() {
       release(true);

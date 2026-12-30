@@ -69,15 +69,30 @@ function callOf(ts: typeof TS, name: TS.Identifier): TS.CallExpression | undefin
   return call && ts.isCallExpression(call) && call.expression === parent ? call : undefined;
 }
 
-/** The builder call at a site: its name and, when the name calls, the call. */
+/** A builder call's name and, when the name calls, the call. */
+export interface FoundCall {
+  readonly name: TS.Node;
+  readonly call: TS.CallExpression | undefined;
+}
+
+/** The builder call whose name starts at, or holds, `offset`. */
+export function callAtOffset(
+  ts: typeof TS,
+  file: TS.SourceFile,
+  offset: number,
+): FoundCall | undefined {
+  const name = nodeAt(ts, file, offset);
+  if (!name || !ts.isIdentifier(name)) return undefined;
+  return { name, call: callOf(ts, name) };
+}
+
+/** The builder call at a site. */
 export function callAt(
   ts: typeof TS,
   file: TS.SourceFile,
   site: Pick<Place, 'line' | 'column'>,
-): { readonly name: TS.Node; readonly call: TS.CallExpression | undefined } | undefined {
-  const name = nodeAt(ts, file, offsetOf(file, site.line, site.column));
-  if (!name || !ts.isIdentifier(name)) return undefined;
-  return { name, call: callOf(ts, name) };
+): FoundCall | undefined {
+  return callAtOffset(ts, file, offsetOf(file, site.line, site.column));
 }
 
 /**
