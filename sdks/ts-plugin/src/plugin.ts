@@ -224,15 +224,6 @@ class RootChecks {
     this.#worker?.dispose();
   }
 
-  /** The codes of the landed diagnostics, of `fileName` or of every file. */
-  codes(fileName?: string): string[] {
-    const files =
-      fileName === undefined
-        ? [...this.#landed.shown.values()]
-        : [this.#landed.shown.get(this.paths.key(fileName)) ?? []];
-    return [...new Set(files.flat().map((shown) => String(shown.code)))];
-  }
-
   /** The quick fixes of the landed diagnostics with `codes` that touch `start`–`end` (D1875). */
   fixesAt(file: TS.SourceFile, range: Range, codes: readonly number[]): TS.CodeFixAction[] {
     const landed = this.#landed;
@@ -343,6 +334,15 @@ function left(checks: RootChecks, project: TS.server.Project): void {
   for (const [key, value] of ROOTS) if (value === checks) ROOTS.delete(key);
 }
 
+/**
+ * Every code a vc diagnostic can show with (900000 plus V1001–V5999), all of which may carry a
+ * certain fix: an editor asks for the fixable codes once, before anything lands, and caches them
+ * (D1875).
+ */
+const FIXABLE_CODES: readonly string[] = [1, 2, 3, 4, 5].flatMap((kind) =>
+  Array.from({ length: 999 }, (_, index) => String(BASE_CODE + kind * 1000 + index + 1)),
+);
+
 /** Marks a service this plugin decorated: what it wraps, its checks, and how to let go of them. */
 const DECORATED = Symbol('vibranium.decorated');
 
@@ -407,7 +407,7 @@ export function decorate(
       return file ? [...found, ...checks.fixesAt(file, { start, end }, errorCodes)] : found;
     },
     getSupportedCodeFixes(fileName) {
-      return [...service.getSupportedCodeFixes(fileName), ...checks.codes(fileName)];
+      return [...service.getSupportedCodeFixes(fileName), ...FIXABLE_CODES];
     },
     dispose() {
       release(true);

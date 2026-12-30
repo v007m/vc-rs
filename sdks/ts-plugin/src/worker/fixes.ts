@@ -11,15 +11,24 @@ export interface LiteralEdit {
 
 type Literal = TS.StringLiteral | TS.NoSubstitutionTemplateLiteral;
 
-/** The string literals in a call's arguments, nested ones included. */
+/**
+ * The string literals a builder call writes as YAML scalars it can be sure of: its direct
+ * arguments, and the property values of an object literal argument one level down. Keys, nested
+ * objects, arrays and anything inside a function are left out, so a fix never rewrites a string
+ * that merely has the same value (D1875).
+ */
 function literalsIn(ts: typeof TS, call: TS.CallExpression): Literal[] {
-  const found: Literal[] = [];
-  const visit = (node: TS.Node): undefined => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) found.push(node);
-    return ts.forEachChild(node, visit);
-  };
-  for (const argument of call.arguments) visit(argument);
-  return found;
+  const literal = (node: TS.Node): node is Literal =>
+    ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+  return call.arguments.flatMap((argument) => {
+    if (literal(argument)) return [argument];
+    if (!ts.isObjectLiteralExpression(argument)) return [];
+    return argument.properties.flatMap((property) =>
+      ts.isPropertyAssignment(property) && literal(property.initializer)
+        ? [property.initializer]
+        : [],
+    );
+  });
 }
 
 /** `value` written between `quote`s, with what the quote form needs escaped. */
@@ -37,7 +46,7 @@ export function quoted(value: string, quote: string): string {
 
 /**
  * A certain fix as edits to the code file (D1875): only when every edit replaces a YAML string
- * whose value is exactly one string literal's in the call named at `offset`, each literal
+ * whose value is exactly one of the call's sure literals (`literalsIn`) at `offset`, each literal
  * rewritten with its own quotes; `undefined` otherwise, and the fix stays text.
  */
 export function literalFix(

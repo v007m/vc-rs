@@ -714,16 +714,16 @@ export const crud = testFile('Users CRUD').tests(
       ...extra,
     });
 
-    async function landed(fixes: readonly AnswerFix[], marker: string) {
+    async function landed(fixes: readonly AnswerFix[], marker: string, source = FIXABLE) {
       const root = scratchRoot();
       const child = fakeChild();
-      const h = harness(root, { 'a.vc.ts': FIXABLE }, child);
+      const h = harness(root, { 'a.vc.ts': source }, child);
       const file = join(root, 'a.vc.ts');
       h.vc('a.vc.ts');
       await settle(child, 1);
-      child.runs[0]?.answer([answered(siteOf(file, FIXABLE, marker, 1), { fixes })]);
+      child.runs[0]?.answer([answered(siteOf(file, source, marker, 1), { fixes })]);
       await vi.waitFor(() => expect(h.refreshes()).toBe(1));
-      const at = (codes: number[] = [902001], text = FIXABLE) => {
+      const at = (codes: number[] = [902001], text = source) => {
         const start = text.indexOf(marker.slice(1));
         return h.service.getCodeFixesAtPosition(file, start, start + 4, codes, {}, {});
       };
@@ -769,6 +769,37 @@ export const crud = testFile('Users CRUD').tests(
 
       const twice = await landed([certain('TWICE', 'x')], '.call("TWICE"');
       expect(twice.at()).toEqual([]);
+    });
+
+    it('names every vc code as fixable before anything lands, as an editor asks once, first', () => {
+      const h = harness(scratchRoot(), { 'a.vc.ts': FIXABLE }, fakeChild());
+      const supported = h.service.getSupportedCodeFixes();
+      for (const code of ['902001', '901019', '903101', '904028', '905159']) {
+        expect(supported).toContain(code);
+      }
+      expect(supported).not.toContain('900000');
+      expect(
+        h.service.getSupportedCodeFixes(join(h.info.project.getCurrentDirectory(), 'a.vc.ts')),
+      ).toContain('902001');
+    });
+
+    it('rewrites only a direct argument or a top-level property value, never a key, a nested value or a closure', async () => {
+      const elsewhere = `${DECLARE}
+const api = 'BROKEN';
+export const crud = testFile('x').tests(
+  test('t').call(api, { headers: { 'x-api': 'BROKEN' } }),
+  test('k').call(api, { BROKEN: 1, make: () => 'BROKEN' }),
+  test('v').call('users#get', { userId: 'BROKN' }),
+);
+`;
+      const header = await landed([certain('BROKEN', 'users#get')], '.call(api, { h', elsewhere);
+      expect(header.at()).toEqual([]);
+      const keys = await landed([certain('BROKEN', 'users#get')], '.call(api, { B', elsewhere);
+      expect(keys.at()).toEqual([]);
+      const value = await landed([certain('BROKN', 'u1')], ".call('users#get'", elsewhere);
+      expect(value.at()[0]?.changes[0]?.textChanges).toEqual([
+        { span: { start: elsewhere.indexOf("'BROKN'"), length: 7 }, newText: "'u1'" },
+      ]);
     });
 
     it('writes the new value in the quotes the literal had', () => {
