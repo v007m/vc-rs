@@ -123,11 +123,8 @@ export class Workspace {
   readonly #options: LspOptions;
   readonly #sink: Sink;
   readonly #seams: WorkspaceSeams;
-  /**
-   * Each document folder's root, once found; a folder without one is looked at again, and all are
-   * found again when a `vibranium.config.yaml` is created or deleted.
-   */
-  readonly #roots = new Map<string, string>();
+  /** The session each open document went to last, so it drops the document when it moves. */
+  readonly #homes = new Map<string, Session>();
   /** Each root's session, once one starts; a root that stays off is tried again. */
   readonly #sessions = new Map<string, Session>();
   /** Why each root stays off, so each reason is logged once. */
@@ -147,10 +144,31 @@ export class Workspace {
   }
 
   /**
-   * The session for the document at `uri`, started with its root; none outside any project. A
-   * miss is not remembered: after `vc init` or `pnpm install`, the next open or edit starts it.
+   * The session for the document at `uri`, started with its root; none outside any project. Roots
+   * are looked up each time, not remembered: after `vc init` (in a subfolder too) or `pnpm
+   * install`, the next open or edit finds the right session, and the one before drops the file.
    */
   sessionFor(uri: string): Session | undefined {
+    const session = this.#find(uri);
+    this.#place(uri, session);
+    return session;
+  }
+
+  /** A document closed: its session takes it down, and it has no home any more. */
+  closed(uri: string): void {
+    this.sessionFor(uri)?.closed(uri);
+    this.#homes.delete(uri);
+  }
+
+  /** Puts a document in `session`; the session it was in before clears and drops what moved. */
+  #place(uri: string, session: Session | undefined): void {
+    const before = this.#homes.get(uri);
+    if (before !== undefined && before !== session) before.regrouped();
+    if (session === undefined) this.#homes.delete(uri);
+    else this.#homes.set(uri, session);
+  }
+
+  #find(uri: string): Session | undefined {
     const root = this.#rootOf(uri);
     if (root === undefined) return undefined;
     const running = this.#sessions.get(root);
@@ -162,7 +180,9 @@ export class Workspace {
       this.#sessions.set(root, started);
       // A session that starts late takes every document already open whose nearest root it is.
       for (const doc of this.#seams.open?.() ?? []) {
-        if (this.#rootOf(doc.uri) === root) started.updated(doc.uri, doc.getText());
+        if (this.#rootOf(doc.uri) !== root) continue;
+        this.#place(doc.uri, started);
+        started.updated(doc.uri, doc.getText());
       }
       return started;
     }
@@ -176,11 +196,9 @@ export class Workspace {
     return uri.startsWith('file:') ? this.#rootOfPath(fileURLToPath(uri)) : undefined;
   }
 
+  /** Looked up each time (a few stat calls), so a config made or removed counts at once. */
   #rootOfPath(path: string): string | undefined {
-    const folder = dirname(path);
-    const root = this.#roots.get(folder) ?? projectRoot(folder);
-    if (root !== undefined) this.#roots.set(folder, root);
-    return root;
+    return projectRoot(dirname(path));
   }
 
   /**
@@ -190,7 +208,6 @@ export class Workspace {
    */
   changed(uri: string): void {
     if (uri.startsWith('file:') && basename(fileURLToPath(uri)).toLowerCase() === CONFIG) {
-      this.#roots.clear();
       for (const session of this.all()) session.regrouped();
     }
     const root = this.#rootOf(uri);
@@ -255,7 +272,7 @@ export function serve(connection: Connection = createConnection(ProposedFeatures
   documents.onDidChangeContent(({ document }) =>
     workspace?.sessionFor(document.uri)?.updated(document.uri, document.getText()),
   );
-  documents.onDidClose(({ document }) => workspace?.sessionFor(document.uri)?.closed(document.uri));
+  documents.onDidClose(({ document }) => workspace?.closed(document.uri));
   connection.onCodeAction(
     ({ textDocument, range }) =>
       workspace?.sessionFor(textDocument.uri)?.codeActions(textDocument.uri, range) ?? [],

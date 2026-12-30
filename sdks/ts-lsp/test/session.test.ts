@@ -616,6 +616,50 @@ describe('starting the LSP', () => {
     roots.dispose();
   });
 
+  it('moves an open document on its next edit after vc init, with no file watches', async () => {
+    const outer = scratchRoot({
+      'inner/node_modules/@v007m/vibranium-sdk/package.json':
+        '{"bin":{"vibranium-sdk":"./cli.js"}}\n',
+      'inner/node_modules/@v007m/vibranium-sdk/cli.js': '',
+    });
+    const inner = join(outer, 'inner');
+    const doc = pathToFileURL(join(inner, 'b.vc.ts')).href;
+    const runs: ChildRequest[] = [];
+    const run = (request: ChildRequest) => {
+      runs.push(request);
+      const mine = request.root === outer && 'inner/b.vc.ts' in request.buffers;
+      const diagnostics = mine ? [answered(join(inner, 'b.vc.ts'))] : [];
+      return Promise.resolve({ root: request.root, diagnostics });
+    };
+    const publishes: { uri: string; count: number }[] = [];
+    const record: Sink = {
+      publish: (uri, diagnostics) => publishes.push({ uri, count: diagnostics.length }),
+      log: () => undefined,
+    };
+    const roots = new Workspace(outer, { debounce: 1 }, record, { host, run });
+    // As the server routes each edit: no watched-file event ever arrives.
+    const edit = (text: string) => roots.sessionFor(doc)?.updated(doc, text);
+    edit(CRUD);
+    await vi.waitFor(() => expect(publishes).toContainEqual({ uri: doc, count: 1 }));
+    const outerSession = roots.sessionFor(doc);
+
+    writeFileSync(join(inner, 'vibranium.config.yaml'), 'name: inner\n');
+    const before = publishes.length;
+    edit(`${CRUD}// edited\n`);
+    expect(publishes.slice(before)).toEqual([{ uri: doc, count: 0 }]);
+    expect(roots.sessionFor(doc)).not.toBe(outerSession);
+    await vi.waitFor(() => expect(runs.map((request) => request.root)).toContain(inner));
+    await vi.waitFor(() => expect(runs).toHaveLength(3));
+    const inners = runs.filter((request) => request.root === inner);
+    expect(inners.map((request) => Object.keys(request.buffers))).toEqual([['b.vc.ts']]);
+    expect(runs.filter((request) => request.root === outer).at(-1)?.buffers).toEqual({});
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(
+      publishes.filter((published) => published.uri === doc && published.count > 0),
+    ).toHaveLength(1);
+    roots.dispose();
+  });
+
   it('finds the root of each document, one session per root, in a monorepo', () => {
     const top = realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-lsp-mono-')));
     const api = scratchRoot();
