@@ -54,7 +54,12 @@ const answered = (file: string, extra: Partial<AnswerDiagnostic> = {}): AnswerDi
 /** A session over a scratch root with a fake child each test answers, recording what it sends. */
 function session(
   root: string,
-  extra: { node?: string | undefined; quietMs?: number; windows?: boolean } = {},
+  extra: {
+    node?: string | undefined;
+    quietMs?: number;
+    windows?: boolean;
+    rootOf?: (path: string) => string | undefined;
+  } = {},
 ) {
   const runs: { request: ChildRequest; answer: (value: unknown) => void }[] = [];
   const run = (request: ChildRequest) =>
@@ -69,9 +74,10 @@ function session(
   };
   const node = 'node' in extra ? extra.node : process.execPath;
   const windows = extra.windows === undefined ? {} : { windows: extra.windows };
+  const rootOf = extra.rootOf === undefined ? {} : { rootOf: extra.rootOf };
   const s = new Session(
     ts,
-    { root, node, debounce: 1, run, quietMs: extra.quietMs ?? 0, ...windows },
+    { root, node, debounce: 1, run, quietMs: extra.quietMs ?? 0, ...windows, ...rootOf },
     sink,
   );
   return { s, runs, published, logs, uri: (path: string) => pathToFileURL(join(root, path)).href };
@@ -287,6 +293,40 @@ describe('the LSP session', () => {
     ).toBe(true);
     const [shown] = published.get(uri('a.vc.ts')) ?? [];
     expect(shown?.relatedInformation?.[0]?.location.uri).toBe(uri('Lib/Helper.ts'));
+    s.dispose();
+  });
+
+  it('owns files by root compared folded, as Windows names one root c:/ and C:\\', async () => {
+    const root = scratchRoot({
+      'Lib/Helper.ts': 'export const h = 1;\n',
+      'Lib/Other.ts': 'export const o = 1;\n',
+    });
+    // The workspace finds roots from native paths (`C:\…`); the session names files `c:/…`.
+    const asked: string[] = [];
+    const rootOf = (path: string) => {
+      asked.push(path);
+      return root.replaceAll('/', '\\').toUpperCase();
+    };
+    const { s, runs, published, uri } = session(root, { windows: true, rootOf });
+    s.updated(uri('a.vc.ts'), CRUD);
+    s.updated(uri('Lib/Other.ts'), 'export const o = 1;\n');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const [helper, other] = [join(root, 'Lib', 'Helper.ts'), join(root, 'Lib', 'Other.ts')];
+    runs[0]?.answer({
+      root,
+      diagnostics: [
+        answered('', { site: { file: helper, line: 1, column: 14 } }),
+        answered('', { site: { file: other, line: 1, column: 14 } }),
+      ],
+    });
+    await vi.waitFor(() => expect(published.get(uri('Lib/Helper.ts'))).toHaveLength(1));
+    expect(published.get(uri('Lib/Other.ts'))).toHaveLength(1);
+    expect(asked).toContain(helper);
+    s.closed(uri('Lib/Other.ts'));
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    runs[1]?.answer({ root, diagnostics: [] });
+    await vi.waitFor(() => expect(published.get(uri('Lib/Other.ts'))).toEqual([]));
+    expect(published.get(uri('Lib/Helper.ts'))).toEqual([]);
     s.dispose();
   });
 
@@ -530,6 +570,50 @@ describe('starting the LSP', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(runs.map((request) => request.root)).toEqual([inner]);
     watched.dispose();
+  });
+
+  it('moves an open document to a project made under its root, clearing the outer side first', async () => {
+    const outer = scratchRoot({
+      'inner/node_modules/@v007m/vibranium-sdk/package.json':
+        '{"bin":{"vibranium-sdk":"./cli.js"}}\n',
+      'inner/node_modules/@v007m/vibranium-sdk/cli.js': '',
+    });
+    const inner = join(outer, 'inner');
+    const doc = pathToFileURL(join(inner, 'b.vc.ts')).href;
+    const runs: ChildRequest[] = [];
+    const run = (request: ChildRequest) => {
+      runs.push(request);
+      const mine = request.root === outer && 'inner/b.vc.ts' in request.buffers;
+      const diagnostics = mine ? [answered(join(inner, 'b.vc.ts'))] : [];
+      return Promise.resolve({ root: request.root, diagnostics });
+    };
+    const publishes: { uri: string; count: number }[] = [];
+    const record: Sink = {
+      publish: (uri, diagnostics) => publishes.push({ uri, count: diagnostics.length }),
+      log: () => undefined,
+    };
+    const open = [{ uri: doc, getText: () => CRUD }];
+    const roots = new Workspace(outer, { debounce: 1 }, record, { host, run, open: () => open });
+    const outerSession = roots.sessionFor(doc);
+    await vi.waitFor(() => expect(publishes).toContainEqual({ uri: doc, count: 1 }));
+
+    writeFileSync(join(inner, 'vibranium.config.yaml'), 'name: inner\n');
+    const before = publishes.length;
+    roots.changed(pathToFileURL(join(inner, 'vibranium.config.yaml')).href);
+    expect(publishes.slice(before)).toEqual([{ uri: doc, count: 0 }]);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    expect(runs[1]?.root).toBe(outer);
+    expect(Object.keys(runs[1]?.buffers ?? {})).toEqual([]);
+
+    const innerSession = roots.sessionFor(doc);
+    expect(innerSession).toBeInstanceOf(Session);
+    expect(innerSession).not.toBe(outerSession);
+    await vi.waitFor(() => expect(runs).toHaveLength(3));
+    expect(runs[2]?.root).toBe(inner);
+    expect(Object.keys(runs[2]?.buffers ?? {})).toEqual(['b.vc.ts']);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(publishes.filter((published) => published.uri === doc).at(-1)?.count).toBe(0);
+    roots.dispose();
   });
 
   it('finds the root of each document, one session per root, in a monorepo', () => {

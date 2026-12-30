@@ -48,10 +48,11 @@ export interface SessionSetup {
   /** How long after a check a change on disk is still taken as the check's own (D1872). */
   readonly quietMs?: number;
   /**
-   * Whether a file is this session's: under its root and not under a nested project's own
-   * `vibranium.config.yaml`. Every file under the root when left out.
+   * The nearest project root of a file, in any path form (`\` or `/`, any case on Windows), so
+   * a nested project's files stay its own session's. Every file under the root is ours when left
+   * out.
    */
-  readonly owns?: (path: string) => boolean;
+  readonly rootOf?: (path: string) => string | undefined;
 }
 
 const SEVERITY = {
@@ -84,7 +85,7 @@ export class Session {
   readonly #docs = new Map<string, Doc>();
   readonly #worker: DiagnoseWorker | undefined;
   readonly #gate: ChangeGate;
-  readonly #owns: (path: string) => boolean;
+  readonly #rootOf: ((path: string) => string | undefined) | undefined;
   #landed = EMPTY;
   /** The note each open code module shows: a failed check, or a module that failed to load. */
   #notice: string | undefined;
@@ -98,7 +99,7 @@ export class Session {
     const { root, node, debounce, run, windows } = setup;
     this.#paths = new Paths(root, windows === undefined ? {} : { windows });
     this.#gate = new ChangeGate(setup.quietMs ?? 1_000);
-    this.#owns = setup.owns ?? (() => true);
+    this.#rootOf = setup.rootOf;
     this.#worker =
       node === undefined
         ? undefined
@@ -143,6 +144,22 @@ export class Session {
     if (stales(this.#paths.project(path), open) && this.#gate.passes(path)) {
       this.#worker?.request();
     }
+  }
+
+  /**
+   * A project root appeared or went (`vc init` in a subfolder): drops the documents and published
+   * files that are now another session's, clearing what this session showed on them first.
+   */
+  regrouped(): void {
+    let dropped = false;
+    for (const key of new Set([...this.#published, ...this.#docs.keys()])) {
+      if (this.#owns(this.#pathOf(key))) continue;
+      const uri = this.#uriOf(key);
+      dropped = this.#docs.delete(key) || dropped;
+      this.#published.delete(key);
+      this.#sink.publish(uri, []);
+    }
+    if (dropped) this.#worker?.request();
   }
 
   /** A document closed: its unsaved text stops counting, so check again with the file on disk. */
@@ -207,7 +224,14 @@ export class Session {
     }
   }
 
-  /** A key's URI: the client's for an open document, else from the path in its own case. */
+  /** Whether a file's nearest root is this session's, compared folded (`c:/` and `C:\` alike). */
+  #owns(path: string): boolean {
+    if (this.#rootOf === undefined) return true;
+    const found = this.#rootOf(path);
+    return found !== undefined && this.#paths.key(found) === this.#paths.key(this.#paths.root);
+  }
+
+  /** A key's path: the client's for an open document, else the path in its own case. */
   #pathOf(key: string): string {
     return this.#docs.get(key)?.path ?? this.#names.get(key) ?? key;
   }

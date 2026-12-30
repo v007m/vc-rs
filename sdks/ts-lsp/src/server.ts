@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type TS from 'typescript';
 import {
@@ -19,6 +19,9 @@ import {
   projectRoot,
 } from '@v007m/vibranium-ts-plugin/worker';
 import { Session, type SessionSetup, type Sink } from './session.js';
+
+/** The file whose folder is a project root (D1869). */
+const CONFIG = 'vibranium.config.yaml';
 
 /** The LSP's `initializationOptions`, as the plugin's tsconfig entry (D1872, D1876, D1877). */
 export interface LspOptions {
@@ -69,8 +72,8 @@ export function typescriptFor(root: string, beside: string = import.meta.url): t
 export interface StartSeams {
   readonly host?: NodeHost;
   readonly run?: RunChild;
-  /** Which files the session takes, when a workspace has nested projects. */
-  readonly owns?: (path: string) => boolean;
+  /** A file's nearest project root, so a session takes only its own files under nested roots. */
+  readonly rootOf?: (path: string) => string | undefined;
 }
 
 export function startSession(
@@ -79,7 +82,7 @@ export function startSession(
   sink: Sink,
   seams: StartSeams = {},
 ): Session | string {
-  const { host, run, owns } = seams;
+  const { host, run, rootOf } = seams;
   if (options.enabled === false) return 'off in the initialization options';
   const root = projectRoot(folder);
   if (root === undefined) return 'no vibranium.config.yaml at or above the document: off';
@@ -93,7 +96,7 @@ export function startSession(
       ),
       ...(options.debounce === undefined ? {} : { debounce: options.debounce }),
       ...(run === undefined ? {} : { run }),
-      ...(owns === undefined ? {} : { owns }),
+      ...(rootOf === undefined ? {} : { rootOf }),
     };
     return new Session(ts, setup, sink);
   } catch (error) {
@@ -120,7 +123,10 @@ export class Workspace {
   readonly #options: LspOptions;
   readonly #sink: Sink;
   readonly #seams: WorkspaceSeams;
-  /** Each document folder's root, once found; a folder without one is looked at again. */
+  /**
+   * Each document folder's root, once found; a folder without one is looked at again, and all are
+   * found again when a `vibranium.config.yaml` is created or deleted.
+   */
   readonly #roots = new Map<string, string>();
   /** Each root's session, once one starts; a root that stays off is tried again. */
   readonly #sessions = new Map<string, Session>();
@@ -149,8 +155,8 @@ export class Workspace {
     if (root === undefined) return undefined;
     const running = this.#sessions.get(root);
     if (running) return running;
-    const owns = (path: string) => this.#rootOfPath(path) === root;
-    const started = startSession(root, this.#options, this.#sink, { ...this.#seams, owns });
+    const rootOf = (path: string) => this.#rootOfPath(path);
+    const started = startSession(root, this.#options, this.#sink, { ...this.#seams, rootOf });
     if (typeof started !== 'string') {
       this.#off.delete(root);
       this.#sessions.set(root, started);
@@ -177,8 +183,16 @@ export class Workspace {
     return root;
   }
 
-  /** A watched file changed: only its nearest root's running session hears of it. */
+  /**
+   * A watched file changed: only its nearest root's running session hears of it. A project
+   * config created or deleted moves roots, so each session drops the files that are no longer
+   * its own, and their next open or edit finds the right one.
+   */
   changed(uri: string): void {
+    if (uri.startsWith('file:') && basename(fileURLToPath(uri)).toLowerCase() === CONFIG) {
+      this.#roots.clear();
+      for (const session of this.all()) session.regrouped();
+    }
     const root = this.#rootOf(uri);
     if (root !== undefined) this.#sessions.get(root)?.changed(uri);
   }
