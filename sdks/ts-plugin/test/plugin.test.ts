@@ -88,6 +88,11 @@ describe('the tsserver plugin', () => {
     await vi.waitFor(() => expect(h.refreshes()).toBe(1));
     expect(h.vc('a.vc.ts')).toMatchObject([
       {
+        start: 0,
+        length: 0,
+        messageText: expect.stringMatching(/^vc diagnostics: nothing compiled/),
+      },
+      {
         start: CRUD.indexOf('call(\n'),
         length: 4,
         code: 902002,
@@ -216,6 +221,46 @@ describe('the tsserver plugin', () => {
       },
     ]);
     expect(h.logs.some((line) => line.includes('the answer could not be shown'))).toBe(true);
+  });
+
+  it('says nothing compiled on each open code module when a closed helper throws at load', async () => {
+    const root = scratchRoot({ 'helper.ts': "export const h = 1;\nthrow new Error('boom');\n" });
+    const load = answered(
+      { file: join(root, 'helper.ts'), line: 2, column: 7 },
+      { code: 'load', message: 'Error: boom', text: '' },
+    );
+    const run = async (request: { root: string }) => ({ root: request.root, diagnostics: [load] });
+    const h = harness(root, { 'a.vc.ts': CRUD, 'b.vc.ts': CRUD, 'notes.ts': HELPER }, { run });
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    const note = {
+      start: 0,
+      length: 0,
+      code: 900000,
+      category: ts.DiagnosticCategory.Message,
+      messageText:
+        'vc diagnostics: nothing compiled \u2014 helper.ts:2 failed to load: Error: boom',
+    };
+    expect(h.vc('a.vc.ts')).toMatchObject([note]);
+    expect(h.vc('b.vc.ts')).toMatchObject([note]);
+    expect(h.vc('notes.ts')).toEqual([]);
+  });
+
+  it('takes a load error with no place to show it as a failed check', async () => {
+    const root = scratchRoot();
+    const lost = answered(undefined, { code: 'load', message: 'Error: EACCES: denied', text: '' });
+    const run = async (request: { root: string }) => ({ root: request.root, diagnostics: [lost] });
+    const h = harness(root, { 'a.vc.ts': CRUD }, { run });
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(h.vc('a.vc.ts')).toMatchObject([
+      {
+        code: 900000,
+        category: ts.DiagnosticCategory.Message,
+        messageText:
+          'vc diagnostics failed: nothing compiled: Error: EACCES: denied (more in the TS server log)',
+      },
+    ]);
   });
 
   it('finds the SDK again before each check, so an upgrade is picked up', async () => {

@@ -15,6 +15,8 @@ import {
   projectRoot,
   rebased,
   sdkScript,
+  checked,
+  loadNote,
   shownByFile,
 } from './worker/index.js';
 
@@ -57,7 +59,8 @@ class RootChecks {
   readonly #versions = new Map<string, string>();
   readonly #worker: DiagnoseWorker | undefined;
   #landed = EMPTY;
-  #failure: string | undefined;
+  /** The note each code module shows: a failed check, or a module that failed to load. */
+  #notice: string | undefined;
 
   constructor(ts: typeof TS, service: TS.server.ProjectService, setup: Setup) {
     this.#ts = ts;
@@ -105,14 +108,19 @@ class RootChecks {
     return Object.fromEntries(open.map(({ name, text }) => [this.paths.project(name), text]));
   }
 
-  /** Takes a check's answer; a failed check clears the results and says so on each code module. */
-  #land(answer: Answer, buffers: Buffers): void {
+  /**
+   * Takes a check's answer; a failed check clears the results, and it or a module that failed to
+   * load puts one note on each code module.
+   */
+  #land(given: Answer, buffers: Buffers): void {
+    const answer = checked(given);
     if ('error' in answer) {
       this.#service.logger.info(`[vibranium] ${answer.error}`);
-      this.#failure = answer.error.split('\n')[0] ?? answer.error;
+      const why = answer.error.split('\n')[0] ?? answer.error;
+      this.#notice = `vc diagnostics failed: ${why} (more in the TS server log)`;
       this.#landed = EMPTY;
     } else {
-      this.#failure = undefined;
+      this.#notice = loadNote(answer, this.paths);
       this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.paths, buffers });
     }
     for (const project of this.projects) project.refreshDiagnostics();
@@ -135,15 +143,13 @@ class RootChecks {
   diagnosticsOf(file: TS.SourceFile, program: TS.Program | undefined): TS.Diagnostic[] {
     const own = CODE_TEST.test(file.fileName) && this.paths.ours(file.fileName);
     if (!this.#worker) return own ? [this.#note(file, NO_NODE)] : [];
-    if (this.#failure !== undefined) {
-      const text = `vc diagnostics failed: ${this.#failure} (more in the TS server log)`;
-      return own ? [this.#note(file, text)] : [];
-    }
+    const notes = own && this.#notice !== undefined ? [this.#note(file, this.#notice)] : [];
     const landed = this.#landed;
     const target = { file, program, paths: this.paths, texts: landed.texts };
-    return (landed.shown.get(this.paths.key(file.fileName)) ?? []).map((shown) =>
-      diagnosticOf(this.#ts, target, shown),
+    const shown = (landed.shown.get(this.paths.key(file.fileName)) ?? []).map((found) =>
+      diagnosticOf(this.#ts, target, found),
     );
+    return [...notes, ...shown];
   }
 
   dispose(): void {

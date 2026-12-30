@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type TS from 'typescript';
 import {
+  type Answer,
   type AnswerDiagnostic,
   type AnswerFix,
   type AnswerLabel,
@@ -198,4 +199,26 @@ export function rebased(span: Span, before: string | undefined, after: string): 
         : prefix;
   const start = moved(span.start);
   return { start, length: Math.max(0, moved(span.start + span.length) - start) };
+}
+
+/**
+ * A check's answer as shown (D1871): a `load` diagnostic with no place to show it is a failed
+ * check, never an empty result.
+ */
+export function checked(answer: Answer): Answer {
+  if ('error' in answer) return answer;
+  const lost = answer.diagnostics.find((found) => found.code === 'load' && !found.site);
+  return lost ? { root: answer.root, error: `nothing compiled: ${lost.message}` } : answer;
+}
+
+/**
+ * The note each open code module shows when a module failed to load, as nothing compiled then
+ * and the load error shows only in a file that may be closed (D1871).
+ */
+export function loadNote(answer: Answer, paths: Paths): string | undefined {
+  if ('error' in answer) return undefined;
+  const load = answer.diagnostics.find((found) => found.code === 'load' && found.site);
+  if (!load?.site) return undefined;
+  const where = `${paths.project(load.site.file)}:${load.site.line}`;
+  return `vc diagnostics: nothing compiled \u2014 ${where} failed to load: ${load.message}`;
 }

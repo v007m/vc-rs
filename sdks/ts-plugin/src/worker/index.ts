@@ -28,6 +28,8 @@ export {
   codeOf,
   messageOf,
   rebased,
+  checked,
+  loadNote,
   shownByFile,
   spanAt,
 } from './shown.js';
