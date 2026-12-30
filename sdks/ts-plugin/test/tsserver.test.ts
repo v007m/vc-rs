@@ -3,7 +3,7 @@
  * diagnostics from the SDK's built `diagnose` (D1879): against `fake-vc.mjs` always, and against
  * a real `vc` with VC_E2E=1 and VIBRANIUM_BIN set, with the 1 s budget.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -181,6 +181,25 @@ describe('in a real tsserver', () => {
     const edit = { file, line: 5, offset: at, endLine: 5, endOffset: at + 'BROKEN'.length };
     server.send('change', { ...edit, insertString: 'users#get' });
     expect(await server.until(file, (vc) => vc.length === 0)).toEqual([]);
+  });
+});
+
+describe('the built diagnose', () => {
+  it('exits once it has answered, though a module leaves a timer running', () => {
+    const lingers = `${BROKEN}setInterval(() => undefined, 1000);\n`;
+    const root = projectWith({ 'services/users/broken.vc.ts': lingers });
+    const started = performance.now();
+    const child = spawnSync(process.execPath, [sdkScript(root), 'diagnose'], {
+      cwd: root,
+      input: '{"buffers":{}}',
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: { ...process.env, VIBRANIUM_BIN: FAKE },
+    });
+    expect(child.signal).toBeNull();
+    expect(child.status).toBe(0);
+    expect(child.stdout).toMatch(/^vibranium-diagnostics .*"code":"V2001"/m);
+    expect(performance.now() - started).toBeLessThan(10_000);
   });
 });
 

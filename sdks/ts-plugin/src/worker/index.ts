@@ -11,9 +11,11 @@ export {
   type Severity,
   CODE_TEST,
   DIAGNOSED,
+  SCRIPT,
 } from './answer.js';
 export { type ChildRequest, type RunChild, runDiagnose } from './child.js';
 export { type NodeHost, chooseNode, recentEnough, versionOf } from './node.js';
+export { Paths, slashed } from './paths.js';
 export { projectRoot, sdkScript } from './root.js';
 export {
   BASE_CODE,
@@ -26,7 +28,6 @@ export {
   messageOf,
   rebased,
   shownByFile,
-  slashed,
   spanAt,
 } from './shown.js';
 export { type Collect, DiagnoseWorker, type Land, type WorkerOptions } from './worker.js';

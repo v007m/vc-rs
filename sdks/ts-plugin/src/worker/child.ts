@@ -30,7 +30,9 @@ function answerIn(root: string, stdout: string, why: string): Answer {
 
 /**
  * Runs `<node> <script> diagnose` in the root with no shell, the buffers on its stdin, and gives
- * its answer (D1870). A child past `timeoutMs`, or one whose signal aborts, is killed.
+ * its answer (D1870) as soon as the answer's line is whole; the child is killed then, so a module
+ * that leaves a timer or server open cannot hold it. A child past `timeoutMs`, or one whose
+ * signal aborts, is killed.
  */
 export const runDiagnose: RunChild = (request) =>
   new Promise((resolve) => {
@@ -56,7 +58,14 @@ export const runDiagnose: RunChild = (request) =>
     );
     signal?.addEventListener('abort', abort);
     if (signal?.aborted) abort();
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk;
+      const lines = stdout.split('\n');
+      const at = lines.findIndex((text) => text.startsWith(DIAGNOSED));
+      if (at < 0 || at === lines.length - 1) return;
+      child.kill('SIGKILL');
+      finish(answerIn(root, stdout, ''));
+    });
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr = (stderr + chunk).slice(-STDERR_KEPT);
     });

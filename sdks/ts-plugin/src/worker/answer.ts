@@ -54,3 +54,6 @@ export type Buffers = Readonly<Record<string, string>>;
 
 /** A code test module: `*.vc.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs` (D335). */
 export const CODE_TEST = /\.vc\.[cm]?[jt]s$/;
+
+/** A file a check may load: TypeScript or JavaScript. */
+export const SCRIPT = /\.[cm]?[jt]sx?$/;

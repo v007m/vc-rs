@@ -1,21 +1,21 @@
-import { posix } from 'node:path';
 import type TS from 'typescript';
 import {
   type Answer,
+  BASE_CODE,
   type Buffers,
   CODE_TEST,
-  BASE_CODE,
   DiagnoseWorker,
   type Landed,
   type NodeHost,
+  Paths,
   type RunChild,
+  SCRIPT,
   type Shown,
   chooseNode,
   projectRoot,
   rebased,
   sdkScript,
   shownByFile,
-  slashed,
 } from './worker/index.js';
 
 /** The plugin's entry in tsconfig's `compilerOptions.plugins` (D1872, D1876, D1877). */
@@ -25,101 +25,129 @@ export interface PluginConfig {
   readonly debounce?: number;
 }
 
-/** What tests swap: the child run and what the Node choice sees. */
+/** What tests swap: the child run, what the Node choice sees, and the platform's paths. */
 export interface Seams {
   readonly run?: RunChild;
   readonly host?: NodeHost;
+  readonly windows?: boolean;
 }
 
 const NO_NODE =
   'vc diagnostics need Node 22.18 or later: set the plugin\'s "node" option to one, or put one on PATH';
 
-/** The vc diagnostics of one tsserver project: what landed, and when to check again. */
-class VcDiagnostics {
-  readonly #ts: typeof TS;
-  readonly #info: TS.server.PluginCreateInfo;
-  readonly #root: string;
-  readonly #versions = new Map<string, string>();
-  #landed: Landed = { shown: new Map(), texts: new Map() };
-  readonly worker: DiagnoseWorker | undefined;
+const EMPTY: Landed = { shown: new Map(), texts: new Map() };
 
-  constructor(ts: typeof TS, info: TS.server.PluginCreateInfo, setup: Setup) {
+/** Where the plugin runs checks from, once it has found them. */
+interface Setup {
+  readonly root: string;
+  readonly node: string | undefined;
+  readonly debounce: number | undefined;
+  readonly seams: Seams;
+}
+
+/**
+ * The vc diagnostics of one project root, shared by every tsserver project under it (D1872): one
+ * worker, the open files of all of them as buffers, and what the last check landed.
+ */
+class RootChecks {
+  readonly paths: Paths;
+  readonly projects = new Set<TS.server.Project>();
+  readonly #ts: typeof TS;
+  readonly #service: TS.server.ProjectService;
+  readonly #versions = new Map<string, string>();
+  readonly #worker: DiagnoseWorker | undefined;
+  #landed = EMPTY;
+  #failure: string | undefined;
+
+  constructor(ts: typeof TS, service: TS.server.ProjectService, setup: Setup) {
     this.#ts = ts;
-    this.#info = info;
-    this.#root = slashed(setup.root);
-    this.worker =
-      setup.node === undefined
+    this.#service = service;
+    this.paths = new Paths(setup.root, {
+      ...(setup.seams.windows === undefined ? {} : { windows: setup.seams.windows }),
+    });
+    const { root, node, debounce, seams } = setup;
+    this.#worker =
+      node === undefined
         ? undefined
         : new DiagnoseWorker(
-            { ...setup, node: setup.node, debounceMs: setup.debounce, run: setup.run },
+            { node, root, script: () => sdkScript(root), debounceMs: debounce, run: seams.run },
             () => this.#collect(),
             (answer, buffers) => this.#land(answer, buffers),
           );
   }
 
-  #ours(file: string): boolean {
-    return file.startsWith(`${this.#root}/`) && !file.includes('/node_modules/');
+  /** Asks for a check when `file` under the root has a new version. */
+  seen(file: string, version: string): void {
+    if (!this.paths.ours(file) || !SCRIPT.test(file) || file.endsWith('.d.ts')) return;
+    const key = this.paths.key(file);
+    if (this.#versions.get(key) === version) return;
+    this.#versions.set(key, version);
+    this.#worker?.request();
   }
 
-  /** Asks for a check when `file` under the root has changed since it was last seen. */
-  seen(file: string): void {
-    if (!this.#ours(file) || file.endsWith('.d.ts')) return;
-    const version = this.#info.languageServiceHost.getScriptVersion(file);
-    if (this.#versions.get(file) === version) return;
-    this.#versions.set(file, version);
-    this.worker?.request();
-  }
-
-  /** Every open file under the root, by project path; none when a code module will not strip. */
+  /** Every file open under the root, in any project; none while a code module will not parse. */
   #collect(): Buffers | undefined {
-    const service = this.#info.languageService;
-    const open = (service.getProgram()?.getSourceFiles() ?? []).filter(
-      (file) =>
-        !file.isDeclarationFile &&
-        this.#ours(file.fileName) &&
-        this.#info.project.getScriptInfo(file.fileName)?.isScriptOpen() === true,
-    );
-    const broken = open.some(
-      (file) =>
-        CODE_TEST.test(file.fileName) && service.getSyntacticDiagnostics(file.fileName).length > 0,
-    );
-    if (broken) return undefined;
-    return Object.fromEntries(
-      open.map((file) => [posix.relative(this.#root, file.fileName), file.text]),
-    );
+    const open = [...this.#service.openFiles.keys()].flatMap((path) => {
+      const info = this.#service.getScriptInfo(path);
+      const name = info?.fileName ?? '';
+      if (!info || !this.paths.ours(name) || !SCRIPT.test(name) || name.endsWith('.d.ts'))
+        return [];
+      const snapshot = info.getSnapshot();
+      return [{ name, text: snapshot.getText(0, snapshot.getLength()) }];
+    });
+    const parses = (name: string, text: string) =>
+      (
+        this.#ts.transpileModule(text, { fileName: name, reportDiagnostics: true }).diagnostics ??
+        []
+      ).length === 0;
+    if (open.some(({ name, text }) => CODE_TEST.test(name) && !parses(name, text)))
+      return undefined;
+    return Object.fromEntries(open.map(({ name, text }) => [this.paths.project(name), text]));
   }
 
+  /** Takes a check's answer; a failed check clears the results and says so on each code module. */
   #land(answer: Answer, buffers: Buffers): void {
     if ('error' in answer) {
-      this.#info.project.projectService.logger.info(`[vibranium] ${answer.error}`);
-      return;
+      this.#service.logger.info(`[vibranium] ${answer.error}`);
+      this.#failure = answer.error.split('\n')[0] ?? answer.error;
+      this.#landed = EMPTY;
+    } else {
+      this.#failure = undefined;
+      this.#landed = shownByFile(this.#ts, answer.diagnostics, { paths: this.paths, buffers });
     }
-    this.#landed = shownByFile(this.#ts, answer.diagnostics, { root: this.#root, buffers });
-    this.#info.project.refreshDiagnostics();
+    for (const project of this.projects) project.refreshDiagnostics();
+  }
+
+  #note(file: TS.SourceFile, text: string): TS.Diagnostic {
+    const category = this.#ts.DiagnosticCategory.Message;
+    return {
+      file,
+      start: 0,
+      length: 0,
+      messageText: text,
+      category,
+      code: BASE_CODE,
+      source: 'vc',
+    };
   }
 
   /** The vc diagnostics of `file`, as tsserver shows them. */
   diagnosticsOf(file: TS.SourceFile, program: TS.Program | undefined): TS.Diagnostic[] {
-    const ts = this.#ts;
-    if (!this.worker) {
-      if (!CODE_TEST.test(file.fileName) || !this.#ours(file.fileName)) return [];
-      const category = ts.DiagnosticCategory.Message;
-      return [
-        {
-          file,
-          start: 0,
-          length: 0,
-          messageText: NO_NODE,
-          category,
-          code: BASE_CODE,
-          source: 'vc',
-        },
-      ];
+    const own = CODE_TEST.test(file.fileName) && this.paths.ours(file.fileName);
+    if (!this.#worker) return own ? [this.#note(file, NO_NODE)] : [];
+    if (this.#failure !== undefined) {
+      const text = `vc diagnostics failed: ${this.#failure} (more in the TS server log)`;
+      return own ? [this.#note(file, text)] : [];
     }
     const landed = this.#landed;
-    return (landed.shown.get(file.fileName) ?? []).map((shown) =>
-      diagnosticOf(ts, { file, program, texts: landed.texts }, shown),
+    const target = { file, program, paths: this.paths, texts: landed.texts };
+    return (landed.shown.get(this.paths.key(file.fileName)) ?? []).map((shown) =>
+      diagnosticOf(this.#ts, target, shown),
     );
+  }
+
+  dispose(): void {
+    this.#worker?.dispose();
   }
 }
 
@@ -129,12 +157,13 @@ const CATEGORY = { error: 'Error', warning: 'Warning', info: 'Message' } as cons
 interface Target {
   readonly file: TS.SourceFile;
   readonly program: TS.Program | undefined;
+  readonly paths: Paths;
   readonly texts: ReadonlyMap<string, string>;
 }
 
 /** A shown diagnostic as tsserver's, moved into each file's current text. */
 function diagnosticOf(ts: typeof TS, target: Target, shown: Shown): TS.Diagnostic {
-  const { file, program, texts } = target;
+  const { file, program, paths, texts } = target;
   const elsewhere: string[] = [];
   const related: TS.DiagnosticRelatedInformation[] = [];
   for (const label of shown.related) {
@@ -155,7 +184,7 @@ function diagnosticOf(ts: typeof TS, target: Target, shown: Shown): TS.Diagnosti
   }
   return {
     file,
-    ...rebased(shown, texts.get(file.fileName), file.text),
+    ...rebased(shown, texts.get(paths.key(file.fileName)), file.text),
     messageText: [shown.message, ...elsewhere].join('\n'),
     category: ts.DiagnosticCategory[CATEGORY[shown.severity]],
     code: shown.code,
@@ -164,28 +193,41 @@ function diagnosticOf(ts: typeof TS, target: Target, shown: Shown): TS.Diagnosti
   };
 }
 
-/** Where the plugin runs checks from, once it has found them. */
-interface Setup {
-  readonly root: string;
-  readonly script: string;
-  readonly node: string | undefined;
-  readonly debounce: number | undefined;
-  readonly run: RunChild | undefined;
-}
+/** The checks of each project root, shared by the tsserver projects under it. */
+const ROOTS = new Map<string, RootChecks>();
 
-/** The project's root, SDK and Node, or why the plugin stays off (D1869). */
+/** The project's root, its SDK and Node, or why the plugin stays off (D1869). */
 function setUp(info: TS.server.PluginCreateInfo, seams: Seams): Setup | string {
   const config = (info.config ?? {}) as PluginConfig;
   if (config.enabled === false) return 'off in tsconfig';
   const root = projectRoot(info.project.getCurrentDirectory());
   if (root === undefined) return 'no vibranium.config.yaml at or above the tsconfig: off';
   try {
-    const script = sdkScript(root);
-    const node = chooseNode(config.node, seams.host);
-    return { root, script, node, debounce: config.debounce, run: seams.run };
+    sdkScript(root);
+    return { root, node: chooseNode(config.node, seams.host), debounce: config.debounce, seams };
   } catch (error) {
     return `${error instanceof Error ? error.message : String(error)}: vc diagnostics are off`;
   }
+}
+
+/** The root's shared checks, made by the first project under it. */
+function joined(ts: typeof TS, info: TS.server.PluginCreateInfo, setup: Setup): RootChecks {
+  const service = info.project.projectService;
+  const key = new Paths(setup.root, {
+    ...(setup.seams.windows === undefined ? {} : { windows: setup.seams.windows }),
+  }).key(setup.root);
+  const checks = ROOTS.get(key) ?? new RootChecks(ts, service, setup);
+  ROOTS.set(key, checks);
+  checks.projects.add(info.project);
+  return checks;
+}
+
+/** Leaves the root's checks; the last project to leave stops them. */
+function left(checks: RootChecks, project: TS.server.Project): void {
+  checks.projects.delete(project);
+  if (checks.projects.size > 0) return;
+  checks.dispose();
+  for (const [key, value] of ROOTS) if (value === checks) ROOTS.delete(key);
 }
 
 /**
@@ -203,18 +245,18 @@ export function decorate(
     info.project.projectService.logger.info(`[vibranium] ${setup}`);
     return service;
   }
-  const vc = new VcDiagnostics(ts, info, setup);
+  const checks = joined(ts, info, setup);
   return {
     ...service,
     getSemanticDiagnostics(fileName) {
       const found = service.getSemanticDiagnostics(fileName);
-      vc.seen(fileName);
+      checks.seen(fileName, info.languageServiceHost.getScriptVersion(fileName));
       const program = service.getProgram();
       const file = program?.getSourceFile(fileName);
-      return file ? [...found, ...vc.diagnosticsOf(file, program)] : found;
+      return file ? [...found, ...checks.diagnosticsOf(file, program)] : found;
     },
     dispose() {
-      vc.worker?.dispose();
+      left(checks, info.project);
       service.dispose();
     },
   };

@@ -1,11 +1,11 @@
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import init from '../src/index.js';
-import { rebased } from '../src/worker/index.js';
-import { answered, fakeChild, harness, scratchRoot, siteOf } from './harness.js';
+import { Paths, rebased, shownByFile } from '../src/worker/index.js';
+import { answered, fakeChild, harness, scratchRoot, siteOf, world } from './harness.js';
 
 const DECLARE = `declare function testFile(name: string): { tests(...tests: unknown[]): unknown };
 declare function test(id: string): { call(id: string): { expect(...checks: unknown[]): unknown } };
@@ -164,7 +164,7 @@ describe('the tsserver plugin', () => {
     expect(h.vc('a.vc.ts')).toHaveLength(1);
   });
 
-  it('logs a failed check and keeps the last results', async () => {
+  it('clears the results of a failed check and says so on each code module', async () => {
     const root = scratchRoot();
     let calls = 0;
     const run = async (request: { root: string }) => {
@@ -174,16 +174,115 @@ describe('the tsserver plugin', () => {
             root: request.root,
             diagnostics: [answered(siteOf(join(root, 'a.vc.ts'), CRUD, 'test('))],
           }
-        : { root: request.root, error: 'vibranium-sdk diagnose exited 1' };
+        : { root: request.root, error: 'vibranium-sdk diagnose exited 1\nmore' };
     };
-    const h = harness(root, { 'a.vc.ts': CRUD }, { run });
+    const h = harness(root, { 'a.vc.ts': CRUD, 'helper.ts': HELPER }, { run });
     h.vc('a.vc.ts');
     await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    expect(h.vc('a.vc.ts')[0]?.code).toBe(902001);
     h.edit('a.vc.ts', `${CRUD}// edited\n`);
     h.vc('a.vc.ts');
-    await vi.waitFor(() => expect(h.logs).toContain('[vibranium] vibranium-sdk diagnose exited 1'));
-    expect(h.refreshes()).toBe(1);
-    expect(h.vc('a.vc.ts')).toHaveLength(1);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(2));
+    expect(h.logs).toContain('[vibranium] vibranium-sdk diagnose exited 1\nmore');
+    expect(h.vc('a.vc.ts')).toMatchObject([
+      {
+        start: 0,
+        length: 0,
+        code: 900000,
+        category: ts.DiagnosticCategory.Message,
+        messageText:
+          'vc diagnostics failed: vibranium-sdk diagnose exited 1 (more in the TS server log)',
+      },
+    ]);
+    expect(h.vc('helper.ts')).toEqual([]);
+  });
+
+  it('finds the SDK again before each check, so an upgrade is picked up', async () => {
+    const root = scratchRoot({ 'node_modules/@v007m/vibranium-sdk/cli2.js': '' });
+    const child = fakeChild();
+    const h = harness(root, { 'a.vc.ts': CRUD }, child);
+    const manifest = join(root, 'node_modules/@v007m/vibranium-sdk/package.json');
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    expect(child.runs[0]?.request.script).toBe(
+      join(root, 'node_modules/@v007m/vibranium-sdk/cli.js'),
+    );
+    writeFileSync(manifest, '{"bin":{"vibranium-sdk":"./cli2.js"}}');
+    child.runs[0]?.answer([]);
+    h.edit('a.vc.ts', `${CRUD}// two\n`);
+    h.vc('a.vc.ts');
+    await settle(child, 2);
+    expect(child.runs[1]?.request.script).toBe(
+      join(root, 'node_modules/@v007m/vibranium-sdk/cli2.js'),
+    );
+    writeFileSync(manifest, '{}');
+    child.runs[1]?.answer([]);
+    h.edit('a.vc.ts', `${CRUD}// three\n`);
+    h.vc('a.vc.ts');
+    await vi.waitFor(() => expect(h.refreshes()).toBe(3));
+    expect(String(h.vc('a.vc.ts')[0]?.messageText)).toContain('has no `vibranium-sdk` bin');
+  });
+
+  it('shows real-path sites on the files of a root opened through a symlink', async () => {
+    const real = scratchRoot();
+    const link = join(realpathSync(mkdtempSync(join(tmpdir(), 'vc-ts-plugin-link-'))), 'project');
+    symlinkSync(real, link);
+    const child = fakeChild();
+    const h = harness(link, { 'a.vc.ts': CRUD, 'helper.ts': HELPER }, child);
+    h.vc('a.vc.ts');
+    await settle(child, 1);
+    expect(Object.keys(child.runs[0]?.request.buffers ?? {}).sort()).toEqual([
+      'a.vc.ts',
+      'helper.ts',
+    ]);
+    const label = {
+      text: 'defined here',
+      site: siteOf(join(real, 'helper.ts'), HELPER, "test('shared')"),
+    };
+    child.runs[0]?.answer([
+      answered(siteOf(join(real, 'a.vc.ts'), CRUD, ".call('BROKEN')", 1), { secondary: [label] }),
+    ]);
+    await vi.waitFor(() => expect(h.refreshes()).toBe(1));
+    const [shown] = h.vc('a.vc.ts');
+    expect(shown?.start).toBe(CRUD.indexOf("call('BROKEN')"));
+    expect(shown?.relatedInformation?.[0]?.file?.fileName).toBe(join(link, 'helper.ts'));
+  });
+
+  it('runs one worker per root for every tsconfig under it, with all their open files', async () => {
+    const root = scratchRoot();
+    const child = fakeChild();
+    const shared = world();
+    const api = harness(
+      root,
+      { 'api/a.vc.ts': CRUD },
+      { ...child, world: shared, folder: join(root, 'api') },
+    );
+    const web = harness(
+      root,
+      { 'web/b.vc.ts': CRUD },
+      { ...child, world: shared, folder: join(root, 'web') },
+    );
+    api.vc('api/a.vc.ts');
+    web.vc('web/b.vc.ts');
+    await settle(child, 1);
+    expect(Object.keys(child.runs[0]?.request.buffers ?? {}).sort()).toEqual([
+      'api/a.vc.ts',
+      'web/b.vc.ts',
+    ]);
+    child.runs[0]?.answer([
+      answered(siteOf(join(root, 'api/a.vc.ts'), CRUD, ".call('BROKEN')", 1)),
+      answered(siteOf(join(root, 'web/b.vc.ts'), CRUD, ".call('BROKEN')", 1)),
+    ]);
+    await vi.waitFor(() => expect([api.refreshes(), web.refreshes()]).toEqual([1, 1]));
+    expect(api.vc('api/a.vc.ts')).toHaveLength(1);
+    expect(web.vc('web/b.vc.ts')).toHaveLength(1);
+
+    api.edit('web/b.vc.ts', `${CRUD}// unsaved in the other project\n`);
+    api.vc('api/a.vc.ts');
+    web.vc('web/b.vc.ts');
+    await settle(child, 2);
+    expect(child.runs[1]?.request.buffers['web/b.vc.ts']).toContain('unsaved in the other project');
+    expect(child.runs).toHaveLength(2);
   });
 
   it('stays off with one log line: disabled, no config root, or no SDK', () => {
@@ -247,5 +346,26 @@ describe('the tsserver plugin', () => {
     expect(rebased(span, before, 'ab call(yy) cd')).toEqual({ start: 3, length: 8 });
     expect(rebased(span, before, 'cd')).toEqual({ start: 0, length: 0 });
     expect(rebased({ start: 20, length: 5 }, undefined, 'short')).toEqual({ start: 5, length: 0 });
+  });
+
+  it('keys a file the same through a real path, and through any case of a Windows path', () => {
+    const posix = new Paths('/work/link', { real: '/private/work/real', windows: false });
+    expect(posix.key('/private/work/real/a.vc.ts')).toBe('/work/link/a.vc.ts');
+    expect(posix.project('/private/work/real/s/a.vc.ts')).toBe('s/a.vc.ts');
+    expect(posix.ours('/work/link/node_modules/x.ts')).toBe(false);
+    expect(posix.key('/WORK/link/a.vc.ts')).toBe('/WORK/link/a.vc.ts');
+
+    const windows = new Paths('c:/Proj', { real: 'c:/Proj', windows: true });
+    expect(windows.key('C:\\proj\\A.vc.ts')).toBe(windows.key('c:/Proj/a.vc.ts'));
+    expect(windows.ours('C:\\PROJ\\a.vc.ts')).toBe(true);
+    const text = "test('x').call('BROKEN');\n";
+    const landed = shownByFile(
+      ts,
+      [answered({ file: 'C:\\Proj\\a.vc.ts', line: 1, column: 11 })],
+      { paths: windows, buffers: { 'a.vc.ts': text } },
+      () => undefined,
+    );
+    expect([...landed.shown.keys()]).toEqual([windows.key('c:/proj/a.vc.ts')]);
+    expect(landed.shown.get('c:/proj/a.vc.ts')?.[0]?.start).toBe(text.indexOf('call'));
   });
 });

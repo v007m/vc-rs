@@ -4,7 +4,8 @@ import { type RunChild, runDiagnose } from './child.js';
 /** What a worker runs, and how often. */
 export interface WorkerOptions {
   readonly node: string;
-  readonly script: string;
+  /** The SDK's bin, found again before each check, so an upgraded SDK is picked up (D1869). */
+  readonly script: () => string;
   readonly root: string;
   /** The pause after an edit before a check, in ms (D1872); 400 when left out. */
   readonly debounceMs?: number;
@@ -74,8 +75,14 @@ export class DiagnoseWorker {
   }
 
   async #check(buffers: Buffers, signal: AbortSignal): Promise<void> {
-    const { node, script, root, timeoutMs = 10_000, run = runDiagnose } = this.#options;
-    const answer = await run({ node, script, root, buffers, timeoutMs, signal });
+    const { node, root, timeoutMs = 10_000, run = runDiagnose } = this.#options;
+    let answer: Answer;
+    try {
+      const script = this.#options.script();
+      answer = await run({ node, script, root, buffers, timeoutMs, signal });
+    } catch (error) {
+      answer = { root, error: error instanceof Error ? error.message : String(error) };
+    }
     if (!this.#disposed) this.#land(answer, buffers);
   }
 }

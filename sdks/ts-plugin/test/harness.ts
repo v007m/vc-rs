@@ -45,9 +45,44 @@ export function siteOf(file: string, text: string, marker: string, skip = 0) {
   return { file, line: before.length, column: (before.at(-1)?.length ?? 0) + 1 };
 }
 
+/** The editor's side every project shares: the texts, which are open, and tsserver's log. */
+export interface World {
+  readonly texts: Map<string, string>;
+  readonly versions: Map<string, number>;
+  readonly open: Set<string>;
+  readonly logs: string[];
+  readonly projectService: unknown;
+}
+
+export function world(): World {
+  const texts = new Map<string, string>();
+  const versions = new Map<string, number>();
+  const open = new Set<string>();
+  const logs: string[] = [];
+  const projectService = {
+    logger: { info: (line: string) => logs.push(line) },
+    get openFiles() {
+      return new Map([...open].map((file) => [file, undefined]));
+    },
+    getScriptInfo: (file: string) => {
+      const text = texts.get(file);
+      if (text === undefined) return undefined;
+      return {
+        fileName: file,
+        getSnapshot: () => ts.ScriptSnapshot.fromString(text),
+        isScriptOpen: () => open.has(file),
+      };
+    },
+  };
+  return { texts, versions, open, logs, projectService };
+}
+
 interface Options extends Seams {
   readonly config?: Record<string, unknown>;
   readonly open?: readonly string[];
+  readonly world?: World;
+  /** The folder the tsconfig is in; the root when left out. */
+  readonly folder?: string;
 }
 
 /**
@@ -55,48 +90,51 @@ interface Options extends Seams {
  * `PluginCreateInfo`: it records log lines and `refreshDiagnostics` calls.
  */
 export function harness(root: string, files: Record<string, string>, options: Options = {}) {
-  const texts = new Map(Object.entries(files).map(([path, text]) => [join(root, path), text]));
-  const versions = new Map([...texts.keys()].map((file) => [file, 1]));
+  const shared = options.world ?? world();
+  const own = Object.keys(files).map((path) => join(root, path));
+  for (const [path, text] of Object.entries(files)) {
+    shared.texts.set(join(root, path), text);
+    shared.versions.set(join(root, path), 1);
+  }
+  for (const path of options.open ?? Object.keys(files)) shared.open.add(join(root, path));
   const host: ts.LanguageServiceHost = {
-    getScriptFileNames: () => [...texts.keys()],
-    getScriptVersion: (file) => String(versions.get(file) ?? 0),
+    getScriptFileNames: () => own,
+    getScriptVersion: (file) => String(shared.versions.get(file) ?? 0),
     getScriptSnapshot: (file) => {
-      const text = texts.get(file) ?? ts.sys.readFile(file);
+      const text = shared.texts.get(file) ?? ts.sys.readFile(file);
       return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
     },
-    getCurrentDirectory: () => root,
+    getCurrentDirectory: () => options.folder ?? root,
     getCompilationSettings: () => ({ strict: true, noEmit: true, allowJs: true }),
     getDefaultLibFileName: (settings) => ts.getDefaultLibFilePath(settings),
-    fileExists: (file) => texts.has(file) || ts.sys.fileExists(file),
-    readFile: (file) => texts.get(file) ?? ts.sys.readFile(file),
+    fileExists: (file) => shared.texts.has(file) || ts.sys.fileExists(file),
+    readFile: (file) => shared.texts.get(file) ?? ts.sys.readFile(file),
   };
-  const logs: string[] = [];
   let refreshes = 0;
-  const open = new Set((options.open ?? Object.keys(files)).map((path) => join(root, path)));
   const languageService = ts.createLanguageService(host);
   const info = {
     languageService,
     languageServiceHost: host,
     config: options.config ?? { debounce: 1 },
     project: {
-      getCurrentDirectory: () => root,
-      projectService: { logger: { info: (line: string) => logs.push(line) } },
+      getCurrentDirectory: () => options.folder ?? root,
+      projectService: shared.projectService,
       refreshDiagnostics: () => (refreshes += 1),
-      getScriptInfo: (file: string) => ({ isScriptOpen: () => open.has(file) }),
     },
   } as unknown as ts.server.PluginCreateInfo;
   const service = decorate(ts, info, options);
   return {
     service,
     languageService,
-    logs,
+    logs: shared.logs,
+    world: shared,
     refreshes: () => refreshes,
     /** The plugin's diagnostics of `path`. */
     vc: (path: string) =>
       service.getSemanticDiagnostics(join(root, path)).filter((item) => item.source === 'vc'),
     edit(path: string, text: string) {
-      texts.set(join(root, path), text);
-      versions.set(join(root, path), (versions.get(join(root, path)) ?? 0) + 1);
+      shared.texts.set(join(root, path), text);
+      shared.versions.set(join(root, path), (shared.versions.get(join(root, path)) ?? 0) + 1);
     },
   };
 }

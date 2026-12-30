@@ -49,7 +49,7 @@ describe('running vibranium-sdk diagnose', () => {
     });
   });
 
-  it('says why when the child prints no answer, a bad one, or runs too long', async () => {
+  it('takes the answer line at once, and says why when there is none, a bad one, or it runs too long', async () => {
     const exits = scriptRoot(`console.error('no sidecar'); process.exit(3);`);
     expect(await check(exits.root, exits.script)).toEqual({
       root: exits.root,
@@ -57,6 +57,15 @@ describe('running vibranium-sdk diagnose', () => {
     });
     const garbled = scriptRoot(`console.log('vibranium-diagnostics {');`);
     expect(await check(garbled.root, garbled.script)).toMatchObject({ error: /not JSON/ });
+    const lingers = scriptRoot(`
+      setInterval(() => undefined, 1000);
+      console.log('vibranium-diagnostics ' + JSON.stringify({ root: process.cwd(), diagnostics: [] }));`);
+    const started = performance.now();
+    expect(await check(lingers.root, lingers.script, 5_000)).toEqual({
+      root: lingers.root,
+      diagnostics: [],
+    });
+    expect(performance.now() - started).toBeLessThan(4_000);
     const hangs = scriptRoot('setInterval(() => undefined, 1000);');
     expect(await check(hangs.root, hangs.script, 200)).toEqual({
       root: hangs.root,

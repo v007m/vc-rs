@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { posix } from 'node:path';
 import type TS from 'typescript';
 import {
   type AnswerDiagnostic,
@@ -9,6 +8,7 @@ import {
   type Place,
   type Severity,
 } from './answer.js';
+import { type Paths, slashed } from './paths.js';
 
 /** A range of a file's text, in UTF-16 units. */
 export interface Span {
@@ -38,9 +38,6 @@ export const BASE_CODE = 900_000;
 
 export const codeOf = (code: string): number =>
   /^V\d{4}$/.test(code) ? BASE_CODE + Number(code.slice(1)) : BASE_CODE;
-
-/** A path with `/` separators, as tsserver names files. */
-export const slashed = (path: string): string => path.replaceAll('\\', '/');
 
 /** The offset of a 1-based line and column (UTF-16 units, as V8 counts them), kept in the line. */
 function offsetOf(file: TS.SourceFile, line: number, column: number): number {
@@ -128,19 +125,20 @@ export interface Landed {
 
 /**
  * Each diagnostic with a site, placed in the text its check read: the buffer it sent, else the
- * file on disk; keyed by the site's file with `/` separators. Those with no site are `vc check`'s.
+ * file on disk; keyed by the site file's key (`Paths.key`). Those with no site are `vc check`'s.
  */
 export function shownByFile(
   ts: typeof TS,
   diagnostics: readonly AnswerDiagnostic[],
-  check: { readonly root: string; readonly buffers: Buffers },
+  check: { readonly paths: Paths; readonly buffers: Buffers },
   read: (file: string) => string | undefined = fromDisk,
 ): Landed {
+  const { paths, buffers } = check;
   const sources = new Map<string, TS.SourceFile | undefined>();
   const sourceOf = (file: string): TS.SourceFile | undefined => {
-    const key = slashed(file);
+    const key = paths.key(file);
     if (!sources.has(key)) {
-      const text = check.buffers[posix.relative(slashed(check.root), key)] ?? read(file);
+      const text = buffers[paths.project(file)] ?? read(file);
       const parsed =
         text === undefined
           ? undefined
