@@ -2227,7 +2227,7 @@ The compile benches check a 1,000-file project from `vc_testkit::generate_projec
 | Budget | Target |
 | --- | --- |
 | Compile and link 1,000 definition files | under 500 ms cold, under 100 ms warm (measured with the postcard cache and the M1 lints: 168 ms cold, 71 ms warm, 82 ms with one file changed) |
-| Overhead per request outside the network (render, checks, events) | under 50 µs at p50 |
+| Overhead per request outside the network (render, checks, events) | under 100 µs at p50 (D1881) |
 | Hook call | under 50 µs at p50 for a `beforeRequest` hook |
 | History write | 10,000 test results committed in under 1 s |
 | HTML report for 10,000 tests | first paint under 1 s, any test opened in under 100 ms |

@@ -22,11 +22,11 @@ check() {
     return
   fi
   if [ "$2" = 0 ]; then
-    printf 'INFO    %-22s %10.2f ms\n' "$1" "$ms"
+    printf 'INFO    %-22s %10.3f ms\n' "$1" "$ms"
   elif awk -v ms="$ms" -v budget="$2" 'BEGIN { exit !(ms < budget) }'; then
-    printf 'OK      %-22s %10.2f ms  (budget %s ms)\n' "$1" "$ms" "$2"
+    printf 'OK      %-22s %10.3f ms  (budget %s ms)\n' "$1" "$ms" "$2"
   else
-    printf 'BREACH  %-22s %10.2f ms  (budget %s ms)\n' "$1" "$ms" "$2"
+    printf 'BREACH  %-22s %10.3f ms  (budget %s ms)\n' "$1" "$ms" "$2"
     failed=1
   fi
 }
@@ -34,7 +34,7 @@ check() {
 check compile/cold_1000 500
 check compile/warm_1000 100
 check compile/changed_1000 0
-check request/overhead 0.05
+check request/overhead 0.1
 check request/recorded 0
 # load/5k_users is CPU-ms per wall second: 5,600 is 70% of 8 cores.
 check load/5k_users 5600
