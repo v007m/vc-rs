@@ -541,6 +541,42 @@ As `vc run` does, a run still goes ahead when the only errors are ones `vc check
 
 A code file and a YAML file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/): adding `services/users/crud.vc.ts` to a project that has `services/users/crud.test.yaml` reports two files with the ID `users.crud`, at the `testFile()` call and at the YAML file.
 
+## In your editor
+
+The editor plugin shows these diagnostics in your editor, underlined at the builder call, as you type. Install it beside the SDK and add one line to `tsconfig.json`:
+
+```sh
+pnpm add -D @v007m/vibranium-ts-plugin
+```
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [{ "name": "@v007m/vibranium-ts-plugin" }]
+  }
+}
+```
+
+It works in every editor that runs the TypeScript server (VS Code, WebStorm, Neovim with `ts_ls` or `vtsls`, Zed, Sublime Text), with TypeScript 5 or 6. VS Code loads tsconfig plugins only with the workspace's TypeScript: run **TypeScript: Select TypeScript Version** and pick **Use Workspace Version**, in a trusted workspace.
+
+- **What it shows.** Each diagnostic sits on the call that wrote the YAML it points at, with source `vc` and a code of 900000 plus the V-number (V2001 shows as 902001). Help and notes follow the message. A module that throws while loading shows the error at the line that threw.
+- **Quick fixes.** A certain fix that replaces one string literal in the call, such as a mistyped `'users#getUsr'`, is offered as a quick fix. Other fixes show in the message only.
+- **What runs.** After each pause in typing, the plugin starts your project's own SDK (`vibranium-sdk diagnose`) in a fresh Node process. It compiles your unsaved code tests and runs nothing else. Like Vitest in watch mode, this runs your modules' top-level code on each check. The plugin makes no network calls and writes no files.
+- **Node.** The check needs Node 22.18 or later. When the editor's Node is older, the plugin uses the `node` on your PATH, or the path in its `node` option.
+- **Options.** `{ "name": "@v007m/vibranium-ts-plugin", "enabled": false }` turns it off; `node` sets the Node to run; `debounce` sets the pause in milliseconds.
+
+If a check fails, for example because the SDK is not installed, each code test shows one "vc diagnostics failed" message, and the TypeScript server log has the details.
+
+### TypeScript 7 and other editors
+
+Native TypeScript 7 has no plugin API. For it, and for editors without the TypeScript server, use the language server `@v007m/vibranium-ts-lsp`. It runs beside your editor's own TypeScript support and shows the same diagnostics and quick fixes:
+
+```sh
+pnpm add -D @v007m/vibranium-ts-lsp typescript@6
+```
+
+Start it as `vibranium-ts-lsp --stdio` from your editor's language-server settings for TypeScript files. It reads the same options (`enabled`, `node`, `debounce`) from its initialization options. It parses your code with the `typescript` package, version 5 or 6, so a project on TypeScript 7 alone installs TypeScript 6 too.
+
 ## Drive the engine from code
 
 The project also reaches the rest of the engine:

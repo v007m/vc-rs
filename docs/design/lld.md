@@ -1993,7 +1993,7 @@ Planned (#100, D334–D341). Phase 1's sidecar is built (D1044–D1048): the eng
   4. the Vitest, Jest and pytest plugins;
   5. `vc build`, with docs, guides and walkthroughs;
   6. packaging the platform binaries for npm and pip, after #97 (release and distribution);
-  7. later, the TypeScript editor plugin, then Go and Java/Kotlin.
+  7. the TypeScript editor plugin and its LSP (built, D1868–D1880), then Go and Java/Kotlin.
 
 ## Diagnostic codes
 
