@@ -268,7 +268,7 @@ jobs:
 
 Notes:
 
-- The installer scripts download the prebuilt binaries of the latest release, so the step takes seconds. To pin a release, write `releases/download/<tag>/` (such as `v0.4.0`) in place of `releases/latest/download/`.
+- The installer scripts download the prebuilt binaries of the latest release, so the step takes seconds. To pin a release, write `releases/download/<tag>/` (such as `v0.4.1`) in place of `releases/latest/download/`.
 - Each step fails the job on a non-zero exit code. Check failures (`2`) and spec drift (`4`) stop the job before any request is sent.
 - `if: always()` uploads the reports even when tests fail, which is when you need them most. Feed `junit.xml` to any JUnit test-summary action, or open `index.html` from the artifact.
 - To test a deployed service instead of the demo, point the `ci` profile at it. Pass secrets through the environment: they reach `${secret.NAME}` through the default `env` provider.

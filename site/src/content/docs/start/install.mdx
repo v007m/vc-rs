@@ -57,6 +57,10 @@ Each `v*` tag publishes prebuilt binaries for macOS (Apple silicon and Intel), L
 
 The installer scripts put the binaries in `~/.cargo/bin`, or `$CARGO_HOME/bin` when that is set. To check an archive you downloaded by hand, run `gh attestation verify <file> --repo v007m/vc-rs`.
 
+## Desktop app
+
+The [desktop app](/vc-rs/guides/desktop-app/) (preview, macOS 12 or later) is a signed and notarised disk image under **Assets** on the [releases page](https://github.com/v007m/vc-rs/releases/latest) from 0.4.1: `Vibranium-aarch64-apple-darwin.dmg` for Apple silicon, `Vibranium-x86_64-apple-darwin.dmg` for Intel. It has the engine inside, so it doesn't need `vc` installed.
+
 ## Cargo
 
 Without Homebrew, build with Cargo. You need Rust 1.99 or later. If you use [rustup](https://rustup.rs), the repo's `rust-toolchain.toml` picks the right toolchain for you when you build inside a clone.
@@ -107,7 +111,7 @@ error: `vc-demo` is not next to vc (in /home/me/.cargo/bin) or on PATH
 
 ```console
 $ vc --version
-vc 0.4.0
+vc 0.4.1
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin
@@ -126,7 +130,7 @@ Either way, `vibranium` still works when another tool's `vc` comes first on your
 
 ```console
 $ vibranium -V
-vc 0.4.0
+vc 0.4.1
 ```
 
 The Cargo launcher looks for `vc` only in the folder of its real file, after following any link to it, and never on your `PATH`, so it can't run another tool's `vc`. If `vc` isn't in that folder, it exits 2:
