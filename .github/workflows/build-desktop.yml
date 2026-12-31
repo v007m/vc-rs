@@ -50,7 +50,9 @@ jobs:
       - run: rustup toolchain install
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
-          install_args: "node pnpm cargo:tauri-cli"
+          install_args: "node pnpm cargo-binstall"
+      # cargo:tauri-cli needs cargo-binstall installed first, so it is a second step.
+      - run: mise install cargo:tauri-cli
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm install --frozen-lockfile --filter web
       - name: Put the signing identity and the notary profile in a keychain
@@ -119,7 +121,9 @@ jobs:
       - run: rustup toolchain install
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
-          install_args: "node pnpm cargo:tauri-cli"
+          install_args: "node pnpm cargo-binstall"
+      # cargo:tauri-cli needs cargo-binstall installed first, so it is a second step.
+      - run: mise install cargo:tauri-cli
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm install --frozen-lockfile --filter web
       - name: Build the installers
@@ -174,7 +178,9 @@ jobs:
       - run: rustup toolchain install
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
-          install_args: "node pnpm cargo:tauri-cli"
+          install_args: "node pnpm cargo-binstall"
+      # cargo:tauri-cli needs cargo-binstall installed first, so it is a second step.
+      - run: mise install cargo:tauri-cli
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm install --frozen-lockfile --filter web
       - name: Build the packages
