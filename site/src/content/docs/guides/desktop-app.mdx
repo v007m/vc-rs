@@ -1,6 +1,6 @@
 ---
 title: "Desktop app"
-description: "Vibranium as a Mac app: the web UI in its own window with the engine inside, projects, native menus, a tray icon, notifications, vibranium:// links, and how to build and sign it."
+description: "Vibranium as a Mac app: download it, or build and sign it, then the web UI in its own window with the engine inside, projects, native menus, a tray icon, notifications and vibranium:// links."
 sidebar: { order: 4.4, label: "Desktop app (preview)" }
 ---
 
@@ -9,8 +9,24 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 The desktop app, **Vibranium**, is the [web UI](/vc-rs/guides/web-ui/) in its own window. The engine, the scheduler and MCP run inside the app, so you don't need a terminal or a browser tab. It works on the same files and run history as `vc`.
 
 <Aside type="caution" title="Preview">
-The desktop app is in preview, for macOS 12 or later. There is no download yet: build it from source as shown below. Windows and Linux come later.
+The desktop app is in preview, for macOS 12 or later. Windows and Linux come later.
 </Aside>
+
+## Download
+
+From 0.4.1, each release has a signed and notarised disk image for Apple silicon and for Intel Macs:
+
+- [Vibranium-aarch64-apple-darwin.dmg](https://github.com/v007m/vc-rs/releases/latest/download/Vibranium-aarch64-apple-darwin.dmg) (Apple silicon)
+- [Vibranium-x86_64-apple-darwin.dmg](https://github.com/v007m/vc-rs/releases/latest/download/Vibranium-x86_64-apple-darwin.dmg) (Intel)
+
+Open the image and drag **Vibranium** to Applications. Each image has a `.sha256` file beside it on the [releases page](https://github.com/v007m/vc-rs/releases). To check a download:
+
+```console
+$ shasum -a 256 -c Vibranium-aarch64-apple-darwin.dmg.sha256
+$ spctl -a -t open --context context:primary-signature -vv Vibranium-aarch64-apple-darwin.dmg
+```
+
+The app doesn't update itself: **Help › Check for Updates…** tells you when a newer release is out.
 
 ## Open a project
 
@@ -79,7 +95,7 @@ vibranium://open?project=/Users/me/work/shop-api&view=/client
    $ mise run desktop:mac
    ```
 
-   This builds the web UI, then `target/release/bundle/macos/Vibranium.app`, then `target/release/bundle/dmg/Vibranium_<version>_aarch64.dmg` with the app beside a link to Applications. The result is unsigned and runs only on the Mac that built it.
+   This builds the web UI, then `target/release/bundle/macos/Vibranium.app`, then `target/release/bundle/dmg/Vibranium_<version>_aarch64.dmg` with the app beside a link to Applications. The result is unsigned and runs only on the Mac that built it. On an Apple silicon Mac, `mise run desktop:mac -- --target x86_64-apple-darwin` builds the Intel app under `target/x86_64-apple-darwin/release/bundle` (after `rustup target add x86_64-apple-darwin`).
 
 3. To sign and notarise it, store a Developer ID Application certificate in your keychain and a notary profile made with `xcrun notarytool store-credentials`, then pass the profile:
 
