@@ -64,6 +64,18 @@ fn a_go_mod_requiring_the_sdk_gets_the_vcgen_packages() {
     assert!(said(&unsure).contains("--lang go"), "{}", said(&unsure));
 }
 
+#[test]
+fn a_go_mod_above_the_project_requiring_the_sdk_picks_go_as_vc_build_does() {
+    let project = Project::new(&[GO_MOD]);
+    for (path, text) in [CONFIG, USERS, HOOK] {
+        project.write(&format!("api/{path}"), text);
+    }
+    let mut command = project.process(&["sdk", "generate"]);
+    let output = command.current_dir(project.path().join("api")).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    assert!(project.read("api/vcgen/users/users.go").contains("\npackage users\n"));
+}
+
 /// The project the Go SDK's tests use the generated packages of (D1900).
 const TYPED_GO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../sdks/go/internal/typed");
 

@@ -38,13 +38,13 @@ pub fn lists_python(root: &Path) -> bool {
     pyproject || requirement_files(root).iter().any(|text| text.lines().any(requirement_line))
 }
 
-/// Whether the root's `go.mod` requires the Go SDK.
-pub fn lists_go(root: &Path) -> bool {
+/// Whether the folder's own `go.mod` requires the Go SDK.
+fn lists_go(root: &Path) -> bool {
     std::fs::read_to_string(root.join("go.mod")).is_ok_and(|text| go_mod_requires(&text))
 }
 
 /// Whether the nearest `go.mod` at or above the root, the module the root is in, requires the Go
-/// SDK (D1901).
+/// SDK: how both `vc build` and `vc sdk generate` find Go (D1900, D1901).
 pub fn lists_go_module(root: &Path) -> bool {
     root.ancestors().find(|folder| folder.join("go.mod").is_file()).is_some_and(lists_go)
 }

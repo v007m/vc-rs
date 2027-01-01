@@ -8,7 +8,7 @@ use clap::Args;
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use vc_engine::{Engine, SdkGenerateRequest, SdkLang, SourcePath};
 
-use crate::build_detect::lists_go;
+use crate::build_detect::lists_go_module;
 use crate::{Outcome, outcome, project};
 
 /// One SDK `vc sdk generate` writes for: a registry entry.
@@ -40,7 +40,7 @@ const SDKS: [Sdk; 3] = [
         name: "go",
         about: "The `vcgen` packages, for `github.com/v007m/vc-rs/sdks/go`.",
         lang: SdkLang::Go,
-        detect: lists_go,
+        detect: lists_go_module,
     },
 ];
 
@@ -53,7 +53,7 @@ fn lang_names() -> PossibleValuesParser {
 #[derive(Args)]
 pub struct GenerateArgs {
     /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`, `go`
-    /// when its `go.mod` requires the Go SDK.
+    /// when the `go.mod` at or above it requires the Go SDK.
     #[arg(long, value_parser = lang_names())]
     lang: Option<String>,
     /// The folder to write into; the project root when left out.
