@@ -17,14 +17,15 @@ import (
 
 // build is Run under `vc build` (D1901): it exports the Files instead of running them, writes
 // each with its .map.json under .vibranium/build/go/, tells vibranium-build how it went in a
-// status file in dir, and skips t.
+// status file in dir, and shows that as a skipped subtest. t itself goes on, so every Run in a
+// TestVibranium function is built.
 func build(t *testing.T, opts Options, dir string) {
 	t.Helper()
 	status := exported(t.Context(), opts)
 	if err := buildstatus.Write(dir, status); err != nil {
 		t.Fatal(err)
 	}
-	t.Skip("vc build: written, not run")
+	t.Run("vc build", func(st *testing.T) { st.Skip("vc build: written, not run") })
 }
 
 // exported is the build of opts' Files.

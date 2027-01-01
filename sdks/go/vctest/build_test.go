@@ -11,26 +11,43 @@ import (
 	"github.com/v007m/vc-rs/sdks/go/vc"
 )
 
-// built runs Run in build mode over files and gives the one status it wrote; the build folder
-// it writes in this package is removed when t ends.
-func built(t *testing.T, files ...vc.File) buildstatus.Status {
+// builtEach runs Run in build mode once per file set, all in one test function, and gives the
+// statuses they wrote; the build folder it writes in this package is removed when t ends.
+func builtEach(t *testing.T, sets ...[]vc.File) []buildstatus.Status {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv(buildstatus.Env, dir)
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Join(here(t), ".vibranium")) })
-	skipped := false
+	ran, skipped := 0, false
 	t.Run("build", func(bt *testing.T) {
 		defer func() { skipped = bt.Skipped() }()
-		Run(bt, Options{Root: here(t), Env: fakeEnv(t, "serve"), Files: files})
+		for _, files := range sets {
+			Run(bt, Options{Root: here(t), Env: fakeEnv(t, "serve"), Files: files})
+			ran++
+		}
 	})
 	found, err := buildstatus.Read(dir)
-	if err != nil || len(found) != 1 || !skipped {
-		t.Fatalf("statuses %+v %v, skipped %v", found, err, skipped)
+	if err != nil || len(found) != len(sets) || ran != len(sets) || skipped {
+		t.Fatalf("statuses %+v %v, %d of %d Runs returned, the test skipped: %v", found, err, ran, len(sets), skipped)
 	}
-	return found[0]
+	return found
 }
 
-func TestBuildModeWritesEachFileWithItsMapAndSkips(t *testing.T) {
+// built runs Run in build mode over files and gives the one status it wrote.
+func built(t *testing.T, files ...vc.File) buildstatus.Status {
+	t.Helper()
+	return builtEach(t, files)[0]
+}
+
+func TestEveryRunInATestVibraniumFunctionIsBuilt(t *testing.T) {
+	statuses := builtEach(t, []vc.File{orders}, []vc.File{users})
+	written, left := len(statuses[0].Written)+len(statuses[1].Written), statuses[0].RunnerOnly+statuses[1].RunnerOnly
+	if statuses[0].Failed || statuses[1].Failed || written != 2 || left != 1 {
+		t.Errorf("statuses %+v", statuses)
+	}
+}
+
+func TestBuildModeWritesEachFileWithItsMap(t *testing.T) {
 	status := built(t, orders)
 	path := buildstatus.Root + "orders.test.yaml"
 	if status.Failed || strings.Join(status.Written, ",") != path+","+path+".map.json" {
