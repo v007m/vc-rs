@@ -1,6 +1,33 @@
 package vc
 
-import "strings"
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"runtime/debug"
+	"strings"
+)
+
+// modulePath is the SDK's module path, which its version is read under.
+const modulePath = "github.com/v007m/vc-rs/sdks/go"
+
+// installer is the command that puts `vc` in the cache (D1894).
+const installer = "github.com/v007m/vc-rs/sdks/go/cmd/vibranium-install"
+
+// targets are the release archives' targets by GOOS/GOARCH: Linux gets the static musl build,
+// which runs on any distribution. cmd/vibranium-install holds the same table, which its test
+// checks against this one.
+var targets = map[string]string{
+	"darwin/arm64":  "aarch64-apple-darwin",
+	"darwin/amd64":  "x86_64-apple-darwin",
+	"linux/arm64":   "aarch64-unknown-linux-musl",
+	"linux/amd64":   "x86_64-unknown-linux-musl",
+	"windows/arm64": "aarch64-pc-windows-msvc",
+	"windows/amd64": "x86_64-pc-windows-msvc",
+}
 
 // lookupEnv is a variable of an environment list, the last one winning as exec does.
 func lookupEnv(env []string, name string) string {
@@ -13,12 +40,79 @@ func lookupEnv(env []string, name string) string {
 	return found
 }
 
-// vcBinary is the `vc` the sidecar runs: VIBRANIUM_BIN from its environment. The SDK never looks
-// on PATH (D1082).
+// binaryLookup is where the sidecar's `vc` may be: the environment, the SDK's version, and the
+// user's cache folder ("" when there is none).
+type binaryLookup struct {
+	env      []string
+	version  string
+	cacheDir string
+}
+
+// vcBinary is the `vc` the sidecar runs: VIBRANIUM_BIN, else the one vibranium-install put in the
+// cache for this SDK version. The SDK never looks on PATH and never downloads (D1082, D1894).
 func vcBinary(env []string) (string, error) {
-	if bin := lookupEnv(env, "VIBRANIUM_BIN"); bin != "" {
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		cacheDir = ""
+	}
+	return binaryLookup{env: env, version: sdkVersion(), cacheDir: cacheDir}.find()
+}
+
+func (l binaryLookup) find() (string, error) {
+	if bin := lookupEnv(l.env, "VIBRANIUM_BIN"); bin != "" {
 		return bin, nil
 	}
-	return "", &SidecarError{Message: "VIBRANIUM_BIN is not set: set it to the path of the vc binary " +
-		"(the SDK never looks on PATH)"}
+	cached := cachedBinary(l.cacheDir, l.version, runtime.GOOS, runtime.GOARCH)
+	if cached != "" {
+		if info, err := os.Lstat(cached); err == nil && info.Mode().IsRegular() {
+			return cached, nil
+		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", &SidecarError{Message: "cannot read the installed vc at " + cached + ": " + err.Error()}
+		}
+	}
+	return "", &SidecarError{Message: missing(cached, l.version)}
 }
+
+// missing says where the SDK looked and how to install vc.
+func missing(cached, version string) string {
+	at := "set VIBRANIUM_BIN to the path of the vc binary (the SDK never looks on PATH)"
+	if cached == "" {
+		return "VIBRANIUM_BIN is not set: " + at
+	}
+	return "VIBRANIUM_BIN is not set and vc " + version + " is not installed at " + cached + ": run `go run " +
+		installer + "@" + version + "`, or " + at
+}
+
+// cachedBinary is where vibranium-install puts vc for an SDK version and platform, or "" when
+// there is no release version or cache folder, or the platform has no release archive:
+// <cache>/vibranium/vc/<version>/<target>/vc[.exe].
+func cachedBinary(cacheDir, version, goos, goarch string) string {
+	target, ok := targets[goos+"/"+goarch]
+	if cacheDir == "" || !releaseVersion(version) || !ok {
+		return ""
+	}
+	name := "vc"
+	if goos == "windows" {
+		name = "vc.exe"
+	}
+	return filepath.Join(cacheDir, "vibranium", "vc", version, target, name)
+}
+
+// sdkVersion is the SDK's module version in the running binary, "" when it is not a release (a
+// replace, a workspace or the SDK's own tests).
+func sdkVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	for _, dep := range info.Deps {
+		if dep.Path == modulePath && dep.Replace == nil {
+			return dep.Version
+		}
+	}
+	return ""
+}
+
+// releaseVersion is a vX.Y.Z tag with an optional pre-release of letters, digits and dots. A
+// pseudo-version, with a second hyphen, is not one, so it is never put in a path or a URL.
+var releaseVersion = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.]+)?$`).MatchString

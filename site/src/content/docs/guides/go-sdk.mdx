@@ -9,7 +9,7 @@ import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 The module `github.com/v007m/vc-rs/sdks/go` lets you write tests and apis in Go and drive the engine from code. It holds no engine of its own: each builder in package `vc` writes the same tree a `*.test.yaml` or `*.api.yaml` file holds, and `vc` checks, plans and runs it as it does your YAML. Lifecycle, auth, matchers, redaction and diagnostics are the YAML ones. Package `vctest` runs each vc test as a `go test` subtest.
 
 <Aside type="caution" title="Not tagged yet">
-The module lives in `sdks/go` in the repository and has no release tag yet. Until it has, point your `go.mod` at a checkout with a `replace` directive.
+The module lives in `sdks/go` in the repository. Each release from 0.5.0 tags it `sdks/go/vX.Y.Z`, and its installer `sdks/go/cmd/vibranium-install/vX.Y.Z`, with the version of `vc`. Until the first tag, point your `go.mod` at a checkout with a `replace` directive and set `VIBRANIUM_BIN`.
 </Aside>
 
 ## Set up
@@ -18,13 +18,22 @@ The module lives in `sdks/go` in the repository and has no release tag yet. Unti
 $ go get github.com/v007m/vc-rs/sdks/go
 ```
 
-The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It runs the `vc` that `VIBRANIUM_BIN` names and never looks on `PATH`, so a test run always uses the binary you chose:
+The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It never looks on `PATH` and never downloads anything during a test. Install the `vc` of the SDK's version once, with the same version as in your `go.mod`:
+
+```console
+$ go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-install@v0.5.0
+/home/me/.cache/vibranium/vc/v0.5.0/x86_64-unknown-linux-musl/vc
+```
+
+The installer downloads that release's archive for your platform from GitHub and installs `vc` only if the archive matches the release's SHA-256 checksums and its GitHub build attestation verifies through Sigstore as made by the `v007m/vc-rs` release workflow for that very tag. Otherwise it refuses and installs nothing. It prints the path, under your user cache folder, where the SDK looks, so CI can cache that folder; a second run finds it and downloads nothing. On Linux it installs the static musl build, which runs on any distribution. The installer needs Go 1.27.3 or later (`go` fetches that toolchain when yours is older), and a `GH_TOKEN` or `GITHUB_TOKEN` in the environment, if set, goes to GitHub's attestations API only, to lift its rate limit.
+
+To run a `vc` of your own instead, name it in `VIBRANIUM_BIN`, which wins over the installed one:
 
 ```console
 $ export VIBRANIUM_BIN="$(command -v vc)"
 ```
 
-When it is not set, the first engine call returns a `*vc.SidecarError` that says so. A `vc` that speaks another major version of the contract gives a `*vc.VersionMismatchError` with both versions named. The SDK needs Go 1.26 or later; its only dependencies are `google.golang.org/protobuf` and `go.yaml.in/yaml/v3`.
+With neither, the first engine call returns a `*vc.SidecarError` that gives the install command. A `vc` that speaks another major version of the contract gives a `*vc.VersionMismatchError` with both versions named. The SDK needs Go 1.26 or later; its only dependencies are `google.golang.org/protobuf` and `go.yaml.in/yaml/v3`.
 
 ## Write a test
 

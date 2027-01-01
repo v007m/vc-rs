@@ -54,7 +54,7 @@ description = "Fail when the public API of vc-model, vc-interfaces or vc-engine 
 run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss | diff -u crates/$c/public-api.txt - || exit 1; done"
 
 [tasks."sdk:go"]
-description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests (the dependency allow list included), tidiness, generated-code staleness, govulncheck, a Windows vet (D1903), and the contract suite's Go side's lint and tidiness"
+description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests (the dependency allow list included), tidiness, generated-code staleness, govulncheck, a Windows vet (D1903), the contract suite's Go side's lint and tidiness, and the same gates for cmd/vibranium-install, a module of its own (D1910)"
 dir = "sdks/go"
 run = [
   "golangci-lint run ./...",
@@ -68,6 +68,8 @@ run = [
   "GOOS=windows go vet ./...",
   # The contract suite's Go side (D339), a module of its own beside this one, under the same lint.
   "cd ../contract && golangci-lint run --config ../go/.golangci.yml ./... && go mod tidy -diff",
+  # The installer is a module of its own, so sigstore-go's tree never joins a project's module graph (D1910).
+  "cd cmd/vibranium-install && golangci-lint run --config ../../.golangci.yml ./... && go test -race ./... && go mod tidy -diff && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... && GOOS=windows go vet ./...",
 ]
 
 [tasks."release:plan"]

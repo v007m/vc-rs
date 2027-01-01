@@ -55,7 +55,7 @@ Each `v*` tag publishes prebuilt binaries for macOS (Apple silicon and Intel), L
   </TabItem>
 </Tabs>
 
-The installer scripts put the binaries in `~/.cargo/bin`, or `$CARGO_HOME/bin` when that is set. To check an archive you downloaded by hand, run `gh attestation verify <file> --repo v007m/vc-rs`.
+The installer scripts put the binaries in `~/.cargo/bin`, or `$CARGO_HOME/bin` when that is set. To check an archive you downloaded by hand, run `gh attestation verify <file> --repo v007m/vc-rs`. In a Go project, `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-install@v0.5.0` does those checks itself and puts `vc` where the [Go SDK](/vc-rs/guides/go-sdk/#set-up) finds it.
 
 ## Desktop app
 
