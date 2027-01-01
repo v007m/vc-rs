@@ -15,6 +15,12 @@ const FOLDER: &str = "vcgen";
 /// The package the hook names go in, which no api file's package may take.
 const HOOKS: &str = "hooks";
 
+/// Package and folder names the go tool treats specially, which a package gets a trailing `_`
+/// for: `main` is a program, `init` cannot be imported, `internal` limits who may import what is
+/// under it, and the go tool skips `testdata` and reads `vendor` as vendored modules. A name from
+/// [`package`] never starts with `_` or `.`, which the go tool would skip too.
+const SPECIAL_PACKAGES: &[&str] = &["init", "internal", "main", "testdata", "vendor"];
+
 /// The import every file makes.
 const IMPORT: &str = "import \"github.com/v007m/vc-rs/sdks/go/vc\"\n";
 
@@ -108,7 +114,8 @@ const WIDEST: usize = 100;
 pub fn render(shapes: &Shapes) -> BTreeMap<String, String> {
     let mut files = BTreeMap::new();
     files.insert(format!("{FOLDER}/{HOOKS}/{HOOKS}.go"), hooks(&shapes.hooks));
-    let mut taken = vec![HOOKS.to_owned()];
+    let mut taken: Vec<String> =
+        std::iter::once(HOOKS).chain(SPECIAL_PACKAGES.iter().copied()).map(str::to_owned).collect();
     for file in &shapes.files {
         let name = unique(&package(&file.id), &taken);
         files.insert(format!("{FOLDER}/{name}/{name}.go"), package_text(&name, file));

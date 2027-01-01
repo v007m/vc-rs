@@ -326,3 +326,18 @@ fn go_names_dodge_keywords_the_body_and_each_other_and_a_long_signature_wraps() 
     assert!(text.contains(wrapped), "{text}");
     assert!(files["vcgen/hooks/hooks.go"].ends_with("package hooks\n"), "no import without a hook");
 }
+
+#[test]
+fn go_packages_the_go_tool_treats_specially_get_a_trailing_underscore() {
+    let api = b"apis:\n  - id: list\n    path: /x\n".as_slice();
+    let names = ["main", "testdata", "vendor", "internal", "init"];
+    let paths: Vec<String> = names.iter().map(|name| format!("services/{name}/{name}.api.yaml")).collect();
+    let mut sources = vec![CONFIG];
+    sources.extend(paths.iter().map(|path| (path.as_str(), api)));
+    let engine = engine(&sources);
+    let files = engine.sdk_generate(&SdkGenerateRequest { lang: SdkLang::Go, files: Vec::new() }).unwrap().files;
+    for name in names {
+        let text = files.get(&format!("vcgen/{name}_/{name}_.go")).unwrap_or_else(|| panic!("no {name}_ in {files:?}"));
+        assert!(text.contains(&format!("\npackage {name}_\n")), "{text}");
+    }
+}
