@@ -1,0 +1,495 @@
+---
+title: "Go SDK"
+description: "Write tests in Go with builders that write the same YAML, run them with go test beside your YAML tests, and drive vc from code."
+sidebar: { order: 13 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+The module `github.com/v007m/vc-rs/sdks/go` lets you write tests and apis in Go and drive the engine from code. It holds no engine of its own: each builder in package `vc` writes the same tree a `*.test.yaml` or `*.api.yaml` file holds, and `vc` checks, plans and runs it as it does your YAML. Lifecycle, auth, matchers, redaction and diagnostics are the YAML ones. Package `vctest` runs each vc test as a `go test` subtest.
+
+<Aside type="caution" title="Not tagged yet">
+The module lives in `sdks/go` in the repository and has no release tag yet. Until it has, point your `go.mod` at a checkout with a `replace` directive.
+</Aside>
+
+## Set up
+
+```console
+$ go get github.com/v007m/vc-rs/sdks/go
+```
+
+The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It runs the `vc` that `VIBRANIUM_BIN` names and never looks on `PATH`, so a test run always uses the binary you chose:
+
+```console
+$ export VIBRANIUM_BIN="$(command -v vc)"
+```
+
+When it is not set, the first engine call returns a `*vc.SidecarError` that says so. A `vc` that speaks another major version of the contract gives a `*vc.VersionMismatchError` with both versions named. The SDK needs Go 1.26 or later; its only dependencies are `google.golang.org/protobuf` and `go.yaml.in/yaml/v3`.
+
+## Write a test
+
+A builder is a value: each method returns a new one, so a shared base can be extended in several ways. Nothing reaches the engine until you check or run the project.
+
+```go title="services/users/signup_test.go"
+package users
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+var signup = vc.TestFile("Sign-up rules").Tags("users").Tests(
+	vc.Test("createsUsersFromRows", "Creates a user for each row").
+		Examples(
+			vc.Obj("name", "Ada Lovelace", "email", "ada@example.com"),
+			vc.Obj("name", "Grace Hopper", "email", "grace@example.com"),
+		).
+		Call("users#create").
+		Expect(vc.Body("name").Equals(vc.Example("name")), vc.Body("email").Equals(vc.Example("email"))),
+)
+```
+
+That builder writes this YAML, in the house style `vc fmt` keeps:
+
+```yaml
+name: Sign-up rules
+tags: [users]
+
+tests:
+  - id: createsUsersFromRows
+    name: Creates a user for each row
+    examples:
+      - name: Ada Lovelace
+        email: ada@example.com
+      - name: Grace Hopper
+        email: grace@example.com
+    call: users#create
+    expect:
+      body:
+        match:
+          name: ${example.name}
+          email: ${example.email}
+```
+
+`vc.Obj` keeps its keys in the order you give them; a `vc.Map` is written with its keys sorted. Values such as `vc.V("userId")`, `vc.Example("name")`, `vc.Response("body.id")`, `vc.Secret("apiKey")` and `vc.Fake.Internet.Email()` write the matching `${...}` template. Matchers come from `vc.Is` and from each check subject: `vc.Body("id").Type("string")`, `vc.Body("total").Gt(0)`, `vc.Header("content-type").Contains("json")`, `vc.Timing("total").Lt("500ms")`.
+
+A value the YAML cannot hold, such as an odd `vc.Obj` or a channel, does not panic: it is a `*vc.BuildError` that names your builder call and the place in the file, returned when the file is built. Two escape hatches cover what the builders do not:
+
+- `.Raw(vc.Obj(...))` on any builder adds YAML keys as they are.
+- `vc.FromYAML("services/users/crud.test.yaml")` starts a builder from a YAML file, so code can extend a test written by hand.
+
+## Apis, streams and load files
+
+`vc.APIFile()` and `vc.API()` write `*.api.yaml` files, and `vc.LoadFile()` writes a `*.load.yaml` file. Every key the YAML formats take has a builder method, and the SDK's tests check that against the published JSON Schemas. GraphQL, gRPC and SSE apis take `.GraphQL(…)`, `.GRPC(…)` and `.SSE(…)`, and a stream test lists its `exchange` with `vc.Send(…)` and `vc.Receive(…)`. The file ID comes from the Go file's path, as in YAML, so no builder writes an `id` for the file.
+
+```go title="load/checkout/peak.go"
+package checkout
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+var peak = vc.LoadFile("Checkout at peak").
+	Stages(vc.Obj("duration", "30s", "users", 10), vc.Obj("duration", "2m", "users", 50)).
+	Mix(
+		vc.Obj("test", "checkout.flow#buysItem", "weight", 3),
+		vc.Obj("test", "catalog.browse#listsItems", "weight", 7),
+	).
+	Thresholds(vc.Obj("p95", vc.Is.Lt("300ms"), "errorRate", vc.Is.Lt(0.01))).
+	AbortOn("errorRate")
+```
+
+```yaml
+name: Checkout at peak
+stages:
+  - duration: 30s
+    users: 10
+  - duration: 2m
+    users: 50
+mix:
+  - test: checkout.flow#buysItem
+    weight: 3
+  - test: catalog.browse#listsItems
+    weight: 7
+thresholds:
+  p95:
+    $lt: 300ms
+  errorRate:
+    $lt: 0.01
+abortOn: [errorRate]
+```
+
+## Typed apis
+
+`vc sdk generate --lang go` reads your api files and writes the `vcgen` packages at the project root (`--out` picks another folder). Without `--lang`, a `go.mod` at the root that requires the SDK is enough. There is one package per api file, named by its file ID lower-cased without its dots (`users.admin` is `usersadmin`), with one function per api, and `vcgen/hooks`, with a `vc.Hook` constant for each function in `hooks/`. Run it again when an api file changes. Names follow Go's initialisms (`userID` for `userId`). A var nothing gives a value to is a parameter, so leaving it out does not compile; the others go in the api's `…Vars` struct, passed last, and a field left nil is not written. The code is what gofmt writes, under a `Code generated … DO NOT EDIT.` header:
+
+```go title="vcgen/users/users.go"
+// Code generated by vc sdk generate --lang go from services/users/users.api.yaml; DO NOT EDIT.
+
+// Package users calls the apis of services/users/users.api.yaml.
+package users
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+// CreateVars holds the optional vars of users#create.
+type CreateVars struct {
+	Name vc.Valueish
+}
+
+// Create calls users#create.
+func Create(email vc.Valueish, opt ...CreateVars) vc.CallAction {
+	var o CreateVars
+	if len(opt) > 0 {
+		o = opt[0]
+	}
+	return vc.GeneratedCall(
+		"users#create", len(opt),
+		"name", o.Name,
+		"email", email,
+	)
+}
+
+// Get calls users#get.
+func Get(userID vc.Valueish) vc.CallAction {
+	return vc.GeneratedCall(
+		"users#get", 0,
+		"userId", userID,
+	)
+}
+```
+
+```go title="vcgen/hooks/hooks.go"
+// Code generated by vc sdk generate --lang go; DO NOT EDIT.
+
+// Package hooks names the functions of the project's hook files.
+package hooks
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+// SeedShop is /hooks/fixtures.ts#seedShop.
+const SeedShop vc.Hook = "/hooks/fixtures.ts#seedShop"
+```
+
+```go title="services/users/typed_test.go"
+package users
+
+import (
+	"example.com/shop/vcgen/hooks"
+	gen "example.com/shop/vcgen/users"
+	"github.com/v007m/vc-rs/sdks/go/vc"
+)
+
+var typed = vc.TestFile("Typed accounts").Tests(
+	vc.Test("getsCreatedUser", "Returns the user that was just created").
+		Before(
+			vc.Fn(hooks.SeedShop),
+			gen.Create("ada@example.com").Save(vc.Obj("userId", vc.Body("$.id"))),
+		).
+		Call(gen.Get(vc.V("userId"))).
+		Expect(vc.Status(200), vc.Body("email").Equals("ada@example.com")),
+)
+```
+
+```yaml
+name: Typed accounts
+
+tests:
+  - id: getsCreatedUser
+    name: Returns the user that was just created
+    before:
+      - script: /hooks/fixtures.ts#seedShop
+      - call: users#create
+        vars:
+          email: ada@example.com
+        save:
+          userId: ${response.body.id}
+    call: users#get
+    vars:
+      userId: ${var.userId}
+    expect:
+      status: 200
+      body:
+        match:
+          email: ada@example.com
+```
+
+`gen.Get()` does not compile, and `gen.Create("a@b.c", gen.CreateVars{Name: "Ada"})` sets the optional var. Two `…Vars` structs are a `*vc.BuildError`. A diagnostic on a generated call points at your line, not the generated file.
+
+## Functions inline
+
+Where a YAML file names a hook function, a builder also takes a Go function of type `func(context.Context, vc.Input) (any, error)`: `vc.Fn(…)` for a `script:` action, `vc.Custom(…)` for a custom check, and `vc.Func(…)` for `BeforeRequest` and `AfterResponse` on an api file or an api. The function runs in your test process when the engine reaches it, so it can use your own packages, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a map, and its context is cancelled when vc gives up on it. What it returns must be JSON.
+
+```go title="services/orders/totals_test.go"
+package orders
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/v007m/vc-rs/sdks/go/vc"
+)
+
+// seedProducts stands in for your own fixture code.
+func seedProducts(shop any) string { return fmt.Sprintf("product-of-%v", shop) }
+
+var totals = vc.TestFile("Order totals").Tests(
+	vc.Test("addsUpLines", "Adds up the order lines").
+		Before(vc.Fn(func(_ context.Context, in vc.Input) (any, error) {
+			vars, _ := in["vars"].(map[string]any)
+			return vc.Map{"productId": seedProducts(vars["shopId"])}, nil
+		})).
+		Call("orders#create").
+		Expect(vc.Custom(func(_ context.Context, in vc.Input) (any, error) {
+			response, _ := in["response"].(map[string]any)
+			if response["status"] == 201.0 {
+				return true, nil
+			}
+			return "not created", nil
+		})),
+)
+```
+
+The YAML names each function `callback:<id>`:
+
+```yaml
+name: Order totals
+
+tests:
+  - id: addsUpLines
+    name: Adds up the order lines
+    before:
+      - script: callback:cb1
+    call: orders#create
+    expect:
+      custom:
+        - script: callback:cb2
+```
+
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/). A `script:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context is cancelled. A function that returns an error or panics fails the hook with its message; vc does not keep the stack, so give `OnCallbackError` to `vc.Open` to see it (`vctest` shows it for you):
+
+```go
+p, err := vc.Open(vc.ProjectOptions{Root: ".", OnCallbackError: func(err error, entry vc.CallbackEntry) {
+	log.Printf("%s: %+v", vc.FormatSite(entry.Site, ""), err)
+}})
+```
+
+## Summaries and tool loops
+
+`.Matrix()` runs a test once per combination of its values, and `.Summary(vc.Summary{…})` writes the run-level statistics over its scores and calls, gated as the YAML gates them ([`summary`](/vc-rs/reference/syntax/summary/), [statistics](/vc-rs/ai/statistics/)). Its fields are the YAML keys, so a key the schema lacks does not compile. A gate is a matcher from `vc.Is`, and a share is written as a percentage. `vc.Score()` takes a built-in scorer, `vc.PluginScore()` one a plugin adds.
+
+```go title="services/support/answers_test.go"
+package support
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+var answers = vc.TestFile("Support answers").Tests(
+	vc.Test("answersInPolicy", "Answers within the refund policy").
+		Call("support#ask").
+		Examples(
+			vc.Obj("question", "How long do refunds take?", "topic", "refunds"),
+			vc.Obj("question", "Can I change my card?", "topic", "billing"),
+		).
+		Repeat(5).
+		Matrix(vc.Obj("model", []string{"gpt-4.1-mini", "o3"})).
+		Expect(vc.Score("mentionsDays", vc.MatchScorer, vc.Obj("mode", "contains", "value", "working days", "threshold", 1))).
+		Summary(vc.Summary{
+			Scores: map[string]vc.SummaryEntry{
+				"mentionsDays": {PassRate: vc.Is.Gte("90%"), CI: 95, PassAll: vc.Is.Gte("80%"), GroupBy: "topic"},
+			},
+			Baseline: vc.CellBaseline(vc.Obj("model", "gpt-4.1-mini")),
+			P95:      vc.Is.Lt("2s"),
+		}),
+)
+```
+
+```yaml
+name: Support answers
+
+tests:
+  - id: answersInPolicy
+    name: Answers within the refund policy
+    call: support#ask
+    examples:
+      - question: How long do refunds take?
+        topic: refunds
+      - question: Can I change my card?
+        topic: billing
+    repeat: 5
+    matrix:
+      model: [gpt-4.1-mini, o3]
+    expect:
+      scores:
+        mentionsDays:
+          scorer: match
+          mode: contains
+          value: working days
+          threshold: 1
+    summary:
+      scores:
+        mentionsDays:
+          passRate:
+            $gte: 90%
+          ci: 95
+          passAll:
+            $gte: 80%
+          groupBy: topic
+      baseline:
+        cell:
+          model: gpt-4.1-mini
+      p95:
+        $lt: 2s
+```
+
+`.Loop(vc.LoopOptions{…})` talks with the api's model in turns and `.Tools(…)` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). `vc.ToolResult()`, `vc.ToolResults()`, `vc.ToolCall()` and `vc.ToolError()` build each entry, text is shorthand for a result, `vc.ToolValue()` reads the `tool` root, and `vc.SimUser()` writes `loop.user`, a model that plays the person.
+
+```go title="services/support/cancel_test.go"
+package support
+
+import "github.com/v007m/vc-rs/sdks/go/vc"
+
+var cancel = vc.TestFile("Support cancels").Tests(
+	vc.Test("cancelsUnshippedOrder", "Cancels an order that has not shipped").
+		Call("support#agent").
+		Vars(vc.Obj("ask", "Cancel order 4411 if it has not shipped.")).
+		Loop(vc.LoopOptions{Max: 8}).
+		Tools(vc.Obj(
+			"lookupOrder", vc.ToolResult(vc.Obj("orderId", vc.ToolValue("args.orderId"), "status", "processing")),
+			"cancelOrder", vc.ToolCall("orders#cancel", vc.ToolCallOptions{Vars: vc.Obj("orderId", vc.ToolValue("args.orderId"))}),
+			"searchPolicy", "Refunds reach the card in 5 to 7 working days.",
+		)),
+)
+```
+
+```yaml
+name: Support cancels
+
+tests:
+  - id: cancelsUnshippedOrder
+    name: Cancels an order that has not shipped
+    call: support#agent
+    vars:
+      ask: Cancel order 4411 if it has not shipped.
+    loop:
+      max: 8
+    tools:
+      lookupOrder:
+        result:
+          orderId: ${tool.args.orderId}
+          status: processing
+      cancelOrder:
+        call: orders#cancel
+        vars:
+          orderId: ${tool.args.orderId}
+      searchPolicy: Refunds reach the card in 5 to 7 working days.
+```
+
+A run's result keeps each summary the run reduced in `Summaries`, and each looped call's conversation in `Conversations`; `Totals.SummariesFailed` counts the summaries whose gates failed, and each of those fails the run. The same values come as events while the run goes: `event.Summary()` and `event.Conversation()` read them.
+
+## Run it with `go test`
+
+`vctest.Run` runs the project's vc tests as subtests of one Go test. Give it the files your package builds; it adds them, starts one vc run of the instances `go test` will run, and makes a subtest per file and per instance, named as `vc plan` names them:
+
+```go title="services/users/vibranium_test.go"
+package users
+
+import (
+	"testing"
+
+	"github.com/v007m/vc-rs/sdks/go/vc"
+	"github.com/v007m/vc-rs/sdks/go/vctest"
+)
+
+func TestVibranium(t *testing.T) {
+	vctest.Run(t, vctest.Options{Files: []vc.File{signup, typed}})
+}
+```
+
+```console
+$ go test -v -run 'TestVibranium/users.typed' ./services/users
+=== RUN   TestVibranium
+=== RUN   TestVibranium/users.typed
+=== RUN   TestVibranium/users.typed/getsCreatedUser
+--- PASS: TestVibranium (0.41s)
+    --- PASS: TestVibranium/users.typed (0.05s)
+        --- PASS: TestVibranium/users.typed/getsCreatedUser (0.05s)
+```
+
+`-run` picks files and instances, `-count` repeats them and `-timeout` still applies: each instance may take `Options.Timeout` (300 seconds by default), cut to end before the binary's own deadline. With no `Files`, `Run` runs the project's YAML tests. A test vc skips is skipped, and a flaky test or an allowed failure passes. A failed subtest shows each failed check at the builder call or YAML line that wrote it, and the exchanges with secrets masked; an inline function that panicked shows its stack.
+
+`vctest.Project(t, opts)` gives the project for your own tests, closed when the test ends. `Root` is the nearest folder at or above the package's that holds `vibranium.config.yaml`.
+
+## Errors point at your code
+
+`vc` checks the files the builders wrote, and the SDK maps each diagnostic back to the builder call that wrote the line it points at. A diagnostic keeps its code, message, help and fixes, and gains a `Site`: the file and line of that call in your Go file (Go gives no column). Its `At` is still the place in the YAML.
+
+`Run` returns a `*vc.CompileError` when the project does not compile. Its message lists each error as `vc check` would, first at your call and then at the YAML:
+
+```go
+var compileErr *vc.CompileError
+if errors.As(err, &compileErr) {
+	for _, d := range compileErr.Diagnostics {
+		fmt.Println(d)
+	}
+}
+```
+
+`p.Check(ctx)` returns the same diagnostics, warnings included, without running anything. A code file and a YAML file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/).
+
+## Drive the engine from code
+
+`vc.Open` opens the project at its root. `Add` puts a builder's file into the project in memory, at `.vibranium/build/go/` plus the path of the Go file that called `vc.TestFile()` (pass a second argument to choose the path). The file ID comes from that path as for any file: a `_test` or `.vc` suffix is dropped, so `services/users/signup_test.go` gives `users.signup`.
+
+```go title="cmd/smoke/main.go"
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+
+	"github.com/v007m/vc-rs/sdks/go/vc"
+)
+
+var smoke = vc.TestFile("Smoke").Tests(vc.Test("listsUsers").Call("users#list"))
+
+func main() {
+	p, err := vc.Open(vc.ProjectOptions{Root: ".", Profile: []string{"local"}})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.Add(smoke, "services/users/smoke.vc.go"); err != nil {
+		log.Fatal(err)
+	}
+	record := false
+	run, err := p.Run(context.Background(), vc.RunOptions{PlanOptions: vc.PlanOptions{Selection: vc.Selection{Select: []string{"users.smoke"}}}, Record: &record})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for event := range run.Events() {
+		if test, ok := event.Test(); ok {
+			log.Println(test.GetId(), test.GetStatus())
+		}
+	}
+	result, err := run.Wait()
+	if err != nil || !result.OK {
+		os.Exit(1)
+	}
+}
+```
+
+`RunOptions` takes the selectors and flags `vc run` does. `Run` returns at once; `Wait` waits for the result (`Status`, `OK`, `Totals` and the compile's `Diagnostics`), and `Events` gives the run's events from the first. Cancel the context to stop the run: the SDK cancels it in the sidecar, as one Ctrl-C stops `vc run`, and `Wait` returns an error wrapping `vc.ErrCancelled`. `Failed: true` reruns the last run's failures, so once `Add` has added files it is a `*vc.OptionError`.
+
+The sidecar starts on the first engine call and stops at `Close`. If its connection breaks, the call that saw it returns a `*vc.ConnectionLostError`, and the next call starts a new sidecar. One project is safe to use from many goroutines; a sidecar runs at most 64 requests at once, and the rest wait their turn.
+
+| Call | Does |
+| --- | --- |
+| `p.Check(ctx)` | Every diagnostic, as `vc check` |
+| `p.Plan(ctx, opts)` | The instances a run would run, as `vc plan` |
+| `p.Export(ctx)` | The files the builders add, as the engine writes them, and the compile's diagnostics |
+| `p.Files()` | The same files as the SDK wrote them, without starting `vc` |
+| `p.Call(ctx, "users#get", vc.Map{"userId": "1"})` | One api call, as `vc call`: `OK`, the response's `Status` and JSON `Body`, and the `Saved` values |
+| `p.ListRuns(ctx, opts)`, `p.GetRun(ctx, id)` | Recorded runs, newest first, and one run in full |
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Python SDK" href="/vc-rs/guides/python-sdk/" description="The same builders and runners in Python, with pytest." />
+  <LinkCard title="vc sdk serve" href="/vc-rs/reference/cli/sdk/" description="The sidecar the SDK starts, and its protocol." />
+  <LinkCard title="Errors and fixes" href="/vc-rs/guides/errors-and-fixes/" description="Read a diagnostic, apply its fix and look up its code." />
+</CardGrid>

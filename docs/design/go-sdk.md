@@ -440,6 +440,7 @@ The cost is a naming convention: only test functions whose name starts with `Tes
 
 - `site/src/content/docs/guides/go-sdk.mdx` (sidebar order after Python), with the same sections as the Python guide: Set up, Write a test, Apis and load files, Typed apis, Inline functions, Summaries, Tool loops, Run it with `go test`, Build for `vc run`, Errors point at your code, Drive the engine, Related.
 - Its examples are checked (D339, the memory's "site examples must check"). `docs_test.go` extracts each `go` block titled `….go` and its `yaml` block into a scratch module, runs it, and compares the emitted YAML, as `test_docs.py` does. Blocks titled `vcgen/…` are written beside them.
+- Built in G6.2: `site/src/content/docs/guides/go-sdk.mdx` (sidebar order 13) has every section but Build for `vc run`, which G7.1 adds with `vc build`; `sdks/go/internal/docs/docs_test.go` writes each titled `go` block into a scratch module, `example.com/shop`, at its title, adds beside each example one `TestDocsEmit<n>` that builds the block's one top-level var, and runs `go test -run '^TestDocsEmit' ./...` there, so every titled block also compiles; an untitled block must parse, as a file or as a function body. The CLI reference (`reference/cli/sdk.mdx`) and the guides index name Go.
 - Updates in the same PRs: `reference/cli/sdk` (`--lang go`, `vcgen/`), `reference/cli/build` (the Go hand-off), the install page (the Go installer), `guides/index.mdx`, the LLD's SDKs section (phase 7: Go built), `cli-workflow.md`, and the PRD's R27/R28.
 
 ## 10. CI
