@@ -5,8 +5,10 @@
 #
 # A macOS dmg is signed, notarised and stapled when the Apple secrets exist, then uploaded as
 # `artifacts-desktop-<target>` with its SHA-256 and an attestation, so the GitHub Release takes
-# it. Without them, and for Windows and Linux (signing comes later), the bundles are uploaded as
-# `desktop-unsigned-<target>`: workflow artifacts the release never takes.
+# it; without them it is uploaded as `desktop-unsigned-<target>`, a workflow artifact the release
+# never takes (the maintainer attaches a locally signed one, D1883). Windows installers (unsigned
+# preview) and Linux packages go to the release as `Vibranium-<target>…` with their SHA-256 and an
+# attestation (D1885).
 # A Windows or Linux job that fails does not fail this workflow (`continue-on-error`), so release.yml's
 # `host` job, which needs this one to succeed, waits only on the macOS jobs (D1750).
 #
@@ -100,7 +102,7 @@ jobs:
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
 
-  # Unsigned until Windows signing exists (D1607): never part of the GitHub Release.
+  # Unsigned until Windows signing exists; published as a preview (D1885).
   windows:
     strategy:
       fail-fast: false
@@ -110,10 +112,12 @@ jobs:
           - { target: aarch64-pc-windows-msvc, runner: windows-11-arm, bundles: nsis }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    # Its bundles are never published, so a failure here must not hold the release back (D1750).
+    # A failure here must not hold the macOS and CLI release back (D1750).
     continue-on-error: true
     permissions:
       contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,16 +147,25 @@ jobs:
           set -euo pipefail
           vc=$(scripts/sdk-unpack-vc.sh dist "${{ matrix.target }}" "$RUNNER_TEMP/vc")
           mkdir -p "$RUNNER_TEMP/out"
-          find target/release/bundle \( -name '*.exe' -o -name '*.msi' \) -exec cp {} "$RUNNER_TEMP/out/" \;
+          name="Vibranium-${{ matrix.target }}"
+          for file in target/release/bundle/nsis/*-setup.exe; do cp "$file" "$RUNNER_TEMP/out/$name-setup.exe"; done
+          for file in target/release/bundle/msi/*.msi; do
+            [[ -f $file ]] && cp "$file" "$RUNNER_TEMP/out/$name.msi"
+          done
           scripts/desktop-budgets.sh "$vc" target/release/vc-desktop.exe "$RUNNER_TEMP"/out/*
           (cd "$RUNNER_TEMP/out" && for file in *; do sha256sum "$file" >"$file.sha256"; done)
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/*.exe
+            ${{ runner.temp }}/out/*.msi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-unsigned-${{ matrix.target }}
+          name: artifacts-desktop-${{ matrix.target }}
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
 
-  # Unsigned, as Linux packages are (D1607): never part of the GitHub Release yet.
+  # Linux packages are unsigned, as is usual; the attestation and checksum verify them (D1885).
   linux:
     strategy:
       fail-fast: false
@@ -162,10 +175,12 @@ jobs:
           - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    # Its bundles are never published, so a failure here must not hold the release back (D1750).
+    # A failure here must not hold the macOS and CLI release back (D1750).
     continue-on-error: true
     permissions:
       contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,11 +213,18 @@ jobs:
           set -euo pipefail
           vc=$(scripts/sdk-unpack-vc.sh dist "${{ matrix.target }}" "$RUNNER_TEMP/vc")
           mkdir -p "$RUNNER_TEMP/out"
-          find target/release/bundle \( -name '*.deb' -o -name '*.AppImage' \) -exec cp {} "$RUNNER_TEMP/out/" \;
+          name="Vibranium-${{ matrix.target }}"
+          for file in target/release/bundle/deb/*.deb; do cp "$file" "$RUNNER_TEMP/out/$name.deb"; done
+          for file in target/release/bundle/appimage/*.AppImage; do cp "$file" "$RUNNER_TEMP/out/$name.AppImage"; done
           scripts/desktop-budgets.sh "$vc" target/release/vc-desktop "$RUNNER_TEMP"/out/*
           (cd "$RUNNER_TEMP/out" && for file in *; do sha256sum "$file" >"$file.sha256"; done)
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/*.deb
+            ${{ runner.temp }}/out/*.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-unsigned-${{ matrix.target }}
+          name: artifacts-desktop-${{ matrix.target }}
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
