@@ -120,8 +120,10 @@ func CEL(label, expr string) Check
 func BodyEquals(v Valueish) Check     // also Errors, RPCError (a jsonrpc `error`), Messages, AI, Replace
 func CheckAt(path []string, v Valueish) Check // any key under expect, as written
 func Custom[F Function](f F) Check   // a hook or an inline Go function; entries add up
-func Score(label, scorer string, keys Object) Check
+func Score(label string, scorer Scorer, keys Object) Check   // MatchScorer, NumericScorer, …
+func PluginScore(label, scorer string, keys Object) Check     // a scorer a plugin adds (V2328)
 func Judge(label, judge, rubric string, keys Object) Check
+func Embedding(label, api string, expected Valueish, keys Object) Check
 ```
 
 ### 3.3 Files, tests, actions and apis
@@ -145,10 +147,11 @@ func (b TestBuilder) Expect(checks ...Check) TestBuilder
 func (b TestBuilder) Save(v Valueish) TestBuilder
 func (b TestBuilder) Repeat(n int) TestBuilder                          // Retry, Timeout, Poll(Polling), Skip, AllowFailure
 func (b TestBuilder) Steps(actions ...Action) TestBuilder               // Defaults(Defaults{Auth, Headers, Query, Expect})
-func (b TestBuilder) Matrix(m Object) TestBuilder
+func (b TestBuilder) Matrix(cells Valueish) TestBuilder                 // merged; Obj keeps the order
 func (b TestBuilder) Summary(s Summary) TestBuilder                     // typed struct, D1344 parity
 func (b TestBuilder) Loop(l LoopOptions) TestBuilder                    // D1373 parity
-func (b TestBuilder) Tools(t Object) TestBuilder
+func (b TestBuilder) Tools(t Valueish) TestBuilder                      // ToolResult, ToolResults, ToolCall, ToolError
+func SimUser(api string, scenario Valueish, opts ...SimUserOptions) Object // loop.user (D1371)
 
 type Action interface{ action() }
 func Call(api string) CallAction                        // .Vars(…), .Save(…), .Expect(…), .ID, .Cache, .ForEach
@@ -176,6 +179,8 @@ func Sourced(f File, path string) File                  // choose the source pat
 ```
 
 Tests and actions (G2.4) share their setters through embedded generic key sets, `request[B]`, `runnable[B]` and `actionKeys[B]`, over one `base[B]` that holds the node and how a new node becomes the builder `B` again; so `Test("t").Vars(…)` is still a `TestBuilder`. A test file has no `Defaults` key, so the builder has none; `TestBuilder.Defaults` sets what its `steps` start from. `Polling` and `LoopOptions` are structs whose zero fields are left out.
+
+Evals (G2.6) are `vc/scores.go`, `summary.go` and `conversation.go`. `Summary`, `OverallEntry`, `SummaryEntry` and `Distribution` are structs in the schema's key order, their nil and zero fields left out; `Summary.Scores` is a Go map, so its labels are written in key order.
 
 Api and load files (G2.5) are `vc/api.go`, `apifile.go` and `loadfile.go`. A websocket api is `Type(WebSocket)` with `Exchange`; it has no block of its own. Named string and bool types, such as `APIType`, are written as their values.
 

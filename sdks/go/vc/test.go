@@ -118,3 +118,9 @@ func (t TestBuilder) DisallowFailure() TestBuilder { return t.set("allowFailure"
 
 // ReuseOnly runs the test only when another test reuses it.
 func (t TestBuilder) ReuseOnly() TestBuilder { return t.set("reuseOnly", true, replaceIt) }
+
+// Matrix merges cells to cross with the rows (D1314): Matrix(Obj("model", []string{"gpt-6", "o3"})).
+func (t TestBuilder) Matrix(cells Valueish) TestBuilder { return t.set("matrix", cells, mergeIt) }
+
+// Summary is the test's run-level reducers over its scores and calls (D1300).
+func (t TestBuilder) Summary(s Summary) TestBuilder { return t.set("summary", s, replaceIt) }
