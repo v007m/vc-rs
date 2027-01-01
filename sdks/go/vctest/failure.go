@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,22 +159,24 @@ func exchangeLines(x *resultsv1.Exchange) []string {
 	return lines
 }
 
-// thrownFor are the inline functions' failures whose message the test's failure holds, each
-// with its stack less the SDK's frames.
+// thrownFor is the inline function's failure the test's failure names, with its stack less the
+// SDK's frames. vc's message holds the whole *CallbackError text, which names the callback's ID,
+// so each failure goes with the test that raised it, and is given once.
 func (s *session) thrownFor(message string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var lines []string
-	for _, failed := range s.failed {
-		if message == "" || !strings.Contains(message, failed.Err.Error()) {
+	for i, failed := range s.failed {
+		if !strings.Contains(message, failed.Error()) {
 			continue
 		}
-		lines = append(lines, "", fmt.Sprintf("inline function %s (%s): %v", failed.Entry.ID, vc.FormatSite(failed.Entry.Site, s.p.Root()), failed.Err))
+		s.failed = slices.Delete(s.failed, i, i+1)
+		lines := []string{"", fmt.Sprintf("inline function %s (%s): %v", failed.Entry.ID, vc.FormatSite(failed.Entry.Site, s.p.Root()), failed.Err)}
 		if failed.Stack != nil {
 			lines = append(lines, userStack(failed.Stack))
 		}
+		return lines
 	}
-	return lines
+	return nil
 }
 
 // sdkFolder is the SDK module's folder, whose frames a stack leaves out.
