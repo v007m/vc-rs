@@ -38,12 +38,12 @@ func exported(ctx context.Context, opts Options) buildstatus.Status {
 	export, err := p.Export(ctx)
 	var compile *vc.CompileError
 	if errors.As(err, &compile) {
-		return notCompiled(p.Root(), compile.Diagnostics)
+		return notCompiled(p, compile.Diagnostics)
 	}
 	if err != nil {
 		return failed(err.Error())
 	}
-	lines, broken := codeDiagnostics(p.Root(), export.Diagnostics)
+	lines, broken := codeDiagnostics(p, export.Diagnostics)
 	if broken {
 		return buildstatus.Status{Failed: true, Lines: append(lines, "error: the code tests do not compile")}
 	}
@@ -59,14 +59,15 @@ func exported(ctx context.Context, opts Options) buildstatus.Status {
 
 // notCompiled is a build whose project gave no program: the code files' diagnostics, then each
 // error in the project's other files, which stopped the compile too.
-func notCompiled(root string, diagnostics []vc.Diagnostic) buildstatus.Status {
-	lines, broken := codeDiagnostics(root, diagnostics)
+func notCompiled(p *vc.Project, diagnostics []vc.Diagnostic) buildstatus.Status {
+	lines, broken := codeDiagnostics(p, diagnostics)
+	own := ownFiles(p)
 	if broken {
 		return buildstatus.Status{Failed: true, Lines: append(lines, "error: the code tests do not compile")}
 	}
 	for _, d := range diagnostics {
-		if d.Severity == vc.SeverityError && !isCode(d) {
-			lines = append(lines, d.Format(root))
+		if d.Severity == vc.SeverityError && !own(d) {
+			lines = append(lines, d.Format(p.Root()))
 		}
 	}
 	return buildstatus.Status{Failed: true, Lines: append(lines, "error: the project does not compile, so nothing was built; `vc check` lists every error")}
@@ -76,24 +77,39 @@ func failed(message string) buildstatus.Status {
 	return buildstatus.Status{Failed: true, Lines: []string{"error: " + message}}
 }
 
-// codeDiagnostics are the diagnostics in the code files, which are the build's to report, and
-// whether one is an error.
-func codeDiagnostics(root string, diagnostics []vc.Diagnostic) ([]string, bool) {
+// codeDiagnostics are the diagnostics in this Run's own files, which are the build's to report,
+// and whether one is an error. Another package's built files are its own build's to report.
+func codeDiagnostics(p *vc.Project, diagnostics []vc.Diagnostic) ([]string, bool) {
 	var lines []string
-	broken := false
+	broken, own := false, ownFiles(p)
 	for _, d := range diagnostics {
-		if !isCode(d) {
+		if !own(d) {
 			continue
 		}
-		lines = append(lines, d.Format(root))
+		lines = append(lines, d.Format(p.Root()))
 		broken = broken || d.Severity == vc.SeverityError
 	}
 	return lines, broken
 }
 
-// isCode is a diagnostic in a code file: at a builder call, or in a built file.
-func isCode(d vc.Diagnostic) bool {
-	return d.Site != nil || (d.At != nil && strings.HasPrefix(d.At.File, buildstatus.Root))
+// ownFiles tells a diagnostic in a file this Run added: at one of its builder calls, or at one
+// of its overlay paths.
+func ownFiles(p *vc.Project) func(vc.Diagnostic) bool {
+	files := p.Files()
+	return func(d vc.Diagnostic) bool {
+		if d.Site != nil {
+			return true
+		}
+		_, ok := files[pathOf(d)]
+		return ok
+	}
+}
+
+func pathOf(d vc.Diagnostic) string {
+	if d.At == nil {
+		return ""
+	}
+	return d.At.File
 }
 
 // writeBuild writes each exported file, and its map when the project added it, in path order.
@@ -138,11 +154,26 @@ func buildPath(root, path string) (string, error) {
 	return filepath.Join(root, filepath.FromSlash(path)), nil
 }
 
+// writeFile replaces path whole: the text goes to a temp file beside it, which is renamed over
+// it, so another package's build, compiling the project meanwhile, never reads half a file. The
+// temp name starts with a dot and has no YAML suffix, so no compile reads it either.
 func writeFile(path, text string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(text), 0o600)
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err = tmp.WriteString(text); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // skipped is the line for a test or file the build left out (D1075, D1105).

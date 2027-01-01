@@ -56,6 +56,31 @@ func TestBuildModeFailsWhenTheProjectsYAMLDoesNotCompile(t *testing.T) {
 	}
 }
 
+func TestBuildModeReportsOnlyItsOwnFilesDiagnostics(t *testing.T) {
+	status := built(t, vc.TestFile("FOREIGN").Tests(vc.Test("listsUsers").Call("users#list")))
+	if status.Failed || len(status.Written) != 2 || strings.Contains(strings.Join(status.Lines, "\n"), "other/x.test.yaml") {
+		t.Errorf("another package's file counted as this one's: %+v", status)
+	}
+}
+
+func TestBuiltFilesAreReplacedWholeNeverWrittenInPlace(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a", "b.test.yaml")
+	if err := writeFile(path, "old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(path, "new"); err != nil {
+		t.Fatalf("a read-only file is replaced, not opened for writing: %v", err)
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	if text, _ := os.ReadFile(path); string(text) != "new" || len(entries) != 1 { //nolint:gosec // the test's own temp file
+		t.Errorf("%q, %d entries", text, len(entries))
+	}
+}
+
 func TestBuildModeWritesEachFileWithItsMap(t *testing.T) {
 	status := built(t, orders)
 	path := buildstatus.Root + "orders.test.yaml"
