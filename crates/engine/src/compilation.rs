@@ -80,7 +80,7 @@ impl Engine {
     /// Compiles the project with `overlay` (unsaved text by project-relative path) in place of
     /// the files on disk, as [`Engine::check`] does, and keeps the program when the compile, as
     /// a run's, found no error; the report still has every diagnostic the check finds. An
-    /// overlay path may also be an api, test or load path under `.vibranium/build/<ts|py>/`,
+    /// overlay path may also be an api, test or load path under `.vibranium/build/<ts|py|go>/`,
     /// which stands in for the YAML `vc build` writes there: its file ID is that of the path it
     /// mirrors, so a project file with the same ID is V2001 (D335).
     ///

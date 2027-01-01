@@ -1,4 +1,4 @@
-//! Discovery reads what `vc build` wrote under `.vibranium/build/<ts|py>/`, though the project's
+//! Discovery reads what `vc build` wrote under `.vibranium/build/<ts|py|go>/`, though the project's
 //! ignore files leave `.vibranium/` out, and nothing else in `.vibranium/` (D335, D1081).
 
 use std::fs;
@@ -36,12 +36,18 @@ fn the_build_output_is_read_though_gitignored_and_the_rest_of_vibranium_is_not()
         (BUILT, "tests: []\n"),
         (".vibranium/build/ts/services/users/crud.test.yaml.map.json", "{}"),
         (".vibranium/build/py/services/users/crud.test.yaml", "tests: []\n"),
-        (".vibranium/build/go/services/users/crud.test.yaml", "tests: []\n"),
+        (".vibranium/build/go/services/users/signup.test.yaml", "tests: []\n"),
+        (".vibranium/build/java/services/users/crud.test.yaml", "tests: []\n"),
         (".vibranium/reports/1/x.test.yaml", "tests: []\n"),
         (".vibranium/cache/compile.bin", "x"),
     ]);
     let (files, assets) = found(&dir, &SourceFilter::new(&["services/**"], &["services/legacy"]).unwrap());
-    let built = [".vibranium/build/py/services/users/crud.test.yaml", BUILT, "services/users/users.api.yaml"];
+    let built = [
+        ".vibranium/build/go/services/users/signup.test.yaml",
+        ".vibranium/build/py/services/users/crud.test.yaml",
+        BUILT,
+        "services/users/users.api.yaml",
+    ];
     assert_eq!(files, built);
     assert!(assets.iter().all(|asset| !asset.starts_with(".vibranium")), "{assets:?}");
     let file = SourcePath::new(BUILT).unwrap();

@@ -204,7 +204,7 @@ impl Engine {
     }
 
     /// `text` as an overlay path an SDK compiles ([`Engine::compile`]): a path the editor checks
-    /// ([`Engine::editor_path`]), or an api, test or load path under `.vibranium/build/<ts|py>/`,
+    /// ([`Engine::editor_path`]), or an api, test or load path under `.vibranium/build/<ts|py|go>/`,
     /// which stands in for the YAML `vc build` writes there (D335). The rest of `.vibranium/`
     /// stays refused, and so does a mirror path through a linked folder or a file that links
     /// out of the project (D1046).

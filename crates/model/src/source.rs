@@ -181,8 +181,8 @@ const KIND_PATTERNS: [(&str, FileKind); 8] = [
 const FILE_EXTENSIONS: [&str; 2] = ["yaml", "json"];
 
 /// The folders `vc build` writes code tests to as YAML, one per SDK language, each mirroring the
-/// source paths below it (D335).
-pub const BUILD_ROOTS: [&str; 2] = [".vibranium/build/ts/", ".vibranium/build/py/"];
+/// source paths below it (D335, D1891).
+pub const BUILD_ROOTS: [&str; 3] = [".vibranium/build/ts/", ".vibranium/build/py/", ".vibranium/build/go/"];
 
 /// The path a file in a [`BUILD_ROOTS`] folder mirrors: `services/users/crud.test.yaml` for
 /// `.vibranium/build/ts/services/users/crud.test.yaml`; `None` for a path outside them.

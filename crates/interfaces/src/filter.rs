@@ -19,7 +19,7 @@ const BUILD: &str = ".vibranium/build";
 /// one folder and `**` crosses folders. An exclude glob that matches a folder leaves out
 /// everything in it. With no include globs, every file is included. `.vibranium/` and `.git/`
 /// folders are always left out, but for the files `vc build` wrote under
-/// `.vibranium/build/<ts|py>/`, which the globs never leave out (D335);
+/// `.vibranium/build/<ts|py|go>/`, which the globs never leave out (D335);
 /// [`SourceFilter::default`] also leaves out `node_modules` ones.
 #[derive(Clone, Debug)]
 pub struct SourceFilter {
@@ -226,12 +226,15 @@ mod tests {
         let filter = SourceFilter::new(&["services/**"], &["services/legacy"]).unwrap();
         assert!(allows(&filter, ".vibranium/build/ts/services/users/crud.test.yaml"));
         assert!(allows(&filter, ".vibranium/build/py/services/legacy/old.test.yaml"));
-        assert!(!allows(&filter, ".vibranium/build/go/services/users/crud.test.yaml"), "only ts and py");
+        assert!(allows(&filter, ".vibranium/build/go/services/users/signup.test.yaml"));
+        assert!(!allows(&filter, ".vibranium/build/java/services/users/crud.test.yaml"), "only ts, py and go");
         assert!(!allows(&filter, ".vibranium/reports/x.test.yaml") && !allows(&filter, ".vibranium/x.api.yaml"));
-        for folder in [".vibranium", ".vibranium/build", ".vibranium/build/ts", ".vibranium/build/py"] {
+        for folder in
+            [".vibranium", ".vibranium/build", ".vibranium/build/ts", ".vibranium/build/py", ".vibranium/build/go"]
+        {
             assert!(!filter.skips(folder), "{folder} leads to the build output");
         }
-        assert!(filter.skips(".vibranium/cache") && filter.skips(".vibranium/build/go"));
+        assert!(filter.skips(".vibranium/cache") && filter.skips(".vibranium/build/java"));
         assert!(filter.skips(".vibranium/history.db"));
     }
 
