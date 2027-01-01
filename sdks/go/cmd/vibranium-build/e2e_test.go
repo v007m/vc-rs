@@ -129,9 +129,15 @@ func TestTheEntryBuildsEachTestVibraniumFunctionsFiles(t *testing.T) {
 }
 
 func TestAPackageThatDoesNotBuildFailsTheBuild(t *testing.T) {
-	dir := scratch(t, map[string]string{"vibranium.config.yaml": "syntaxVersion: 2\n", "broken/broken_test.go": "package broken\n\nvar x int = \"text\"\n"})
-	if code, out := vcBuild(t, dir, "build"); code != buildFailed || !strings.Contains(out, "error: go test did not build the code tests") {
-		t.Errorf("exit %d:\n%s", code, out)
+	entry := "\n\nimport \"testing\"\n\nfunc TestVibranium(t *testing.T) {}\n"
+	for name, text := range map[string]string{
+		"a type error":   "package broken\n\nvar x int = \"text\"" + entry,
+		"a syntax error": "package broken\n\nfunc {" + entry,
+	} {
+		dir := scratch(t, map[string]string{"vibranium.config.yaml": "syntaxVersion: 2\n", "broken/broken_test.go": text})
+		if code, out := vcBuild(t, dir, "build"); code != buildFailed || !strings.Contains(out, "error: go test did not build the code tests") {
+			t.Errorf("%s: exit %d:\n%s", name, code, out)
+		}
 	}
 }
 
@@ -156,5 +162,18 @@ func TestAVendoredModuleBuildsOfflineWithTheEntryAsATool(t *testing.T) {
 	}
 	if code, out := vcBuildIn(t, dir, "-mod=vendor", "build"); code != built || !strings.Contains(out, "built 1 file") {
 		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestAProjectWithNoBuildEntriesBuildsNothingAndPasses(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"no Go packages": {"vibranium.config.yaml": "syntaxVersion: 2\n", "services/users/users.api.yaml": "apis: []\n"},
+		"no TestVibranium": {"vibranium.config.yaml": "syntaxVersion: 2\n", "util/util.go": "package util\n\nfunc One() int { return 1 }\n",
+			"util/util_test.go": "package util\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) { t.Fatal(\"not a build entry\") }\n"},
+	} {
+		dir := scratch(t, files)
+		if code, out := vcBuild(t, dir, "build"); code != built || !strings.Contains(out, "built 0 files") {
+			t.Errorf("%s: exit %d:\n%s", name, code, out)
+		}
 	}
 }

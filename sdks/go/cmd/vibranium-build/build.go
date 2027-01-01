@@ -27,6 +27,14 @@ func build(ctx context.Context, root string, portable bool, out io.Writer) int {
 		say(out, "warning: %s:%d calls %s while the tests load, so the build freezes its value; "+
 			"use vc.Fake.* for a value per run, or ${now} for the time", f.file, f.line, f.call)
 	}
+	packages, err := entries(ctx, root)
+	if err != nil {
+		say(out, "error: %v", err)
+		return buildFailed
+	}
+	if len(packages) == 0 {
+		return report(nil, portable, out)
+	}
 	dir, err := os.MkdirTemp("", "vibranium-build-")
 	if err != nil {
 		say(out, "error: %v", err)
