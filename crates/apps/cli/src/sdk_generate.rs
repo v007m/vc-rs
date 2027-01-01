@@ -4,26 +4,50 @@
 
 use std::path::{Path, PathBuf};
 
-use clap::{Args, ValueEnum};
+use clap::Args;
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use vc_engine::{Engine, SdkGenerateRequest, SdkLang, SourcePath};
 
 use crate::{Outcome, outcome, project};
 
-/// The SDK to write for.
-#[derive(Clone, Copy, ValueEnum)]
-pub enum Lang {
-    /// `vc.gen.ts`, for `@v007m/vibranium-sdk`.
-    Ts,
-    /// The `vc_gen` package, for `vibranium`.
-    Py,
+/// One SDK `vc sdk generate` writes for: a registry entry.
+struct Sdk {
+    /// Its `--lang` value.
+    name: &'static str,
+    /// What `--lang <name>` writes, for the help.
+    about: &'static str,
+    lang: SdkLang,
+    /// Whether the root's manifest names it.
+    detect: fn(&Path) -> bool,
+}
+
+/// Every SDK `vc sdk generate` writes for.
+const SDKS: [Sdk; 2] = [
+    Sdk {
+        name: "ts",
+        about: "`vc.gen.ts`, for `@v007m/vibranium-sdk`.",
+        lang: SdkLang::Ts,
+        detect: |root| root.join("package.json").is_file(),
+    },
+    Sdk {
+        name: "py",
+        about: "The `vc_gen` package, for `vibranium`.",
+        lang: SdkLang::Py,
+        detect: |root| root.join("pyproject.toml").is_file(),
+    },
+];
+
+/// The `--lang` values, one per SDK.
+fn lang_names() -> PossibleValuesParser {
+    PossibleValuesParser::new(SDKS.map(|sdk| PossibleValue::new(sdk.name).help(sdk.about)))
 }
 
 /// `vc sdk generate`.
 #[derive(Args)]
 pub struct GenerateArgs {
     /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`.
-    #[arg(long, value_enum)]
-    lang: Option<Lang>,
+    #[arg(long, value_parser = lang_names())]
+    lang: Option<String>,
     /// The folder to write into; the project root when left out.
     #[arg(long, value_name = "PATH")]
     out: Option<PathBuf>,
@@ -43,7 +67,7 @@ pub fn run(args: &GenerateArgs, project: Option<&Path>) -> anyhow::Result<Outcom
         Err(outcome) => return Ok(outcome),
     };
     let root = located.engine.root().to_path_buf();
-    let Some(lang) = args.lang.map(sdk_lang).or_else(|| detected(&root)) else {
+    let Some(lang) = args.lang.as_deref().map_or_else(|| detected(&root), named) else {
         return Ok(Outcome::Helped(
             "cannot tell which SDK to write for".to_owned(),
             Some("give `--lang ts` or `--lang py`".to_owned()),
@@ -110,18 +134,16 @@ fn write(engine: &Engine, request: &SdkGenerateRequest, out: &Path) -> Outcome {
     Outcome::Done
 }
 
-const fn sdk_lang(lang: Lang) -> SdkLang {
-    match lang {
-        Lang::Ts => SdkLang::Ts,
-        Lang::Py => SdkLang::Py,
-    }
+/// The SDK `--lang <name>` names.
+fn named(name: &str) -> Option<SdkLang> {
+    SDKS.iter().find(|sdk| sdk.name == name).map(|sdk| sdk.lang)
 }
 
 /// The SDK the root's manifest names: `package.json` or `pyproject.toml`, but not both.
 fn detected(root: &Path) -> Option<SdkLang> {
-    match (root.join("package.json").is_file(), root.join("pyproject.toml").is_file()) {
-        (true, false) => Some(SdkLang::Ts),
-        (false, true) => Some(SdkLang::Py),
+    let mut found = SDKS.iter().filter(|sdk| (sdk.detect)(root));
+    match (found.next(), found.next()) {
+        (Some(sdk), None) => Some(sdk.lang),
         _ => None,
     }
 }

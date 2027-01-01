@@ -2,7 +2,7 @@
 //! api gets its vars (named by its own `vars:` and the `${var.*}` its request reads, directly
 //! or through another var), each optional when any level gives it a value, typed by that value;
 //! and the paths of its response schema. Each export of a hook file under `hooks/` gets a name.
-//! The TypeScript and Python renderers turn these shapes into files.
+//! Each SDK's renderer, an entry of [`RENDERERS`], turns these shapes into files.
 
 use std::collections::BTreeMap;
 
@@ -10,6 +10,7 @@ use vc_interfaces::Discovery;
 use vc_model::{Api, FileKind, Matcher, Namespace, Program, Reference, Segment, SourcePath, TemplateValue};
 
 use crate::authoring::refused;
+use crate::edit::internal;
 use crate::explain::body_references;
 use crate::project::{invalid, sources_error};
 use crate::sdk_paths::response_paths;
@@ -18,9 +19,24 @@ use crate::{Engine, EngineError, sdk_generate_py, sdk_generate_ts};
 /// The folder hook files live in, at the project root.
 const HOOKS: &str = "hooks/";
 
+/// One SDK's files, by path, from the shapes.
+type Render = fn(&Shapes) -> BTreeMap<String, String>;
+
+/// How `vc sdk generate` writes for one SDK: a registry entry.
+struct SdkRenderer {
+    lang: SdkLang,
+    render: Render,
+}
+
+/// Every SDK `vc sdk generate` writes for.
+const RENDERERS: [SdkRenderer; 2] = [
+    SdkRenderer { lang: SdkLang::Ts, render: sdk_generate_ts::render },
+    SdkRenderer { lang: SdkLang::Py, render: sdk_generate_py::render },
+];
+
 /// The SDK `vc sdk generate` writes for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[expect(clippy::exhaustive_enums, reason = "matched by the apps, one arm per SDK; every user is in this repo (D160)")]
+#[expect(clippy::exhaustive_enums, reason = "named by the apps, one entry per SDK; every user is in this repo (D160)")]
 pub enum SdkLang {
     /// `vc.gen.ts`, for `@v007m/vibranium-sdk` (D1077).
     #[default]
@@ -107,7 +123,8 @@ impl Engine {
     /// # Errors
     ///
     /// [`EngineError::Invalid`] when those files have errors, [`EngineError::Selection`] for an
-    /// ID no api file has, and [`EngineError::Sources`] when the project cannot be read.
+    /// ID no api file has, [`EngineError::Sources`] when the project cannot be read, and
+    /// [`EngineError::Internal`] for an SDK with no renderer.
     pub fn sdk_generate(&self, request: &SdkGenerateRequest) -> Result<GeneratedCode, EngineError> {
         let found = self.discover()?;
         let ids = api_file_ids(&found, &request.files)?;
@@ -119,13 +136,11 @@ impl Engine {
                 return Err(invalid(diagnostics, files, notices));
             }
         };
+        let renderer = RENDERERS.iter().find(|renderer| renderer.lang == request.lang);
+        let render = renderer.ok_or_else(|| internal(format!("no renderer for {:?}", request.lang)))?.render;
         let files = api_files(&program, &compiled.files);
         let shapes = Shapes { files, hooks: self.hook_names(&found)? };
-        let files = match request.lang {
-            SdkLang::Ts => sdk_generate_ts::render(&shapes),
-            SdkLang::Py => sdk_generate_py::render(&shapes),
-        };
-        Ok(GeneratedCode { files })
+        Ok(GeneratedCode { files: render(&shapes) })
     }
 
     /// The names of the exports of each hook file under `hooks/`, by name; a name two files
