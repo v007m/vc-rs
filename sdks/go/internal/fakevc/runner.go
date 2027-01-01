@@ -93,9 +93,11 @@ func fileInstances(path, text string) []instance {
 }
 
 func (s *Server) runnerPlan(p map[string]any) (any, error) {
-	planned := []any{}
+	planned, ids := []any{}, selected(p)
 	for n, f := range s.instances(fmt.Sprint(p["program"])) {
-		planned = append(planned, f.planned(n+1))
+		if chosen(f, ids) {
+			planned = append(planned, f.planned(n+1))
+		}
 	}
 	line, _ := json.Marshal(p)
 	return Message{"line": string(line), "tree": "", "instances": len(planned), "notices": []any{}, "planned": planned}, nil

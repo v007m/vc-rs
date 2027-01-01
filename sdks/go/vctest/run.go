@@ -27,10 +27,12 @@ type instance struct {
 	key     key
 }
 
-// file is one vc test file's instances, in plan order.
+// file is one vc test file's instances, in plan order. A narrowed file's plan was cut by
+// Select or Tags, so its run names each instance rather than the file or its tests.
 type file struct {
 	id        string
 	instances []instance
+	narrowed  bool
 }
 
 // Run runs the project's tests as subtests of t: one per vc test file, then one per test
@@ -80,12 +82,58 @@ func (s *session) plan(ctx context.Context) ([]file, error) {
 		return nil, err
 	}
 	files := grouped(plan.Planned)
+	if len(s.opts.Select) > 0 || len(s.opts.Tags) > 0 {
+		if err := s.numberInstances(ctx, files); err != nil {
+			return nil, err
+		}
+	}
+	return s.withEmpty(files), nil
+}
+
+// withEmpty adds each selected added file the plan has no instances of.
+func (s *session) withEmpty(files []file) []file {
 	for _, id := range s.p.FileIDs() {
-		if !slices.ContainsFunc(files, func(f file) bool { return f.id == id }) && (len(s.opts.Select) == 0 || slices.Contains(s.opts.Select, id)) {
+		planned := slices.ContainsFunc(files, func(f file) bool { return f.id == id })
+		if !planned && (len(s.opts.Select) == 0 || slices.Contains(s.opts.Select, id)) {
 			files = append(files, file{id: id})
 		}
 	}
-	return files, nil
+	return files
+}
+
+// numberInstances gives a narrowed plan's instances their ordinals in their whole tests, as
+// `test:n` counts them (D140), from a plan of their files alone.
+func (s *session) numberInstances(ctx context.Context, files []file) error {
+	owners := make([]string, len(files))
+	for i, f := range files {
+		owners[i] = f.id
+	}
+	if len(owners) == 0 {
+		return nil
+	}
+	whole, err := s.p.Plan(ctx, vc.PlanOptions{Selection: vc.Selection{Select: owners}})
+	if err != nil {
+		return err
+	}
+	ordinals := map[key]int{}
+	for _, f := range grouped(whole.Planned) {
+		for _, inst := range f.instances {
+			ordinals[inst.key] = inst.ordinal
+		}
+	}
+	for i := range files {
+		files[i].narrowed = true
+		renumber(files[i].instances, ordinals)
+	}
+	return nil
+}
+
+func renumber(instances []instance, ordinals map[key]int) {
+	for i := range instances {
+		if n, ok := ordinals[instances[i].key]; ok {
+			instances[i].ordinal = n
+		}
+	}
 }
 
 func grouped(planned []*vc.PlannedInstance) []file {
@@ -126,9 +174,10 @@ func (s *session) runFile(t *testing.T, f file) {
 	t.Cleanup(fr.wait)
 }
 
-// selectors are the selection for chosen: the whole file, whole tests, or instances (`test:n`).
+// selectors are the selection for chosen: the whole file, whole tests, or instances (`test:n`);
+// only instances when Select or Tags narrowed the plan.
 func selectors(f file, chosen map[key]bool) []string {
-	if len(chosen) == len(f.instances) {
+	if !f.narrowed && len(chosen) == len(f.instances) {
 		return []string{f.id}
 	}
 	var out []string
@@ -151,7 +200,7 @@ func testSelectors(f file, test string, chosen map[key]bool) []string {
 			some = append(some, fmt.Sprintf("%s:%d", test, inst.ordinal))
 		}
 	}
-	if len(some) == every {
+	if !f.narrowed && len(some) == every {
 		return []string{test}
 	}
 	return some
