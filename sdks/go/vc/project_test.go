@@ -252,3 +252,19 @@ func releaseWarnings(t *testing.T, name string) []Warning {
 	}
 	return warned
 }
+
+func TestAMalformedPinnedCompileStillReleasesItsPin(t *testing.T) {
+	p := opened(t, here(t))
+	_ = p.Add(TestFile("MANGLE").Tests(Test("t").Call("a")), "mangle_test.go")
+	var protocol *ProtocolError
+	for range MostPinned + 1 {
+		if _, err := p.Check(context.Background()); !errors.As(err, &protocol) {
+			t.Fatalf("got %v", err)
+		}
+	}
+	other := opened(t, here(t))
+	_ = other.Add(TestFile("NOHANDLE").Tests(Test("t").Call("a")), "nohandle_test.go")
+	if _, err := other.Check(context.Background()); !errors.As(err, &protocol) || !strings.Contains(err.Error(), "no program handle") {
+		t.Errorf("no handle: %v", err)
+	}
+}

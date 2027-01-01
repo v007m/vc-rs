@@ -62,7 +62,25 @@ func (e engine) compile(ctx context.Context, overlay map[string]string, pin bool
 	if err != nil {
 		return nil, public(err)
 	}
-	return resp, decode(raw, resp)
+	if err := decode(raw, resp); err != nil {
+		return nil, e.dropPin(raw, err)
+	}
+	return resp, nil
+}
+
+// dropPin releases the handle a pinned compile's malformed answer still names, so vc holds no
+// pin no one knows of, and says whether it could.
+func (e engine) dropPin(raw json.RawMessage, failed error) error {
+	var loose struct {
+		Program string `json:"program"`
+	}
+	if json.Unmarshal(raw, &loose) != nil || loose.Program == "" {
+		return &ProtocolError{Reason: failed.Error() + "; no program handle could be read from it, so vc may hold its pin until the session ends"}
+	}
+	if err := e.release(context.Background(), loose.Program); err != nil {
+		return &ProtocolError{Reason: fmt.Sprintf("%v; releasing its program %s failed too: %v", failed, loose.Program, err)}
+	}
+	return failed
 }
 
 func (e engine) release(ctx context.Context, program string) error {
