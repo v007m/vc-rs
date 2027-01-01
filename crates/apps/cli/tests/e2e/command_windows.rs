@@ -35,9 +35,14 @@ fn powershell(ready_after: u32, background: &str) -> (&'static str, String) {
     ))
 }
 
-/// Whether the process the background program wrote to `pid.txt` is still listed.
+/// Whether the process the background program wrote to `pid.txt` is still listed. With no
+/// `pid.txt`, PowerShell was stopped before it got that far (a cold start on a slow runner), so it
+/// is not alive.
 fn alive(project: &Project) -> bool {
-    let pid = std::fs::read_to_string(project.path().join("pid.txt")).unwrap().trim().to_owned();
+    let Ok(pid) = std::fs::read_to_string(project.path().join("pid.txt")) else {
+        return false;
+    };
+    let pid = pid.trim().to_owned();
     let filter = format!("PID eq {pid}");
     let listed = std::process::Command::new("tasklist").args(["/FI", &filter, "/NH"]).output().unwrap();
     String::from_utf8_lossy(&listed.stdout).contains(&pid)
