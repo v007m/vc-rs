@@ -12,6 +12,7 @@ import (
 var direct = map[string]string{
 	"github.com/sigstore/sigstore-go": "verifies the release archive's build attestation (D1910); Apache-2.0",
 	"github.com/ulikunitz/xz":         "reads the .tar.xz release archives (D1894); BSD-3-Clause",
+	"github.com/golang/snappy":        "reads a bundle the attestations API stores at its bundle_url, as gh does; already in sigstore-go's graph; BSD-3-Clause",
 }
 
 func TestTheInstallerRequiresOnlyReviewedModules(t *testing.T) {

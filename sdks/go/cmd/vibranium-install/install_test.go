@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golang/snappy"
 	"github.com/ulikunitz/xz"
 )
 
@@ -130,7 +131,9 @@ func release(t *testing.T, archive []byte, sums map[string]string) (*httptest.Se
 		asked = append(asked, r.URL.Path+" "+r.Header.Get("Authorization"))
 		switch name := strings.TrimPrefix(r.URL.Path, "/download/v0.5.0/"); {
 		case r.URL.Path == "/api/attestations/sha256:"+digest:
-			_, _ = io.WriteString(w, `{"attestations":[{"bundle":{"mediaType":"x"}},{"bundle":null,"bundle_url":"https://x"}]}`)
+			_, _ = fmt.Fprintf(w, `{"attestations":[{"bundle":{"mediaType":"x"}},{"bundle":null,"bundle_url":"https://%s/blob/1"}]}`, r.Host) //nolint:gosec // a test server's JSON
+		case r.URL.Path == "/blob/1":
+			_, _ = w.Write(snappy.Encode(nil, []byte(`{"mediaType":"y"}`)))
 		case strings.HasPrefix(name, "vc-cli-") && !strings.HasSuffix(name, ".sha256"):
 			_, _ = w.Write(archive)
 		case sums[name] != "":
@@ -168,7 +171,7 @@ func TestAVerifiedArchiveInstallsVcOnceIntoTheCache(t *testing.T) {
 	if body, _ := os.ReadFile(want); string(body) != "the vc" { //nolint:gosec // the test's own temp file
 		t.Errorf("installed %q", body)
 	}
-	if len(checked) != 1 || string(checked[0]) != `{"mediaType":"x"}` {
+	if len(checked) != 2 || string(checked[0]) != `{"mediaType":"x"}` || string(checked[1]) != `{"mediaType":"y"}` {
 		t.Errorf("checked %q", checked)
 	}
 	checkModes(t, want)
@@ -288,5 +291,32 @@ func checkToken(t *testing.T, asked []string) {
 		if strings.HasPrefix(a, "/api/") != strings.HasSuffix(a, " Bearer tok") {
 			t.Errorf("the token goes to the attestations API only: %v", asked)
 		}
+	}
+}
+
+func TestABundleStoredAtItsURLIsFetchedOverHTTPSAndVerified(t *testing.T) {
+	trusted, bundles, digest := fixture(t)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/blob" {
+			_, _ = w.Write(snappy.Encode(nil, bundles[0]))
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"attestations":[{"bundle":null,"bundle_url":"https://%s/blob"}]}`, r.Host) //nolint:gosec // a test server's JSON
+	}))
+	t.Cleanup(server.Close)
+	c := testConfig(server, t.TempDir(), nil)
+	got, err := c.attestations(t.Context(), digest)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %d bundles, %v", len(got), err)
+	}
+	if err = verifyBundles(trusted, got, digest, fixtureVersion); err != nil {
+		t.Error(err)
+	}
+	plain := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"attestations":[{"bundle":null,"bundle_url":"http://example.com/blob"}]}`)
+	}))
+	t.Cleanup(plain.Close)
+	if _, err = testConfig(plain, t.TempDir(), nil).attestations(t.Context(), digest); err == nil || !strings.Contains(err.Error(), "not HTTPS") {
+		t.Errorf("an http bundle_url gave %v", err)
 	}
 }

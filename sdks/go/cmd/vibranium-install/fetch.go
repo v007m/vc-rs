@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+
+	"github.com/golang/snappy"
 )
 
 // Size limits for what the installer reads from the network.
@@ -109,18 +112,58 @@ func (c config) attestations(ctx context.Context, digest []byte) ([][]byte, erro
 		return nil, err
 	}
 	var answer struct {
-		Attestations []struct {
-			Bundle json.RawMessage `json:"bundle"`
-		} `json:"attestations"`
+		Attestations []attestation `json:"attestations"`
 	}
 	if err = json.Unmarshal(body, &answer); err != nil {
 		return nil, fmt.Errorf("the attestations API's answer does not read: %w", err)
 	}
 	var bundles [][]byte
 	for _, a := range answer.Attestations {
-		if len(a.Bundle) > 0 && string(a.Bundle) != "null" {
-			bundles = append(bundles, a.Bundle)
+		b, err := c.bundleOf(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		if b != nil {
+			bundles = append(bundles, b)
 		}
 	}
 	return bundles, nil
+}
+
+// attestation is one entry of the attestations API's answer: the bundle inline, or only where
+// it is stored.
+type attestation struct {
+	Bundle    json.RawMessage `json:"bundle"`
+	BundleURL string          `json:"bundle_url"`
+}
+
+// bundleOf is an attestation's bundle, fetched when only its URL is given, or nil with neither.
+func (c config) bundleOf(ctx context.Context, a attestation) ([]byte, error) {
+	switch {
+	case len(a.Bundle) > 0 && string(a.Bundle) != "null":
+		return a.Bundle, nil
+	case a.BundleURL != "":
+		return c.storedBundle(ctx, a.BundleURL)
+	}
+	return nil, nil
+}
+
+// storedBundle is a bundle the API gives only a URL for, as `gh attestation` reads it: over
+// HTTPS, without the token, snappy-compressed, and at most maxAPI bytes either way.
+func (c config) storedBundle(ctx context.Context, rawURL string) ([]byte, error) {
+	if u, err := url.Parse(rawURL); err != nil || u.Scheme != "https" {
+		return nil, fmt.Errorf("refusing the attestation's bundle_url %q: it is not HTTPS", rawURL)
+	}
+	compressed, err := c.get(ctx, rawURL, maxAPI, nil)
+	if err != nil {
+		return nil, err
+	}
+	if n, lenErr := snappy.DecodedLen(compressed); lenErr != nil || n > maxAPI {
+		return nil, fmt.Errorf("the attestation at %s is not a snappy block of at most %d bytes", rawURL, maxAPI)
+	}
+	bundle, err := snappy.Decode(nil, compressed)
+	if err != nil {
+		return nil, fmt.Errorf("the attestation at %s does not decompress: %w", rawURL, err)
+	}
+	return bundle, nil
 }

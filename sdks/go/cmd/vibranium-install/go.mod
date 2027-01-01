@@ -3,6 +3,7 @@ module github.com/v007m/vc-rs/sdks/go/cmd/vibranium-install
 go 1.27.3
 
 require (
+	github.com/golang/snappy v1.0.0
 	github.com/sigstore/sigstore-go v1.4.2
 	github.com/ulikunitz/xz v0.5.18
 )
