@@ -12,7 +12,7 @@ import (
 
 func TestProjectIsOpenedWithItsFiles(t *testing.T) {
 	p := Project(t, Options{Root: here(t), Files: []vc.File{users}, Env: fakeEnv(t, "serve")})
-	if ids := p.FileIDs(); len(ids) != 1 || ids[0] != "users" {
+	if ids := p.FileIDs(vc.TestKind); len(ids) != 1 || ids[0] != "users" {
 		t.Errorf("ids %v", ids)
 	}
 	if found, err := p.Check(t.Context()); err != nil || len(found) != 0 {

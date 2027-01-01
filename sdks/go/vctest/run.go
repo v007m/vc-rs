@@ -75,7 +75,7 @@ func failedPlan(root string, err error) string {
 func (s *session) plan(ctx context.Context) ([]file, error) {
 	sel := s.opts.Select
 	if len(sel) == 0 {
-		sel = s.p.FileIDs()
+		sel = s.p.FileIDs(vc.TestKind)
 	}
 	plan, err := s.p.Plan(ctx, vc.PlanOptions{Selection: vc.Selection{Select: sel, Tags: s.opts.Tags}})
 	if err != nil {
@@ -92,7 +92,7 @@ func (s *session) plan(ctx context.Context) ([]file, error) {
 
 // withEmpty adds each selected added file the plan has no instances of.
 func (s *session) withEmpty(files []file) []file {
-	for _, id := range s.p.FileIDs() {
+	for _, id := range s.p.FileIDs(vc.TestKind) {
 		planned := slices.ContainsFunc(files, func(f file) bool { return f.id == id })
 		if !planned && (len(s.opts.Select) == 0 || slices.Contains(s.opts.Select, id)) {
 			files = append(files, file{id: id})

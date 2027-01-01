@@ -46,3 +46,12 @@ func TestAnInterleavedPlanGroupsEachFileOnce(t *testing.T) {
 		t.Errorf("got %+v", files)
 	}
 }
+
+func TestOnlyAddedTestFilesAreSelectedAndMadeSubtests(t *testing.T) {
+	opts := Options{Root: here(t), Env: fakeEnv(t, "runner"), Files: []vc.File{users, vc.APIFile("Shop")}}
+	s := &session{opts: opts, p: Project(t, opts)}
+	files, err := s.plan(t.Context())
+	if err != nil || len(files) != 1 || files[0].id != "users" {
+		t.Errorf("got %+v %v", files, err)
+	}
+}

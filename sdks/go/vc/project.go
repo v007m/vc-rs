@@ -168,13 +168,16 @@ func (p *Project) Files() map[string]string {
 	return out
 }
 
-// FileIDs are the added files' IDs, sorted: `users.signup` for services/users/signup_test.go.
-func (p *Project) FileIDs() []string {
+// FileIDs are the IDs of the added files of kind, sorted: `users.signup` for the test file of
+// services/users/signup_test.go.
+func (p *Project) FileIDs(kind FileKind) []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	out := make([]string, 0, len(p.files))
 	for _, added := range p.files {
-		out = append(out, added.id)
+		if added.built.Kind == kind {
+			out = append(out, added.id)
+		}
 	}
 	sort.Strings(out)
 	return out

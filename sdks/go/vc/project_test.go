@@ -47,7 +47,7 @@ func TestAddPutsEachFileAtTheOverlayItsGoFileGives(t *testing.T) {
 	if err := p.Add(APIFile("Users"), "services/users/users.go"); err != nil {
 		t.Fatal(err)
 	}
-	if ids := p.FileIDs(); len(ids) != 2 || ids[0] != "project" || ids[1] != "users" {
+	if ids := p.FileIDs(TestKind); len(ids) != 1 || ids[0] != "project" || p.FileIDs(APIKind)[0] != "users" {
 		t.Errorf("ids %v", ids)
 	}
 	files := p.Files()

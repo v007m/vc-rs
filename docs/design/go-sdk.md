@@ -212,7 +212,7 @@ func (p *Project) Run(ctx context.Context, opts RunOptions) (*Run, error)
 func (p *Project) Export(ctx context.Context) (*Export, error)          // {Files, Diagnostics, RunnerOnly}
 func (p *Project) Files() map[string]string                             // as the SDK wrote them, no vc
 func (p *Project) SiteOf(path string, line, column int) (CallSite, bool)
-func (p *Project) FileIDs() []string                                    // the added files' IDs, sorted
+func (p *Project) FileIDs(kind FileKind) []string                       // the added files of kind's IDs, sorted
 func (p *Project) Call(ctx context.Context, api string, vars Map, opts ...CallOptions) (*CallResult, error)
 func (p *Project) ListRuns(ctx context.Context, opts ListRunsOptions) ([]*RunSummary, error)
 func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)             // "" is the last run
@@ -369,7 +369,7 @@ How `Run` works:
 7. **Go's other flags**: `-count=n` runs the whole test again, with a new run each time. `-failfast`, `-v`, `-json` and `-shuffle` need nothing. `-parallel` does not limit vc's concurrency; the project's `concurrency` does, as with the TypeScript and Python runners. A rerun of one instance is `-run 'TestVibranium/users.crud/listsUsers$'`.
 8. **YAML tests** are run by naming them: `vctest.Run(t, vctest.Options{Select: []string{"users.crud"}})`. There is no implicit collection of `*.test.yaml`. A Go package is a directory, and `go test ./...` would otherwise run the same YAML from every package.
 
-**Built in G4.1**: `vctest/options.go`, `run.go`, `filerun.go` and `failure.go`. The file subtest of a file with no instances is itself skipped, `has no vc tests`. `vc.Project.FileIDs()` gives the default selection. An instance that times out cancels its file's run, so the file's other waiting instances fail with the same wait message. An inline function's panic shows its stack without the frames in the SDK's own non-test files. Its tests run `TestScenario` in a child test binary (`-test.run`, `-test.v`) with the fake vc's `runner` mode, which plans the program's tests and gives each the outcome its ID names (`Fails`, `Blocked`, `Skips`, `Flaky`, `Allowed`, `Hangs`, `Lost`).
+**Built in G4.1**: `vctest/options.go`, `run.go`, `filerun.go` and `failure.go`. The file subtest of a file with no instances is itself skipped, `has no vc tests`. `vc.Project.FileIDs(vc.TestKind)` gives the default selection, so api and load files are never selected or made subtests. An instance that times out cancels its file's run, so the file's other waiting instances fail with the same wait message. An inline function's panic shows its stack without the frames in the SDK's own non-test files. Its tests run `TestScenario` in a child test binary (`-test.run`, `-test.v`) with the fake vc's `runner` mode, which plans the program's tests and gives each the outcome its ID names (`Fails`, `Blocked`, `Skips`, `Flaky`, `Allowed`, `Hangs`, `Lost`).
 
 **Built in G4.2**: `vctest/project_test.go` and `gotest_test.go`. The end-to-end tests write a scratch module (the SDK's `go.sum`, a `replace` to the SDK, `GOPROXY=off`, `GOFLAGS=-mod=mod`) and run `go test -json` on it: outcomes, `TestFirstUser` through `vctest.Project`, `-run` with `-count=2`, and `-timeout=8s`, which fails the hanging instance after its cut wait rather than letting go test panic. `-short` skips them.
 
