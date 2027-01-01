@@ -1,4 +1,5 @@
-# Nightly (D119): full mutation testing of executor, planner, template and compiler (floor 85 %).
+# Nightly (D119): full mutation testing of executor, planner, template and compiler (floor 85 %),
+# in 8 round-robin shards whose counts one job adds up against the floor (#211, D1884).
 # Wall-clock budgets (D120): the criterion benches against scripts/bench-budgets.sh; a breach opens an issue.
 # Web e2e (D1647): the Playwright suite in web/tests against `vc ui` and the mock server.
 name: nightly
@@ -21,7 +22,11 @@ env:
 jobs:
   mutants:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # vc-desktop (#98) is a workspace member: on Linux it builds against WebKitGTK (D1741).
@@ -33,7 +38,30 @@ jobs:
       - run: rustup toolchain install
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: scripts/mutants.sh full
+      - run: scripts/mutants.sh full "${{ matrix.shard }}/8"
+        env:
+          MUTANTS_COUNTS: ${{ runner.temp }}/mutants-counts-${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-counts-${{ matrix.shard }}
+          path: ${{ runner.temp }}/mutants-counts-${{ matrix.shard }}
+          if-no-files-found: error
+
+  # Every shard must finish; the floor is checked over all of them.
+  mutants-score:
+    needs: mutants
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-counts-*
+          path: ${{ runner.temp }}/counts
+          merge-multiple: true
+      - run: scripts/mutants.sh score "$RUNNER_TEMP"/counts/mutants-counts-*
 
   # D1647 (#165): the web UI's Playwright suite (web/tests) against `vc ui` over the seed project,
   # which calls the mock server on 18080. The PR gates drive only GATE-STYLE, so this keeps the
