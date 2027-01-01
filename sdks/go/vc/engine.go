@@ -46,9 +46,22 @@ func (e engine) call(ctx context.Context, method string, req, resp proto.Message
 	return decode(raw, resp)
 }
 
+// compile compiles the overlay. A pinned compile, once sent, waits for vc's answer whatever ctx
+// does, so the caller gets the handle to release and vc never holds a pin no one knows of.
 func (e engine) compile(ctx context.Context, overlay map[string]string, pin bool) (*enginev1.CompileResponse, error) {
-	resp := &enginev1.CompileResponse{}
-	return resp, e.call(ctx, "engine/compile", &enginev1.CompileRequest{Overlay: overlay, Pin: pin}, resp)
+	req, resp := &enginev1.CompileRequest{Overlay: overlay, Pin: pin}, &enginev1.CompileResponse{}
+	if !pin {
+		return resp, e.call(ctx, "engine/compile", req, resp)
+	}
+	params, err := toJSON.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := e.rpc.Stream(ctx, "engine/compile", json.RawMessage(params), nil, nil)
+	if err != nil {
+		return nil, public(err)
+	}
+	return resp, decode(raw, resp)
 }
 
 func (e engine) release(ctx context.Context, program string) error {

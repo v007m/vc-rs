@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // here is this file's folder, the root the tests add files under.
@@ -169,5 +170,24 @@ func wantLines(t *testing.T, text string, lines ...string) {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in\n%s", want, text)
 		}
+	}
+}
+
+func TestACompileItsContextGaveUpOnStillReleasesItsPin(t *testing.T) {
+	p := opened(t, here(t))
+	if _, err := p.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = p.Add(TestFile("SLOW").Tests(Test("t").Call("a")), "slow_test.go")
+	for range MostPinned + 1 {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
+		_, err := p.Check(ctx)
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("got %v", err)
+		}
+	}
+	if _, err := p.Check(context.Background()); err != nil {
+		t.Errorf("after the cancelled compiles: %v", err)
 	}
 }

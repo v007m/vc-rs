@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
@@ -159,6 +160,11 @@ func (s *Server) compile(p map[string]any) (any, error) {
 	if given, ok := p["overlay"].(map[string]any); ok {
 		for path, text := range given {
 			overlay[path] = fmt.Sprint(text)
+		}
+	}
+	for _, text := range overlay {
+		if strings.Contains(text, "SLOW") {
+			time.Sleep(20 * time.Millisecond)
 		}
 	}
 	diagnostics, failed := diagnosticsFor(overlay)

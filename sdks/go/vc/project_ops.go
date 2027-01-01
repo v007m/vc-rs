@@ -35,6 +35,9 @@ func (p *Project) withProgram(ctx context.Context, needed bool, use func(program
 	if prog.handle != "" {
 		defer p.releaseProgram(e, prog.handle)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if needed && prog.handle == "" {
 		return &CompileError{Diagnostics: prog.diagnostics}
 	}
