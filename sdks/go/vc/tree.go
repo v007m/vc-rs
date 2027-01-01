@@ -151,7 +151,15 @@ func buildPairs(pairs []objPair, ctx buildCtx) (any, error) {
 	return out, nil
 }
 
-// buildReflected builds numbers, slices and string-keyed maps of any element type.
+// basicType is the unnamed type of a string or bool kind.
+func basicType(kind reflect.Kind) reflect.Type {
+	if kind == reflect.Bool {
+		return reflect.TypeFor[bool]()
+	}
+	return reflect.TypeFor[string]()
+}
+
+// buildReflected builds named strings and bools, numbers, slices and string-keyed maps of any element type.
 func buildReflected(value any, ctx buildCtx) (any, error) {
 	r := reflect.ValueOf(value)
 	switch r.Kind() {
@@ -161,6 +169,8 @@ func buildReflected(value any, ctx buildCtx) (any, error) {
 		return unsigned(r.Uint()), nil
 	case reflect.Float32, reflect.Float64:
 		return finite(r.Float(), ctx)
+	case reflect.String, reflect.Bool:
+		return buildValue(r.Convert(basicType(r.Kind())).Interface(), ctx)
 	case reflect.Slice, reflect.Array:
 		return buildList(elements(r), ctx)
 	case reflect.Map:

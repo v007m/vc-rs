@@ -112,3 +112,11 @@ func TestFormatSiteIsRelativeToTheRootInsideIt(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+type shade string
+
+type flag bool
+
+func TestNamedStringsAndBoolsAreWrittenAsTheirValues(t *testing.T) {
+	wantPlain(t, []any{shade("red"), flag(true)}, `["red", true]`)
+}

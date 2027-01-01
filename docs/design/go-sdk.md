@@ -166,15 +166,18 @@ func Fn[F Function](f F) OtherAction                    // script: action
 func Custom[F Function](f F) Check                      // expect.custom entry
 func Func[F Function](f F) FuncRef                      // for BeforeRequest/AfterResponse methods
 
-func APIFile(name string) APIFileBuilder                // BaseURL, Auth, Headers, APIs, BeforeRequest(FuncRef), …
-func API(id string, name ...string) APIBuilder          // Get(path), Post(path), …, GraphQL, GRPC, SSE, Body, Cleanup
-func LoadFile(name string) LoadFileBuilder              // Stages, Mix, Thresholds, AbortOn
+func APIFile(name string) APIFileBuilder                // BaseURL, Auth, Headers, APIs, BeforeRequest(FuncRef), OpenAPI,
+                                                        // GRPC(GRPCService), GraphQL(GraphQLEndpoint), JSONRPC, SSE, AI(AIBlock), Tools
+func API(id string, name ...string) APIBuilder          // Get(path), Post(path), …, GraphQL, GRPC, JSONRPC, SSE, AI, NoAI, Body, Cleanup
+func LoadFile(name string) LoadFileBuilder              // Stages, Mix, ThinkTime, Expect, Thresholds, AbortOn
 
 func FromYAML(path string) (File, error)                // start from a YAML file as written
 func Sourced(f File, path string) File                  // choose the source path (and so the file ID)
 ```
 
 Tests and actions (G2.4) share their setters through embedded generic key sets, `request[B]`, `runnable[B]` and `actionKeys[B]`, over one `base[B]` that holds the node and how a new node becomes the builder `B` again; so `Test("t").Vars(…)` is still a `TestBuilder`. A test file has no `Defaults` key, so the builder has none; `TestBuilder.Defaults` sets what its `steps` start from. `Polling` and `LoopOptions` are structs whose zero fields are left out.
+
+Api and load files (G2.5) are `vc/api.go`, `apifile.go` and `loadfile.go`. A websocket api is `Type(WebSocket)` with `Exchange`; it has no block of its own. Named string and bool types, such as `APIType`, are written as their values.
 
 Matchers and checks (G2.3) are `vc/matchers.go`, `checks.go` and `check_kinds.go`: one generic `matchable[R]` holds every operator, and `Is` (R = `Matcher`) and `Subject` (R = `Check`) embed it. Checks on one path are written once, the later winning, in the order first written; `Custom` entries add up. `vc/hooks.go` holds `Hook`, `Function` and the registry that names each inline function `cb1`, `cb2`, … by its builder value.
 
