@@ -210,7 +210,8 @@ jobs:
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
           install_args: "go github:golangci/golangci-lint buf protoc-gen-go"
-      - run: mise run sdk:go
+      # --skip-tools: mise would otherwise install every tool in mise.toml before the task.
+      - run: mise run --skip-tools sdk:go
 
   # D121: every gate must still reject its bad-patch fixture. Runs only when a gate changes.
   selftest:
