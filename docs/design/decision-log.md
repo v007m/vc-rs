@@ -2725,6 +2725,12 @@ Round 182 (1 January 2027; refinements made while building the Go SDK's G2–G4,
 | D1907 | Go inline-function failures | A failure is a `*CallbackError{Entry, Err, Stack}`. `Stack` is set for a recovered panic. A result that `json.Marshal` refuses (NaN, a channel) fails as "its result is not JSON". `OnCallbackError` gets the `*CallbackError`. vc gets only its message, which names the Go file without its folder, so no home path reaches reports | refines D1896 |
 | D1908 | `vctest` edges | The file subtest of a file with no instances is itself skipped with `has no vc tests`. An instance whose wait ends cancels its file's run, so the file's other waiting instances fail with the same wait message. An inline function's stack leaves out frames in the SDK's own non-test files. An instance's wait counts from the file run's last result or its start, so instances queued in one run do not time out while they wait their turn | refines D1897, D1899 |
 
+Round 183 (2 January 2027; refinements made while building the Go SDK's G5–G7, #209; numbered from D1909):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1909 | Go build exit code | `go run` exits 1 whatever code its program ends with, so `cmd/vibranium-build` ends its stdout with `vibranium-build: exit <n>`, and `vc build` reads that line from the Go build, does not print it, and takes its code. A Go build that fails with no such line did not start (a package or the SDK did not compile, or `go` could not fetch the module) and counts as 2, as a refused SDK does. A duplicate written path, a `go test` that fails before writing any status, and a compile error are 2. `vc build`'s SDKs are a registry, `SDK_BUILDS` | refines D1901, D1128 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

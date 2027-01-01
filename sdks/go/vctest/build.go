@@ -1,0 +1,138 @@
+package vctest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/v007m/vc-rs/sdks/go/internal/buildstatus"
+	"github.com/v007m/vc-rs/sdks/go/vc"
+)
+
+// build is Run under `vc build` (D1901): it exports the Files instead of running them, writes
+// each with its .map.json under .vibranium/build/go/, tells vibranium-build how it went in a
+// status file in dir, and skips t.
+func build(t *testing.T, opts Options, dir string) {
+	t.Helper()
+	status := exported(t.Context(), opts)
+	if err := buildstatus.Write(dir, status); err != nil {
+		t.Fatal(err)
+	}
+	t.Skip("vc build: written, not run")
+}
+
+// exported is the build of opts' Files.
+func exported(ctx context.Context, opts Options) buildstatus.Status {
+	p, err := open(opts, nil)
+	if err != nil {
+		return failed(err.Error())
+	}
+	defer func() { _ = p.Close() }()
+	export, err := p.Export(ctx)
+	var compile *vc.CompileError
+	if errors.As(err, &compile) {
+		export, err = &vc.Export{Diagnostics: compile.Diagnostics}, nil
+	}
+	if err != nil {
+		return failed(err.Error())
+	}
+	lines, broken := codeDiagnostics(p.Root(), export.Diagnostics)
+	if broken {
+		return buildstatus.Status{Failed: true, Lines: append(lines, "error: the code tests do not compile")}
+	}
+	written, err := writeBuild(p, export.Files)
+	if err != nil {
+		return buildstatus.Status{Failed: true, Written: written, Lines: append(lines, "error: "+err.Error())}
+	}
+	for _, left := range export.RunnerOnly {
+		lines = append(lines, skipped(p.Root(), left))
+	}
+	return buildstatus.Status{Written: written, RunnerOnly: len(export.RunnerOnly), Lines: lines}
+}
+
+func failed(message string) buildstatus.Status {
+	return buildstatus.Status{Failed: true, Lines: []string{"error: " + message}}
+}
+
+// codeDiagnostics are the diagnostics in the code files, which are the build's to report, and
+// whether one is an error.
+func codeDiagnostics(root string, diagnostics []vc.Diagnostic) ([]string, bool) {
+	var lines []string
+	broken := false
+	for _, d := range diagnostics {
+		if d.Site == nil && (d.At == nil || !strings.HasPrefix(d.At.File, buildstatus.Root)) {
+			continue
+		}
+		lines = append(lines, d.Format(root))
+		broken = broken || d.Severity == vc.SeverityError
+	}
+	return lines, broken
+}
+
+// writeBuild writes each exported file, and its map when the project added it, in path order.
+func writeBuild(p *vc.Project, files map[string]string) ([]string, error) {
+	var written []string
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		paths, err := writeOne(p, path, files[path])
+		written = append(written, paths...)
+		if err != nil {
+			return written, err
+		}
+	}
+	return written, nil
+}
+
+// writeOne writes one exported file and its map, and gives the paths it wrote.
+func writeOne(p *vc.Project, path, text string) ([]string, error) {
+	target, err := buildPath(p.Root(), path)
+	if err != nil {
+		return nil, err
+	}
+	if err = writeFile(target, text); err != nil {
+		return nil, err
+	}
+	mapped, ok, err := p.SourceMap(path, text)
+	if err != nil || !ok {
+		return []string{path}, err
+	}
+	if err = writeFile(target+".map.json", mapped); err != nil {
+		return []string{path}, err
+	}
+	return []string{path, path + ".map.json"}, nil
+}
+
+// buildPath is where an exported path goes, refused unless it lies under the Go build folder.
+func buildPath(root, path string) (string, error) {
+	words := strings.Split(path, "/")
+	if !strings.HasPrefix(path, buildstatus.Root) || slices.Contains(words, "..") || slices.Contains(words, "") ||
+		strings.Contains(path, `\`) {
+		return "", fmt.Errorf("vc exported %s, which is not under %s", path, buildstatus.Root)
+	}
+	return filepath.Join(root, filepath.FromSlash(path)), nil
+}
+
+func writeFile(path, text string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(text), 0o600)
+}
+
+// skipped is the line for a test or file the build left out (D1075, D1105).
+func skipped(root string, left vc.RunnerOnly) string {
+	what := left.Test
+	if what == "" {
+		what = left.Path + " (the whole file)"
+	}
+	sites := make([]string, len(left.Callbacks))
+	for i, entry := range left.Callbacks {
+		sites[i] = vc.FormatSite(entry.Site, root)
+	}
+	return fmt.Sprintf("skipped %s: it runs only in the test runner (inline function at %s)", what, strings.Join(sites, ", "))
+}

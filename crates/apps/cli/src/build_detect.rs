@@ -18,6 +18,9 @@ const PYTHON_SDK: &str = "vibranium";
 /// The Go SDK's module path.
 const GO_SDK: &str = "github.com/v007m/vc-rs/sdks/go";
 
+/// The Go SDK's build entry, which `go run` starts at the version the project requires (D1901).
+pub const GO_BUILD: &str = "github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build";
+
 /// The bin of the Node SDK that runs its build.
 const NODE_BIN: &str = "vibranium-sdk";
 
@@ -38,6 +41,12 @@ pub fn lists_python(root: &Path) -> bool {
 /// Whether the root's `go.mod` requires the Go SDK.
 pub fn lists_go(root: &Path) -> bool {
     std::fs::read_to_string(root.join("go.mod")).is_ok_and(|text| go_mod_requires(&text))
+}
+
+/// Whether the nearest `go.mod` at or above the root, the module the root is in, requires the Go
+/// SDK (D1901).
+pub fn lists_go_module(root: &Path) -> bool {
+    root.ancestors().find(|folder| folder.join("go.mod").is_file()).is_some_and(lists_go)
 }
 
 /// Whether a `go.mod` requires the Go SDK: a `require` line, or a line of a `require ( ... )`
@@ -249,7 +258,19 @@ fn normalized(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{go_mod_requires, names_sdk, pyproject_requires, requirement_line};
+    use super::{go_mod_requires, lists_go_module, names_sdk, pyproject_requires, requirement_line};
+
+    #[test]
+    fn the_nearest_go_mod_at_or_above_the_root_decides() {
+        let top = tempfile::tempdir().unwrap();
+        let root = top.path().join("api-tests");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(top.path().join("go.mod"), "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n")
+            .unwrap();
+        assert!(lists_go_module(&root), "the module above the root");
+        std::fs::write(root.join("go.mod"), "module shop/api\n").unwrap();
+        assert!(!lists_go_module(&root), "the root's own module, which does not require it");
+    }
 
     #[test]
     fn a_go_mod_requires_the_go_sdk_only_by_its_exact_module_path() {

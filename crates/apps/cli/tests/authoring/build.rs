@@ -1,6 +1,6 @@
-//! `vc build` hands off to the SDK the project lists (D335, D1080): Node through the installed
-//! package's `vibranium-sdk` bin, Python through `<python> -m vibranium`, each from the root with
-//! `VIBRANIUM_BIN` set; 0, 1, 2 and 130 pass through, other codes are 70, and the worst wins.
+//! `vc build` hands off to the SDK the project lists (D335, D1080, D1901): Node through the
+//! installed package's `vibranium-sdk` bin, Python through `<python> -m vibranium`, Go through
+//! `go run …/cmd/vibranium-build`, each from the root with `VIBRANIUM_BIN` set; 0, 1, 2 and 130 pass through, other codes are 70, and the worst wins.
 //! Fake runtimes record how they were started.
 
 use crate::{CONFIG, Project, said};
@@ -13,6 +13,7 @@ fn a_project_with_no_sdk_is_v5122_and_exit_2() {
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));
     assert!(said(&output).contains("error[V5122]: no Vibranium SDK in this project"), "{}", said(&output));
     assert!(said(&output).contains("npm install --save-dev @v007m/vibranium-sdk"), "{}", said(&output));
+    assert!(said(&output).contains("go get github.com/v007m/vc-rs/sdks/go"), "{}", said(&output));
 }
 
 #[cfg(unix)]
@@ -25,6 +26,7 @@ mod unix {
     const PACKAGE: (&str, &str) = ("package.json", "{\"devDependencies\": {\"@v007m/vibranium-sdk\": \"^0.1\"}}\n");
     const SDK: &str = "node_modules/@v007m/vibranium-sdk";
     const PYPROJECT: (&str, &str) = ("pyproject.toml", "[dependency-groups]\ntest = [\"vibranium>=0.1\"]\n");
+    const GO_MOD: (&str, &str) = ("go.mod", "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n");
 
     /// A fake runtime at `path` that appends its name, arguments, folder and `VIBRANIUM_BIN` to
     /// `<path>.log`, then exits with the code in `<path>.code`.
@@ -112,5 +114,35 @@ mod unix {
         assert!(python_log.exists(), "the Python build still ran");
         std::fs::write(python.with_extension("code"), "9").unwrap();
         assert_eq!(vc(&project, &node, &python, &["build"]).status.code(), Some(70), "70 is worse than 2");
+    }
+
+    #[test]
+    fn go_runs_the_build_entry_the_go_mod_requires_after_python_and_130_stops_it() {
+        let project = Project::new(&[CONFIG, PYPROJECT, GO_MOD]);
+        let (go, python) = (project.home().join("bin/go"), project.home().join("py/python"));
+        let (go_log, python_log) = (fake(&go), fake(&python));
+        let output = vc(&project, &go, &python, &["build", "--portable"]);
+        assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+        let root = std::fs::canonicalize(project.path()).unwrap();
+        let go_said = std::fs::read_to_string(&go_log).unwrap();
+        let entry = "github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build";
+        assert!(go_said.starts_with(&format!("go|run|{entry}|build|--portable|{}|", root.display())), "{go_said}");
+        assert!(go_said.trim_end().ends_with("vc|"), "VIBRANIUM_BIN is this vc: {go_said}");
+        assert!(python_log.exists(), "Python built first");
+        let script = |body: &str| {
+            std::fs::write(&go, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&go, std::fs::Permissions::from_mode(0o755)).unwrap();
+            vc(&project, &go, &python, &["build"])
+        };
+        let named = script("echo 'vibranium-build: exit 2'; echo 'go run: exit status 2' >&2; exit 1");
+        assert_eq!(named.status.code(), Some(2), "the entry's own code, not go run's 1: {}", said(&named));
+        let never = script("echo 'cannot find module' >&2; exit 1");
+        assert_eq!(never.status.code(), Some(2), "{}", said(&never));
+        assert!(said(&never).contains("the Go SDK's build did not start"), "{}", said(&never));
+        fake(&go);
+        std::fs::write(python.with_extension("code"), "130").unwrap();
+        std::fs::remove_file(&go_log).unwrap();
+        assert_eq!(vc(&project, &go, &python, &["build"]).status.code(), Some(130));
+        assert!(!go_log.exists(), "an interrupted build stops the next");
     }
 }

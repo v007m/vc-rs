@@ -413,6 +413,20 @@ $ go test -v -run 'TestVibranium/users.typed' ./services/users
 
 `vctest.Project(t, opts)` gives the project for your own tests, closed when the test ends. `Root` is the nearest folder at or above the package's that holds `vibranium.config.yaml`.
 
+## Build for `vc run`
+
+`vc run`, the TUI and the web UI read YAML, so they see your Go tests once `vc build` has written them. It finds the Go SDK in the `go.mod` at or above the project root and runs `go test -run '^TestVibranium' ./...` with the build switched on: each `vctest.Run` in a test function named `TestVibranium…` writes its files to `.vibranium/build/go/` instead of running them, and its subtests are skipped. Other `vctest.Run` calls still run under `go test` as before.
+
+```console
+$ vc build
+skipped .vibranium/build/go/services/orders/totals.test.yaml (the whole file): it runs only in the test runner (inline function at services/orders/totals_test.go:11)
+built 1 file into .vibranium/build/go/
+```
+
+Each built file mirrors its Go file's path without the `_test` suffix, so `services/users/signup_test.go` becomes `.vibranium/build/go/services/users/signup.test.yaml`, with `signup.test.yaml.map.json` beside it, which points diagnostics back at your builder calls. The folder is build output: keep `.vibranium/` out of git.
+
+The build writes values as they were when the tests loaded. A `time.Now()`, a `math/rand` or `crypto/rand` call, or a `uuid.New…` outside an inline function gets a warning, as its value would be the same on every run: use `vc.Fake.*` for a value per run, or `${now}` for the time. A file with an inline function runs only under `go test`, so the build lists it and leaves it out; with `vc build --portable` that exits 1. A package that does not compile exits 2, as does one path written twice.
+
 ## Errors point at your code
 
 `vc` checks the files the builders wrote, and the SDK maps each diagnostic back to the builder call that wrote the line it points at. A diagnostic keeps its code, message, help and fixes, and gains a `Site`: the file and line of that call in your Go file (Go gives no column). Its `At` is still the place in the YAML.
