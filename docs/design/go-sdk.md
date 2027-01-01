@@ -440,7 +440,7 @@ GOOS=windows go vet ./...        # Windows paths and vc.exe, without a Windows r
 
 - The same steps are a `mise run sdk:go` task, so they run on a local machine or the Linux VPS, not only on GitHub's minutes.
 - The **contract suite** (D339, D1131) gains a Go leg in the `gates` job's existing `sdk-contract` step, where vc is already built. `sdks/contract/go.mod` (with `replace` to `../go`), `scenarios/<name>/scenario.go` (one small package per scenario, beside `scenario.ts` and `scenario.py`) and `go/run/main.go <scenarioDir> <projectRoot> <outDir>`. `test_contract.py` runs the Go leg when `VIBRANIUM_GO` names a `go`. Go must report what YAML reports, and the same places as the other code legs.
-- The SDK must write the site examples byte for byte (`golden_test.go`, as `test_golden.py`). It must also cover every schema key in both directions (`schema_coverage_test.go`, as D1090 and `test_schema_coverage.py` do).
+- The SDK must write the site examples byte for byte (`vc/golden_test.go`, as `test_golden.py`; `signup.test.yaml` is compared as a tree once `internal/yamlin` reads YAML, G2.8). It must also cover every schema key in both directions (`vc/coverage_test.go`, with its tables in `coverage_*_test.go`, as D1090 and `test_schema_coverage.py` do).
 - Release packaging is unaffected: there are no Go artifacts to build, and the only release step is the tag (Q4).
 
 ## 11. Milestone plan
