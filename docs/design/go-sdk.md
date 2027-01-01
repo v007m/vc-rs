@@ -368,6 +368,8 @@ How `Run` works:
 
 **Built in G4.1**: `vctest/options.go`, `run.go`, `filerun.go` and `failure.go`. The file subtest of a file with no instances is itself skipped, `has no vc tests`. `vc.Project.FileIDs()` gives the default selection. An instance that times out cancels its file's run, so the file's other waiting instances fail with the same wait message. An inline function's panic shows its stack without the frames in the SDK's own non-test files. Its tests run `TestScenario` in a child test binary (`-test.run`, `-test.v`) with the fake vc's `runner` mode, which plans the program's tests and gives each the outcome its ID names (`Fails`, `Blocked`, `Skips`, `Flaky`, `Allowed`, `Hangs`, `Lost`).
 
+**Built in G4.2**: `vctest/project_test.go` and `gotest_test.go`. The end-to-end tests write a scratch module (the SDK's `go.sum`, a `replace` to the SDK, `GOPROXY=off`, `GOFLAGS=-mod=mod`) and run `go test -json` on it: outcomes, `TestFirstUser` through `vctest.Project`, `-run` with `-count=2`, and `-timeout=8s`, which fails the hanging instance after its cut wait rather than letting go test panic. `-short` skips them.
+
 Its tests re-exec the test binary as the fake `vc` (`internal/fakevc`, chosen by an env var in `TestMain`; stdlib only, the way `os/exec` tests itself). They run real `go test -json` against scratch modules in `t.TempDir()`, with a `replace` pointing at the SDK, so `-run`, `-count`, `-timeout` and skips are checked against the runs they start (the D1108 pattern).
 
 ## 6. `vc sdk generate --lang go`
