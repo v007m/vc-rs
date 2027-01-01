@@ -9,7 +9,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 The desktop app, **Vibranium**, is the [web UI](/vc-rs/guides/web-ui/) in its own window. The engine, the scheduler and MCP run inside the app, so you don't need a terminal or a browser tab. It works on the same files and run history as `vc`.
 
 <Aside type="caution" title="Preview">
-The desktop app is in preview, for macOS 12 or later. Windows and Linux come later.
+The desktop app is in preview: signed for macOS 12 or later; unsigned for Windows 10 (1809) or later and for Linux with WebKitGTK 4.1 (Ubuntu 22.04, Debian 12, Fedora 38 or later). This page shows the Mac's menus and keys; on Windows and Linux they sit in the window's menu bar, with Ctrl for ⌘.
 </Aside>
 
 ## Download
@@ -22,6 +22,17 @@ Open the image and drag **Vibranium** to Applications. Each image has a `.sha256
 $ shasum -a 256 -c Vibranium-aarch64-apple-darwin.dmg.sha256
 $ spctl -a -t open --context context:primary-signature -vv Vibranium-aarch64-apple-darwin.dmg
 ```
+
+From 0.5.0, releases also carry Windows and Linux builds, each with a `.sha256` and a GitHub build attestation (`gh attestation verify <file> --repo v007m/vc-rs`):
+
+| System | Files |
+| --- | --- |
+| Windows x64 | `Vibranium-x86_64-pc-windows-msvc-setup.exe` or `Vibranium-x86_64-pc-windows-msvc.msi` |
+| Windows ARM64 | `Vibranium-aarch64-pc-windows-msvc-setup.exe` |
+| Linux x64 | `Vibranium-x86_64-unknown-linux-gnu.deb` or `.AppImage` |
+| Linux ARM64 | `Vibranium-aarch64-unknown-linux-gnu.deb` or `.AppImage` |
+
+The Windows installers are not code-signed yet, so SmartScreen warns when you start one: choose **More info › Run anyway**. On Debian and Ubuntu, install the package with `sudo apt install ./Vibranium-x86_64-unknown-linux-gnu.deb`. An AppImage runs after `chmod +x`.
 
 The app doesn't update itself: **Help › Check for Updates…** tells you when a newer release is out.
 
