@@ -39,3 +39,10 @@ func TestANarrowedPlanRunsOnlyWhatItPlanned(t *testing.T) {
 		t.Errorf("tags: %v", got)
 	}
 }
+
+func TestAnInterleavedPlanGroupsEachFileOnce(t *testing.T) {
+	files := grouped(planned("a#x", "b#y", "a#z"))
+	if len(files) != 2 || files[0].id != "a" || len(files[0].instances) != 2 || files[1].id != "b" {
+		t.Errorf("got %+v", files)
+	}
+}

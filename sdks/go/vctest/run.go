@@ -136,12 +136,15 @@ func renumber(instances []instance, ordinals map[key]int) {
 	}
 }
 
+// grouped are the planned instances by file, in the order each file first appears.
 func grouped(planned []*vc.PlannedInstance) []file {
 	var files []file
-	seen := map[string]int{}
+	seen, at := map[string]int{}, map[string]int{}
 	for _, item := range planned {
 		owner, _, _ := strings.Cut(item.GetTest(), "#")
-		if len(files) == 0 || files[len(files)-1].id != owner {
+		index, known := at[owner]
+		if !known {
+			index, at[owner] = len(files), len(files)
 			files = append(files, file{id: owner})
 		}
 		seen[item.GetTest()]++
@@ -151,7 +154,7 @@ func grouped(planned []*vc.PlannedInstance) []file {
 		}
 		inst := instance{name: strings.TrimPrefix(item.GetLabel(), owner+"#"), test: item.GetTest(), ordinal: seen[item.GetTest()],
 			key: key{test: item.GetTest(), row: row, repeat: int(item.GetRepeatIndex())}}
-		files[len(files)-1].instances = append(files[len(files)-1].instances, inst)
+		files[index].instances = append(files[index].instances, inst)
 	}
 	return files
 }
