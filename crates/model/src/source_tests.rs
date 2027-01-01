@@ -105,12 +105,18 @@ fn a_file_vc_build_wrote_has_the_id_of_the_path_it_mirrors() {
     assert_eq!(id(".vibranium/build/ts/services/users/crud.test.yaml").as_deref(), Some("users.crud"));
     assert_eq!(id(".vibranium/build/py/services/users/users.api.yaml").as_deref(), Some("users"));
     assert_eq!(id(".vibranium/build/ts/load/checkout.load.yaml").as_deref(), Some("checkout"));
-    let other = id(".vibranium/build/go/services/users/crud.test.yaml");
-    assert_eq!(other.as_deref(), Some(".vibranium.build.go.services.users.crud"), "only ts and py are build roots");
+    assert_eq!(id(".vibranium/build/go/services/users/signup.test.yaml").as_deref(), Some("users.signup"));
+    let other = id(".vibranium/build/java/services/users/crud.test.yaml");
+    assert_eq!(
+        other.as_deref(),
+        Some(".vibranium.build.java.services.users.crud"),
+        "only ts, py and go are build roots"
+    );
     assert_eq!(
         build_mirror(".vibranium/build/ts/services/users/crud.test.yaml"),
         Some("services/users/crud.test.yaml")
     );
+    assert_eq!(build_mirror(".vibranium/build/go/users.api.yaml"), Some("users.api.yaml"));
     assert_eq!(build_mirror(".vibranium/build/services/users/crud.test.yaml"), None);
     assert_eq!(build_mirror("services/users/crud.test.yaml"), None);
 }

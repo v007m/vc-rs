@@ -5,6 +5,12 @@ buf = "1.75.0"
 # The Python SDK (sdks/python, D339): protoc backs buf's python and pyi plugins. uv is pinned by
 # `required-version` in sdks/python/pyproject.toml; mise's aqua attestation check cannot reach sigstore here.
 protoc = "36.2"
+# The Go SDK (sdks/go, D1886, D1903): the toolchain (go.mod's `go 1.26` is the oldest it
+# supports), its linter and buf's Go plugin; govulncheck is pinned in the sdk:go task.
+# golangci-lint comes from its GitHub release: aqua's attestation check refuses its signer.
+go = "1.27.5"
+"github:golangci/golangci-lint" = "2.16.0"
+protoc-gen-go = "1.36.12"
 cargo-binstall = "1.26.2"
 cargo-deny = "0.20.2"
 # Releases (D991): `dist plan`, `dist build` and `dist generate` for release.yml.
@@ -46,6 +52,19 @@ run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss > crat
 [tasks."public-api:check"]
 description = "Fail when the public API of vc-model, vc-interfaces or vc-engine differs from its snapshot (D117)"
 run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss | diff -u crates/$c/public-api.txt - || exit 1; done"
+
+[tasks."sdk:go"]
+description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests (the dependency allow list included), tidiness, generated-code staleness, govulncheck and a Windows vet (D1903)"
+dir = "sdks/go"
+run = [
+  "golangci-lint run ./...",
+  "go test -race ./...",
+  "go mod tidy -diff",
+  "buf generate ../../proto --template buf.gen.yaml",
+  '''git diff --quiet -- internal/gen && test -z "$(git ls-files --others --exclude-standard -- internal/gen)" || { git status --short -- internal/gen; echo "internal/gen is stale: run buf generate ../../proto --template buf.gen.yaml in sdks/go" >&2; exit 1; }''',
+  "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
+  "GOOS=windows go vet ./...",
+]
 
 [tasks."release:plan"]
 description = "Show what a release tag would build and publish, and check release.yml matches the dist config (D991)"

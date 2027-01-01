@@ -38,7 +38,7 @@ Every method is a request and needs an `id`: a notification is not run, and the 
 
 The `Content-Length` value is ASCII digits only. A header line ends in CRLF or LF, and the headers end at the first empty line, at most 8 KiB in all. Once stdin closes, calls still running get 5 seconds to end before they are cut off, and the server then exits within 10 seconds, even when the SDK no longer reads stdout.
 
-Overlay paths stay inside the project and may not name `.vibranium/`, except `.vibranium/build/ts/` and `.vibranium/build/py/`, where `vc build` writes, and not through a link to a folder or a file that leads out of the project; a file there takes the ID of its path after that folder, so one with the ID of a project file is V2001.
+Overlay paths stay inside the project and may not name `.vibranium/`, except `.vibranium/build/ts/`, `.vibranium/build/py/` and `.vibranium/build/go/`, where `vc build` writes, and not through a link to a folder or a file that leads out of the project; a file there takes the ID of its path after that folder, so one with the ID of a project file is V2001.
 
 ## Inline callbacks
 

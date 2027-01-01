@@ -198,6 +198,21 @@ jobs:
       - run: uv run python scripts/proto.py --check
       - run: uv build --wheel --out-dir "$RUNNER_TEMP/wheel"
 
+  # #209: the Go SDK's lint, race tests, tidiness, generated-code staleness, dependency allow
+  # list, govulncheck and Windows vet (D1903), all in `mise run sdk:go` so a local machine runs
+  # the same. go, golangci-lint, buf and protoc-gen-go are pinned in mise.toml.
+  sdk-go:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "go github:golangci/golangci-lint buf protoc-gen-go"
+      # --skip-tools: mise would otherwise install every tool in mise.toml before the task.
+      - run: mise run --skip-tools sdk:go
+
   # D121: every gate must still reject its bad-patch fixture. Runs only when a gate changes.
   selftest:
     needs: changes
