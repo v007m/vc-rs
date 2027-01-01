@@ -45,9 +45,10 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
 }
 
 /// Until a `/slow` call (the first file's) and a `/users` call (the second's) have been in flight
-/// at once, each call waits for the other kind (at most 10 s, blocking its worker), and `overlapped` is set when that
-/// happens: true only when the two files' calls ran together, whichever came first. The event
-/// order cannot show that, since a file's events are sent from its own task.
+/// at once, each call waits for the other kind (at most 10 s, blocking its worker), and
+/// `overlapped` is set when that happens: true only when the two files' calls ran together,
+/// whichever came first. The event order cannot show that, since a file's events are sent from
+/// its own task.
 fn overlapping(
     overlapped: Arc<AtomicBool>,
 ) -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
