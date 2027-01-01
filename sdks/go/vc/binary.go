@@ -2,6 +2,7 @@ package vc
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -63,14 +64,42 @@ func (l binaryLookup) find() (string, error) {
 		return bin, nil
 	}
 	cached := cachedBinary(l.cacheDir, l.version, runtime.GOOS, runtime.GOARCH)
-	if cached != "" {
-		if info, err := os.Lstat(cached); err == nil && info.Mode().IsRegular() {
-			return cached, nil
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return "", &SidecarError{Message: "cannot read the installed vc at " + cached + ": " + err.Error()}
-		}
+	if cached == "" {
+		return "", &SidecarError{Message: missing(cached, l.version)}
+	}
+	found, err := noLinkBelow(l.cacheDir, cached)
+	switch {
+	case err != nil:
+		return "", &SidecarError{Message: "cannot use the installed vc at " + cached + ": " + err.Error()}
+	case found:
+		return cached, nil
 	}
 	return "", &SidecarError{Message: missing(cached, l.version)}
+}
+
+// noLinkBelow reports whether path, under base, is a regular file reached through no link: each
+// folder vibranium-install made must be a folder, as it refuses links when it writes there.
+func noLinkBelow(base, path string) (bool, error) {
+	rel, err := filepath.Rel(base, path)
+	if err != nil {
+		return false, err
+	}
+	at := base
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		at = filepath.Join(at, part)
+		info, err := os.Lstat(at)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return false, nil
+		case err != nil:
+			return false, err
+		case at == path:
+			return info.Mode().IsRegular(), nil
+		case !info.IsDir():
+			return false, fmt.Errorf("%s is a link or not a folder", at)
+		}
+	}
+	return false, nil
 }
 
 // missing says where the SDK looked and how to install vc.

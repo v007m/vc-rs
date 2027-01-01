@@ -57,3 +57,25 @@ func TestVIBRANIUM_BINWinsThenTheInstalledBinary(t *testing.T) {
 		t.Errorf("VIBRANIUM_BIN gave %q", got)
 	}
 }
+
+func TestAnInstalledBinaryIsNeverFoundThroughALinkedFolder(t *testing.T) {
+	cache, elsewhere := t.TempDir(), t.TempDir()
+	planted := cachedBinary(elsewhere, "v0.5.0", runtime.GOOS, runtime.GOARCH)
+	if planted == "" {
+		t.Skip("this platform has no release archive")
+	}
+	if err := os.MkdirAll(filepath.Dir(planted), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(planted, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // a fake binary in a temp folder
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(elsewhere, "vibranium"), filepath.Join(cache, "vibranium")); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	got, err := binaryLookup{version: "v0.5.0", cacheDir: cache}.find()
+	var sidecar *SidecarError
+	if !errors.As(err, &sidecar) || !strings.Contains(err.Error(), "link") {
+		t.Errorf("got %q %v", got, err)
+	}
+}

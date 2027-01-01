@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -205,8 +206,8 @@ func TestAnArchiveThatDoesNotCheckOutIsRefusedAndNothingIsWritten(t *testing.T) 
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v", name, err)
 		}
-		if _, statErr := os.Stat(filepath.Join(cache, "vibranium", "vc")); !os.IsNotExist(statErr) {
-			t.Errorf("%s: wrote to the cache", name)
+		if files := filesUnder(t, cache); len(files) != 0 {
+			t.Errorf("%s: wrote %v to the cache", name, files)
 		}
 	}
 }
@@ -236,7 +237,7 @@ func TestOnlyAReleaseOnAKnownPlatformInstallsAndNeverThroughALink(t *testing.T) 
 	if err := os.Symlink(elsewhere, filepath.Join(cache, "vibranium")); err != nil {
 		t.Skip("no symbolic links here")
 	}
-	err := place(cache, []string{"vibranium", "vc"}, "vc", []byte("x"))
+	_, err := cacheFolder(cache, "vibranium", "vc")
 	if err == nil || !strings.Contains(err.Error(), "is a link or not a folder") {
 		t.Errorf("got %v", err)
 	}
@@ -325,4 +326,38 @@ func TestABundleStoredAtItsURLIsFetchedOverHTTPSAndVerified(t *testing.T) {
 func digestOf(data []byte) []byte {
 	sum := sha256.Sum256(data)
 	return sum[:]
+}
+
+func TestAnInstalledBinaryIsNeverTakenThroughALinkedFolder(t *testing.T) {
+	cache, elsewhere := t.TempDir(), t.TempDir()
+	planted := filepath.Join(elsewhere, "vc", "v0.5.0", "aarch64-unknown-linux-musl", "vc")
+	if err := os.MkdirAll(filepath.Dir(planted), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(planted, []byte("not the release's"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(cache, "vibranium")); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	c := config{version: "v0.5.0", goos: "linux", goarch: "arm64", cacheDir: cache}
+	if got, err := install(t.Context(), c); err == nil || !strings.Contains(err.Error(), "is a link or not a folder") {
+		t.Errorf("got %q %v", got, err)
+	}
+}
+
+// filesUnder are the files, not folders, under dir.
+func filesUnder(t *testing.T, dir string) []string {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }

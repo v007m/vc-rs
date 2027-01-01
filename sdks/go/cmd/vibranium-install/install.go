@@ -71,7 +71,11 @@ func install(ctx context.Context, c config) (string, error) {
 	if c.cacheDir == "" {
 		return "", errors.New("there is no user cache folder (set HOME, or XDG_CACHE_HOME or LocalAppData)")
 	}
-	dest := filepath.Join(c.cacheDir, "vibranium", "vc", c.version, a.target, a.binary)
+	dir, err := cacheFolder(c.cacheDir, "vibranium", "vc", c.version, a.target)
+	if err != nil {
+		return "", err
+	}
+	dest := filepath.Join(dir, a.binary)
 	if installed, lerr := installedAt(dest); installed || lerr != nil {
 		return dest, lerr
 	}
@@ -79,7 +83,7 @@ func install(ctx context.Context, c config) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return dest, place(c.cacheDir, []string{"vibranium", "vc", c.version, a.target}, a.binary, binary)
+	return dest, place(dir, a.binary, binary)
 }
 
 // fetchVerified downloads the archive, checks it, and gives the binary in it.

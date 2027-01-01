@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/hex"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -63,6 +65,33 @@ func TestAnAttestationForAnotherTagDigestOrNoneIsRefused(t *testing.T) {
 		err := verifyBundles(trusted, c.bundles, c.want, c.version)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestTheTrustRootIsNeverCachedThroughALinkOrAnOpenFolder(t *testing.T) {
+	cache, elsewhere := t.TempDir(), t.TempDir()
+	if err := os.Symlink(elsewhere, filepath.Join(cache, "vibranium")); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	err := sigstoreCheck(cache)(nil, subject{}, fixtureVersion)
+	if err == nil || !strings.Contains(err.Error(), "is a link or not a folder") {
+		t.Errorf("got %v", err)
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Errorf("TUF wrote through the link: %v", entries)
+	}
+	open := t.TempDir()
+	if err = os.Mkdir(filepath.Join(open, "vibranium"), 0o755); err != nil { //nolint:gosec // the open folder under test
+		t.Fatal(err)
+	}
+	dir, err := cacheFolder(open, "vibranium", "sigstore-tuf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{filepath.Dir(dir), dir} {
+		if info, _ := os.Stat(folder); runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
+			t.Errorf("%s is %v", folder, info.Mode())
 		}
 	}
 }

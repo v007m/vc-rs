@@ -4,7 +4,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
@@ -43,10 +42,14 @@ func signer(version string) (verify.CertificateIdentity, error) {
 }
 
 // sigstoreCheck verifies bundles against Sigstore's public-good trust root, which TUF fetches
-// and keeps in the cache folder.
+// and keeps in the cache folder, whose folders are checked as the binary's are first.
 func sigstoreCheck(cacheDir string) func([][]byte, subject, string) error {
 	return func(bundles [][]byte, want subject, version string) error {
-		opts := tuf.DefaultOptions().WithCachePath(filepath.Join(cacheDir, "vibranium", "sigstore-tuf"))
+		dir, err := cacheFolder(cacheDir, "vibranium", "sigstore-tuf")
+		if err != nil {
+			return err
+		}
+		opts := tuf.DefaultOptions().WithCachePath(dir)
 		trusted, err := root.FetchTrustedRootWithOptions(opts)
 		if err != nil {
 			return fmt.Errorf("cannot fetch Sigstore's trust root: %w", err)
