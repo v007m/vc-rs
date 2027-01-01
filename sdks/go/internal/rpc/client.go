@@ -137,8 +137,25 @@ func (c *Client) Fail(err error) {
 // ends while it waits, it leaves unsent (D1069). If ctx ends after it is sent, Call returns and
 // the slot stays held until vc answers. A busy answer is retried after 25, 50, 100 and 200 ms.
 func (c *Client) Call(ctx context.Context, method string, params any, onEvent EventFunc) (json.RawMessage, error) {
+	return c.call(ctx, method, params, callOpts{onEvent: onEvent})
+}
+
+// Stream is Call for a request that must be answered, such as a run: ctx governs only the wait
+// for a slot, and once the request is sent, onSent is called and Stream waits for vc's answer
+// (or the connection's end) whatever ctx does.
+func (c *Client) Stream(ctx context.Context, method string, params any, onEvent EventFunc, onSent func()) (json.RawMessage, error) {
+	return c.call(ctx, method, params, callOpts{onEvent: onEvent, onSent: onSent, answered: true})
+}
+
+type callOpts struct {
+	onEvent  EventFunc
+	onSent   func()
+	answered bool
+}
+
+func (c *Client) call(ctx context.Context, method string, params any, opts callOpts) (json.RawMessage, error) {
 	for attempt := 0; ; attempt++ {
-		result, err := c.callOnce(ctx, method, params, onEvent)
+		result, err := c.callOnce(ctx, method, params, opts)
 		var rpcErr *Error
 		if !errors.As(err, &rpcErr) || rpcErr.Code != Busy || attempt >= busyRetries {
 			return result, err
@@ -151,12 +168,15 @@ func (c *Client) Call(ctx context.Context, method string, params any, onEvent Ev
 	}
 }
 
-func (c *Client) callOnce(ctx context.Context, method string, params any, onEvent EventFunc) (json.RawMessage, error) {
+func (c *Client) callOnce(ctx context.Context, method string, params any, opts callOpts) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	release, err := c.acquire(ctx, method)
 	if err != nil {
 		return nil, err
 	}
-	id, p, err := c.register(onEvent, release)
+	id, p, err := c.register(opts.onEvent, release)
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +187,13 @@ func (c *Client) callOnce(ctx context.Context, method string, params any, onEven
 	if err != nil {
 		c.drop(id)
 		return nil, err
+	}
+	if opts.onSent != nil {
+		opts.onSent()
+	}
+	if opts.answered {
+		r := <-p.reply
+		return r.result, r.err
 	}
 	select {
 	case r := <-p.reply:

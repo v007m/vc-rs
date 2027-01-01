@@ -262,3 +262,29 @@ func TestTheSidecarsRequestsAreServed(t *testing.T) {
 		t.Errorf("a result that is not JSON: %v", m)
 	}
 }
+
+func TestAStreamOnceSentWaitsForItsAnswerWhateverItsContextDoes(t *testing.T) {
+	c := connect(t, rpc.Options{})
+	ctx, cancel := context.WithCancel(context.Background())
+	sent := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.client.Stream(ctx, "engine/run", nil, nil, func() { close(sent) })
+		done <- err
+	}()
+	m := c.next(t)
+	<-sent
+	cancel()
+	select {
+	case err := <-done:
+		t.Fatalf("returned before vc answered: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	_ = c.peer.Reply(m["id"], nil)
+	if err := <-done; err != nil {
+		t.Errorf("got %v", err)
+	}
+	if _, err := c.client.Stream(ctx, "engine/run", nil, nil, func() { t.Error("sent with an ended context") }); !errors.Is(err, context.Canceled) {
+		t.Errorf("an ended context: %v", err)
+	}
+}

@@ -218,15 +218,13 @@ func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)    
 func (p *Project) Close() error
 
 type RunOptions struct {
-	Selection                  // Select, Tags, Grep, Failed, IncludeSkipped
-	Repeat, Concurrency int
-	Seed                string
-	Bail, NoCache, Strict bool
+	PlanOptions                // Selection (Select, Tags, Paths, Grep, IncludeSkipped), Overrides, Repeat
+	Seed                string // a decimal uint64; "" lets vc choose
+	Concurrency         int
+	Bail, Failed, NoCache, Strict bool
 	Record              *bool  // nil: recorded, as in TypeScript
 	Reports             []string
 	Out                 string
-	Profile             []string
-	Sets                map[string]string
 }
 
 type Run struct{ /* … */ }
@@ -324,6 +322,7 @@ $ go test ./services/users -run 'TestVibranium/users.signup' -v
 It uses the standard library only (`os/exec`, `bufio`, `encoding/json`, `sync`) and follows the behaviour the TypeScript and Python clients already test:
 
 - **Start** (D1058–D1060, D1093): on the first engine call, `exec.Command(bin, "sdk", "serve", ["--profile", p], ["--set", k=v]…)` with `Dir` set to the project root, `Env` from the options, and no shell. `initialize {contractVersion: "1.0.0"}` comes first. A different major is a `*VersionMismatchError` naming both versions (the `data.kind: "contractVersion"` refusal, D1044). A child that dies or breaks the protocol while starting is reported with its exit code and stderr after a 1 s grace. After a failed start, the next call starts a new sidecar.
+- **Built in G3.3**: `vc/run.go` and `vc/project_run.go`. `RunOptions` embeds `PlanOptions`; `Seed` is a decimal string, as `vc run --seed` takes it. The run is sent with `rpc.Client.Stream`: ctx governs only the wait for a slot, and once the run is sent the client waits for vc's answer whatever ctx does, so `Wait` never returns while vc still runs it. `Run.Handle` is the `sdk-<n>` handle. An event that cannot be read stops the run with a cancel, and `Wait` gives a `*ConnectionLostError`. `Failed` with added files is an `*OptionError`, as in TypeScript.
 - **Built in G3.2**: `vc/sidecar.go` (start, initialize, close, the stderr tail), `vc/engine.go` (typed engine.v1 calls, results read with protojson, unknown fields ignored), `vc/paths.go` and `vc/binary.go`; `internal/fakevc`'s `Server` is the fake vc, and the `vc` package's `TestMain` runs it when the test binary is started with `FAKE_VC` set, so the sidecar tests start a real child process. Until G7.2 adds the install cache, `VIBRANIUM_BIN` is the only way to name `vc`. Engine errors are `*EngineError` (the JSON-RPC code, and the Connect code for -32000).
 - **Pipes**: stdin and stdout carry the protocol. stderr is **piped, never inherited**. A reader keeps its last 64 KiB for error messages. If the child inherited the test binary's stderr, `go test` would wait on that pipe after the test process exits.
 - **Framing** (D1047): `Content-Length` frames of at most 16 MiB, header lines of at most 1 KiB, headers of at most 8 KiB, LF or CRLF line endings, unknown headers skipped, the last `Content-Length` wins, and writes end in CRLF. A bad frame fails the connection (D1059). A JSON-RPC error with `id: null` is a `VIBRANIUM_REFUSED` warning, and the connection goes on (D1504).

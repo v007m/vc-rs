@@ -54,6 +54,7 @@ type Project struct {
 
 	mu    sync.Mutex
 	files map[string]addedFile
+	runs  int
 
 	start     sync.Mutex
 	side      *sidecar

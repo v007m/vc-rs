@@ -37,12 +37,13 @@ type Server struct {
 	mu       sync.Mutex
 	programs map[string]bool
 	overlays map[string]map[string]string
+	hanging  map[string]func()
 	next     int
 }
 
 // NewServer is a fake vc in mode over peer.
 func NewServer(mode string, peer *Peer) *Server {
-	return &Server{mode: mode, peer: peer, programs: map[string]bool{}, overlays: map[string]map[string]string{}}
+	return &Server{mode: mode, peer: peer, programs: map[string]bool{}, overlays: map[string]map[string]string{}, hanging: map[string]func(){}}
 }
 
 // Main runs the fake on stdin and stdout, as the test binary does when Env is set.
@@ -78,8 +79,12 @@ func (s *Server) Serve() {
 
 func (s *Server) handle(id any, method string, params any) {
 	p, _ := params.(map[string]any)
-	if method == "initialize" {
+	switch method {
+	case "initialize":
 		s.initialize(id, p)
+		return
+	case "engine/run":
+		s.run(id, p)
 		return
 	}
 	handler, ok := handlers[method]
@@ -122,6 +127,7 @@ var handlers = map[string]func(s *Server, p map[string]any) (any, error){
 	"engine/call":     func(_ *Server, p map[string]any) (any, error) { return call(p), nil },
 	"engine/listRuns": func(*Server, map[string]any) (any, error) { return Message{"runs": []any{Message{"id": "7"}}}, nil },
 	"engine/getRun":   getRun,
+	"engine/cancel":   (*Server).cancel,
 }
 
 func (s *Server) compile(p map[string]any) (any, error) {
