@@ -58,6 +58,8 @@ description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests
 dir = "sdks/go"
 run = [
   "golangci-lint run ./...",
+  # The linters skip generated code, so the packages `vc sdk generate --lang go` wrote are held to gofmt here (D1900).
+  '''test -z "$(gofmt -l internal/typed/vcgen)" || { gofmt -l internal/typed/vcgen; echo "internal/typed/vcgen is not gofmt-clean: fix the Go renderer" >&2; exit 1; }''',
   "go test -race ./...",
   "go mod tidy -diff",
   "buf generate ../../proto --template buf.gen.yaml",

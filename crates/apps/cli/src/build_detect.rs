@@ -1,6 +1,7 @@
 //! Which SDKs `vc build` hands off to (D335, D1080): Node when `package.json` lists
 //! `@v007m/vibranium-sdk` in `dependencies` or `devDependencies`, Python when `pyproject.toml` or
-//! a root `requirements*.txt` has a requirement named exactly `vibranium`; and how each starts.
+//! a root `requirements*.txt` has a requirement named exactly `vibranium`, Go when `go.mod`
+//! requires `github.com/v007m/vc-rs/sdks/go`; and how each starts.
 //! Names are matched exactly, so `pytest-vibranium` and `vibranium-cli` do not count.
 
 use std::ffi::OsString;
@@ -13,6 +14,9 @@ pub const NODE_SDK: &str = "@v007m/vibranium-sdk";
 
 /// The Python SDK's distribution name.
 const PYTHON_SDK: &str = "vibranium";
+
+/// The Go SDK's module path.
+const GO_SDK: &str = "github.com/v007m/vc-rs/sdks/go";
 
 /// The bin of the Node SDK that runs its build.
 const NODE_BIN: &str = "vibranium-sdk";
@@ -29,6 +33,31 @@ pub fn lists_node(root: &Path) -> bool {
 pub fn lists_python(root: &Path) -> bool {
     let pyproject = std::fs::read_to_string(root.join("pyproject.toml")).is_ok_and(|text| pyproject_requires(&text));
     pyproject || requirement_files(root).iter().any(|text| text.lines().any(requirement_line))
+}
+
+/// Whether the root's `go.mod` requires the Go SDK.
+pub fn lists_go(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("go.mod")).is_ok_and(|text| go_mod_requires(&text))
+}
+
+/// Whether a `go.mod` requires the Go SDK: a `require` line, or a line of a `require ( ... )`
+/// block, whose module path is exactly the SDK's.
+fn go_mod_requires(text: &str) -> bool {
+    let mut block = false;
+    text.lines().any(|line| {
+        let line = line.split("//").next().unwrap_or_default().trim();
+        let mut words = line.split_whitespace();
+        match (block, words.next()) {
+            (true, Some(")")) => block = false,
+            (true, first) => return first == Some(GO_SDK),
+            (false, Some("require")) => match words.next() {
+                Some("(") => block = true,
+                path => return path == Some(GO_SDK),
+            },
+            _ => {}
+        }
+        false
+    })
 }
 
 /// The script the installed Node SDK runs its build with: `bin["vibranium-sdk"]` of
@@ -220,7 +249,25 @@ fn normalized(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{names_sdk, pyproject_requires, requirement_line};
+    use super::{go_mod_requires, names_sdk, pyproject_requires, requirement_line};
+
+    #[test]
+    fn a_go_mod_requires_the_go_sdk_only_by_its_exact_module_path() {
+        for yes in [
+            "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n",
+            "module shop\n\nrequire (\n\tgolang.org/x/text v0.1.0\n\tgithub.com/v007m/vc-rs/sdks/go v0.5.0 // indirect\n)\n",
+        ] {
+            assert!(go_mod_requires(yes), "{yes}");
+        }
+        for no in [
+            "module github.com/v007m/vc-rs/sdks/go\n",
+            "module shop\n\nrequire github.com/v007m/vc-rs/sdks/gox v0.5.0\n",
+            "module shop\n\nrequire (\n\tgolang.org/x/text v0.1.0\n)\n\nreplace github.com/v007m/vc-rs/sdks/go => ../go\n",
+            "module shop\n\n// require github.com/v007m/vc-rs/sdks/go v0.5.0\n",
+        ] {
+            assert!(!go_mod_requires(no), "{no}");
+        }
+    }
 
     #[test]
     fn a_requirement_counts_only_when_its_name_is_exactly_vibranium() {

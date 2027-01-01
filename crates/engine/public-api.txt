@@ -356,6 +356,7 @@ impl core::fmt::Debug for vc_engine::ScheduleEdit
 pub fn vc_engine::ScheduleEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::ScheduleEdit
 pub enum vc_engine::SdkLang
+pub vc_engine::SdkLang::Go
 pub vc_engine::SdkLang::Py
 pub vc_engine::SdkLang::Ts
 impl core::clone::Clone for vc_engine::SdkLang

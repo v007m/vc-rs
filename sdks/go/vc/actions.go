@@ -65,13 +65,40 @@ func Call(api string) CallAction {
 	return callActionOf(newNode(actionLead, entry{key: "call", value: api}))
 }
 
-// APICall calls an api by ID with vars, as generated code does.
+// APICall calls an api by ID with vars.
 func APICall(id string, vars Object) CallAction {
+	return apiCall(captureSite(), id, vars)
+}
+
+// GeneratedCall is the call a function `vc sdk generate --lang go` writes makes (D1900): the api
+// ID, how many optional-vars structs the function was given, and the vars as key, value pairs in
+// the api's order, a nil value left out. More than one struct is a *BuildError. The call site is
+// where the generated function was called.
+func GeneratedCall(id string, structs int, pairs ...any) CallAction {
+	site := generatedSite()
+	if structs > 1 {
+		err := misuse("%s takes at most one optional-vars struct, got %d", id, structs)
+		err.Site = site
+		return apiCall(site, id, Object{err: err})
+	}
+	given := make([]any, 0, len(pairs))
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] != nil {
+			given = append(given, pairs[i], pairs[i+1])
+		}
+	}
+	if len(pairs)%2 != 0 {
+		given = append(given, pairs[len(pairs)-1])
+	}
+	return apiCall(site, id, Obj(given...))
+}
+
+func apiCall(site CallSite, id string, vars Object) CallAction {
 	entries := []entry{{key: "call", value: id}}
 	if len(vars.pairs) > 0 || vars.err != nil {
 		entries = append(entries, entry{key: "vars", value: vars})
 	}
-	return callActionOf(newNode(actionLead, entries...))
+	return callActionOf(newNodeAt(site, actionLead, entries...))
 }
 
 // Reuse runs another test's calls as written: Reuse("shared.flows#logsIn").

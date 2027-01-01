@@ -414,6 +414,8 @@ const SeedShop vc.Hook = "/hooks/fixtures.ts#seedShop"
 
 Tests: the engine side has unit tests beside `sdk_generate_tests.rs`. The `sdk-go` job runs the real `vc sdk generate --lang go` on the site examples, then `go vet` and the linters over the output (D1134's pattern).
 
+**Built in G5**: the renderer registry was already in place (`RENDERERS` in `sdk_generate.rs` and `SDKS` in the CLI's `sdk_generate.rs`, each path carrying its own folder, so no `default_out` is needed); `SdkLang::Go` adds an entry to each. `crates/engine/src/sdk_generate_go.rs` renders; `build_detect::lists_go` is the `go.mod` check, a `require` line or block entry naming the module exactly, which `vc build` reuses in G7.1. A generated function returns `vc.GeneratedCall(id, len(opt), key, value, ...)`: the pairs keep the D1118 order, a nil value is not written, two structs are a `*BuildError`, and the call site is the generated function's caller, not the generated file. Positional vars share one `vc.Valueish`; a keyword or predeclared name, or `vc`, `o` and `opt`, which the body uses, gets a trailing `_`, and so does a package name that is a keyword or `hooks`. As D1134 does for Python, the check runs on a committed project, `sdks/go/internal/typed`: its `vcgen/` is what `vc sdk generate --lang go` writes (a `vc-cli` test writes it again and compares, as does `typed_test.go` given `VIBRANIUM_BIN`), its tests use the packages as a project does, and `sdk:go` holds them to gofmt, because golangci-lint skips generated files.
+
 ## 7. `vc build` for Go (Q3)
 
 Go cannot load a test file's package-level values at run time the way the Python build imports modules (D1112). The builders live in `_test.go` files, which only `go test` compiles. The Go build reuses that:

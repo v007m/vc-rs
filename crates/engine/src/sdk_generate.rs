@@ -14,7 +14,7 @@ use crate::edit::internal;
 use crate::explain::body_references;
 use crate::project::{invalid, sources_error};
 use crate::sdk_paths::response_paths;
-use crate::{Engine, EngineError, sdk_generate_py, sdk_generate_ts};
+use crate::{Engine, EngineError, sdk_generate_go, sdk_generate_py, sdk_generate_ts};
 
 /// The folder hook files live in, at the project root.
 const HOOKS: &str = "hooks/";
@@ -29,9 +29,10 @@ struct SdkRenderer {
 }
 
 /// Every SDK `vc sdk generate` writes for.
-const RENDERERS: [SdkRenderer; 2] = [
+const RENDERERS: [SdkRenderer; 3] = [
     SdkRenderer { lang: SdkLang::Ts, render: sdk_generate_ts::render },
     SdkRenderer { lang: SdkLang::Py, render: sdk_generate_py::render },
+    SdkRenderer { lang: SdkLang::Go, render: sdk_generate_go::render },
 ];
 
 /// The SDK `vc sdk generate` writes for.
@@ -43,6 +44,8 @@ pub enum SdkLang {
     Ts,
     /// The `vc_gen` package, for `vibranium` (D1078).
     Py,
+    /// The `vcgen` packages, for `github.com/v007m/vc-rs/sdks/go` (D1900).
+    Go,
 }
 
 /// What `vc sdk generate` asks for.
