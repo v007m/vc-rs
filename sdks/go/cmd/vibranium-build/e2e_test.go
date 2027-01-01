@@ -153,9 +153,11 @@ func TestAVendoredModuleBuildsOfflineWithTheEntryAsATool(t *testing.T) {
 	if err = os.WriteFile(mod, append(text, "\ntool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build\n"...), 0o600); err != nil { //nolint:gosec // the scratch module's go.mod
 		t.Fatal(err)
 	}
+	// Setting up the vendor folder may download (tidy also wants the deps' test imports); only
+	// the build itself runs offline.
 	for _, step := range []string{"tidy", "vendor"} {
 		cmd := exec.CommandContext(t.Context(), "go", "mod", step) //nolint:gosec // go itself
-		cmd.Dir, cmd.Env = dir, append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "GOTOOLCHAIN=local")
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("go mod %s: %v\n%s", step, err, out)
 		}
