@@ -153,18 +153,34 @@ func (s *Server) runnerRun(id any, p map[string]any) {
 	line, _ := json.Marshal(p)
 	event(Message{"warned": Message{"warning": Message{"message": string(line)}}})
 	ids := selected(p)
-	for n, f := range s.instances(fmt.Sprint(p["program"])) {
+	all := s.instances(fmt.Sprint(p["program"]))
+	for n, f := range all {
 		if !chosen(f, ids) {
 			continue
 		}
 		if strings.Contains(f.test, "Hangs") {
-			s.hang(id, p, func(_ int, body Message) { event(body) })
+			s.hang(id, p, func(_ int, body Message) {
+				skipCancelled(all[n:], n+1, ids, event)
+				event(body)
+			})
 			return
 		}
 		s.finishInstance(f, n+1, event)
 	}
 	event(Message{"runFinished": Message{"status": "RUN_STATUS_PASSED", "totals": Message{}}})
 	_ = s.peer.Reply(id, nil)
+}
+
+// skipCancelled reports the chosen instances a cancel cut as skipped, "cancelled", as vc's
+// executor does once a run is cancelled.
+func skipCancelled(left []instance, first int, ids []string, event func(Message)) {
+	for i, f := range left {
+		if !chosen(f, ids) {
+			continue
+		}
+		test := Message{"id": f.test, "label": f.label(), "repeatIndex": f.repeat, "status": "TEST_STATUS_SKIPPED", "skipReason": "cancelled"}
+		event(Message{"testFinished": Message{"test": test, "instance": first + i}})
+	}
 }
 
 func (s *Server) finishInstance(f instance, n int, event func(Message)) {

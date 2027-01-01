@@ -135,6 +135,21 @@ func (fr *fileRun) timedOut(wait time.Duration, cancel context.CancelFunc) {
 	}
 }
 
+// cancelledSkip is the skip reason vc gives an instance a cancelled run cut.
+const cancelledSkip = "cancelled"
+
+// outcomeOf is a finished test's outcome. Once an instance's wait has run out, the cancel makes
+// vc skip the file's unfinished instances as "cancelled"; those get the wait message (D1908).
+func (fr *fileRun) outcomeOf(test *resultsv1.Test) outcome {
+	fr.mu.Lock()
+	waited := fr.waited
+	fr.mu.Unlock()
+	if waited > 0 && test.GetStatus() == resultsv1.TestStatus_TEST_STATUS_SKIPPED && test.GetSkipReason() == cancelledSkip {
+		return outcome{why: waitText(test.GetId(), waited)}
+	}
+	return outcome{test: test}
+}
+
 func waitText(test string, wait time.Duration) string {
 	return fmt.Sprintf("vc gave no result for %s within %s: the run was cancelled (Options.Timeout, or go test's -timeout less 5 s)", test, wait)
 }
@@ -162,7 +177,7 @@ func (fr *fileRun) stream(r *vc.Run, waiting map[key]chan outcome) {
 		fr.mu.Unlock()
 		k := keyOf(test.GetId(), test.ExampleRow, test.Cell, test.GetRepeatIndex())
 		if slot, ok := waiting[k]; ok {
-			slot <- outcome{test: test}
+			slot <- fr.outcomeOf(test)
 			delete(waiting, k)
 		}
 	}
