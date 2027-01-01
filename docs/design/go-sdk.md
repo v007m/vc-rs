@@ -39,7 +39,7 @@ Non-goals (YAGNI; none of these exist in TypeScript or Python either, or Go has 
 | Call sites | first stack frame outside the SDK (D1052) | same | same, via `runtime.Callers`, skipping the module's own frames |
 | YAML out | `yaml` 2.9.1, house style (D1057) | hand-written, byte-identical | hand-written, byte-identical (a port of `_emit.py`/`_yamlstr.py`) |
 | YAML in (`fromYaml`, source map) | `yaml` | PyYAML | `go.yaml.in/yaml/v3` (Q1) |
-| engine.v1 types | protobuf-es, internal (D1054, D1055) | protoc python/pyi, internal | buf `protoc-gen-go` in `internal/enginev1`, protojson |
+| engine.v1 types | protobuf-es, internal (D1054, D1055) | protoc python/pyi, internal | buf `protoc-gen-go` in `internal/gen/enginev1` (and `resultsv1`, which it imports), protojson |
 | Runtime deps | 2 | 2 | 2 (`google.golang.org/protobuf`, `go.yaml.in/yaml/v3`) |
 | Concurrency | Promises | threads, `Future`, 64-slot gate | goroutines, a 64-slot semaphore, `context.Context` |
 | Cancel | `AbortSignal` (D1065) | `Abort` (D1110) | cancelling `ctx` |
@@ -63,11 +63,13 @@ Non-goals (YAGNI; none of these exist in TypeScript or Python either, or Go has 
 ```
 sdks/go/
   go.mod                       module github.com/v007m/vc-rs/sdks/go  (go 1.26)
-  buf.gen.yaml                 protoc-gen-go → internal/enginev1 (D1055's pattern)
+  buf.gen.yaml                 protoc-gen-go → internal/gen, go_package set by managed mode (D1055's pattern)
   .golangci.yml
   vc/                          public: builders, values, matchers, Project, Run, errors
   vctest/                      public: go test integration
-  internal/enginev1/           generated engine.v1 types (never exported, D1054)
+  internal/gen/enginev1/       generated engine.v1 types (never exported, D1054)
+  internal/gen/resultsv1/      generated results.v1 types, which engine.v1 imports
+  internal/deps/               the dependency allow-list test
   internal/rpc/                framing, JSON-RPC client, sidecar process
   internal/yamlout/            house-style emitter
   internal/yamlin/             YAML 1.2 core-schema reader with positions (FromYAML, source map)
@@ -399,14 +401,14 @@ The cost is a naming convention: only test functions whose name starts with `Tes
 An `sdk-go` job in `ci.yml`, beside `sdk-python`. It runs on `ubuntu-latest` and only when the existing `sdk` path filter matches (`sdks/**`, `proto/**`, `mise.toml`, workflows), so a PR that does not touch the SDKs spends no minutes on it:
 
 ```
-mise-action (go, buf, protoc-gen-go, golangci-lint)   # pinned in mise.toml
+mise-action (go, buf, protoc-gen-go, golangci-lint)   # pinned in mise.toml; golangci-lint from its GitHub release
 golangci-lint run ./...          # gofmt/goimports, govet, staticcheck (ST1003 naming), errcheck,
                                  # gosec, revive (doc comments), funlen 40, gocognit 10: the Rust limits
 go test -race ./...
 go mod tidy -diff
-buf generate && git diff --exit-code internal/enginev1   # proto staleness (D1055)
-go test ./internal/deps          # go list -m all ⊆ the reviewed allow list (GATE-JSLICENSE's role for Go)
-govulncheck ./...
+buf generate ../../proto --template buf.gen.yaml    # then internal/gen must match the index: proto staleness (D1055)
+go test ./internal/deps          # inside go test ./...: go list -m all ⊆ the reviewed allow list (GATE-JSLICENSE's role for Go)
+govulncheck ./...                # go run …/govulncheck@v1.11.0, pinned in the task
 GOOS=windows go vet ./...        # Windows paths and vc.exe, without a Windows runner
 ```
 
@@ -417,7 +419,7 @@ GOOS=windows go vet ./...        # Windows paths and vc.exe, without a Windows r
 
 ## 11. Milestone plan
 
-Hand-written lines only; generated `enginev1` code is not counted. Each step is one commit sized as a ≤ ~400-line PR, with tests first. They land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6).
+Hand-written lines only; generated `internal/gen` code is not counted. Each step is one commit sized as a ≤ ~400-line PR, with tests first. They land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6).
 
 | # | PR | Lines (est.) |
 | --- | --- | --- |

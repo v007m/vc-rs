@@ -1,0 +1,20 @@
+# The SDK's internal engine.v1 and results.v1 types (D101, D1886), generated from proto/ with
+# `buf generate ../../proto --template buf.gen.yaml`; `mise run sdk:go` fails when internal/gen
+# differs from what proto/ generates. protoc-gen-go is pinned in mise.toml. The .proto files
+# name no Go package, so managed mode gives each one under internal/gen, where nothing outside
+# the module can import it (D1054).
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      path: vibranium/engine/v1
+      value: github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1
+    - file_option: go_package
+      path: vibranium/results/v1
+      value: github.com/v007m/vc-rs/sdks/go/internal/gen/resultsv1
+plugins:
+  - local: protoc-gen-go
+    out: internal/gen
+    opt: module=github.com/v007m/vc-rs/sdks/go/internal/gen

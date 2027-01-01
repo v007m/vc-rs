@@ -1,0 +1,38 @@
+# The Go SDK's lint gate (D1903): the Rust limits (functions of at most 40 lines and cognitive
+# complexity 10) and Go's naming (staticcheck's ST1003), run by `mise run sdk:go` and CI's sdk-go
+# job. Generated code (internal/gen) is skipped by its "Code generated" header.
+version: "2"
+run:
+  tests: true
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - funlen
+    - gocognit
+    - gosec
+    - revive
+  settings:
+    funlen:
+      lines: 40
+      statements: -1
+    gocognit:
+      min-complexity: 10
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    staticcheck:
+      checks:
+        - all
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: error-strings
+        - name: error-naming
+        - name: receiver-naming
+formatters:
+  enable:
+    - gofmt
+    - goimports
