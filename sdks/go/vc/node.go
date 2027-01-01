@@ -24,11 +24,12 @@ type merger interface {
 	mergeWith(next any) any
 }
 
-// field is one key of a node, with the builder call that set it.
+// field is one key of a node, with the builder call that set it and how its setter combines.
 type field struct {
 	key   string
 	value any
 	site  CallSite
+	how   combine
 }
 
 // entry is one key a setter writes.
@@ -63,10 +64,10 @@ func (n node) withAll(site CallSite, entries ...entry) node {
 	for _, e := range entries {
 		at := slices.IndexFunc(fields, func(f field) bool { return f.key == e.key })
 		if at < 0 {
-			fields = append(fields, field{key: e.key, value: e.value, site: site})
+			fields = append(fields, field{key: e.key, value: e.value, site: site, how: e.how})
 			continue
 		}
-		fields[at] = field{key: e.key, value: combined(fields[at].value, e.value, e.how), site: site}
+		fields[at] = field{key: e.key, value: combined(fields[at].value, e.value, e.how), site: site, how: e.how}
 	}
 	return node{fields: fields, site: n.site, lead: n.lead}
 }

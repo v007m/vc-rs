@@ -41,7 +41,7 @@ func (t TestBuilder) After(actions ...Action) TestBuilder {
 }
 
 // Call is the api the test calls: an api ID, "users#get", or a CallAction, whose keys become the
-// test's. A CallAction with an action-only key (ID, Cache, ForEach, Parallel, Saves, Cleanup), or
+// test's, merged as their setters merge them, each keeping the builder call that set it. A CallAction with an action-only key (ID, Cache, ForEach, Parallel, Saves, Cleanup), or
 // a value of another kind, is a *BuildError.
 func (t TestBuilder) Call(api any) TestBuilder {
 	site := captureSite()
@@ -56,18 +56,20 @@ func (t TestBuilder) Call(api any) TestBuilder {
 
 func (t TestBuilder) lift(a CallAction, site CallSite) TestBuilder {
 	var bad []string
-	entries := make([]entry, 0, len(a.n.fields))
 	for _, f := range a.n.fields {
 		if slices.Contains(actionOnly, f.key) {
 			bad = append(bad, f.key)
 		}
-		entries = append(entries, entry{key: f.key, value: f.value})
 	}
 	if len(bad) > 0 {
 		err := misuse("a test's call cannot take %s; use Before or Steps", strings.Join(bad, ", "))
 		return testOf(t.n.withAll(site, entry{key: "call", value: invalid{err}}))
 	}
-	return testOf(t.n.withAll(site, entries...))
+	n := t.n
+	for _, f := range a.n.fields {
+		n = n.withAll(f.site, entry{key: f.key, value: f.value, how: f.how})
+	}
+	return testOf(n)
 }
 
 // Steps adds several actions run in order, instead of Call.
