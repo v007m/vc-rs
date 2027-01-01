@@ -38,7 +38,7 @@ func exported(ctx context.Context, opts Options) buildstatus.Status {
 	export, err := p.Export(ctx)
 	var compile *vc.CompileError
 	if errors.As(err, &compile) {
-		export, err = &vc.Export{Diagnostics: compile.Diagnostics}, nil
+		return notCompiled(p.Root(), compile.Diagnostics)
 	}
 	if err != nil {
 		return failed(err.Error())
@@ -57,6 +57,21 @@ func exported(ctx context.Context, opts Options) buildstatus.Status {
 	return buildstatus.Status{Written: written, RunnerOnly: len(export.RunnerOnly), Lines: lines}
 }
 
+// notCompiled is a build whose project gave no program: the code files' diagnostics, then each
+// error in the project's other files, which stopped the compile too.
+func notCompiled(root string, diagnostics []vc.Diagnostic) buildstatus.Status {
+	lines, broken := codeDiagnostics(root, diagnostics)
+	if broken {
+		return buildstatus.Status{Failed: true, Lines: append(lines, "error: the code tests do not compile")}
+	}
+	for _, d := range diagnostics {
+		if d.Severity == vc.SeverityError && !isCode(d) {
+			lines = append(lines, d.Format(root))
+		}
+	}
+	return buildstatus.Status{Failed: true, Lines: append(lines, "error: the project does not compile, so nothing was built; `vc check` lists every error")}
+}
+
 func failed(message string) buildstatus.Status {
 	return buildstatus.Status{Failed: true, Lines: []string{"error: " + message}}
 }
@@ -67,13 +82,18 @@ func codeDiagnostics(root string, diagnostics []vc.Diagnostic) ([]string, bool) 
 	var lines []string
 	broken := false
 	for _, d := range diagnostics {
-		if d.Site == nil && (d.At == nil || !strings.HasPrefix(d.At.File, buildstatus.Root)) {
+		if !isCode(d) {
 			continue
 		}
 		lines = append(lines, d.Format(root))
 		broken = broken || d.Severity == vc.SeverityError
 	}
 	return lines, broken
+}
+
+// isCode is a diagnostic in a code file: at a builder call, or in a built file.
+func isCode(d vc.Diagnostic) bool {
+	return d.Site != nil || (d.At != nil && strings.HasPrefix(d.At.File, buildstatus.Root))
 }
 
 // writeBuild writes each exported file, and its map when the project added it, in path order.

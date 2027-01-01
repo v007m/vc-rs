@@ -60,15 +60,14 @@ type tally struct {
 	files      int
 	runnerOnly int
 	seen       map[string]bool
+	said       map[string]bool
 }
 
 // report prints each build's lines and folds their statuses into the exit code.
 func report(statuses []buildstatus.Status, portable bool, out io.Writer) int {
-	t := tally{seen: map[string]bool{}}
+	t := tally{seen: map[string]bool{}, said: map[string]bool{}}
 	for _, s := range statuses {
-		for _, line := range s.Lines {
-			say(out, "%s", line)
-		}
+		t.print(s.Lines, out)
 		t.add(s, out)
 	}
 	switch {
@@ -81,6 +80,17 @@ func report(statuses []buildstatus.Status, portable bool, out io.Writer) int {
 	}
 	say(out, "built %d file%s into %s", t.files, plural(t.files), buildstatus.Root)
 	return built
+}
+
+// print writes each line once: every package's build compiles the whole project, so an error in
+// a YAML file comes back from each of them.
+func (t *tally) print(lines []string, out io.Writer) {
+	for _, line := range lines {
+		if !t.said[line] {
+			t.said[line] = true
+			say(out, "%s", line)
+		}
+	}
 }
 
 // add counts one build's status; a path two builds wrote fails the build.

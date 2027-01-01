@@ -49,6 +49,15 @@ func TestTheStatusesFoldIntoVcsExitCodes(t *testing.T) {
 	}
 }
 
+func TestALineEveryPackageReportsIsPrintedOnce(t *testing.T) {
+	yaml := buildstatus.Status{Failed: true, Lines: []string{"error[V2001] in api.yaml", "error: the project does not compile"}}
+	var out strings.Builder
+	if code := report([]buildstatus.Status{yaml, yaml}, false, &out); code != buildFailed ||
+		out.String() != "error[V2001] in api.yaml\nerror: the project does not compile\n" {
+		t.Errorf("exit %d:\n%s", code, out.String())
+	}
+}
+
 func TestOnlyTheGoBuildFolderIsCleared(t *testing.T) {
 	root := t.TempDir()
 	built := filepath.Join(root, ".vibranium", "build", "go", "services")

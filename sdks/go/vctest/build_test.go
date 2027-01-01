@@ -47,6 +47,15 @@ func TestEveryRunInATestVibraniumFunctionIsBuilt(t *testing.T) {
 	}
 }
 
+func TestBuildModeFailsWhenTheProjectsYAMLDoesNotCompile(t *testing.T) {
+	status := built(t, vc.TestFile("YAMLFAILS").Tests(vc.Test("listsUsers").Call("users#list")))
+	said := strings.Join(status.Lines, "\n")
+	if !status.Failed || len(status.Written) != 0 || !strings.Contains(said, "services/users/users.api.yaml:2:1") ||
+		!strings.Contains(said, "error: the project does not compile") {
+		t.Errorf("status %+v", status)
+	}
+}
+
 func TestBuildModeWritesEachFileWithItsMap(t *testing.T) {
 	status := built(t, orders)
 	path := buildstatus.Root + "orders.test.yaml"
