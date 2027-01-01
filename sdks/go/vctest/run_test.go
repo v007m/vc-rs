@@ -19,6 +19,8 @@ func TestScenario(t *testing.T) {
 		opts.Files = []vc.File{users}
 	case "orders":
 		opts.Files, opts.Timeout = []vc.File{orders}, time.Second
+	case "queued":
+		opts.Files, opts.Timeout = []vc.File{queued}, time.Second
 	case "empty":
 		opts.Files = []vc.File{empty}
 	case "broken":
@@ -89,4 +91,9 @@ func planned(tests ...string) []*vc.PlannedInstance {
 		out = append(out, &vc.PlannedInstance{Test: test, Label: test, ExampleRow: &row})
 	}
 	return out
+}
+
+func TestAnInstanceWaitsFromTheFilesLastResultNotFromItsResume(t *testing.T) {
+	out := scenario(t, "queued")
+	wantIn(t, out, "--- PASS: TestScenario/queued/isSlowA", "--- PASS: TestScenario/queued/isSlowD", "\nPASS")
 }

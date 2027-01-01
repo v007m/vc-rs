@@ -50,6 +50,8 @@ type fileRun struct {
 	cancel context.CancelFunc
 	// waited is the wait that ran out and cancelled the run; 0 while none has.
 	waited time.Duration
+	// progress is when the run last gave a result, or when it started.
+	progress time.Time
 }
 
 func newFileRun(s *session, f file) *fileRun {
@@ -79,7 +81,7 @@ func (fr *fileRun) start() {
 		fill(fr.slots, err.Error(), 0)
 		return
 	}
-	fr.run, fr.cancel = r, cancel
+	fr.run, fr.cancel, fr.progress = r, cancel, time.Now()
 	waiting := make(map[key]chan outcome, len(fr.slots))
 	for k, slot := range fr.slots {
 		waiting[k] = slot
@@ -87,26 +89,49 @@ func (fr *fileRun) start() {
 	go fr.stream(r, waiting)
 }
 
-// settle waits for the instance's result, at most wait; then it cancels the run.
+// settle waits for the instance's result. vc runs a file's instances in one run, so, as
+// pytest's per-item wait does, the wait counts from the run's last result (or its start), not
+// from when this subtest resumed; when it runs out, the run is cancelled (D1899).
 func (fr *fileRun) settle(inst instance, wait time.Duration) outcome {
 	fr.mu.Lock()
-	slot, cancel := fr.slots[inst.key], fr.cancel
+	slot := fr.slots[inst.key]
 	fr.mu.Unlock()
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case o := <-slot:
-		return o
-	case <-timer.C:
-		fr.mu.Lock()
-		if fr.waited == 0 {
-			fr.waited = wait
+	for {
+		left, cancel := fr.left(wait)
+		timer := time.NewTimer(left)
+		select {
+		case o := <-slot:
+			timer.Stop()
+			return o
+		case <-timer.C:
 		}
-		fr.mu.Unlock()
-		if cancel != nil {
-			cancel()
+		if again, _ := fr.left(wait); again > 0 {
+			continue
 		}
+		fr.timedOut(wait, cancel)
 		return outcome{why: waitText(inst.test, wait)}
+	}
+}
+
+// left is how much of wait remains since the run's last progress, and the run's cancel.
+func (fr *fileRun) left(wait time.Duration) (time.Duration, context.CancelFunc) {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	if fr.progress.IsZero() {
+		fr.progress = time.Now()
+	}
+	return time.Until(fr.progress.Add(wait)), fr.cancel
+}
+
+// timedOut records the wait that ran out and cancels the run.
+func (fr *fileRun) timedOut(wait time.Duration, cancel context.CancelFunc) {
+	fr.mu.Lock()
+	if fr.waited == 0 {
+		fr.waited = wait
+	}
+	fr.mu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
 }
 
@@ -132,6 +157,9 @@ func (fr *fileRun) stream(r *vc.Run, waiting map[key]chan outcome) {
 		if test == nil {
 			continue
 		}
+		fr.mu.Lock()
+		fr.progress = time.Now()
+		fr.mu.Unlock()
 		k := keyOf(test.GetId(), test.ExampleRow, test.Cell, test.GetRepeatIndex())
 		if slot, ok := waiting[k]; ok {
 			slot <- outcome{test: test}

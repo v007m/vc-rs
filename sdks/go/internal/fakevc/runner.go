@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/yamlin"
 	"github.com/v007m/vc-rs/sdks/go/internal/yamlout"
@@ -140,7 +141,7 @@ func chosen(f instance, ids []string) bool {
 
 // runnerRun answers engine/run in the "runner" mode: each chosen instance finishes as its test
 // ID says (Fails, Blocked, Skips, Flaky, Allowed; Hangs waits for a cancel; Lost never
-// finishes), after its inline functions are invoked. The run's line is its first warning.
+// finishes; Slow takes 400 ms), after its inline functions are invoked. The run's line is its first warning.
 func (s *Server) runnerRun(id any, p map[string]any) {
 	seq := 0
 	event := func(body Message) {
@@ -177,6 +178,9 @@ func (s *Server) finishInstance(f instance, n int, event func(Message)) {
 	result := s.outcome(f)
 	if result == nil {
 		return
+	}
+	if strings.Contains(f.test, "Slow") {
+		time.Sleep(400 * time.Millisecond)
 	}
 	if strings.Contains(f.test, "Fails") {
 		owner := Message{"label": f.label(), "instance": n}
