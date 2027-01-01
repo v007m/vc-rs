@@ -30,6 +30,11 @@ site/.astro/
 site/public/playground/
 site/test-results/
 
+# Go SDK commands built in place by `go build`
+sdks/go/cmd/vibranium-build/vibranium-build
+sdks/go/cmd/vibranium-install/vibranium-install
+sdks/go/cmd/*/*.exe
+
 # Vibranium local state and secrets
 .vibranium/
 .env

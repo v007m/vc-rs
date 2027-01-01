@@ -22,6 +22,7 @@ mod demo;
 mod explain;
 mod fix;
 mod fmt;
+mod go_detect;
 mod guide;
 mod history;
 mod import;

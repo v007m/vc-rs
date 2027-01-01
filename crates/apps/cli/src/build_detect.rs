@@ -1,6 +1,7 @@
 //! Which SDKs `vc build` hands off to (D335, D1080): Node when `package.json` lists
 //! `@v007m/vibranium-sdk` in `dependencies` or `devDependencies`, Python when `pyproject.toml` or
 //! a root `requirements*.txt` has a requirement named exactly `vibranium`; and how each starts.
+//! Go's detection is `go_detect`.
 //! Names are matched exactly, so `pytest-vibranium` and `vibranium-cli` do not count.
 
 use std::ffi::OsString;
@@ -81,7 +82,7 @@ fn json(path: &Path) -> Option<Value> {
 }
 
 /// The text of each `requirements*.txt` at the root.
-fn requirement_files(root: &Path) -> Vec<String> {
+pub fn requirement_files(root: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
     let paths = entries.filter_map(Result::ok).map(|entry| entry.path());
     let wanted = |path: &PathBuf| {
