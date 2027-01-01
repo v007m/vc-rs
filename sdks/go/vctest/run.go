@@ -11,12 +11,25 @@ import (
 	"github.com/v007m/vc-rs/sdks/go/vc"
 )
 
-// key is a test instance as vc's results name it: the test ID, its example row (-1 for none)
-// and its repeat.
+// key is a test instance as vc's results name it: the test ID, its example row and matrix cell
+// (-1 for none) and its repeat.
 type key struct {
 	test   string
 	row    int
+	cell   int
 	repeat int
+}
+
+// keyOf is the key of a test instance's parts, as a plan or a result gives them.
+func keyOf(test string, row, cell *uint32, repeat uint32) key {
+	k := key{test: test, row: -1, cell: -1, repeat: int(repeat)}
+	if row != nil {
+		k.row = int(*row)
+	}
+	if cell != nil {
+		k.cell = int(*cell)
+	}
+	return k
 }
 
 // instance is one planned vc test instance, one subtest.
@@ -148,12 +161,8 @@ func grouped(planned []*vc.PlannedInstance) []file {
 			files = append(files, file{id: owner})
 		}
 		seen[item.GetTest()]++
-		row := -1
-		if item.ExampleRow != nil {
-			row = int(item.GetExampleRow())
-		}
 		inst := instance{name: strings.TrimPrefix(item.GetLabel(), owner+"#"), test: item.GetTest(), ordinal: seen[item.GetTest()],
-			key: key{test: item.GetTest(), row: row, repeat: int(item.GetRepeatIndex())}}
+			key: keyOf(item.GetTest(), item.ExampleRow, item.Cell, item.GetRepeatIndex())}
 		files[index].instances = append(files[index].instances, inst)
 	}
 	return files

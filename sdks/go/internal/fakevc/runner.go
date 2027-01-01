@@ -15,7 +15,7 @@ import (
 // instance is one test instance of a program's files, as the "runner" mode plans it.
 type instance struct {
 	test, path, text string
-	row              *int
+	row, cell        *int
 	repeat, ordinal  int
 	item             yamlout.Map
 }
@@ -24,6 +24,9 @@ func (f instance) label() string {
 	var marks []string
 	if f.row != nil {
 		marks = append(marks, fmt.Sprintf("row %d", *f.row+1))
+	}
+	if f.cell != nil {
+		marks = append(marks, fmt.Sprintf("cell %d", *f.cell+1))
 	}
 	if f.repeat > 0 {
 		marks = append(marks, fmt.Sprintf("repeat %d", f.repeat+1))
@@ -38,6 +41,9 @@ func (f instance) planned(n int) Message {
 	out := Message{"instance": n, "test": f.test, "label": f.label(), "repeatIndex": f.repeat}
 	if f.row != nil {
 		out["exampleRow"] = *f.row
+	}
+	if f.cell != nil {
+		out["cell"] = *f.cell
 	}
 	return out
 }
@@ -75,19 +81,42 @@ func fileInstances(path, text string) []instance {
 	for _, raw := range items {
 		item, _ := raw.(yamlout.Map)
 		id, _ := item.Get("id")
-		examples, _ := item.Get("examples")
-		rows := []*int{nil}
-		if list, ok := examples.([]any); ok && len(list) > 0 {
-			rows = rows[:0]
-			for i := range list {
-				rows = append(rows, &i)
+		ordinal := 0
+		for _, row := range rows(item) {
+			for _, cell := range cells(item) {
+				ordinal++
+				out = append(out, instance{test: fileIDOf(path) + "#" + fmt.Sprint(id), path: path, text: text, row: row, cell: cell, ordinal: ordinal, item: item})
 			}
 		}
-		ordinal := 0
-		for _, row := range rows {
-			ordinal++
-			out = append(out, instance{test: fileIDOf(path) + "#" + fmt.Sprint(id), path: path, text: text, row: row, ordinal: ordinal, item: item})
-		}
+	}
+	return out
+}
+
+// rows are a test's example rows; nil for no examples.
+func rows(item yamlout.Map) []*int {
+	examples, _ := item.Get("examples")
+	list, _ := examples.([]any)
+	if len(list) == 0 {
+		return []*int{nil}
+	}
+	out := make([]*int, len(list))
+	for i := range list {
+		out[i] = &i
+	}
+	return out
+}
+
+// cells are a test's matrix cells, one per value of its first matrix key; nil for no matrix.
+func cells(item yamlout.Map) []*int {
+	matrix, _ := item.Get("matrix")
+	axes, _ := matrix.(yamlout.Map)
+	if len(axes) == 0 {
+		return []*int{nil}
+	}
+	values, _ := axes[0].Value.([]any)
+	out := make([]*int, len(values))
+	for i := range values {
+		out[i] = &i
 	}
 	return out
 }
@@ -141,6 +170,9 @@ func (s *Server) finishInstance(f instance, n int, event func(Message)) {
 	test := Message{"id": f.test, "label": f.label(), "repeatIndex": f.repeat}
 	if f.row != nil {
 		test["exampleRow"] = *f.row
+	}
+	if f.cell != nil {
+		test["cell"] = *f.cell
 	}
 	result := s.outcome(f)
 	if result == nil {

@@ -121,11 +121,7 @@ func (fr *fileRun) stream(r *vc.Run, waiting map[key]chan outcome) {
 		if test == nil {
 			continue
 		}
-		row := -1
-		if test.ExampleRow != nil {
-			row = int(test.GetExampleRow())
-		}
-		k := key{test: test.GetId(), row: row, repeat: int(test.GetRepeatIndex())}
+		k := keyOf(test.GetId(), test.ExampleRow, test.Cell, test.GetRepeatIndex())
 		if slot, ok := waiting[k]; ok {
 			slot <- outcome{test: test}
 			delete(waiting, k)

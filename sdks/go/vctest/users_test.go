@@ -15,5 +15,6 @@ var users = vc.TestFile("Users").Tests(
 	vc.Test("itSkips").Call("a"),
 	vc.Test("isFlaky").Call("a"),
 	vc.Test("isAllowed").Call("a"),
+	vc.Test("crossesModels").Matrix(vc.Obj("model", []string{"a", "b"})).Call("a"),
 	vc.Test("panics").Before(vc.Fn(func(context.Context, vc.Input) (any, error) { panic("no shop") })).Call("a"),
 )

@@ -37,8 +37,9 @@ func TestEachInstanceIsASubtestWithItsOutcome(t *testing.T) {
 		"--- FAIL: TestScenario/users/getsBlocked", "users#getsBlocked: blocked by users.ok#ok",
 		"--- SKIP: TestScenario/users/itSkips", "users#itSkips: skipped: not today (users_test.go:",
 		"--- PASS: TestScenario/users/isFlaky", "users#isFlaky is flaky", "--- PASS: TestScenario/users/isAllowed",
-		"--- FAIL: TestScenario/users/panics", "users#panics: inline function cb1 (users_test.go:18) failed: panic: no shop",
-		"inline function cb1 (users_test.go:18): panic: no shop", "vctest/users_test.go:18")
+		"--- PASS: TestScenario/users/crossesModels_[cell_1]", "--- PASS: TestScenario/users/crossesModels_[cell_2]",
+		"--- FAIL: TestScenario/users/panics", "users#panics: inline function cb1 (users_test.go:19) failed: panic: no shop",
+		"inline function cb1 (users_test.go:19): panic: no shop", "vctest/users_test.go:19")
 }
 
 func TestRunHonoursTheRunFlag(t *testing.T) {
