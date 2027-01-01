@@ -44,10 +44,13 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
     status(200)
 }
 
-/// `/slow` answers once a `/users` call has come (at most 10 s late), anything else at once: in
-/// a run that starts both files together, the second always starts before the first finishes,
-/// however slowly the machine schedules it.
-fn overlapping() -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
+/// `/slow` answers once a `/users` call has come (at most 10 s late), anything else at once, and
+/// sets `overlapped` when `/slow` was still waiting as the `/users` call came: true only when both
+/// files' calls were in flight together. The event order cannot show that, since a file's events
+/// are sent from its own task.
+fn overlapping(
+    overlapped: Arc<AtomicBool>,
+) -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
     let listed = AtomicBool::new(false);
     move |request, _| {
         if request.uri.path() == "/slow" {
@@ -55,6 +58,7 @@ fn overlapping() -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sy
             while !listed.load(Ordering::SeqCst) && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(5));
             }
+            overlapped.store(listed.load(Ordering::SeqCst), Ordering::SeqCst);
         } else {
             listed.store(true, Ordering::SeqCst);
         }
@@ -159,11 +163,11 @@ async fn a_captured_run_runs_its_files_in_plan_order_one_test_at_a_time() {
         .collect();
     let kinds: Vec<_> = files.iter().map(|(kind, _)| *kind).collect();
     assert_eq!(kinds, ["started", "finished", "started", "finished"], "{files:?}");
-    let (uncaptured, _) = engine_over(None, &[CONFIG, USERS, ACCOUNTS, USERS_CRUD], overlapping());
-    let (_, events) = watched(&uncaptured).await;
-    let first_finished = events.iter().position(|event| matches!(event, Event::FileFinished { .. }));
-    let second_started = events.iter().rposition(|event| matches!(event, Event::FileStarted { .. }));
-    assert!(second_started < first_finished, "without capture both files start at once");
+    let overlapped = Arc::new(AtomicBool::new(false));
+    let (uncaptured, _) =
+        engine_over(None, &[CONFIG, USERS, ACCOUNTS, USERS_CRUD], overlapping(Arc::clone(&overlapped)));
+    watched(&uncaptured).await;
+    assert!(overlapped.load(Ordering::SeqCst), "without capture both files' calls are in flight at once");
 }
 
 #[tokio::test(flavor = "multi_thread")]
