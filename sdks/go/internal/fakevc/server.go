@@ -12,7 +12,7 @@ import (
 )
 
 // Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
-// "serve" answers as `vc sdk serve` does; "exit", "major", "refuse", "badinit" and "garbage"
+// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "exit", "major", "refuse", "badinit" and "garbage"
 // break the start in their own ways.
 const Env = "FAKE_VC"
 
@@ -38,12 +38,14 @@ type Server struct {
 	programs map[string]bool
 	overlays map[string]map[string]string
 	hanging  map[string]func()
+	awaiting map[string]chan Message
 	next     int
 }
 
 // NewServer is a fake vc in mode over peer.
 func NewServer(mode string, peer *Peer) *Server {
-	return &Server{mode: mode, peer: peer, programs: map[string]bool{}, overlays: map[string]map[string]string{}, hanging: map[string]func(){}}
+	return &Server{mode: mode, peer: peer, programs: map[string]bool{}, overlays: map[string]map[string]string{}, hanging: map[string]func(){},
+		awaiting: map[string]chan Message{}}
 }
 
 // Main runs the fake on stdin and stdout, as the test binary does when Env is set.
@@ -73,6 +75,8 @@ func (s *Server) Serve() {
 		}
 		if method, ok := m["method"].(string); ok {
 			s.handle(m["id"], method, m["params"])
+		} else {
+			s.answered(m)
 		}
 	}
 }
@@ -84,7 +88,11 @@ func (s *Server) handle(id any, method string, params any) {
 		s.initialize(id, p)
 		return
 	case "engine/run":
-		s.run(id, p)
+		if s.mode == "callback" {
+			go s.invokeAll(id, p)
+		} else {
+			s.run(id, p)
+		}
 		return
 	}
 	handler, ok := handlers[method]

@@ -29,7 +29,9 @@ type ProjectOptions struct {
 	// Sets are default `--set` values, passed sorted by key.
 	Sets map[string]string
 	// Env is the sidecar's environment, VIBRANIUM_BIN included; nil means os.Environ().
-	Env             []string
+	Env []string
+	// OnCallbackError is given each inline function's failure, a *CallbackError with the stack
+	// of a panic.
 	OnCallbackError func(err error, entry CallbackEntry)
 	// OnWarning is told of each warning; nil writes one line to stderr with its code.
 	OnWarning func(w Warning)
@@ -207,7 +209,8 @@ func (p *Project) engine(ctx context.Context) (engine, error) {
 	if env == nil {
 		env = os.Environ()
 	}
-	opts := rpc.Options{OnRefused: func(m string) { p.warn("VIBRANIUM_REFUSED", m) }}
+	opts := rpc.Options{OnRefused: func(m string) { p.warn("VIBRANIUM_REFUSED", m) },
+		Handlers: map[string]rpc.Handler{"callback.invoke": p.invoke}}
 	s, err := startSidecar(ctx, p.root, sidecarArgs(p.opts.Profile, setList(p.opts.Sets)), env, opts)
 	if err != nil {
 		p.start.Unlock()
