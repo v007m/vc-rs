@@ -83,7 +83,7 @@ struct SdkBuild {
 const SDK_BUILDS: [SdkBuild; 3] = [
     SdkBuild { lists: build_detect::lists_node, plan: node_build },
     SdkBuild { lists: build_detect::lists_python, plan: python_build },
-    SdkBuild { lists: build_detect::lists_go_module, plan: go_build },
+    SdkBuild { lists: go_listed, plan: go_build },
 ];
 
 /// The builds of the SDKs the project lists, Node first, then Python, then Go, and why each
@@ -121,6 +121,13 @@ fn python_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
     let python = build_detect::python(root).ok_or_else(no_python)?;
     let args = ["-m", "vibranium"].map(str::to_owned).into_iter().chain(tail).collect();
     Ok(Build { sdk: "Python", program: python, args, reported: None })
+}
+
+/// Whether the Go SDK builds: listed in the module's `go.mod`, except in a vendored module that
+/// cannot run the entry and has no `TestVibranium` for it, where there is nothing to build.
+fn go_listed(root: &Path) -> bool {
+    build_detect::lists_go_module(root)
+        && (!build_detect::go_vendored_without_build(root) || build_detect::has_go_entries(root))
 }
 
 /// `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build`, at the version the

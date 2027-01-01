@@ -65,6 +65,29 @@ pub fn go_vendored_without_build(root: &Path) -> bool {
     module.join("vendor").join("modules.txt").is_file() && !tool && !own_mode
 }
 
+/// Folders the Go entry's package listing never reaches (`./...` skips dot and `_` folders,
+/// `testdata` and `vendor`) and `node_modules`.
+const GO_SKIPPED: [&str; 3] = ["testdata", "vendor", "node_modules"];
+
+/// Whether a `_test.go` file under the root names a `TestVibranium` function, so the Go build has
+/// something to build. It is a text search, which the entry's parse settles; it decides only
+/// whether a vendored module without the entry as a tool is refused or left alone (D1909).
+pub fn has_go_entries(root: &Path) -> bool {
+    let Ok(read) = std::fs::read_dir(root) else { return false };
+    read.flatten().any(|entry| {
+        let (path, name) = (entry.path(), entry.file_name().to_string_lossy().into_owned());
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => {
+                !name.starts_with(['.', '_']) && !GO_SKIPPED.contains(&name.as_str()) && has_go_entries(&path)
+            }
+            Ok(kind) if kind.is_file() && name.ends_with("_test.go") => {
+                std::fs::read_to_string(&path).is_ok_and(|text| text.contains("func TestVibranium"))
+            }
+            _ => false,
+        }
+    })
+}
+
 /// Whether a `go.mod` requires the Go SDK.
 fn go_mod_requires(text: &str) -> bool {
     go_mod_lists(text, "require", GO_SDK)

@@ -26,6 +26,9 @@ mod unix {
     const PACKAGE: (&str, &str) = ("package.json", "{\"devDependencies\": {\"@v007m/vibranium-sdk\": \"^0.1\"}}\n");
     const SDK: &str = "node_modules/@v007m/vibranium-sdk";
     const PYPROJECT: (&str, &str) = ("pyproject.toml", "[dependency-groups]\ntest = [\"vibranium>=0.1\"]\n");
+    const VENDORED: (&str, &str) = ("vendor/modules.txt", "# github.com/v007m/vc-rs/sdks/go v0.5.0\n");
+    const ENTRY: (&str, &str) =
+        ("services/users/users_test.go", "package users\n\nfunc TestVibranium(t *testing.T) {}\n");
     const GO_MOD: (&str, &str) = ("go.mod", "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n");
 
     /// A fake runtime at `path` that appends its name, arguments, folder and `VIBRANIUM_BIN` to
@@ -148,8 +151,7 @@ mod unix {
 
     #[test]
     fn a_vendored_go_module_needs_the_build_entry_as_a_tool_and_is_refused_before_go_starts_without_it() {
-        let project =
-            Project::new(&[CONFIG, GO_MOD, ("vendor/modules.txt", "# github.com/v007m/vc-rs/sdks/go v0.5.0\n")]);
+        let project = Project::new(&[CONFIG, GO_MOD, VENDORED, ENTRY]);
         let go = project.home().join("bin/go");
         let log = fake(&go);
         let refused = vc(&project, &go, &go, &["build"]);
@@ -164,5 +166,16 @@ mod unix {
         let built = vc(&project, &go, &go, &["build"]);
         assert_eq!(built.status.code(), Some(0), "{}", said(&built));
         assert!(log.exists(), "go ran the vendored tool");
+    }
+
+    #[test]
+    fn a_project_with_no_go_build_entry_in_a_vendored_go_module_skips_the_go_build() {
+        let project = Project::new(&[CONFIG, PYPROJECT, GO_MOD, VENDORED, ("tools/gen_test.go", "package tools\n")]);
+        let (go, python) = (project.home().join("bin/go"), project.home().join("py/python"));
+        let (go_log, python_log) = (fake(&go), fake(&python));
+        let output = vc(&project, &go, &python, &["build"]);
+        assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+        assert!(python_log.exists(), "the Python build ran");
+        assert!(!go_log.exists(), "nothing for Go to build, so go never started");
     }
 }
