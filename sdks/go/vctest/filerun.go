@@ -48,6 +48,8 @@ type fileRun struct {
 	slots  map[key]chan outcome
 	run    *vc.Run
 	cancel context.CancelFunc
+	// waited is the wait that ran out and cancelled the run; 0 while none has.
+	waited time.Duration
 }
 
 func newFileRun(s *session, f file) *fileRun {
@@ -74,7 +76,7 @@ func (fr *fileRun) start() {
 	r, err := fr.s.p.Run(ctx, opts)
 	if err != nil {
 		cancel()
-		fr.settleAll(fr.slots, err.Error())
+		fill(fr.slots, err.Error(), 0)
 		return
 	}
 	fr.run, fr.cancel = r, cancel
@@ -96,11 +98,20 @@ func (fr *fileRun) settle(inst instance, wait time.Duration) outcome {
 	case o := <-slot:
 		return o
 	case <-timer.C:
+		fr.mu.Lock()
+		if fr.waited == 0 {
+			fr.waited = wait
+		}
+		fr.mu.Unlock()
 		if cancel != nil {
 			cancel()
 		}
-		return outcome{why: fmt.Sprintf("vc gave no result for %s within %s: the run was cancelled (Options.Timeout, or go test's -timeout less 5 s)", inst.test, wait)}
+		return outcome{why: waitText(inst.test, wait)}
 	}
+}
+
+func waitText(test string, wait time.Duration) string {
+	return fmt.Sprintf("vc gave no result for %s within %s: the run was cancelled (Options.Timeout, or go test's -timeout less 5 s)", test, wait)
 }
 
 // wait waits for the run's end, so its cleanups finish before the file's subtest does.
@@ -137,9 +148,22 @@ func (fr *fileRun) stream(r *vc.Run, waiting map[key]chan outcome) {
 	fr.settleAll(waiting, why)
 }
 
+// settleAll gives each slot why the run ended without its result: the wait message when an
+// instance's wait ran out and cancelled the run (D1908).
 func (fr *fileRun) settleAll(slots map[key]chan outcome, why string) {
-	for _, slot := range slots {
-		slot <- outcome{why: why}
+	fr.mu.Lock()
+	waited := fr.waited
+	fr.mu.Unlock()
+	fill(slots, why, waited)
+}
+
+func fill(slots map[key]chan outcome, why string, waited time.Duration) {
+	for k, slot := range slots {
+		if waited > 0 {
+			slot <- outcome{why: waitText(k.test, waited)}
+		} else {
+			slot <- outcome{why: why}
+		}
 	}
 }
 

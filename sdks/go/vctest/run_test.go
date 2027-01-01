@@ -55,7 +55,7 @@ func TestRunHonoursTheRunFlag(t *testing.T) {
 func TestAnInstanceThatTakesTooLongFailsAndTheRunIsCancelled(t *testing.T) {
 	out := scenario(t, "orders")
 	wantIn(t, out, "--- FAIL: TestScenario/orders/itHangs", "orders#itHangs: vc gave no result for orders#itHangs within 1s",
-		"--- FAIL: TestScenario/orders/getsLost", "orders#getsLost: vc gave no result", "the run was cancelled (Options.Timeout")
+		"--- FAIL: TestScenario/orders/getsLost", "orders#getsLost: vc gave no result for orders#getsLost within 1s: the run was cancelled (Options.Timeout")
 }
 
 func TestAFileWithNoTestsIsSkippedAndACompileErrorFailsOnce(t *testing.T) {
