@@ -153,7 +153,9 @@ func varText(value any) (string, error) {
 		return yamlout.Number(v.Int())
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		return yamlout.Number(v.Uint())
-	case reflect.Float32, reflect.Float64:
+	case reflect.Float32:
+		return yamlout.Number(float32(v.Float()))
+	case reflect.Float64:
 		return yamlout.Number(v.Float())
 	}
 	return "", fmt.Errorf("a var is a string, number or boolean, not %T", value)

@@ -167,7 +167,9 @@ func buildReflected(value any, ctx buildCtx) (any, error) {
 		return r.Int(), nil
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 		return unsigned(r.Uint()), nil
-	case reflect.Float32, reflect.Float64:
+	case reflect.Float32:
+		return finite(yamlout.Widen(float32(r.Float())), ctx)
+	case reflect.Float64:
 		return finite(r.Float(), ctx)
 	case reflect.String, reflect.Bool:
 		return buildValue(r.Convert(basicType(r.Kind())).Interface(), ctx)

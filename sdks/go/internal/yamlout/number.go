@@ -26,7 +26,7 @@ func Number(value any) (string, error) {
 	case uint64:
 		return strconv.FormatUint(n, 10), nil
 	case float32:
-		return float(float64(n))
+		return float(Widen(n))
 	case float64:
 		return float(n)
 	default:
@@ -90,4 +90,14 @@ func abs(n int) int {
 		return -n
 	}
 	return n
+}
+
+// Widen is a float32 as the float64 of its own shortest decimal, so float32(0.1) is 0.1 and not
+// 0.10000000149011612.
+func Widen(value float32) float64 {
+	wide, err := strconv.ParseFloat(strconv.FormatFloat(float64(value), 'g', -1, 32), 64)
+	if err != nil {
+		return float64(value)
+	}
+	return wide
 }
