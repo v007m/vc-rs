@@ -53,7 +53,7 @@ fn lang_names() -> PossibleValuesParser {
 #[derive(Args)]
 pub struct GenerateArgs {
     /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`, `go`
-    /// when the `go.mod` at or above it requires the Go SDK.
+    /// when its `go.mod` requires the Go SDK, or with no manifest of its own the `go.mod` above it.
     #[arg(long, value_parser = lang_names())]
     lang: Option<String>,
     /// The folder to write into; the project root when left out.
@@ -148,7 +148,7 @@ fn named(name: &str) -> Option<SdkLang> {
 }
 
 /// The SDK the root's manifest names: `package.json`, `pyproject.toml` or a `go.mod` requiring
-/// the Go SDK, but only one of them.
+/// the Go SDK (the one above the root only for a root with no manifest of its own), but only one.
 fn detected(root: &Path) -> Option<SdkLang> {
     let mut found = SDKS.iter().filter(|sdk| (sdk.detect)(root));
     match (found.next(), found.next()) {

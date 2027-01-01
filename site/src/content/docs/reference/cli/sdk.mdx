@@ -61,7 +61,7 @@ $ vc sdk generate [OPTIONS] [FILE_ID]...
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--lang` | `ts`, `py`, `go` | from the project root | `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`, `go` when the `go.mod` at or above it requires `github.com/v007m/vc-rs/sdks/go`; with none or more than one, give it |
+| `--lang` | `ts`, `py`, `go` | from the project root | `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`, `go` when its `go.mod` requires `github.com/v007m/vc-rs/sdks/go`, or, with no manifest of its own, the `go.mod` above it does; with none or more than one, give it |
 | `--out` | `<PATH>` | the project root | The folder to write into, relative to the working folder (to the project with `--project`) |
 | `--watch` | | | Writes again after each save of an api file, the config or a hook file, until Ctrl-C; a save with errors prints them and waits for the next |
 | `FILE_ID` | | every api file | Writes only for these api files |

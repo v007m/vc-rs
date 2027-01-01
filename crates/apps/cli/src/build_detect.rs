@@ -82,7 +82,7 @@ fn json(path: &Path) -> Option<Value> {
 }
 
 /// The text of each `requirements*.txt` at the root.
-fn requirement_files(root: &Path) -> Vec<String> {
+pub fn requirement_files(root: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
     let paths = entries.filter_map(Result::ok).map(|entry| entry.path());
     let wanted = |path: &PathBuf| {

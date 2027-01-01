@@ -21,7 +21,7 @@ mod unix {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
-    use crate::{CONFIG, Project, said};
+    use crate::{CONFIG, Project, USERS, said};
 
     const PACKAGE: (&str, &str) = ("package.json", "{\"devDependencies\": {\"@v007m/vibranium-sdk\": \"^0.1\"}}\n");
     const SDK: &str = "node_modules/@v007m/vibranium-sdk";
@@ -189,5 +189,105 @@ mod unix {
         assert!(said(&output).contains("the Go SDK has nothing to build"), "{}", said(&output));
         assert!(!said(&output).contains("V5122"), "the project lists an SDK: {}", said(&output));
         assert!(!log.exists(), "go never started");
+    }
+
+    /// Where the `go.mod` requiring the Go SDK is: the project root's own, or the folder above.
+    #[derive(Clone, Copy)]
+    enum Module {
+        Own,
+        Above,
+    }
+
+    /// The root's other manifest: none, a `pyproject.toml` listing `vibranium`, or a
+    /// `package.json` that does not list the Node SDK.
+    #[derive(Clone, Copy)]
+    enum Other {
+        Nothing,
+        Python,
+        Package,
+    }
+
+    /// One case of the Go SDK's detection, and what `vc build` and `vc sdk generate` do with it.
+    struct Case {
+        module: Module,
+        other: Other,
+        vendored: bool,
+        entry: bool,
+        /// `vc build`'s exit code, whether `go` and Python started, and a line it says.
+        code: i32,
+        ran: (bool, bool),
+        says: &'static str,
+        /// The file `vc sdk generate` writes; none when it cannot tell which SDK (exit 2).
+        generates: Option<&'static str>,
+    }
+
+    const GO_FILE: Option<&str> = Some("vcgen/users/users.go");
+    const NOTHING: &str = "the Go SDK has nothing to build";
+    const NO_TOOL: &str = "go get -tool";
+
+    #[rustfmt::skip]
+    const CASES: [Case; 14] = [
+        Case { module: Module::Own, other: Other::Nothing, vendored: false, entry: false, code: 0, ran: (true, false), says: "", generates: GO_FILE },
+        Case { module: Module::Own, other: Other::Nothing, vendored: false, entry: true, code: 0, ran: (true, false), says: "", generates: GO_FILE },
+        Case { module: Module::Own, other: Other::Nothing, vendored: true, entry: false, code: 0, ran: (false, false), says: NOTHING, generates: GO_FILE },
+        Case { module: Module::Own, other: Other::Nothing, vendored: true, entry: true, code: 2, ran: (false, false), says: NO_TOOL, generates: GO_FILE },
+        Case { module: Module::Own, other: Other::Python, vendored: false, entry: true, code: 0, ran: (true, true), says: "", generates: None },
+        Case { module: Module::Own, other: Other::Python, vendored: true, entry: false, code: 0, ran: (false, true), says: NOTHING, generates: None },
+        Case { module: Module::Own, other: Other::Package, vendored: false, entry: true, code: 0, ran: (true, false), says: "", generates: None },
+        Case { module: Module::Above, other: Other::Nothing, vendored: false, entry: false, code: 0, ran: (true, false), says: "", generates: GO_FILE },
+        Case { module: Module::Above, other: Other::Nothing, vendored: false, entry: true, code: 0, ran: (true, false), says: "", generates: GO_FILE },
+        Case { module: Module::Above, other: Other::Nothing, vendored: true, entry: false, code: 0, ran: (false, false), says: NOTHING, generates: GO_FILE },
+        Case { module: Module::Above, other: Other::Nothing, vendored: true, entry: true, code: 2, ran: (false, false), says: NO_TOOL, generates: GO_FILE },
+        Case { module: Module::Above, other: Other::Python, vendored: false, entry: true, code: 0, ran: (false, true), says: "", generates: Some("vc_gen/__init__.py") },
+        Case { module: Module::Above, other: Other::Python, vendored: true, entry: true, code: 0, ran: (false, true), says: "", generates: Some("vc_gen/__init__.py") },
+        Case { module: Module::Above, other: Other::Package, vendored: false, entry: true, code: 2, ran: (false, false), says: "V5122", generates: Some("vc.gen.ts") },
+    ];
+
+    /// The case's project, and its root: the project folder, or `api/` below the module.
+    fn laid_out(case: &Case) -> (Project, &'static str) {
+        let project = Project::new(&[]);
+        let root = match case.module {
+            Module::Own => "",
+            Module::Above => "api/",
+        };
+        let mut files = vec![CONFIG, USERS];
+        files.extend(case.entry.then_some(ENTRY));
+        files.extend(match case.other {
+            Other::Nothing => None,
+            Other::Python => Some(PYPROJECT),
+            Other::Package => Some(("package.json", "{\"devDependencies\": {\"prettier\": \"3\"}}\n")),
+        });
+        for (path, text) in files {
+            project.write(&format!("{root}{path}"), text);
+        }
+        project.write(GO_MOD.0, GO_MOD.1);
+        if case.vendored {
+            project.write(VENDORED.0, VENDORED.1);
+        }
+        (project, root)
+    }
+
+    #[test]
+    fn the_root_s_own_manifest_wins_over_a_go_mod_above_it_and_a_listed_go_sdk_with_nothing_to_build_passes() {
+        for (row, case) in CASES.iter().enumerate() {
+            let (project, root) = laid_out(case);
+            let (go, python) = (project.home().join("bin/go"), project.home().join("py/python"));
+            let (go_log, python_log) = (fake(&go), fake(&python));
+            let path = format!("{}:{}", go.parent().unwrap().display(), std::env::var("PATH").unwrap());
+            let mut command = project.process(&["build"]);
+            command.current_dir(project.path().join(root)).env("PATH", path);
+            let built = command.env("VIBRANIUM_PYTHON", &python).env_remove("VIRTUAL_ENV").output().unwrap();
+            let told = said(&built);
+            assert_eq!(built.status.code(), Some(case.code), "row {row}: {told}");
+            assert_eq!((go_log.exists(), python_log.exists()), case.ran, "row {row}: {told}");
+            assert!(told.contains(case.says), "row {row}: {told}");
+            assert_eq!(told.contains("V5122"), case.says == "V5122", "row {row}: {told}");
+            let mut generate = project.process(&["sdk", "generate"]);
+            let generated = generate.current_dir(project.path().join(root)).output().unwrap();
+            let wrote = case.generates.map(|file| project.exists(&format!("{root}{file}")));
+            let expected = case.generates.map_or(Some(2), |_| Some(0));
+            assert_eq!(generated.status.code(), expected, "row {row}: {}", said(&generated));
+            assert!(wrote.unwrap_or(true), "row {row}: {:?} written", case.generates);
+        }
     }
 }

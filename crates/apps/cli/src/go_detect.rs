@@ -1,9 +1,11 @@
 //! Whether a project uses the Go SDK, for `vc build` and `vc sdk generate` (D1900, D1901,
-//! D1909): a `go.mod` at or above the root that requires `github.com/v007m/vc-rs/sdks/go`,
+//! D1909, D1912): a `go.mod` at or above the root that requires `github.com/v007m/vc-rs/sdks/go`,
 //! whether the module is vendored without the build entry as a tool, and whether any test file
 //! names a `TestVibranium` function.
 
 use std::path::Path;
+
+use crate::build_detect;
 
 /// The Go SDK's module path.
 const GO_SDK: &str = "github.com/v007m/vc-rs/sdks/go";
@@ -21,10 +23,26 @@ fn go_module(root: &Path) -> Option<&Path> {
     root.ancestors().find(|folder| folder.join("go.mod").is_file())
 }
 
-/// Whether the nearest `go.mod` at or above the root, the module the root is in, requires the Go
-/// SDK: how both `vc build` and `vc sdk generate` find Go (D1900, D1901).
+/// The root's own manifests of another SDK's language. A root with one is a project of its own,
+/// so a `go.mod` above it is not its SDK.
+const OTHER_MANIFESTS: [&str; 2] = ["package.json", "pyproject.toml"];
+
+/// Whether the project uses the Go SDK: how both `vc build` and `vc sdk generate` find Go (D1900,
+/// D1901, D1912). The root's own `go.mod` decides when it has one; a `go.mod` above the root, the
+/// module it is in, counts only when the root has no `package.json`, `pyproject.toml` or
+/// `requirements*.txt` of its own, whose SDK then wins.
 pub fn lists_go_module(root: &Path) -> bool {
-    go_module(root).is_some_and(lists_go)
+    match go_module(root) {
+        Some(module) if module == root => lists_go(root),
+        Some(module) => !has_other_manifest(root) && lists_go(module),
+        None => false,
+    }
+}
+
+/// Whether the root has a manifest of another SDK's language: a `package.json`, a
+/// `pyproject.toml` or a `requirements*.txt`.
+fn has_other_manifest(root: &Path) -> bool {
+    OTHER_MANIFESTS.iter().any(|name| root.join(name).is_file()) || !build_detect::requirement_files(root).is_empty()
 }
 
 /// Whether the module the root is in is vendored (`vendor/modules.txt`, so `go` builds from
@@ -113,6 +131,25 @@ mod tests {
         assert!(lists_go_module(&root), "the module above the root");
         std::fs::write(root.join("go.mod"), "module shop/api\n").unwrap();
         assert!(!lists_go_module(&root), "the root's own module, which does not require it");
+    }
+
+    #[test]
+    fn a_go_mod_above_the_root_counts_only_when_the_root_has_no_manifest_of_its_own() {
+        let top = tempfile::tempdir().unwrap();
+        let root = top.path().join("api-tests");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(top.path().join("go.mod"), "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n")
+            .unwrap();
+        for manifest in ["package.json", "pyproject.toml", "requirements-dev.txt"] {
+            std::fs::write(root.join(manifest), "").unwrap();
+            assert!(!lists_go_module(&root), "{manifest} makes the root a project of its own");
+            std::fs::remove_file(root.join(manifest)).unwrap();
+        }
+        std::fs::write(root.join("requirements.md"), "").unwrap();
+        assert!(lists_go_module(&root), "not a manifest");
+        std::fs::write(root.join("package.json"), "").unwrap();
+        std::fs::write(root.join("go.mod"), "module shop\n\nrequire github.com/v007m/vc-rs/sdks/go v0.5.0\n").unwrap();
+        assert!(lists_go_module(&root), "the root's own go.mod decides");
     }
 
     #[test]
