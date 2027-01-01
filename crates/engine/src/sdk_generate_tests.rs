@@ -341,3 +341,20 @@ fn go_packages_the_go_tool_treats_specially_get_a_trailing_underscore() {
         assert!(text.contains(&format!("\npackage {name}_\n")), "{text}");
     }
 }
+
+#[test]
+fn two_api_files_that_give_one_go_package_are_refused_whatever_the_selection() {
+    let api = b"apis:\n  - id: list\n    path: /x\n".as_slice();
+    let engine = engine(&[CONFIG, ("services/a/bc.api.yaml", api), ("services/ab/c.api.yaml", api)]);
+    for files in [Vec::new(), vec!["ab.c".to_owned()]] {
+        let refused = engine.sdk_generate(&SdkGenerateRequest { lang: SdkLang::Go, files: files.clone() }).unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains("services/a/bc.api.yaml") && said.contains("services/ab/c.api.yaml"),
+            "{files:?}: {said}"
+        );
+        assert!(said.contains("vcgen/abc"), "{said}");
+    }
+    let ts = engine.sdk_generate(&SdkGenerateRequest { lang: SdkLang::Ts, files: Vec::new() });
+    assert!(ts.is_ok(), "only Go folds the IDs together");
+}

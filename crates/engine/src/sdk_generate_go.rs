@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::sdk_generate::{ApiFile, ApiShape, HookName, Shapes, VarShape};
+use crate::sdk_generate::{ApiFile, ApiShape, Clash, HookName, Shapes, VarShape};
 
 /// The folder the packages go in.
 const FOLDER: &str = "vcgen";
@@ -248,6 +248,27 @@ fn hooks(hooks: &[HookName]) -> String {
         taken.push(name);
     }
     text
+}
+
+/// The first two api files, by path, whose file IDs give one package (`a.bc` and `ab.c` both
+/// give `abc`), which `vc sdk generate` refuses rather than tell apart by a rename that would
+/// shift with the files chosen or added (D1911).
+pub fn clash(files: &[(String, String)]) -> Option<Clash> {
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    let mut sorted: Vec<&(String, String)> = files.iter().collect();
+    sorted.sort();
+    for (id, path) in sorted {
+        let name = unique(&package(id), &set_aside());
+        if let Some(first) = seen.insert(name.clone(), path) {
+            return Some(Clash { first: first.to_owned(), second: path.clone(), output: format!("{FOLDER}/{name}/") });
+        }
+    }
+    None
+}
+
+/// The package names no api file's package may take: `hooks`, and the special ones.
+fn set_aside() -> Vec<String> {
+    std::iter::once(HOOKS).chain(SPECIAL_PACKAGES.iter().copied()).map(str::to_owned).collect()
 }
 
 /// A file ID as a package name: lower-cased, its letters and digits only.
