@@ -45,7 +45,7 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
 }
 
 /// Until a `/slow` call (the first file's) and a `/users` call (the second's) have been in flight
-/// at once, each call waits for the other kind (at most 10 s), and `overlapped` is set when that
+/// at once, each call waits for the other kind (at most 10 s, blocking its worker), and `overlapped` is set when that
 /// happens: true only when the two files' calls ran together, whichever came first. The event
 /// order cannot show that, since a file's events are sent from its own task.
 fn overlapping(
@@ -150,7 +150,9 @@ async fn two_captured_runs_publish_store_and_draw_the_same() {
     assert!(shown.iter().all(|duration| (12..=213).contains(&duration.as_millis())), "{shown:?}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
+// More workers than the run's four calls: `overlapping` blocks its worker while it waits, so no
+// call can be starved of one on a small machine.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn a_captured_run_runs_its_files_in_plan_order_one_test_at_a_time() {
     let (captured, _) = engine(Some(Capture::at(Capture::DEFAULT_START_MS)));
     let (_, events) = watched(&captured).await;
