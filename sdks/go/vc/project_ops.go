@@ -131,11 +131,15 @@ func (p *Project) Call(ctx context.Context, api string, vars Map, opts ...CallOp
 	if len(opts) > 0 {
 		o = opts[0]
 	}
+	list, err := varList(vars)
+	if err != nil {
+		return nil, err
+	}
 	e, err := p.engine(ctx)
 	if err != nil {
 		return nil, err
 	}
-	req := &enginev1.CallRequest{Api: api, Vars: setList(vars), Keep: o.Keep, Profiles: o.Profile, Sets: setList(o.Sets)}
+	req := &enginev1.CallRequest{Api: api, Vars: list, Keep: o.Keep, Profiles: o.Profile, Sets: setList(o.Sets)}
 	resp, err := e.callAPI(ctx, req)
 	if err != nil {
 		return nil, err

@@ -3,10 +3,13 @@ package vc
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
+	"strconv"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
 	"github.com/v007m/vc-rs/sdks/go/internal/gen/resultsv1"
+	"github.com/v007m/vc-rs/sdks/go/internal/yamlout"
 )
 
 // The engine's own result messages, as protobuf Go types (D1054).
@@ -107,17 +110,53 @@ type ListRunsOptions struct {
 }
 
 // setList is `key=value` pairs as `--set` takes them, sorted by key.
-func setList[V any](values map[string]V) []string {
+func setList(values map[string]string) []string {
+	out := make([]string, 0, len(values))
+	for _, key := range sortedKeys(values) {
+		out = append(out, key+"="+values[key])
+	}
+	return out
+}
+
+// varList is a call's vars as `name=value` pairs, sorted by name, written as the TypeScript and
+// Python SDKs write them: numbers as JavaScript writes them, booleans as true and false. A
+// value with no such form is an *OptionError.
+func varList(vars Map) ([]string, error) {
+	out := make([]string, 0, len(vars))
+	for _, name := range sortedKeys(vars) {
+		text, err := varText(vars[name])
+		if err != nil {
+			return nil, &OptionError{Option: "vars." + name, Message: err.Error()}
+		}
+		out = append(out, name+"="+text)
+	}
+	return out, nil
+}
+
+func sortedKeys[V any](values map[string]V) []string {
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	out := make([]string, len(keys))
-	for i, key := range keys {
-		out[i] = key + "=" + fmt.Sprint(values[key])
+	return keys
+}
+
+func varText(value any) (string, error) {
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.String:
+		return v.String(), nil
+	case reflect.Bool:
+		return strconv.FormatBool(v.Bool()), nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return yamlout.Number(v.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return yamlout.Number(v.Uint())
+	case reflect.Float32, reflect.Float64:
+		return yamlout.Number(v.Float())
 	}
-	return out
+	return "", fmt.Errorf("a var is a string, number or boolean, not %T", value)
 }
 
 func optionalText(text string) *string {

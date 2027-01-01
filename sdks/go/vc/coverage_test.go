@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"testing"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/yamlout"
@@ -33,15 +32,6 @@ func keysOf(n schemaNode, into map[string]bool) {
 	for _, alt := range slices.Concat(n.OneOf, n.AnyOf, n.AllOf) {
 		keysOf(alt, into)
 	}
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // definitions are, per definition of kind's schema ("$root" for the file), the keys it allows.

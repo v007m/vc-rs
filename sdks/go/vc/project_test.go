@@ -191,3 +191,18 @@ func TestACompileItsContextGaveUpOnStillReleasesItsPin(t *testing.T) {
 		t.Errorf("after the cancelled compiles: %v", err)
 	}
 }
+
+func TestCallVarsAreWrittenAsTheOtherSDKsWriteThem(t *testing.T) {
+	p := opened(t, t.TempDir())
+	vars := Map{"big": 1500000.0, "small": 0.5, "i": int32(-7), "u": uint8(3), "on": true, "s": "x y"}
+	res, err := p.Call(context.Background(), "users#create", vars)
+	if err != nil || !strings.Contains(res.Text, `"vars":["big=1500000","i=-7","on=true","s=x y","small=0.5","u=3"]`) {
+		t.Errorf("got %v %v", res, err)
+	}
+	for _, bad := range []any{nil, Map{"a": 1}, []int{1}} {
+		var option *OptionError
+		if _, err := p.Call(context.Background(), "users#create", Map{"v": bad}); !errors.As(err, &option) || !strings.Contains(err.Error(), "v") {
+			t.Errorf("%v: %v", bad, err)
+		}
+	}
+}
