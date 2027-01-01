@@ -107,16 +107,19 @@ func Expr(cel string) Object         // {$cel: …}
 func FileValue(path string) Object   // {$file: …}; File is the file builders' interface
 var Fake FakeNS                      // vc.Fake.Internet.Email(), vc.Fake.Person.Name()
 
-var Is Matchers                      // vc.Is.Gt(0), vc.Is.Type("string"), vc.Is.Lt("300ms")
+var Is Matchers                      // vc.Is.Gt(0), vc.Is.Type("string"), vc.Is.Lt("300ms"); Exists/Absent, Empty/NotEmpty
 
 type Check interface{ check() }
 type Subject struct{ /* path */ }    // Equals, Gt, Gte, Lt, Lte, Type, Contains, Matches, …
-func Status(m Valueish) Check
-func Body(path string) Subject
+func Status(codes ...Valueish) Check
+func Body(path string) BodyPath     // a Subject, and as a value ${response.body.…}
 func Header(name string) Subject
 func Timing(phase string) Subject
-func Schema(ref string) Check
-func CEL(expr string) Check
+func Schema(ref Valueish) Check
+func CEL(label, expr string) Check
+func BodyEquals(v Valueish) Check     // also Errors, RPCError (a jsonrpc `error`), Messages, AI, Replace
+func CheckAt(path []string, v Valueish) Check // any key under expect, as written
+func Custom[F Function](f F) Check   // a hook or an inline Go function; entries add up
 func Score(label, scorer string, keys Object) Check
 func Judge(label, judge, rubric string, keys Object) Check
 ```
@@ -167,6 +170,8 @@ func LoadFile(name string) LoadFileBuilder              // Stages, Mix, Threshol
 func FromYAML(path string) (File, error)                // start from a YAML file as written
 func Sourced(f File, path string) File                  // choose the source path (and so the file ID)
 ```
+
+Matchers and checks (G2.3) are `vc/matchers.go`, `checks.go` and `check_kinds.go`: one generic `matchable[R]` holds every operator, and `Is` (R = `Matcher`) and `Subject` (R = `Check`) embed it. Checks on one path are written once, the later winning, in the order first written; `Custom` entries add up. `vc/hooks.go` holds `Hook`, `Function` and the registry that names each inline function `cb1`, `cb2`, … by its builder value.
 
 Built so far (G2.1): `vc/tree.go`, `node.go`, `values.go`, `template.go`, `fake.go`, `site.go` and `errors.go`. A builder is a `node`, an immutable ordered list of fields, each with the `CallSite` of the setter that wrote it; `Raw` sets keys as written. A `Map` is written sorted and an `Obj` in its order; other string-keyed Go maps are written sorted, slices and arrays of any element type as lists, and every Go integer and float kind as a number (an unsigned one above `math.MaxInt64` keeps its digits). Misuse travels in the tree and becomes a `*BuildError` with its path and call site when the file is built. Go's runtime gives no column, so a `CallSite`'s `Column` is 0 and it is shown as `file:line`.
 
