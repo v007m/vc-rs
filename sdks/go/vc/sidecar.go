@@ -22,6 +22,8 @@ const (
 	stderrTail = 64 << 10
 	deathGrace = time.Second
 	closeGrace = 15 * time.Second
+	// drainGrace is how long vc's stderr is read after vc has exited.
+	drainGrace = 2 * time.Second
 )
 
 // tail keeps the last bytes written to it.
@@ -74,24 +76,20 @@ func spawn(bin, root string, args, env []string, opts rpc.Options) (*sidecar, er
 	cmd := exec.Command(bin, args...) //nolint:gosec // the binary the user named in VIBRANIUM_BIN
 	cmd.Dir, cmd.Env, cmd.SysProcAttr = root, env, sidecarAttrs()
 	s := &sidecar{bin: bin, cmd: cmd, stderr: &tail{}, exited: make(chan struct{})}
+	// Stderr is copied by exec itself, and WaitDelay bounds that copy once vc has exited, so a
+	// child of vc that still holds its stderr cannot keep Wait, and so Close, from returning.
+	cmd.Stderr, cmd.WaitDelay = s.stderr, drainGrace
 	stdin, errIn := cmd.StdinPipe()
 	stdout, errOut := cmd.StdoutPipe()
-	stderr, errErr := cmd.StderrPipe()
-	if err := errors.Join(errIn, errOut, errErr); err != nil {
+	if err := errors.Join(errIn, errOut); err != nil {
 		return nil, &SidecarError{Message: fmt.Sprintf("could not start %s: %v", bin, err)}
 	}
 	if err := cmd.Start(); err != nil {
 		return nil, &SidecarError{Message: fmt.Sprintf("could not start %s: %v", bin, err)}
 	}
 	s.stdin, s.client = stdin, rpc.New(stdout, stdin, opts)
-	drained := make(chan struct{})
-	go func() {
-		_, _ = io.Copy(s.stderr, stderr)
-		close(drained)
-	}()
 	go func() {
 		<-s.client.Done()
-		<-drained
 		_ = cmd.Wait()
 		close(s.exited)
 	}()

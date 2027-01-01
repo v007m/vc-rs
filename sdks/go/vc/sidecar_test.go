@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
 	"github.com/v007m/vc-rs/sdks/go/internal/rpc"
@@ -102,5 +103,22 @@ func check(t *testing.T, what string, err error, ok bool) {
 	t.Helper()
 	if err != nil || !ok {
 		t.Errorf("%s: %v", what, err)
+	}
+}
+
+func TestCloseReturnsWhenAChildOfVcStillHoldsItsStderr(t *testing.T) {
+	s, err := startSidecar(context.Background(), t.TempDir(), []string{"sdk", "serve"}, fakeEnv(t, "leaves"), rpc.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := make(chan struct{})
+	go func() {
+		s.close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("close hung on the child's stderr")
 	}
 }

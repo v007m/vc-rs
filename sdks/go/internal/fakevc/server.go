@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
@@ -13,7 +14,7 @@ import (
 )
 
 // Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
-// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "runner" plans and runs the program's tests; "exit", "major", "refuse", "badinit" and "garbage"
+// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "runner" plans and runs the program's tests; "leaves" serves after starting a child that holds its stderr; "exit", "major", "refuse", "badinit" and "garbage"
 // break the start in their own ways.
 const Env = "FAKE_VC"
 
@@ -56,6 +57,13 @@ func Main() int {
 		fmt.Fprintln(os.Stderr, "boom: no project here")
 		return 3
 	}
+	switch mode {
+	case "lingering":
+		time.Sleep(20 * time.Second)
+		return 0
+	case "leaves":
+		leaveChild()
+	}
 	peer := &Peer{frames: nil, w: os.Stdout, r: os.Stdin}
 	if mode == "garbage" {
 		_, _ = os.Stdout.WriteString("Content-Length: nope\r\n\r\n{}")
@@ -65,6 +73,18 @@ func Main() int {
 	peer.frames = newFrames(os.Stdin)
 	NewServer(mode, peer).Serve()
 	return 0
+}
+
+// leaveChild starts a copy of this binary that outlives the fake and holds its stderr, as a
+// background `command` of vc's can.
+func leaveChild() {
+	self, err := os.Executable()
+	if err != nil {
+		return
+	}
+	child := exec.Command(self) //nolint:gosec // this test binary
+	child.Env, child.Stderr = append(os.Environ(), Env+"=lingering"), os.Stderr
+	_ = child.Start()
 }
 
 // Serve answers the client's requests until its input ends.
