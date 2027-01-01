@@ -27,7 +27,10 @@ case "$archive" in
     if command -v unzip >/dev/null 2>&1; then
       unzip -q "$archive" -d "$scratch"
     elif command -v 7z >/dev/null 2>&1; then
-      7z x -y -o"$scratch" "$archive" >/dev/null
+      # 7z is a Windows program: give it a Windows path, which MSYS would not convert after -o.
+      dest=$scratch
+      if command -v cygpath >/dev/null 2>&1; then dest=$(cygpath -w "$scratch"); fi
+      7z x -y -o"$dest" "$archive" >/dev/null
     else
       echo "error: neither unzip nor 7z can open $archive" >&2
       exit 2

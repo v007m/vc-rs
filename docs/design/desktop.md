@@ -224,7 +224,7 @@ The Apple Development and Apple Distribution certificates on this Mac are for th
 ### Windows and Linux, later (D1607)
 
 - Windows: NSIS `.exe` (x64, arm64) and `.msi` (x64), WebView2 bootstrapper embedded, Windows 10 1809 or later. Signing through Azure Trusted Signing when Sarath sets it up.
-- Linux: `.deb` and AppImage (x64, arm64) on webkit2gtk-4.1 (Ubuntu 22.04+, Debian 12+, Fedora 38+). The AppImage bundles WebKitGTK (LGPL-2.1), so it carries a notice and a source pointer.
+- Linux: `.deb` and AppImage (x64, arm64) on webkit2gtk-4.1 (Ubuntu 22.04+, Debian 12+, Fedora 38+). The AppImage bundles WebKitGTK (LGPL-2.1), so it carries a notice and a source pointer: `scripts/desktop-linux-notices.sh` copies the LGPL-2.1 text and the WebKitGTK package's copyright file from the build system and writes `SOURCE.txt` naming the exact package version and where its source is, and `tauri.linux.conf.json` puts them under `/usr/share/doc/vibranium/` in the AppImage (D1885). Run it before a local AppImage build.
 - The CI `gates` and `selftest` jobs and the nightly mutants job install the WebKitGTK development packages, since `vc-desktop` is a workspace member: `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev` (D1741, D1750). dist builds only the packages it ships (`precise-builds = true`), so the release's Linux and musl runners never build `vc-desktop` (D1750).
 
 ### Release job (D1608, D1609)
