@@ -180,6 +180,8 @@ func Sourced(f File, path string) File                  // choose the source pat
 
 Tests and actions (G2.4) share their setters through embedded generic key sets, `request[B]`, `runnable[B]` and `actionKeys[B]`, over one `base[B]` that holds the node and how a new node becomes the builder `B` again; so `Test("t").Vars(…)` is still a `TestBuilder`. A test file has no `Defaults` key, so the builder has none; `TestBuilder.Defaults` sets what its `steps` start from. `Polling` and `LoopOptions` are structs whose zero fields are left out.
 
+YAML in (G2.8) is `internal/yamlin`, the only package that imports `go.yaml.in/yaml/v3`. It reads one document with the core schema's plain scalars (as `_yamlload.py`: `yes` stays text, `0o17` and `0x1F` are integers), honours an explicit `!!str`, `!!int`, `!!float`, `!!bool` or `!!null` tag and refuses any other, follows aliases within a budget of 2^20 values and 256 levels, refuses a repeated key, and gives a map key's text. yaml.v3 gives start positions only, so a node runs from its start to the start of the next node at its level. `FromYAML` reads a file's maps as `Object`s in their order. The source map (`vc/sourcemap.go`, unexported until `Project` and `vc build` use it) is `_sourcemap.py`'s: the deepest node at a line and column, and `.map.json` lines aligned to the built tree by key and by list item `id`; as a `CallSite` has no column, each entry's column is 0.
+
 Evals (G2.6) are `vc/scores.go`, `summary.go` and `conversation.go`. `Summary`, `OverallEntry`, `SummaryEntry` and `Distribution` are structs in the schema's key order, their nil and zero fields left out; `Summary.Scores` is a Go map, so its labels are written in key order.
 
 Api and load files (G2.5) are `vc/api.go`, `apifile.go` and `loadfile.go`. A websocket api is `Type(WebSocket)` with `Exchange`; it has no block of its own. Named string and bool types, such as `APIType`, are written as their values.
@@ -440,7 +442,7 @@ GOOS=windows go vet ./...        # Windows paths and vc.exe, without a Windows r
 
 - The same steps are a `mise run sdk:go` task, so they run on a local machine or the Linux VPS, not only on GitHub's minutes.
 - The **contract suite** (D339, D1131) gains a Go leg in the `gates` job's existing `sdk-contract` step, where vc is already built. `sdks/contract/go.mod` (with `replace` to `../go`), `scenarios/<name>/scenario.go` (one small package per scenario, beside `scenario.ts` and `scenario.py`) and `go/run/main.go <scenarioDir> <projectRoot> <outDir>`. `test_contract.py` runs the Go leg when `VIBRANIUM_GO` names a `go`. Go must report what YAML reports, and the same places as the other code legs.
-- The SDK must write the site examples byte for byte (`vc/golden_test.go`, as `test_golden.py`; `signup.test.yaml` is compared as a tree once `internal/yamlin` reads YAML, G2.8). It must also cover every schema key in both directions (`vc/coverage_test.go`, with its tables in `coverage_*_test.go`, as D1090 and `test_schema_coverage.py` do).
+- The SDK must write the site examples byte for byte (`vc/golden_test.go`, as `test_golden.py`; `signup.test.yaml` is compared as a tree, in `vc/fromyaml_test.go`). It must also cover every schema key in both directions (`vc/coverage_test.go`, with its tables in `coverage_*_test.go`, as D1090 and `test_schema_coverage.py` do).
 - Release packaging is unaffected: there are no Go artifacts to build, and the only release step is the tag (Q4).
 
 ## 11. Milestone plan
