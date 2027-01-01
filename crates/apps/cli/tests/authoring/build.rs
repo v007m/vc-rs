@@ -178,4 +178,16 @@ mod unix {
         assert!(python_log.exists(), "the Python build ran");
         assert!(!go_log.exists(), "nothing for Go to build, so go never started");
     }
+
+    #[test]
+    fn a_vendored_go_module_listing_the_sdk_with_no_test_vibranium_yet_has_nothing_to_build_and_passes() {
+        let project = Project::new(&[CONFIG, GO_MOD, VENDORED]);
+        let go = project.home().join("bin/go");
+        let log = fake(&go);
+        let output = vc(&project, &go, &go, &["build"]);
+        assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+        assert!(said(&output).contains("the Go SDK has nothing to build"), "{}", said(&output));
+        assert!(!said(&output).contains("V5122"), "the project lists an SDK: {}", said(&output));
+        assert!(!log.exists(), "go never started");
+    }
 }

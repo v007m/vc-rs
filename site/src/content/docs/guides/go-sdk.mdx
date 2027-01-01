@@ -433,7 +433,7 @@ $ go get -tool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build
 $ go mod vendor
 ```
 
-Without it, `vc build` stops before starting `go` and says so, unless the project has no `TestVibranium` function to build.
+Without it, `vc build` stops before starting `go` and says so, unless the project has no `TestVibranium` function yet, when there is nothing for Go to build and it passes.
 
 ```console
 $ vc build

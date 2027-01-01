@@ -24,7 +24,7 @@ $ vc build [--portable]
 
 - **TypeScript** when `package.json` lists `@v007m/vibranium-sdk` in `dependencies` or `devDependencies`. It runs the installed package's `vibranium-sdk` bin with `node` from `PATH`. The package must resolve inside the project and the bin inside the package.
 - **Python** when `pyproject.toml` or a `requirements*.txt` at the root has a requirement named exactly `vibranium` (`pytest-vibranium` does not count). It runs `<python> -m vibranium build`, where `<python>` is `VIBRANIUM_PYTHON`, then `$VIRTUAL_ENV/bin/python`, then `.venv/bin/python` (`.venv\Scripts\python.exe` on Windows), then `python3`, then `python`.
-- **Go** when the `go.mod` at or above the root requires `github.com/v007m/vc-rs/sdks/go`. It runs `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build` with `go` from `PATH`, at the SDK version the `go.mod` requires. That runs `go test -run '^TestVibranium'` in the packages that declare one, in which each `vctest.Run` writes its files instead of running them, so only test functions named `TestVibranium…` are built. A vendored module must list that entry as a `tool` in its `go.mod` (see the [Go SDK guide](/vc-rs/guides/go-sdk/#build-for-vc-run)).
+- **Go** when the `go.mod` at or above the root requires `github.com/v007m/vc-rs/sdks/go`. It runs `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build` with `go` from `PATH`, at the SDK version the `go.mod` requires. That runs `go test -run '^TestVibranium'` in the packages that declare one, in which each `vctest.Run` writes its files instead of running them, so only test functions named `TestVibranium…` are built. A vendored module must list that entry as a `tool` in its `go.mod` (see the [Go SDK guide](/vc-rs/guides/go-sdk/#build-for-vc-run)). Until a test names a `TestVibranium` function there is nothing for Go to build: `vc build` says so, skips it and counts it as built.
 
 Each listed SDK builds, TypeScript first, then Python, then Go. Each starts in the project root with `VIBRANIUM_BIN` set to this `vc`. With none of them, `vc build` fails with [V5122](/vc-rs/reference/diagnostics/v5122/).
 
@@ -36,7 +36,7 @@ Next to each file it writes, the SDK writes `<file>.map.json`, which maps YAML l
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Built |
+| 0 | Built, or nothing to build |
 | 1 | `--portable` found tests that only the test runner can run |
 | 2 | The build found errors; or no SDK is listed (V5122), the listed Node SDK is not installed, the project's Python cannot be found, or the Go build did not start (a package that does not compile, or `go` could not fetch the SDK) |
 | 70 | A build ended with any other code, or could not be started |

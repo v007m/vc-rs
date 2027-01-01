@@ -42,8 +42,8 @@ const GO_EXIT: &str = "vibranium-build: exit ";
 type Planned = (Vec<Build>, Vec<Outcome>);
 
 /// `vc build`: the SDK build's exit code (0, 1, 2 or 130; any other is 70), the worst when more
-/// than one SDK builds; 2 with V5122 when the project lists none. An SDK that cannot start counts as 2
-/// and does not stop the other's build.
+/// than one SDK builds; 2 with V5122 when the project lists none, and 0 for a listed SDK with
+/// nothing to build. An SDK that cannot start counts as 2 and does not stop the other's build.
 pub fn run(args: &BuildArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match project::locate(project)? {
         Ok(located) => located,
@@ -70,8 +70,9 @@ pub fn run(args: &BuildArgs, project: Option<&Path>) -> anyhow::Result<Outcome> 
     Ok(Outcome::Exit(worst))
 }
 
-/// An SDK's build from the root and its `build [--portable]` arguments, or why it cannot start.
-type Plan = fn(&Path, Vec<String>) -> Result<Build, Outcome>;
+/// An SDK's build from the root and its `build [--portable]` arguments, none when the SDK has
+/// nothing to build, or why it cannot start.
+type Plan = fn(&Path, Vec<String>) -> Result<Option<Build>, Outcome>;
 
 /// How `vc build` starts one SDK's build: a registry entry.
 struct SdkBuild {
@@ -84,7 +85,7 @@ struct SdkBuild {
 const SDK_BUILDS: [SdkBuild; 3] = [
     SdkBuild { lists: build_detect::lists_node, plan: node_build },
     SdkBuild { lists: build_detect::lists_python, plan: python_build },
-    SdkBuild { lists: go_listed, plan: go_build },
+    SdkBuild { lists: go_detect::lists_go_module, plan: go_build },
 ];
 
 /// The builds of the SDKs the project lists, Node first, then Python, then Go, and why each
@@ -93,13 +94,15 @@ fn builds(root: &Path, portable: bool) -> Result<Planned, Outcome> {
     let (mut builds, mut refused) = (Vec::new(), Vec::new());
     let mut tail = vec!["build".to_owned()];
     tail.extend(portable.then(|| "--portable".to_owned()));
+    let mut listed = false;
     for sdk in SDK_BUILDS.iter().filter(|sdk| (sdk.lists)(root)) {
+        listed = true;
         match (sdk.plan)(root, tail.clone()) {
-            Ok(build) => builds.push(build),
+            Ok(build) => builds.extend(build),
             Err(refusal) => refused.push(refusal),
         }
     }
-    if builds.is_empty() && refused.is_empty() {
+    if !listed {
         return Err(Outcome::Helped(
             "V5122: no Vibranium SDK in this project, so there is nothing to build".to_owned(),
             Some(format!(
@@ -111,36 +114,35 @@ fn builds(root: &Path, portable: bool) -> Result<Planned, Outcome> {
 }
 
 /// `node <the installed SDK's bin> build`.
-fn node_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
+fn node_build(root: &Path, tail: Vec<String>) -> Result<Option<Build>, Outcome> {
     let script = build_detect::node_script(root).map_err(|reason| node_refused(&reason))?;
     let args = std::iter::once(script.to_string_lossy().into_owned()).chain(tail).collect();
-    Ok(Build { sdk: "Node", program: PathBuf::from("node"), args, reported: None })
+    Ok(Some(Build { sdk: "Node", program: PathBuf::from("node"), args, reported: None }))
 }
 
 /// `<python> -m vibranium build`.
-fn python_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
+fn python_build(root: &Path, tail: Vec<String>) -> Result<Option<Build>, Outcome> {
     let python = build_detect::python(root).ok_or_else(no_python)?;
     let args = ["-m", "vibranium"].map(str::to_owned).into_iter().chain(tail).collect();
-    Ok(Build { sdk: "Python", program: python, args, reported: None })
-}
-
-/// Whether the Go SDK builds: listed in the module's `go.mod`, except in a vendored module that
-/// cannot run the entry and has no `TestVibranium` for it, where there is nothing to build.
-fn go_listed(root: &Path) -> bool {
-    go_detect::lists_go_module(root) && (!go_detect::go_vendored_without_build(root) || go_detect::has_go_entries(root))
+    Ok(Some(Build { sdk: "Python", program: python, args, reported: None }))
 }
 
 /// `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build`, at the version the
-/// project's `go.mod` requires; refused in a vendored module that does not list it as a tool.
-fn go_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
+/// project's `go.mod` requires. In a vendored module that does not list it as a tool it is
+/// refused, or, when no test names a `TestVibranium` function, left out with nothing to build.
+fn go_build(root: &Path, tail: Vec<String>) -> Result<Option<Build>, Outcome> {
     if go_detect::go_vendored_without_build(root) {
+        if !go_detect::has_go_entries(root) {
+            eprintln!("the Go SDK has nothing to build: no test under the root names a TestVibranium function");
+            return Ok(None);
+        }
         return Err(Outcome::Helped(
             "cannot start the Go SDK's build: the module is vendored, and vendor/ has no vibranium-build".to_owned(),
             Some(format!("add it as a tool, `go get -tool {}`, then `go mod vendor`", go_detect::GO_BUILD)),
         ));
     }
     let args = ["run", go_detect::GO_BUILD].map(str::to_owned).into_iter().chain(tail).collect();
-    Ok(Build { sdk: "Go", program: PathBuf::from("go"), args, reported: Some(GO_EXIT) })
+    Ok(Some(Build { sdk: "Go", program: PathBuf::from("go"), args, reported: Some(GO_EXIT) }))
 }
 
 fn node_refused(reason: &str) -> Outcome {
