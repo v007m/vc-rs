@@ -1,2 +1,4 @@
 # Written by tauri-build on every build.
 /gen/
+# Written by scripts/desktop-linux-notices.sh for the AppImage.
+/notices/
