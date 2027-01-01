@@ -42,7 +42,8 @@ func (s *session) skipText(inst instance, test *resultsv1.Test) string {
 	return text
 }
 
-// testSite is the builder call behind a test's `id:` in an added file.
+// testSite is the builder call behind a test's `id:` in an added file, asked at the column of
+// `id:`, where the test's mapping starts.
 func (s *session) testSite(test string) (vc.CallSite, bool) {
 	owner, id, _ := strings.Cut(test, "#")
 	line := regexp.MustCompile(`^\s*(?:-\s+)?id:\s*['"]?` + regexp.QuoteMeta(id) + `['"]?\s*$`)
@@ -52,7 +53,7 @@ func (s *session) testSite(test string) (vc.CallSite, bool) {
 		}
 		for n, l := range strings.Split(text, "\n") {
 			if line.MatchString(l) {
-				return s.p.SiteOf(path, n+1, 1)
+				return s.p.SiteOf(path, n+1, strings.Index(l, "id:")+1)
 			}
 		}
 	}
