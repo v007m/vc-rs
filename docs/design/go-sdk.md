@@ -1,6 +1,6 @@
 # The Go SDK (#209, part of #168)
 
-Status: approved by Sarath on 1 January 2027 (Round 181, D1886–D1904), with every recommendation of the questions at the end: `go.yaml.in/yaml/v3` reads YAML (Q1); a project gets `vc` through `vibranium-install`, with `github.com/ulikunitz/xz` confined to the installer (Q2); `vc build` supports Go, as the last step (Q3); a `release.yml` job pushes the `sdks/go/v…` tag with `GITHUB_TOKEN` (Q4); typed apis take required vars positionally and optional ones in a struct (Q5); and the steps of §11 land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6). The LLD's SDKs section, `cli-workflow.md` and the PRD's R27/R28 rows are updated in the PRs that build each part.
+Status: approved by Sarath on 1 January 2027 (Round 181, D1886–D1904), with every recommendation of the questions at the end: `go.yaml.in/yaml/v3` reads YAML (Q1); a project gets `vc` through `vibranium-install`, with `github.com/ulikunitz/xz` confined to the installer (Q2); `vc build` supports Go, as the last step (Q3); a `release.yml` job pushes the `sdks/go/v…` tag with `GITHUB_TOKEN` (Q4); typed apis take required vars positionally and optional ones in a struct (Q5); and the steps of §11 land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6). The LLD's SDKs section, `cli-workflow.md` and the PRD's R27/R28 rows are updated in the PRs that build each part. Refinements made while building G2–G4 are Round 182 (D1905–D1908).
 
 Sources: D26, D33, D334–D341, D1044–D1139, D1504, D1868–D1880; `docs/design/lld.md` § SDKs; `docs/design/cli-workflow.md` (`vc sdk serve`, `vc sdk generate`, `vc build`); `sdks/typescript/src/**`, `sdks/python/src/vibranium/**`, `sdks/python/pytest-vibranium/**`, `sdks/contract/**`; `crates/engine/src/sdk_generate*.rs`, `crates/model/src/source.rs` (`BUILD_ROOTS`), `crates/apps/cli/src/{sdk_generate,build,build_detect}.rs`; `.github/workflows/{ci,build-sdk-packages}.yml`; `site/src/content/docs/guides/{typescript,python}-sdk.mdx`.
 
@@ -37,7 +37,7 @@ Non-goals (YAGNI; none of these exist in TypeScript or Python either, or Go has 
 | Plain data | object literals (ordered) | dicts (ordered) | `vc.Obj(k, v, …)` (ordered) or `vc.Map` (keys sorted) |
 | Keyword clashes | none | trailing `_` (`is_`, `in_`) | none: exported names never clash |
 | Call sites | first stack frame outside the SDK (D1052) | same | same, via `runtime.Callers`, skipping the module's own frames |
-| YAML out | `yaml` 2.9.1, house style (D1057) | hand-written, byte-identical | hand-written, byte-identical (a port of `_emit.py`/`_yamlstr.py`) |
+| YAML out | `yaml` 2.9.1, house style (D1057) | hand-written, byte-identical | hand-written, byte-identical (`internal/yamlout`, a port of `_emit.py`/`_yamlstr.py`, held to the Python SDK's `emit_corpus.json`; its trees with a lone surrogate, which a Go string cannot hold, are skipped) |
 | YAML in (`fromYaml`, source map) | `yaml` | PyYAML | `go.yaml.in/yaml/v3` (Q1) |
 | engine.v1 types | protobuf-es, internal (D1054, D1055) | protoc python/pyi, internal | buf `protoc-gen-go` in `internal/gen/enginev1` (and `resultsv1`, which it imports), protojson |
 | Runtime deps | 2 | 2 | 2 (`google.golang.org/protobuf`, `go.yaml.in/yaml/v3`) |
@@ -92,39 +92,50 @@ type Template struct{ /* ${…} */ }
 func V(name string) Template        // ${var.name}
 func Env(name string) Template
 func Secret(name string) Template
-func Example(path string) Template
+func Example(column string) Template // "" is the whole row, as Item, Step's path
 func Item(path string) Template
+func Iteration(key string) Template
 func Response(path string) Template
 func Request(path string) Template
 func Step(id, path string) Template
 func ToolValue(path string) Template // ${tool.…}; Tool is the tools builder
-func Expr(cel string) Template
+func RunValue(key string) Template   // ${run.…}; Run is the engine call
+func Generator(id string) Template
+func Dataset(id string) Template
+func (t Template) Pipe(name string, args ...any) Template // literal args; a bad one is a BuildError
+func Expr(cel string) Object         // {$cel: …}
+func FileValue(path string) Object   // {$file: …}; File is the file builders' interface
 var Fake FakeNS                      // vc.Fake.Internet.Email(), vc.Fake.Person.Name()
 
-var Is Matchers                      // vc.Is.Gt(0), vc.Is.Type("string"), vc.Is.Lt("300ms")
+var Is Matchers                      // vc.Is.Gt(0), vc.Is.Type("string"), vc.Is.Lt("300ms"); Exists/Absent, Empty/NotEmpty
 
 type Check interface{ check() }
 type Subject struct{ /* path */ }    // Equals, Gt, Gte, Lt, Lte, Type, Contains, Matches, …
-func Status(m Valueish) Check
-func Body(path string) Subject
+func Status(codes ...Valueish) Check
+func Body(path string) BodyPath     // a Subject, and as a value ${response.body.…}
 func Header(name string) Subject
 func Timing(phase string) Subject
-func Schema(ref string) Check
-func CEL(expr string) Check
-func Score(label, scorer string, keys Object) Check
+func Schema(ref Valueish) Check
+func CEL(label, expr string) Check
+func BodyEquals(v Valueish) Check     // also Errors, RPCError (a jsonrpc `error`), Messages, AI, Replace
+func CheckAt(path []string, v Valueish) Check // any key under expect, as written
+func Custom[F Function](f F) Check   // a hook or an inline Go function; entries add up
+func Score(label string, scorer Scorer, keys Object) Check   // MatchScorer, NumericScorer, …
+func PluginScore(label, scorer string, keys Object) Check     // a scorer a plugin adds (V2328)
 func Judge(label, judge, rubric string, keys Object) Check
+func Embedding(label, api string, expected Valueish, keys Object) Check
 ```
 
 ### 3.3 Files, tests, actions and apis
 
 ```go
-type File interface{ file() }        // TestFileBuilder, APIFileBuilder, LoadFileBuilder
+type File interface{ Kind() FileKind; Build() (BuiltFile, error) } // TestFileBuilder, APIFileBuilder, LoadFileBuilder
 
 func TestFile(name string) TestFileBuilder
 func (b TestFileBuilder) Tags(tags ...string) TestFileBuilder
 func (b TestFileBuilder) Tests(tests ...TestBuilder) TestFileBuilder
 func (b TestFileBuilder) BeforeAll(actions ...Action) TestFileBuilder   // AfterAll, BeforeEach, AfterEach
-func (b TestFileBuilder) Defaults(d Object) TestFileBuilder
+func (b TestFileBuilder) Vars(v Valueish) TestFileBuilder               // Profiles, Skip, AllowFailure
 func (b TestFileBuilder) Raw(m Valueish) TestFileBuilder                // any YAML keys, as given
 
 func Test(id string, name ...string) TestBuilder
@@ -134,14 +145,18 @@ func (b TestBuilder) Examples(rows ...Valueish) TestBuilder
 func (b TestBuilder) Before(actions ...Action) TestBuilder              // After
 func (b TestBuilder) Expect(checks ...Check) TestBuilder
 func (b TestBuilder) Save(v Valueish) TestBuilder
-func (b TestBuilder) Repeat(n int) TestBuilder                          // Retry, Timeout, Skip, AllowFailure
-func (b TestBuilder) Matrix(m Object) TestBuilder
+func (b TestBuilder) Repeat(n int) TestBuilder                          // Retry, Timeout, Poll(Polling), Skip, AllowFailure
+func (b TestBuilder) Steps(actions ...Action) TestBuilder               // Defaults(Defaults{Auth, Headers, Query, Expect})
+func (b TestBuilder) Matrix(cells Valueish) TestBuilder                 // merged; Obj keeps the order
 func (b TestBuilder) Summary(s Summary) TestBuilder                     // typed struct, D1344 parity
-func (b TestBuilder) Loop(l Loop) TestBuilder                           // D1373 parity
-func (b TestBuilder) Tools(t Object) TestBuilder
+func (b TestBuilder) Loop(l LoopOptions) TestBuilder                    // D1373 parity
+func (b TestBuilder) Tools(t Valueish) TestBuilder                      // ToolResult, ToolResults, ToolCall, ToolError
+func SimUser(api string, scenario Valueish, opts ...SimUserOptions) Object // loop.user (D1371)
 
 type Action interface{ action() }
-func Call(api string) CallAction                        // .Vars(…), .Save(…), .Expect(…)
+func Call(api string) CallAction                        // .Vars(…), .Save(…), .Expect(…), .ID, .Cache, .ForEach
+func Reuse(testID string) OtherAction                   // test: action
+func Command(line Valueish, opts ...CommandOptions) OtherAction
 func APICall(id string, vars Object) CallAction         // what generated code calls
 
 // Functions: a hook in hooks/*.ts (tier 2) or an inline Go function (tier 3, D340).
@@ -150,17 +165,30 @@ type Function interface {
 	Hook | func(context.Context, Input) (any, error)
 }
 type Hook string                                        // "/hooks/fixtures.ts#seedShop"
-func Fn[F Function](f F) Action                         // script: action
+func Fn[F Function](f F) OtherAction                    // script: action
 func Custom[F Function](f F) Check                      // expect.custom entry
 func Func[F Function](f F) FuncRef                      // for BeforeRequest/AfterResponse methods
 
-func APIFile(name string) APIFileBuilder                // BaseURL, Auth, Headers, APIs, BeforeRequest(FuncRef), …
-func API(id string, name ...string) APIBuilder          // Get(path), Post(path), …, GraphQL, GRPC, SSE, Body, Cleanup
-func LoadFile(name string) LoadFileBuilder              // Stages, Mix, Thresholds, AbortOn
+func APIFile(name string) APIFileBuilder                // BaseURL, Auth, Headers, APIs, BeforeRequest(FuncRef), OpenAPI,
+                                                        // GRPC(GRPCService), GraphQL(GraphQLEndpoint), JSONRPC, SSE, AI(AIBlock), Tools
+func API(id string, name ...string) APIBuilder          // Get(path), Post(path), …, GraphQL, GRPC, JSONRPC, SSE, AI, NoAI, Body, Cleanup
+func LoadFile(name string) LoadFileBuilder              // Stages, Mix, ThinkTime, Expect, Thresholds, AbortOn
 
 func FromYAML(path string) (File, error)                // start from a YAML file as written
 func Sourced(f File, path string) File                  // choose the source path (and so the file ID)
 ```
+
+Tests and actions (G2.4) share their setters through embedded generic key sets, `request[B]`, `runnable[B]` and `actionKeys[B]`, over one `base[B]` that holds the node and how a new node becomes the builder `B` again; so `Test("t").Vars(…)` is still a `TestBuilder`. A test file has no `Defaults` key, so the builder has none; `TestBuilder.Defaults` sets what its `steps` start from. `Polling` and `LoopOptions` are structs whose zero fields are left out.
+
+YAML in (G2.8) is `internal/yamlin`, the only package that imports `go.yaml.in/yaml/v3`. It reads one document with the core schema's plain scalars (as `_yamlload.py`: `yes` stays text, `0o17` and `0x1F` are integers), honours an explicit `!!str`, `!!int`, `!!float`, `!!bool` or `!!null` tag and refuses any other, follows aliases within a budget of 2^20 values and 256 levels, refuses a repeated key, and gives a map key's text. yaml.v3 gives start positions only, so a node runs from its start to the start of the next node at its level. `FromYAML` reads a file's maps as `Object`s in their order. The source map (`vc/sourcemap.go`, unexported until `Project` and `vc build` use it) is `_sourcemap.py`'s: the deepest node at a line and column, and `.map.json` lines aligned to the built tree by key and by list item `id`; as a `CallSite` has no column, each entry's column is 0.
+
+Evals (G2.6) are `vc/scores.go`, `summary.go` and `conversation.go`. `Summary`, `OverallEntry`, `SummaryEntry` and `Distribution` are structs in the schema's key order, their nil and zero fields left out; `Summary.Scores` is a Go map, so its labels are written in key order.
+
+Api and load files (G2.5) are `vc/api.go`, `apifile.go` and `loadfile.go`. A websocket api is `Type(WebSocket)` with `Exchange`; it has no block of its own. Named string and bool types, such as `APIType`, are written as their values.
+
+Matchers and checks (G2.3) are `vc/matchers.go`, `checks.go` and `check_kinds.go`: one generic `matchable[R]` holds every operator, and `Is` (R = `Matcher`) and `Subject` (R = `Check`) embed it. Checks on one path are written once, the later winning, in the order first written; `Custom` entries add up. `vc/hooks.go` holds `Hook`, `Function` and the registry that names each inline function `cb1`, `cb2`, … by its builder value.
+
+Built so far (G2.1): `vc/tree.go`, `node.go`, `values.go`, `template.go`, `fake.go`, `site.go` and `errors.go`. A builder is a `node`, an immutable ordered list of fields, each with the `CallSite` of the setter that wrote it; `Raw` sets keys as written. A `Map` is written sorted and an `Obj` in its order; other string-keyed Go maps are written sorted, slices and arrays of any element type as lists, and every Go integer and float kind as a number (an unsigned one above `math.MaxInt64` keeps its digits). Misuse travels in the tree and becomes a `*BuildError` with its path and call site when the file is built. Go's runtime gives no column, so a `CallSite`'s `Column` is 0 and it is shown as `file:line`. Under `go test -trimpath` a frame's file is module-relative (`example.com/shop/services/users/users_test.go`), not a path on disk, so `Project.Add(f)` refuses it with an error that asks for `Add(f, source)` rather than guess a wrong overlay path.
 
 Methods cannot take type parameters in Go. So the places where TypeScript and Python accept a union (`Call("users#get")` or `Call(users.Get(…))`) take `any`, and a value of the wrong kind becomes a `*BuildError` at the builder call (D1889). The one union that is common and worth checking at compile time, a hook or an inline function, is a generic package function (`Fn`, `Custom`, `Func`) whose constraint is a type set.
 
@@ -179,25 +207,25 @@ type ProjectOptions struct {
 func Open(opts ProjectOptions) (*Project, error)        // checks the root; the sidecar starts on first use (D1058)
 func (p *Project) Add(f File, source ...string) error   // overlay at .vibranium/build/go/<mirror>
 func (p *Project) Check(ctx context.Context) ([]Diagnostic, error)
-func (p *Project) Plan(ctx context.Context, sel Selection) ([]PlannedInstance, error)
+func (p *Project) Plan(ctx context.Context, opts PlanOptions) (*Plan, error)   // {Line, Tree, Instances, Notices, Planned, Diagnostics}
 func (p *Project) Run(ctx context.Context, opts RunOptions) (*Run, error)
 func (p *Project) Export(ctx context.Context) (*Export, error)          // {Files, Diagnostics, RunnerOnly}
-func (p *Project) Files() (map[string]string, error)                    // as the SDK wrote them, no vc
-func (p *Project) Call(ctx context.Context, api string, vars Map) (*CallResult, error)
-func (p *Project) ListRuns(ctx context.Context, opts ListRunsOptions) ([]RunSummary, error)
-func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)
+func (p *Project) Files() map[string]string                             // as the SDK wrote them, no vc
+func (p *Project) SiteOf(path string, line, column int) (CallSite, bool)
+func (p *Project) FileIDs(kind FileKind) []string                       // the added files of kind's IDs, sorted
+func (p *Project) Call(ctx context.Context, api string, vars Map, opts ...CallOptions) (*CallResult, error)
+func (p *Project) ListRuns(ctx context.Context, opts ListRunsOptions) ([]*RunSummary, error)
+func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)             // "" is the last run
 func (p *Project) Close() error
 
 type RunOptions struct {
-	Selection                  // Select, Tags, Grep, Failed, IncludeSkipped
-	Repeat, Concurrency int
-	Seed                string
-	Bail, NoCache, Strict bool
+	PlanOptions                // Selection (Select, Tags, Paths, Grep, IncludeSkipped), Overrides, Repeat
+	Seed                string // a decimal uint64; "" lets vc choose
+	Concurrency         int
+	Bail, Failed, NoCache, Strict bool
 	Record              *bool  // nil: recorded, as in TypeScript
 	Reports             []string
 	Out                 string
-	Profile             []string
-	Sets                map[string]string
 }
 
 type Run struct{ /* … */ }
@@ -209,10 +237,19 @@ type Event struct {
 	Seq  uint64
 	Data json.RawMessage                          // the event as protobuf JSON, as TypeScript's data (D1054)
 }
+func (e Event) Test() (*TestResult, bool)         // typed readers (D1895); false for other kinds
+func (e Event) Summary() (*SummaryResult, bool)
+func (e Event) Conversation() (*Conversation, bool)
 
+// PlannedInstance, RunSummary, RunDetail, CheckResult and Exchange are aliases of the generated
+// protobuf types, so a caller reads every field the engine gives without importing internal/gen.
+// Selection{Select, Tags, Paths, Grep, IncludeSkipped} and Overrides{Profile, Sets} are embedded
+// in PlanOptions (with Repeat), RunOptions and CallOptions (with Keep).
 // Errors, matched with errors.As / errors.Is:
 //   *SidecarError, *VersionMismatchError, *CompileError (Diagnostics at builder sites),
-//   *ConnectionLostError, *OptionError, *BuildError, ErrCancelled (wraps context.Cause(ctx)).
+//   *ConnectionLostError, *ProtocolError (an answer that does not read; the sidecar is kept),
+//   *EngineError (the JSON-RPC and Connect codes), *OptionError, *BuildError,
+//   ErrCancelled (wraps context.Cause(ctx)).
 ```
 
 ### 3.5 An example test file
@@ -290,10 +327,13 @@ $ go test ./services/users -run 'TestVibranium/users.signup' -v
 It uses the standard library only (`os/exec`, `bufio`, `encoding/json`, `sync`) and follows the behaviour the TypeScript and Python clients already test:
 
 - **Start** (D1058–D1060, D1093): on the first engine call, `exec.Command(bin, "sdk", "serve", ["--profile", p], ["--set", k=v]…)` with `Dir` set to the project root, `Env` from the options, and no shell. `initialize {contractVersion: "1.0.0"}` comes first. A different major is a `*VersionMismatchError` naming both versions (the `data.kind: "contractVersion"` refusal, D1044). A child that dies or breaks the protocol while starting is reported with its exit code and stderr after a 1 s grace. After a failed start, the next call starts a new sidecar.
+- **Built in G3.4**: `vc/callbacks.go`. The project serves `callback.invoke` through the rpc client's handlers, which already give the 64-at-once limit, the `$/cancelRequest` context and -32601 for other methods. A failure is a `*CallbackError{Entry, Err, Stack}`: `Stack` is set for a recovered panic, and a result `json.Marshal` refuses (NaN, a channel) fails as "its result is not JSON". `OnCallbackError` gets the `*CallbackError`; vc gets its message. The fake vc's `callback` mode invokes each callback a program's files name and reports the answers.
+- **Built in G3.3**: `vc/run.go` and `vc/project_run.go`. `RunOptions` embeds `PlanOptions`; `Seed` is a decimal string, as `vc run --seed` takes it. The run is sent with `rpc.Client.Stream`: ctx governs only the wait for a slot, and once the run is sent the client waits for vc's answer whatever ctx does, so `Wait` never returns while vc still runs it. `Run.Handle` is the `sdk-<n>` handle. An event that cannot be read stops the run with a cancel, and `Wait` gives a `*ProtocolError`. `Failed` with added files is an `*OptionError`, as in TypeScript.
+- **Built in G3.2**: `vc/sidecar.go` (start, initialize, close, the stderr tail), `vc/engine.go` (typed engine.v1 calls, results read with protojson, unknown fields ignored), `vc/paths.go` and `vc/binary.go`; `internal/fakevc`'s `Server` is the fake vc, and the `vc` package's `TestMain` runs it when the test binary is started with `FAKE_VC` set, so the sidecar tests start a real child process. The sidecar is started outside the project's lock, once, and every caller waits for that start under its own `ctx`; a failed start is tried again by the next caller, and a start that `Close` overtakes is closed when it ends. Until G7.2 adds the install cache, `VIBRANIUM_BIN` is the only way to name `vc`. Engine errors are `*EngineError` (the JSON-RPC code, and the Connect code for -32000).
 - **Pipes**: stdin and stdout carry the protocol. stderr is **piped, never inherited**. A reader keeps its last 64 KiB for error messages. If the child inherited the test binary's stderr, `go test` would wait on that pipe after the test process exits.
 - **Framing** (D1047): `Content-Length` frames of at most 16 MiB, header lines of at most 1 KiB, headers of at most 8 KiB, LF or CRLF line endings, unknown headers skipped, the last `Content-Length` wins, and writes end in CRLF. A bad frame fails the connection (D1059). A JSON-RPC error with `id: null` is a `VIBRANIUM_REFUSED` warning, and the connection goes on (D1504).
-- **Requests**: one reader goroutine and one writer goroutine, with a pending map from id to channel. A semaphore of 64 slots caps requests in flight; `engine/cancel` and `engine/release` bypass it. A request whose `ctx` ends while it waits for a slot leaves the queue unsent (D1069). A busy reply (-32001) is retried four times with backoff.
-- **Runs** (D1062, D1064–D1068): each run sends its own handle `sdk-<n>`. `engine/runEvent` notifications are routed by request `id`, and an unknown event type is dropped (D1054). When `ctx` is cancelled, the client sends `engine/cancel {run, level: STOP}`, and `Wait` returns `ErrCancelled` once vc answers, so the call slot and the program stay held until the run ends. A `not_found` cancel is quiet, and so is a cancel on a closed connection (D1109, D1116). Any other refusal is a `VIBRANIUM_CANCEL` warning. A compile that yields no program is a `*CompileError`. Errors that only checks find go into `RunResult.Diagnostics` (D1064). Handles are released after the run, and a failed release retires the connection.
+- **Requests**: one reader goroutine and one writer goroutine, with a pending map from id to channel. A semaphore of 64 slots caps requests in flight; `engine/cancel` and `engine/release` bypass it. A request whose `ctx` ends while it waits for a slot leaves the queue unsent (D1069); one whose `ctx` ends after it was sent returns `ctx.Err()` at once, and its slot stays held until vc answers. A busy reply (-32001) is retried four times, after 25, 50, 100 and 200 ms. Built in G3.1: `internal/rpc` (`framing.go`, `client.go`, `dispatch.go`, `errors.go`), with `internal/fakevc`'s `Peer` as vc's end of an in-process pipe.
+- **Runs** (D1062, D1064–D1068): each run sends its own handle `sdk-<n>`. `engine/runEvent` notifications are routed by request `id`, and an unknown event type is dropped (D1054). When `ctx` is cancelled, the client sends `engine/cancel {run, level: STOP}`, and `Wait` returns `ErrCancelled` once vc answers, so the call slot and the program stay held until the run ends. A `not_found` cancel is quiet, and so is a cancel on a closed connection (D1109, D1116). Any other refusal is a `VIBRANIUM_CANCEL` warning. A compile that yields no program is a `*CompileError`. Errors that only checks find go into `RunResult.Diagnostics` (D1064). Handles are released after the run. Only a lost connection retires the sidecar; a `not_found` release is quiet, and any other refusal is a `VIBRANIUM_RELEASE` warning, so one failed release cannot end the runs and callbacks that share the sidecar.
 - **Callbacks** (D1072–D1074, D1137): `callback.invoke {id, input}` runs the registered Go function on a goroutine. At most 64 run at once, and the rest queue. Its `ctx` is cancelled on `$/cancelRequest` or when the connection closes. A returned error or a recovered panic is answered as an error (vc cuts it to 4096 characters). The full error and stack go to `OnCallbackError`. A result that is not JSON (`json.Marshal` fails) is an error answer. Any other request from the sidecar gets -32601.
 - **Close** (D1067): `Close` closes stdin, waits up to 15 s (vc's 5 s for calls plus up to 10 s for cleanups), then kills the child. If the test binary dies instead (a `go test -timeout` panic, say), stdin hits EOF and vc stops the runs and runs their cleanups on its own.
 - **Diagnostics at the call site** (D1053, D1061): the emitted YAML is re-parsed with positions (`internal/yamlin`) to map a line back to the deepest field's `CallSite`. Sites are shown relative to the working directory, and engine locations relative to the project.
@@ -326,9 +366,13 @@ How `Run` works:
 3. **Subtests**: one `t.Run(fileID, …)` per vc test file, and inside it one `t.Run(label, …)` per planned instance. The label is the plan label without `<fileId>#` (D1094, D1121). Go rewrites spaces to `_`, so `readsRows [row 2]` shows as `readsRows_[row_2]`, and the guide shows how to quote it in `-run`. A file with no instances gets one skipped subtest, `has no vc tests` (D1094).
 4. **One run per file that honours `-run`**: each instance subtest records that it was selected and calls `t.Parallel()`, which pauses it until its parent's function returns. Go never calls the function of a subtest that `-run` filters out, so after the loop the file subtest knows exactly which instances will run. Before returning, it starts one unrecorded run (`record: false`) of them on a goroutine, selected as the whole file, whole tests or `test:n` (D1097, D1123). The paused subtests then resume and each waits for its own instance's result. A `t.Cleanup` on the file subtest waits for the run's end, so cleanups finish before the test returns.
 5. **Outcomes** (D1097, D1124): passed, flaky and allowed failures pass. A skip is `t.Skip` with the reason and the test's line. Failed and blocked are `t.Error` with the failure, each failed check at its builder call or YAML line, the redacted exchanges from `checkEvaluated` and `exchanged` events, and an inline function's error with its stack, without the SDK's own frames.
-6. **Timeouts**: each instance waits `Timeout`, capped at `t.Deadline()` minus 5 s. At that point the run is cancelled and the instance fails with a message naming the wait, instead of `go test` panicking. If the panic happens anyway, vc cleans up on stdin EOF (§4).
+6. **Timeouts**: each instance waits `Timeout`, capped at `t.Deadline()` minus 5 s. The wait counts from the file run's last result (or its start), not from when the subtest resumed, as pytest's per-item wait does, so instances queued behind slow ones in one run do not time out while they wait their turn. At that point the run is cancelled and the instance fails with a message naming the wait, instead of `go test` panicking. If the panic happens anyway, vc cleans up on stdin EOF (§4).
 7. **Go's other flags**: `-count=n` runs the whole test again, with a new run each time. `-failfast`, `-v`, `-json` and `-shuffle` need nothing. `-parallel` does not limit vc's concurrency; the project's `concurrency` does, as with the TypeScript and Python runners. A rerun of one instance is `-run 'TestVibranium/users.crud/listsUsers$'`.
 8. **YAML tests** are run by naming them: `vctest.Run(t, vctest.Options{Select: []string{"users.crud"}})`. There is no implicit collection of `*.test.yaml`. A Go package is a directory, and `go test ./...` would otherwise run the same YAML from every package.
+
+**Built in G4.1**: `vctest/options.go`, `run.go`, `filerun.go` and `failure.go`. The file subtest of a file with no instances is itself skipped, `has no vc tests`. `vc.Project.FileIDs(vc.TestKind)` gives the default selection, so api and load files are never selected or made subtests. An instance that times out cancels its file's run, so the file's other waiting instances fail with the same wait message. An inline function's panic shows its stack without the frames in the SDK's own non-test files. Its tests run `TestScenario` in a child test binary (`-test.run`, `-test.v`) with the fake vc's `runner` mode, which plans the program's tests and gives each the outcome its ID names (`Fails`, `Blocked`, `Skips`, `Flaky`, `Allowed`, `Hangs`, `Lost`).
+
+**Built in G4.2**: `vctest/project_test.go` and `gotest_test.go`. The end-to-end tests write a scratch module (the SDK's `go.sum`, a `replace` to the SDK, `GOPROXY=off`, `GOFLAGS=-mod=mod`) and run `go test -json` on it: outcomes, `TestFirstUser` through `vctest.Project`, `-run` with `-count=2`, and `-timeout=8s`, which fails the hanging instance after its cut wait rather than letting go test panic. `-short` skips them.
 
 Its tests re-exec the test binary as the fake `vc` (`internal/fakevc`, chosen by an env var in `TestMain`; stdlib only, the way `os/exec` tests itself). They run real `go test -json` against scratch modules in `t.TempDir()`, with a `replace` pointing at the SDK, so `-run`, `-count`, `-timeout` and skips are checked against the runs they start (the D1108 pattern).
 
@@ -414,7 +458,7 @@ GOOS=windows go vet ./...        # Windows paths and vc.exe, without a Windows r
 
 - The same steps are a `mise run sdk:go` task, so they run on a local machine or the Linux VPS, not only on GitHub's minutes.
 - The **contract suite** (D339, D1131) gains a Go leg in the `gates` job's existing `sdk-contract` step, where vc is already built. `sdks/contract/go.mod` (with `replace` to `../go`), `scenarios/<name>/scenario.go` (one small package per scenario, beside `scenario.ts` and `scenario.py`) and `go/run/main.go <scenarioDir> <projectRoot> <outDir>`. `test_contract.py` runs the Go leg when `VIBRANIUM_GO` names a `go`. Go must report what YAML reports, and the same places as the other code legs.
-- The SDK must write the site examples byte for byte (`golden_test.go`, as `test_golden.py`). It must also cover every schema key in both directions (`schema_coverage_test.go`, as D1090 and `test_schema_coverage.py` do).
+- The SDK must write the site examples byte for byte (`vc/golden_test.go`, as `test_golden.py`; `signup.test.yaml` is compared as a tree, in `vc/fromyaml_test.go`). It must also cover every schema key in both directions (`vc/coverage_test.go`, with its tables in `coverage_*_test.go`, as D1090 and `test_schema_coverage.py` do).
 - Release packaging is unaffected: there are no Go artifacts to build, and the only release step is the tag (Q4).
 
 ## 11. Milestone plan

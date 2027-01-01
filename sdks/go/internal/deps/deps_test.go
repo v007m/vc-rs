@@ -11,6 +11,7 @@ import (
 // and its licence. A new module is added here only once it has been reviewed (D1887).
 var allowed = map[string]string{
 	"google.golang.org/protobuf": "runtime: the engine.v1 types and protojson (D1887); BSD-3-Clause",
+	"go.yaml.in/yaml/v3":         "runtime: FromYAML and the source map, internal/yamlin only (D1887, Q1); MIT and Apache-2.0",
 	"github.com/google/go-cmp":   "graph only: required by google.golang.org/protobuf's tests; BSD-3-Clause",
 	"github.com/golang/protobuf": "graph only: required by google.golang.org/protobuf's go.mod; BSD-3-Clause",
 }
