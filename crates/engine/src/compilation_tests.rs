@@ -61,6 +61,7 @@ async fn an_overlay_may_stand_in_for_the_yaml_vc_build_writes_and_takes_the_id_i
     for path in [
         BUILT,
         ".vibranium/build/py/services/users/extra.test.yaml",
+        ".vibranium/build/go/services/users/extra.test.yaml",
         r".\.vibranium\build\ts\services\users\extra.test.yaml",
     ] {
         let compiled = engine.compile(&overlay(&[(path, EXTRA_TEST)])).unwrap();
@@ -79,7 +80,7 @@ fn only_definition_files_under_a_build_language_folder_are_taken_from_vibranium(
     let engine = engine(FakeVcs::default());
     let refused = [
         ".vibranium/build/extra.test.yaml",
-        ".vibranium/build/go/services/users/extra.test.yaml",
+        ".vibranium/build/java/services/users/extra.test.yaml",
         ".vibranium/cache/extra.test.yaml",
         ".vibranium/build/ts/vibranium.config.yaml",
         ".vibranium/build/ts/.env.schema",
@@ -111,6 +112,14 @@ fn a_built_file_with_the_id_of_a_project_file_is_v2001_not_a_replacement() {
         codes.contains(&"V2001".to_owned()) && compiled.program.is_none(),
         "a ts and a py file with one ID: {codes:?}"
     );
+    for other in
+        [".vibranium/build/ts/services/users/extra.test.yaml", ".vibranium/build/py/services/users/extra.test.yaml"]
+    {
+        let go = overlay(&[(".vibranium/build/go/services/users/extra.test.yaml", EXTRA_TEST), (other, EXTRA_TEST)]);
+        let compiled = engine.compile(&go).unwrap();
+        let codes: Vec<String> = compiled.report.diagnostics.iter().map(|found| found.code.to_string()).collect();
+        assert!(codes.contains(&"V2001".to_owned()) && compiled.program.is_none(), "go and {other}: {codes:?}");
+    }
 }
 
 #[test]

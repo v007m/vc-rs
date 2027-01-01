@@ -62,3 +62,13 @@ fn a_file_written_by_hand_gets_no_note_and_one_built_from_it_is_a_duplicate_file
     assert!(duplicate.is_some_and(|d| d.message.contains("users.crud")), "{:?}", report.diagnostics);
     assert_eq!(checked(&[hand]), (vec![], vec![]), "no note on a file written by hand");
 }
+
+#[test]
+fn a_file_the_go_sdk_built_names_its_go_source() {
+    let built = ".vibranium/build/go/services/users/crud.test.yaml";
+    let map = format!("{built}.map.json");
+    let lines = br#"{"version":1,"source":"services/users/crud_test.go","lines":[[4,27,11]]}"#;
+    let (notes, notices) = checked(&[(built, CRUD), (&map, lines.as_slice())]);
+    assert_eq!(notes, ["built by `vc build` from services/users/crud_test.go:27:11"]);
+    assert!(notices.is_empty(), "{notices:?}");
+}

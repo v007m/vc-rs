@@ -66,10 +66,12 @@ fn reports_what_vc_build_writes_but_nothing_else_in_vibranium() {
     let event = modified(&[
         "/project/.vibranium/build/ts/services/users/crud.test.yaml",
         "/project/.vibranium/build/ts/services/users/crud.test.yaml.map.json",
-        "/project/.vibranium/build/go/services/users/crud.test.yaml",
+        "/project/.vibranium/build/go/services/users/signup.test.yaml",
+        "/project/.vibranium/build/java/services/users/crud.test.yaml",
         "/project/.vibranium/cache/x.test.yaml",
     ]);
-    assert_eq!(texts(&saved().of(&event)), [".vibranium/build/ts/services/users/crud.test.yaml"]);
+    let built = [".vibranium/build/ts/services/users/crud.test.yaml", ".vibranium/build/go/services/users/signup.test.yaml"];
+    assert_eq!(texts(&saved().of(&event)), built);
 }
 
 #[test]
