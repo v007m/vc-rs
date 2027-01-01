@@ -234,7 +234,11 @@ func getRun(_ *Server, p map[string]any) (any, error) {
 	if p["id"] == "404" {
 		return nil, engineError("not_found", "no run 404")
 	}
-	return Message{"run": Message{"id": fmt.Sprint(p["id"])}}, nil
+	id := "1"
+	if p["id"] != nil {
+		id = fmt.Sprint(p["id"])
+	}
+	return Message{"run": Message{"id": id}}, nil
 }
 
 // diagnosticsFor is a V2001 at each BROKEN in an overlay and a V4001 warning for a WARN; a

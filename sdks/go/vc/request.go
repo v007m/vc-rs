@@ -15,6 +15,9 @@ func (b base[B]) vcBuild(ctx buildCtx) (any, error) {
 	return b.n.vcBuild(ctx)
 }
 
+// origin is where the builder was started.
+func (b base[B]) origin() CallSite { return b.n.site }
+
 // Raw sets keys as written, for anything the builders have no method for: a Map or an Object.
 func (b base[B]) Raw(keys Valueish) B {
 	return b.make(b.n.raw(keys))

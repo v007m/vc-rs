@@ -20,6 +20,7 @@ type File interface {
 	Kind() FileKind
 	// Build is the file's tree with the call site of each node, or the first *BuildError.
 	Build() (BuiltFile, error)
+	origin() CallSite
 }
 
 // BuiltFile is a built file: its tree and the call site of each node.

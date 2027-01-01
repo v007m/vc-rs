@@ -207,13 +207,14 @@ type ProjectOptions struct {
 func Open(opts ProjectOptions) (*Project, error)        // checks the root; the sidecar starts on first use (D1058)
 func (p *Project) Add(f File, source ...string) error   // overlay at .vibranium/build/go/<mirror>
 func (p *Project) Check(ctx context.Context) ([]Diagnostic, error)
-func (p *Project) Plan(ctx context.Context, sel Selection) ([]PlannedInstance, error)
+func (p *Project) Plan(ctx context.Context, opts PlanOptions) (*Plan, error)   // {Line, Tree, Instances, Notices, Planned, Diagnostics}
 func (p *Project) Run(ctx context.Context, opts RunOptions) (*Run, error)
 func (p *Project) Export(ctx context.Context) (*Export, error)          // {Files, Diagnostics, RunnerOnly}
-func (p *Project) Files() (map[string]string, error)                    // as the SDK wrote them, no vc
-func (p *Project) Call(ctx context.Context, api string, vars Map) (*CallResult, error)
-func (p *Project) ListRuns(ctx context.Context, opts ListRunsOptions) ([]RunSummary, error)
-func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)
+func (p *Project) Files() map[string]string                             // as the SDK wrote them, no vc
+func (p *Project) SiteOf(path string, line, column int) (CallSite, bool)
+func (p *Project) Call(ctx context.Context, api string, vars Map, opts ...CallOptions) (*CallResult, error)
+func (p *Project) ListRuns(ctx context.Context, opts ListRunsOptions) ([]*RunSummary, error)
+func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error)             // "" is the last run
 func (p *Project) Close() error
 
 type RunOptions struct {
@@ -238,9 +239,14 @@ type Event struct {
 	Data json.RawMessage                          // the event as protobuf JSON, as TypeScript's data (D1054)
 }
 
+// PlannedInstance, RunSummary, RunDetail, CheckResult and Exchange are aliases of the generated
+// protobuf types, so a caller reads every field the engine gives without importing internal/gen.
+// Selection{Select, Tags, Paths, Grep, IncludeSkipped} and Overrides{Profile, Sets} are embedded
+// in PlanOptions (with Repeat), RunOptions and CallOptions (with Keep).
 // Errors, matched with errors.As / errors.Is:
 //   *SidecarError, *VersionMismatchError, *CompileError (Diagnostics at builder sites),
-//   *ConnectionLostError, *OptionError, *BuildError, ErrCancelled (wraps context.Cause(ctx)).
+//   *ConnectionLostError, *EngineError (the JSON-RPC and Connect codes), *OptionError, *BuildError,
+//   ErrCancelled (wraps context.Cause(ctx)).
 ```
 
 ### 3.5 An example test file

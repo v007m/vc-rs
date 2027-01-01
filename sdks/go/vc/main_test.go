@@ -22,5 +22,6 @@ func fakeEnv(t *testing.T, mode string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return append(os.Environ(), "VIBRANIUM_BIN="+self, fakevc.Env+"="+mode)
+	// A race-enabled child otherwise sleeps a second before it exits.
+	return append(os.Environ(), "VIBRANIUM_BIN="+self, fakevc.Env+"="+mode, "GORACE=atexit_sleep_ms=0")
 }

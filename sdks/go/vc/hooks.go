@@ -54,11 +54,12 @@ func hookRef[F Function](f F) any {
 	return invalid{misuse("%T is neither a Hook nor an inline function", f)}
 }
 
-// callbackEntry is one registered inline function.
-type callbackEntry struct {
-	id   string
+// CallbackEntry is one registered inline function: the ID vc knows it by and the builder call
+// that wrote it.
+type CallbackEntry struct {
+	ID   string
+	Site CallSite
 	fn   InlineFunc
-	site CallSite
 }
 
 // callbackRegistry gives each inline function an ID, `cb1`, `cb2`, …, the same each time the
@@ -66,11 +67,11 @@ type callbackEntry struct {
 type callbackRegistry struct {
 	mu      sync.Mutex
 	ids     map[*callback]string
-	entries map[string]callbackEntry
+	entries map[string]CallbackEntry
 }
 
 func newCallbackRegistry() *callbackRegistry {
-	return &callbackRegistry{ids: map[*callback]string{}, entries: map[string]callbackEntry{}}
+	return &callbackRegistry{ids: map[*callback]string{}, entries: map[string]CallbackEntry{}}
 }
 
 func (r *callbackRegistry) name(function any, site CallSite) (string, error) {
@@ -85,6 +86,14 @@ func (r *callbackRegistry) name(function any, site CallSite) (string, error) {
 	}
 	id := "cb" + strconv.Itoa(len(r.entries)+1)
 	r.ids[c] = id
-	r.entries[id] = callbackEntry{id: id, fn: c.fn, site: site}
+	r.entries[id] = CallbackEntry{ID: id, Site: site, fn: c.fn}
 	return id, nil
+}
+
+// get is the entry registered under id.
+func (r *callbackRegistry) get(id string) (CallbackEntry, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.entries[id]
+	return entry, ok
 }
