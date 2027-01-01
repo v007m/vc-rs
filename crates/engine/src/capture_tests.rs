@@ -45,10 +45,10 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
 }
 
 /// Until a `/slow` call (the first file's) and a `/users` call (the second's) have been in flight
-/// at once, each call waits for the other kind (at most 10 s, blocking its worker), and
-/// `overlapped` is set when that happens: true only when the two files' calls ran together,
-/// whichever came first. The event order cannot show that, since a file's events are sent from
-/// its own task.
+/// at once, each call waits for the other kind (at most 10 s), and `overlapped` is set when that
+/// happens: true only when the two files' calls ran together, whichever came first. The event
+/// order cannot show that, since a file's events are sent from its own task. The wait runs in
+/// `block_in_place`, so the runtime moves the blocked worker's queued tasks to another thread.
 fn overlapping(
     overlapped: Arc<AtomicBool>,
 ) -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
@@ -56,13 +56,15 @@ fn overlapping(
     move |request, _| {
         let (mine, other) = if request.uri.path() == "/slow" { (&slow, &users) } else { (&users, &slow) };
         mine.fetch_add(1, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !overlapped.load(Ordering::SeqCst) && Instant::now() < deadline {
-            if other.load(Ordering::SeqCst) > 0 {
-                overlapped.store(true, Ordering::SeqCst);
+        tokio::task::block_in_place(|| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !overlapped.load(Ordering::SeqCst) && Instant::now() < deadline {
+                if other.load(Ordering::SeqCst) > 0 {
+                    overlapped.store(true, Ordering::SeqCst);
+                }
+                std::thread::sleep(Duration::from_millis(5));
             }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        });
         mine.fetch_sub(1, Ordering::SeqCst);
         status(200)
     }
@@ -151,8 +153,7 @@ async fn two_captured_runs_publish_store_and_draw_the_same() {
     assert!(shown.iter().all(|duration| (12..=213).contains(&duration.as_millis())), "{shown:?}");
 }
 
-// More workers than the run's four calls: `overlapping` blocks its worker while it waits, so no
-// call can be starved of one on a small machine.
+// More workers than the run's four calls, each of which `overlapping` holds while it waits.
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn a_captured_run_runs_its_files_in_plan_order_one_test_at_a_time() {
     let (captured, _) = engine(Some(Capture::at(Capture::DEFAULT_START_MS)));
