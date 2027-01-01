@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/rpc"
@@ -164,6 +165,18 @@ func (p *Project) Files() map[string]string {
 	for path, added := range p.files {
 		out[path] = added.text
 	}
+	return out
+}
+
+// FileIDs are the added files' IDs, sorted: `users.signup` for services/users/signup_test.go.
+func (p *Project) FileIDs() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]string, 0, len(p.files))
+	for _, added := range p.files {
+		out = append(out, added.id)
+	}
+	sort.Strings(out)
 	return out
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 // Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
-// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "exit", "major", "refuse", "badinit" and "garbage"
+// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "runner" plans and runs the program's tests; "exit", "major", "refuse", "badinit" and "garbage"
 // break the start in their own ways.
 const Env = "FAKE_VC"
 
@@ -88,18 +88,34 @@ func (s *Server) handle(id any, method string, params any) {
 		s.initialize(id, p)
 		return
 	case "engine/run":
-		if s.mode == "callback" {
-			go s.invokeAll(id, p)
-		} else {
-			s.run(id, p)
-		}
+		s.startRun(id, p)
 		return
+	case "engine/plan":
+		if s.mode == "runner" {
+			s.answer(id, p, (*Server).runnerPlan)
+			return
+		}
 	}
 	handler, ok := handlers[method]
 	if !ok {
 		_ = s.peer.Refuse(id, -32601, "unknown method "+method, nil)
 		return
 	}
+	s.answer(id, p, handler)
+}
+
+func (s *Server) startRun(id any, p map[string]any) {
+	switch s.mode {
+	case "callback":
+		go s.invokeAll(id, p)
+	case "runner":
+		go s.runnerRun(id, p)
+	default:
+		s.run(id, p)
+	}
+}
+
+func (s *Server) answer(id any, p map[string]any, handler func(*Server, map[string]any) (any, error)) {
 	result, err := handler(s, p)
 	var refused *refusal
 	if errors.As(err, &refused) {

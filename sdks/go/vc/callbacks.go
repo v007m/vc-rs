@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"runtime/debug"
 )
 
 // CallbackError is an inline function that failed: its error, or the panic it raised with the
-// stack, and the entry it was registered as. OnCallbackError is given it; vc is answered with
+// stack, and the entry it was registered as. Its message names the Go file without its folder. OnCallbackError is given it; vc is answered with
 // its message alone, which vc cuts to 4096 characters.
 type CallbackError struct {
 	Entry CallbackEntry
@@ -18,7 +19,9 @@ type CallbackError struct {
 }
 
 func (e *CallbackError) Error() string {
-	return fmt.Sprintf("inline function %s (%s) failed: %v", e.Entry.ID, FormatSite(e.Entry.Site, ""), e.Err)
+	site := e.Entry.Site
+	site.File = filepath.Base(site.File)
+	return fmt.Sprintf("inline function %s (%s) failed: %v", e.Entry.ID, FormatSite(site, ""), e.Err)
 }
 
 func (e *CallbackError) Unwrap() error { return e.Err }

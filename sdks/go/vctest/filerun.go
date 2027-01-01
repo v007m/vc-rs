@@ -1,0 +1,213 @@
+package vctest
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
+	"github.com/v007m/vc-rs/sdks/go/internal/gen/resultsv1"
+	"github.com/v007m/vc-rs/sdks/go/vc"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+)
+
+// session is one Run call: its project and the inline functions' failures so far.
+type session struct {
+	opts Options
+	p    *vc.Project
+
+	mu     sync.Mutex
+	failed []*vc.CallbackError
+}
+
+func (s *session) thrown(err error, _ vc.CallbackEntry) {
+	var failed *vc.CallbackError
+	if errors.As(err, &failed) {
+		s.mu.Lock()
+		s.failed = append(s.failed, failed)
+		s.mu.Unlock()
+	}
+}
+
+// outcome is an instance's result, or why there is none.
+type outcome struct {
+	test *resultsv1.Test
+	why  string
+}
+
+// fileRun is one run of a vc test file's chosen instances; each subtest waits for its own slot.
+type fileRun struct {
+	s      *session
+	f      file
+	mu     sync.Mutex
+	chosen map[key]bool
+	slots  map[key]chan outcome
+	run    *vc.Run
+	cancel context.CancelFunc
+}
+
+func newFileRun(s *session, f file) *fileRun {
+	return &fileRun{s: s, f: f, chosen: map[key]bool{}, slots: map[key]chan outcome{}}
+}
+
+func (fr *fileRun) choose(inst instance) {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	fr.chosen[inst.key] = true
+	fr.slots[inst.key] = make(chan outcome, 1)
+}
+
+// start starts one unrecorded run of the chosen instances, if -run kept any.
+func (fr *fileRun) start() {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	if len(fr.chosen) == 0 {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	record := false
+	opts := vc.RunOptions{PlanOptions: vc.PlanOptions{Selection: vc.Selection{Select: selectors(fr.f, fr.chosen)}}, Record: &record}
+	r, err := fr.s.p.Run(ctx, opts)
+	if err != nil {
+		cancel()
+		fr.settleAll(fr.slots, err.Error())
+		return
+	}
+	fr.run, fr.cancel = r, cancel
+	waiting := make(map[key]chan outcome, len(fr.slots))
+	for k, slot := range fr.slots {
+		waiting[k] = slot
+	}
+	go fr.stream(r, waiting)
+}
+
+// settle waits for the instance's result, at most wait; then it cancels the run.
+func (fr *fileRun) settle(inst instance, wait time.Duration) outcome {
+	fr.mu.Lock()
+	slot, cancel := fr.slots[inst.key], fr.cancel
+	fr.mu.Unlock()
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case o := <-slot:
+		return o
+	case <-timer.C:
+		if cancel != nil {
+			cancel()
+		}
+		return outcome{why: fmt.Sprintf("vc gave no result for %s within %s: the run was cancelled (Options.Timeout, or go test's -timeout less 5 s)", inst.test, wait)}
+	}
+}
+
+// wait waits for the run's end, so its cleanups finish before the file's subtest does.
+func (fr *fileRun) wait() {
+	fr.mu.Lock()
+	r, cancel := fr.run, fr.cancel
+	fr.mu.Unlock()
+	if r != nil {
+		_, _ = r.Wait()
+		cancel()
+	}
+}
+
+func (fr *fileRun) stream(r *vc.Run, waiting map[key]chan outcome) {
+	seen := newSeen()
+	for e := range r.Events() {
+		test := seen.note(e)
+		if test == nil {
+			continue
+		}
+		row := -1
+		if test.ExampleRow != nil {
+			row = int(test.GetExampleRow())
+		}
+		k := key{test: test.GetId(), row: row, repeat: int(test.GetRepeatIndex())}
+		if slot, ok := waiting[k]; ok {
+			slot <- outcome{test: test}
+			delete(waiting, k)
+		}
+	}
+	result, err := r.Wait()
+	why := ""
+	if err != nil {
+		why = err.Error()
+	} else {
+		why = fmt.Sprintf("vc ended the run (%s) before this test finished", result.Status)
+	}
+	fr.settleAll(waiting, why)
+}
+
+func (fr *fileRun) settleAll(slots map[key]chan outcome, why string) {
+	for _, slot := range slots {
+		slot <- outcome{why: why}
+	}
+}
+
+// seen are the checks and exchanges a run's events gave each instance, which its finished test
+// may not repeat. vc redacts exchanges before it sends them (D338).
+type seen struct {
+	checks    map[uint32][]*resultsv1.Check
+	exchanges map[uint32][]*resultsv1.Exchange
+}
+
+func newSeen() *seen {
+	return &seen{checks: map[uint32][]*resultsv1.Check{}, exchanges: map[uint32][]*resultsv1.Exchange{}}
+}
+
+var fromJSON = protojson.UnmarshalOptions{DiscardUnknown: true}
+
+func read(data json.RawMessage, m proto.Message) bool { return fromJSON.Unmarshal(data, m) == nil }
+
+// note keeps what an event says of an instance, and gives the finished test of a testFinished.
+func (s *seen) note(e vc.Event) *resultsv1.Test {
+	switch e.Type {
+	case "checkEvaluated":
+		var c enginev1.CheckEvaluated
+		if n, ok := ownedBy(e.Data, &c, c.GetOwner); ok {
+			s.checks[n] = append(s.checks[n], c.GetCheck())
+		}
+	case "exchanged":
+		var x enginev1.Exchanged
+		if n, ok := ownedBy(e.Data, &x, x.GetOwner); ok {
+			s.exchanges[n] = append(s.exchanges[n], x.GetExchange())
+		}
+	case "testFinished":
+		var f enginev1.TestFinished
+		if read(e.Data, &f) && f.GetTest() != nil {
+			return s.finished(&f)
+		}
+	}
+	return nil
+}
+
+// ownedBy reads an event whose owner is a test instance, and gives that instance.
+func ownedBy(data json.RawMessage, m proto.Message, owner func() *enginev1.Owner) (uint32, bool) {
+	if !read(data, m) {
+		return 0, false
+	}
+	instance, ok := owner().GetKind().(*enginev1.Owner_Instance)
+	if !ok {
+		return 0, false
+	}
+	return instance.Instance, true
+}
+
+func (s *seen) finished(f *enginev1.TestFinished) *resultsv1.Test {
+	test := f.GetTest()
+	if f.Instance == nil {
+		return test
+	}
+	if len(test.Checks) == 0 {
+		test.Checks = s.checks[f.GetInstance()]
+	}
+	if len(test.Exchanges) == 0 {
+		test.Exchanges = s.exchanges[f.GetInstance()]
+	}
+	delete(s.checks, f.GetInstance())
+	delete(s.exchanges, f.GetInstance())
+	return test
+}

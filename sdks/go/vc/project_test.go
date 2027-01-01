@@ -46,6 +46,9 @@ func TestAddPutsEachFileAtTheOverlayItsGoFileGives(t *testing.T) {
 	if err := p.Add(APIFile("Users"), "services/users/users.go"); err != nil {
 		t.Fatal(err)
 	}
+	if ids := p.FileIDs(); len(ids) != 2 || ids[0] != "project" || ids[1] != "users" {
+		t.Errorf("ids %v", ids)
+	}
 	files := p.Files()
 	if files[".vibranium/build/go/project.test.yaml"] != "name: Here\n\ntests:\n  - id: t\n    call: a\n" ||
 		files[".vibranium/build/go/services/users/users.api.yaml"] != "name: Users\n" {
