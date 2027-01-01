@@ -200,6 +200,13 @@ func (s *Server) compile(p map[string]any) (any, error) {
 		s.overlays[program] = overlay
 		s.mu.Unlock()
 	}
+	joined := strings.Join(slices.Collect(maps.Values(overlay)), "\n")
+	switch {
+	case strings.Contains(joined, "MANGLE"):
+		return Message{"program": program, "diagnostics": "not a list"}, nil
+	case strings.Contains(joined, "NOHANDLE"):
+		return "not an object", nil
+	}
 	return Message{"program": program, "diagnostics": diagnostics, "checked": len(overlay)}, nil
 }
 
@@ -239,6 +246,9 @@ func (s *Server) release(p map[string]any) (any, error) {
 	}
 	if strings.Contains(overlay, "SPOIL") {
 		return nil, engineError("internal", "the release broke")
+	}
+	if strings.Contains(overlay, "GARBLE") {
+		return "not an object", nil
 	}
 	handle, err := s.known(p)
 	if err == nil {

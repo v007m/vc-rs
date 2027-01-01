@@ -33,12 +33,20 @@ func (e *VersionMismatchError) Error() string {
 // Unwrap lets errors.As find a *SidecarError.
 func (e *VersionMismatchError) Unwrap() error { return &SidecarError{Message: e.Error()} }
 
-// ConnectionLostError is a connection to the sidecar that is gone or broke the protocol.
+// ConnectionLostError is a connection to the sidecar that is gone or broke the framing.
 type ConnectionLostError struct {
 	Reason string
 }
 
 func (e *ConnectionLostError) Error() string { return e.Reason }
+
+// ProtocolError is an answer vc sent that does not read as its message type. The connection
+// still works, so the sidecar is kept.
+type ProtocolError struct {
+	Reason string
+}
+
+func (e *ProtocolError) Error() string { return e.Reason }
 
 // EngineError is an error the engine answered with: its JSON-RPC code, and for an engine error
 // (-32000) the Connect code name (not_found, invalid_argument, …).

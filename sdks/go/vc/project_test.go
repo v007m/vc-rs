@@ -224,6 +224,9 @@ func TestARefusedReleaseKeepsTheSidecar(t *testing.T) {
 	if got := releaseWarnings(t, "FORGET"); len(got) != 0 {
 		t.Errorf("a not_found release warned: %v", got)
 	}
+	if got := releaseWarnings(t, "GARBLE"); len(got) != 1 || got[0].Code != "VIBRANIUM_RELEASE" || !strings.Contains(got[0].Message, "malformed") {
+		t.Errorf("a malformed release answer: %v", got)
+	}
 	if got := releaseWarnings(t, "SPOIL"); len(got) != 1 || got[0].Code != "VIBRANIUM_RELEASE" || !strings.Contains(got[0].Message, "the release broke") {
 		t.Errorf("a refused release: %v", got)
 	}

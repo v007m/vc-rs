@@ -93,8 +93,8 @@ func TestRunErrorsArePublic(t *testing.T) {
 	if _, _, err := runOf(t, p, context.Background(), selecting("rejects")); !errors.As(err, &engineErr) || engineErr.ConnectCode != "invalid_argument" {
 		t.Errorf("rejects: %v", err)
 	}
-	var lost *ConnectionLostError
-	if _, _, err := runOf(t, p, context.Background(), selecting("malformed")); !errors.As(err, &lost) || !strings.Contains(err.Error(), "malformed") {
+	var protocol *ProtocolError
+	if _, _, err := runOf(t, p, context.Background(), selecting("malformed")); !errors.As(err, &protocol) || !strings.Contains(err.Error(), "malformed") {
 		t.Errorf("malformed: %v", err)
 	}
 }

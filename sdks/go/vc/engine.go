@@ -16,14 +16,15 @@ var (
 	fromJSON = protojson.UnmarshalOptions{DiscardUnknown: true}
 )
 
-// decode reads a result as its message type; unknown fields from a newer vc are ignored.
+// decode reads a result as its message type; unknown fields from a newer vc are ignored, and
+// one that does not read is a *ProtocolError.
 func decode(raw json.RawMessage, into proto.Message) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		raw = json.RawMessage("{}")
 	}
 	if err := fromJSON.Unmarshal(raw, into); err != nil {
 		name := into.ProtoReflect().Descriptor().FullName()
-		return &ConnectionLostError{Reason: fmt.Sprintf("the sidecar sent a malformed %s: %v", name, err)}
+		return &ProtocolError{Reason: fmt.Sprintf("the sidecar sent a malformed %s: %v", name, err)}
 	}
 	return nil
 }
