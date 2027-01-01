@@ -92,13 +92,19 @@ type Template struct{ /* ${…} */ }
 func V(name string) Template        // ${var.name}
 func Env(name string) Template
 func Secret(name string) Template
-func Example(path string) Template
+func Example(column string) Template // "" is the whole row, as Item, Step's path
 func Item(path string) Template
+func Iteration(key string) Template
 func Response(path string) Template
 func Request(path string) Template
 func Step(id, path string) Template
 func ToolValue(path string) Template // ${tool.…}; Tool is the tools builder
-func Expr(cel string) Template
+func RunValue(key string) Template   // ${run.…}; Run is the engine call
+func Generator(id string) Template
+func Dataset(id string) Template
+func (t Template) Pipe(name string, args ...any) Template // literal args; a bad one is a BuildError
+func Expr(cel string) Object         // {$cel: …}
+func FileValue(path string) Object   // {$file: …}; File is the file builders' interface
 var Fake FakeNS                      // vc.Fake.Internet.Email(), vc.Fake.Person.Name()
 
 var Is Matchers                      // vc.Is.Gt(0), vc.Is.Type("string"), vc.Is.Lt("300ms")
@@ -161,6 +167,8 @@ func LoadFile(name string) LoadFileBuilder              // Stages, Mix, Threshol
 func FromYAML(path string) (File, error)                // start from a YAML file as written
 func Sourced(f File, path string) File                  // choose the source path (and so the file ID)
 ```
+
+Built so far (G2.1): `vc/tree.go`, `node.go`, `values.go`, `template.go`, `fake.go`, `site.go` and `errors.go`. A builder is a `node`, an immutable ordered list of fields, each with the `CallSite` of the setter that wrote it; `Raw` sets keys as written. A `Map` is written sorted and an `Obj` in its order; other string-keyed Go maps are written sorted, slices and arrays of any element type as lists, and every Go integer and float kind as a number (an unsigned one above `math.MaxInt64` keeps its digits). Misuse travels in the tree and becomes a `*BuildError` with its path and call site when the file is built. Go's runtime gives no column, so a `CallSite`'s `Column` is 0 and it is shown as `file:line`.
 
 Methods cannot take type parameters in Go. So the places where TypeScript and Python accept a union (`Call("users#get")` or `Call(users.Get(…))`) take `any`, and a value of the wrong kind becomes a `*BuildError` at the builder call (D1889). The one union that is common and worth checking at compile time, a hook or an inline function, is a generic package function (`Fn`, `Custom`, `Func`) whose constraint is a type set.
 
