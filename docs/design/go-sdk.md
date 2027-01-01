@@ -37,7 +37,7 @@ Non-goals (YAGNI; none of these exist in TypeScript or Python either, or Go has 
 | Plain data | object literals (ordered) | dicts (ordered) | `vc.Obj(k, v, …)` (ordered) or `vc.Map` (keys sorted) |
 | Keyword clashes | none | trailing `_` (`is_`, `in_`) | none: exported names never clash |
 | Call sites | first stack frame outside the SDK (D1052) | same | same, via `runtime.Callers`, skipping the module's own frames |
-| YAML out | `yaml` 2.9.1, house style (D1057) | hand-written, byte-identical | hand-written, byte-identical (a port of `_emit.py`/`_yamlstr.py`) |
+| YAML out | `yaml` 2.9.1, house style (D1057) | hand-written, byte-identical | hand-written, byte-identical (`internal/yamlout`, a port of `_emit.py`/`_yamlstr.py`, held to the Python SDK's `emit_corpus.json`; its trees with a lone surrogate, which a Go string cannot hold, are skipped) |
 | YAML in (`fromYaml`, source map) | `yaml` | PyYAML | `go.yaml.in/yaml/v3` (Q1) |
 | engine.v1 types | protobuf-es, internal (D1054, D1055) | protoc python/pyi, internal | buf `protoc-gen-go` in `internal/gen/enginev1` (and `resultsv1`, which it imports), protojson |
 | Runtime deps | 2 | 2 | 2 (`google.golang.org/protobuf`, `go.yaml.in/yaml/v3`) |
