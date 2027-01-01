@@ -1,6 +1,6 @@
 # The Go SDK (#209, part of #168)
 
-Status: approved by Sarath on 1 January 2027 (Round 181, D1886–D1904), with every recommendation of the questions at the end: `go.yaml.in/yaml/v3` reads YAML (Q1); a project gets `vc` through `vibranium-install`, with `github.com/ulikunitz/xz` confined to the installer (Q2); `vc build` supports Go, as the last step (Q3); a `release.yml` job pushes the `sdks/go/v…` tag with `GITHUB_TOKEN` (Q4); typed apis take required vars positionally and optional ones in a struct (Q5); and the steps of §11 land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6). The LLD's SDKs section, `cli-workflow.md` and the PRD's R27/R28 rows are updated in the PRs that build each part.
+Status: approved by Sarath on 1 January 2027 (Round 181, D1886–D1904), with every recommendation of the questions at the end: `go.yaml.in/yaml/v3` reads YAML (Q1); a project gets `vc` through `vibranium-install`, with `github.com/ulikunitz/xz` confined to the installer (Q2); `vc build` supports Go, as the last step (Q3); a `release.yml` job pushes the `sdks/go/v…` tag with `GITHUB_TOKEN` (Q4); typed apis take required vars positionally and optional ones in a struct (Q5); and the steps of §11 land in three PRs, G0–G1, G2–G4 and G5–G7 (Q6). The LLD's SDKs section, `cli-workflow.md` and the PRD's R27/R28 rows are updated in the PRs that build each part. Refinements made while building G2–G4 are Round 182 (D1905–D1908).
 
 Sources: D26, D33, D334–D341, D1044–D1139, D1504, D1868–D1880; `docs/design/lld.md` § SDKs; `docs/design/cli-workflow.md` (`vc sdk serve`, `vc sdk generate`, `vc build`); `sdks/typescript/src/**`, `sdks/python/src/vibranium/**`, `sdks/python/pytest-vibranium/**`, `sdks/contract/**`; `crates/engine/src/sdk_generate*.rs`, `crates/model/src/source.rs` (`BUILD_ROOTS`), `crates/apps/cli/src/{sdk_generate,build,build_detect}.rs`; `.github/workflows/{ci,build-sdk-packages}.yml`; `site/src/content/docs/guides/{typescript,python}-sdk.mdx`.
 
@@ -237,6 +237,9 @@ type Event struct {
 	Seq  uint64
 	Data json.RawMessage                          // the event as protobuf JSON, as TypeScript's data (D1054)
 }
+func (e Event) Test() (*TestResult, bool)         // typed readers (D1895); false for other kinds
+func (e Event) Summary() (*SummaryResult, bool)
+func (e Event) Conversation() (*Conversation, bool)
 
 // PlannedInstance, RunSummary, RunDetail, CheckResult and Exchange are aliases of the generated
 // protobuf types, so a caller reads every field the engine gives without importing internal/gen.

@@ -146,3 +146,35 @@ func TestARefusedCancelIsAWarning(t *testing.T) {
 		t.Error("no warning")
 	}
 }
+
+func TestEventsHaveTypedReaders(t *testing.T) {
+	p := opened(t, t.TempDir())
+	r, _, _ := runOf(t, p, context.Background(), selecting("summarised"))
+	if got := countEvents(r, func(e Event) bool { s, ok := e.Summary(); return ok && s.GetTest() == "a.b#summarised" }); got != 1 {
+		t.Errorf("summaries %d", got)
+	}
+	if got := countEvents(r, func(e Event) bool { _, ok := e.Conversation(); return ok }); got != 0 {
+		t.Errorf("conversations in a summarised run %d", got)
+	}
+	r, _, _ = runOf(t, p, context.Background(), selecting("looped"))
+	if got := countEvents(r, func(e Event) bool { c, ok := e.Conversation(); return ok && c.GetAction().GetLabel() == "chat" }); got != 1 {
+		t.Errorf("chats %d", got)
+	}
+	if got := countEvents(r, func(e Event) bool { _, ok := e.Test(); return ok }); got != 0 {
+		t.Errorf("tests %d", got)
+	}
+	finished := Event{Type: "testFinished", Data: []byte(`{"test":{"id":"a#b","status":"TEST_STATUS_PASSED"}}`)}
+	if test, ok := finished.Test(); !ok || test.GetId() != "a#b" {
+		t.Errorf("got %v %v", test, ok)
+	}
+}
+
+func countEvents(r *Run, match func(Event) bool) int {
+	n := 0
+	for e := range r.Events() {
+		if match(e) {
+			n++
+		}
+	}
+	return n
+}
