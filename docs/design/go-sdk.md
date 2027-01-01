@@ -127,13 +127,13 @@ func Judge(label, judge, rubric string, keys Object) Check
 ### 3.3 Files, tests, actions and apis
 
 ```go
-type File interface{ file() }        // TestFileBuilder, APIFileBuilder, LoadFileBuilder
+type File interface{ Kind() FileKind; Build() (BuiltFile, error) } // TestFileBuilder, APIFileBuilder, LoadFileBuilder
 
 func TestFile(name string) TestFileBuilder
 func (b TestFileBuilder) Tags(tags ...string) TestFileBuilder
 func (b TestFileBuilder) Tests(tests ...TestBuilder) TestFileBuilder
 func (b TestFileBuilder) BeforeAll(actions ...Action) TestFileBuilder   // AfterAll, BeforeEach, AfterEach
-func (b TestFileBuilder) Defaults(d Object) TestFileBuilder
+func (b TestFileBuilder) Vars(v Valueish) TestFileBuilder               // Profiles, Skip, AllowFailure
 func (b TestFileBuilder) Raw(m Valueish) TestFileBuilder                // any YAML keys, as given
 
 func Test(id string, name ...string) TestBuilder
@@ -143,14 +143,17 @@ func (b TestBuilder) Examples(rows ...Valueish) TestBuilder
 func (b TestBuilder) Before(actions ...Action) TestBuilder              // After
 func (b TestBuilder) Expect(checks ...Check) TestBuilder
 func (b TestBuilder) Save(v Valueish) TestBuilder
-func (b TestBuilder) Repeat(n int) TestBuilder                          // Retry, Timeout, Skip, AllowFailure
+func (b TestBuilder) Repeat(n int) TestBuilder                          // Retry, Timeout, Poll(Polling), Skip, AllowFailure
+func (b TestBuilder) Steps(actions ...Action) TestBuilder               // Defaults(Defaults{Auth, Headers, Query, Expect})
 func (b TestBuilder) Matrix(m Object) TestBuilder
 func (b TestBuilder) Summary(s Summary) TestBuilder                     // typed struct, D1344 parity
-func (b TestBuilder) Loop(l Loop) TestBuilder                           // D1373 parity
+func (b TestBuilder) Loop(l LoopOptions) TestBuilder                    // D1373 parity
 func (b TestBuilder) Tools(t Object) TestBuilder
 
 type Action interface{ action() }
-func Call(api string) CallAction                        // .Vars(…), .Save(…), .Expect(…)
+func Call(api string) CallAction                        // .Vars(…), .Save(…), .Expect(…), .ID, .Cache, .ForEach
+func Reuse(testID string) OtherAction                   // test: action
+func Command(line Valueish, opts ...CommandOptions) OtherAction
 func APICall(id string, vars Object) CallAction         // what generated code calls
 
 // Functions: a hook in hooks/*.ts (tier 2) or an inline Go function (tier 3, D340).
@@ -159,7 +162,7 @@ type Function interface {
 	Hook | func(context.Context, Input) (any, error)
 }
 type Hook string                                        // "/hooks/fixtures.ts#seedShop"
-func Fn[F Function](f F) Action                         // script: action
+func Fn[F Function](f F) OtherAction                    // script: action
 func Custom[F Function](f F) Check                      // expect.custom entry
 func Func[F Function](f F) FuncRef                      // for BeforeRequest/AfterResponse methods
 
@@ -170,6 +173,8 @@ func LoadFile(name string) LoadFileBuilder              // Stages, Mix, Threshol
 func FromYAML(path string) (File, error)                // start from a YAML file as written
 func Sourced(f File, path string) File                  // choose the source path (and so the file ID)
 ```
+
+Tests and actions (G2.4) share their setters through embedded generic key sets, `request[B]`, `runnable[B]` and `actionKeys[B]`, over one `base[B]` that holds the node and how a new node becomes the builder `B` again; so `Test("t").Vars(…)` is still a `TestBuilder`. A test file has no `Defaults` key, so the builder has none; `TestBuilder.Defaults` sets what its `steps` start from. `Polling` and `LoopOptions` are structs whose zero fields are left out.
 
 Matchers and checks (G2.3) are `vc/matchers.go`, `checks.go` and `check_kinds.go`: one generic `matchable[R]` holds every operator, and `Is` (R = `Matcher`) and `Subject` (R = `Check`) embed it. Checks on one path are written once, the later winning, in the order first written; `Custom` entries add up. `vc/hooks.go` holds `Hook`, `Function` and the registry that names each inline function `cb1`, `cb2`, … by its builder value.
 
