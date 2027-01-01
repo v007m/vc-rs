@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
@@ -44,24 +44,23 @@ fn answer(request: &RenderedRequest, _: usize) -> HttpResponse {
     status(200)
 }
 
-/// `/slow` answers once a `/users` call has come (at most 10 s late), anything else at once, and
-/// sets `overlapped` when `/slow` was still waiting as the `/users` call came: true only when both
-/// files' calls were in flight together. The event order cannot show that, since a file's events
-/// are sent from its own task.
+/// Until two calls have been in flight at once, each call waits (at most 10 s) for a second one,
+/// and `overlapped` is set when that happens: true only when the two files' calls ran together,
+/// whichever came first. The event order cannot show that, since a file's events are sent from its
+/// own task.
 fn overlapping(
     overlapped: Arc<AtomicBool>,
 ) -> impl Fn(&RenderedRequest, usize) -> HttpResponse + Send + Sync + 'static {
-    let listed = AtomicBool::new(false);
-    move |request, _| {
-        if request.uri.path() == "/slow" {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            while !listed.load(Ordering::SeqCst) && Instant::now() < deadline {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            overlapped.store(listed.load(Ordering::SeqCst), Ordering::SeqCst);
-        } else {
-            listed.store(true, Ordering::SeqCst);
+    let in_flight = AtomicUsize::new(0);
+    move |_, _| {
+        if in_flight.fetch_add(1, Ordering::SeqCst) >= 1 {
+            overlapped.store(true, Ordering::SeqCst);
         }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !overlapped.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        in_flight.fetch_sub(1, Ordering::SeqCst);
         status(200)
     }
 }
