@@ -1,0 +1,270 @@
+package fakevc
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+)
+
+// Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
+// "serve" answers as `vc sdk serve` does; "exit", "major", "refuse", "badinit" and "garbage"
+// break the start in their own ways.
+const Env = "FAKE_VC"
+
+// MostPinned is how many programs the fake keeps pinned at once, as vc does (D1046).
+const MostPinned = 64
+
+var callbackID = regexp.MustCompile(`callback:([A-Za-z0-9_.-]+)`)
+
+// refusal is an error answer.
+type refusal struct{ body Message }
+
+func (r *refusal) Error() string { return fmt.Sprint(r.body["message"]) }
+
+func engineError(code, text string) error {
+	return &refusal{Message{"code": -32000, "message": text, "data": Message{"code": code}}}
+}
+
+// Server is the fake's state: its programs and what each compile sent.
+type Server struct {
+	mode     string
+	peer     *Peer
+	mu       sync.Mutex
+	programs map[string]bool
+	overlays map[string]map[string]string
+	next     int
+}
+
+// NewServer is a fake vc in mode over peer.
+func NewServer(mode string, peer *Peer) *Server {
+	return &Server{mode: mode, peer: peer, programs: map[string]bool{}, overlays: map[string]map[string]string{}}
+}
+
+// Main runs the fake on stdin and stdout, as the test binary does when Env is set.
+func Main() int {
+	mode := os.Getenv(Env)
+	if mode == "exit" {
+		fmt.Fprintln(os.Stderr, "boom: no project here")
+		return 3
+	}
+	peer := &Peer{frames: nil, w: os.Stdout, r: os.Stdin}
+	if mode == "garbage" {
+		_, _ = os.Stdout.WriteString("Content-Length: nope\r\n\r\n{}")
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return 0
+	}
+	peer.frames = newFrames(os.Stdin)
+	NewServer(mode, peer).Serve()
+	return 0
+}
+
+// Serve answers the client's requests until its input ends.
+func (s *Server) Serve() {
+	for {
+		m, err := s.peer.Read()
+		if err != nil {
+			return
+		}
+		if method, ok := m["method"].(string); ok {
+			s.handle(m["id"], method, m["params"])
+		}
+	}
+}
+
+func (s *Server) handle(id any, method string, params any) {
+	p, _ := params.(map[string]any)
+	if method == "initialize" {
+		s.initialize(id, p)
+		return
+	}
+	handler, ok := handlers[method]
+	if !ok {
+		_ = s.peer.Refuse(id, -32601, "unknown method "+method, nil)
+		return
+	}
+	result, err := handler(s, p)
+	var refused *refusal
+	if errors.As(err, &refused) {
+		_ = s.peer.Send(Message{"jsonrpc": "2.0", "id": id, "error": refused.body})
+		return
+	}
+	_ = s.peer.Reply(id, result)
+}
+
+func (s *Server) initialize(id any, p map[string]any) {
+	switch s.mode {
+	case "refuse":
+		data := Message{"kind": "contractVersion", "server": "2.0.0", "client": p["contractVersion"]}
+		_ = s.peer.Refuse(id, -32602, "their major versions differ", data)
+	case "badinit":
+		_ = s.peer.Reply(id, "not an object")
+	default:
+		version := "1.0.0"
+		if s.mode == "major" {
+			version = "2.0.0"
+		}
+		cwd, _ := os.Getwd()
+		about, _ := json.Marshal(Message{"argv": os.Args[1:], "cwd": cwd})
+		_ = s.peer.Reply(id, Message{"contractVersion": version, "vcVersion": string(about)})
+	}
+}
+
+var handlers = map[string]func(s *Server, p map[string]any) (any, error){
+	"engine/compile":  (*Server).compile,
+	"engine/release":  (*Server).release,
+	"engine/plan":     (*Server).plan,
+	"engine/export":   (*Server).export,
+	"engine/call":     func(_ *Server, p map[string]any) (any, error) { return call(p), nil },
+	"engine/listRuns": func(*Server, map[string]any) (any, error) { return Message{"runs": []any{Message{"id": "7"}}}, nil },
+	"engine/getRun":   getRun,
+}
+
+func (s *Server) compile(p map[string]any) (any, error) {
+	overlay := map[string]string{}
+	if given, ok := p["overlay"].(map[string]any); ok {
+		for path, text := range given {
+			overlay[path] = fmt.Sprint(text)
+		}
+	}
+	diagnostics, failed := diagnosticsFor(overlay)
+	program := ""
+	if !failed {
+		var err error
+		if program, err = s.keep(p["pin"] == true); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		s.overlays[program] = overlay
+		s.mu.Unlock()
+	}
+	return Message{"program": program, "diagnostics": diagnostics, "checked": len(overlay)}, nil
+}
+
+func (s *Server) keep(pin bool) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for handle, pinned := range s.programs {
+		if !pinned {
+			delete(s.programs, handle)
+		}
+	}
+	if pin && len(s.programs) >= MostPinned {
+		return "", engineError("resource_exhausted", fmt.Sprintf("the session holds %d pinned programs", MostPinned))
+	}
+	s.next++
+	handle := fmt.Sprintf("p%d", s.next)
+	s.programs[handle] = pin
+	return handle, nil
+}
+
+func (s *Server) known(p map[string]any) (string, error) {
+	handle := fmt.Sprint(p["program"])
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.programs[handle]; !ok {
+		return "", engineError("not_found", "this session holds no program `"+handle+"`")
+	}
+	return handle, nil
+}
+
+func (s *Server) release(p map[string]any) (any, error) {
+	handle, err := s.known(p)
+	if err == nil {
+		s.mu.Lock()
+		delete(s.programs, handle)
+		s.mu.Unlock()
+	}
+	return Message{}, err
+}
+
+func (s *Server) plan(p map[string]any) (any, error) {
+	if p["program"] != nil {
+		if _, err := s.known(p); err != nil {
+			return nil, err
+		}
+	}
+	line, _ := json.Marshal(p)
+	planned := []any{Message{"instance": 1, "test": "users.ok#ok", "label": "ok"},
+		Message{"instance": 2, "test": "users.ok#rows", "label": "rows [1]", "exampleRow": 1}}
+	return Message{"line": string(line), "tree": "ok\nrows [1]\n", "instances": 2, "notices": []any{"a notice"}, "planned": planned}, nil
+}
+
+func (s *Server) export(p map[string]any) (any, error) {
+	handle, err := s.known(p)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	overlay := s.overlays[handle]
+	s.mu.Unlock()
+	files, runnerOnly := Message{}, []any{}
+	for path, text := range overlay {
+		found := callbackID.FindAllStringSubmatch(text, -1)
+		if len(found) == 0 {
+			files[path] = text
+			continue
+		}
+		ids := make([]any, len(found))
+		for i, match := range found {
+			ids[i] = match[1]
+		}
+		runnerOnly = append(runnerOnly, Message{"path": path, "test": "", "callbacks": ids})
+	}
+	return Message{"files": files, "runnerOnly": runnerOnly}, nil
+}
+
+func call(p map[string]any) Message {
+	fails := p["api"] == "users#fails"
+	params, _ := json.Marshal(p)
+	response := `{"status":201,"headers":{},"body":{"id":"u1"},"timing":{"total":1}}`
+	exit := 0
+	if fails {
+		exit, response = 1, "not json"
+	}
+	return Message{"exit": exit, "text": fmt.Sprintf("called %v with %s", p["api"], params), "responseJson": response,
+		"saved": []any{Message{"name": "userId", "from": "users#create", "value": "u1"}}, "notices": []any{"a notice"}}
+}
+
+func getRun(_ *Server, p map[string]any) (any, error) {
+	if p["id"] == "404" {
+		return nil, engineError("not_found", "no run 404")
+	}
+	return Message{"run": Message{"id": fmt.Sprint(p["id"])}}, nil
+}
+
+// diagnosticsFor is a V2001 at each BROKEN in an overlay and a V4001 warning for a WARN; a
+// compile with an error has no program.
+func diagnosticsFor(overlay map[string]string) ([]any, bool) {
+	var out []any
+	failed := false
+	for file, text := range overlay {
+		for i, line := range strings.Split(text, "\n") {
+			if at := strings.Index(line, "BROKEN"); at >= 0 {
+				out = append(out, broken(file, i+1, at+1))
+				failed = true
+			}
+		}
+		if strings.Contains(text, "WARN") {
+			out = append(out, Message{"code": "V4001", "severity": "SEVERITY_WARNING", "message": "a convention",
+				"primary": Message{"span": Message{"file": file, "startLine": 1, "startColumn": 1}}})
+		}
+	}
+	return out, failed
+}
+
+func broken(file string, line, column int) Message {
+	span := Message{"file": file, "startLine": line, "startColumn": column, "endLine": line, "endColumn": column + 6}
+	return Message{
+		"code": "V2001", "severity": "SEVERITY_ERROR", "message": "unknown api BROKEN",
+		"primary":   Message{"span": span, "text": "no api has this ID"},
+		"secondary": []any{Message{"span": Message{"file": "services/users/users.api.yaml", "startLine": 4, "startColumn": 3}, "text": "apis are here"}},
+		"notes":     []any{"IDs are case-sensitive"}, "help": []any{"call an api that exists"},
+		"fixes": []any{Message{"title": "use users#get", "certain": true,
+			"edits": []any{Message{"file": file, "start": 1, "end": 2, "newText": "users#get"}}}},
+	}
+}

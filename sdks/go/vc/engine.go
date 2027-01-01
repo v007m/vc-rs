@@ -1,0 +1,81 @@
+package vc
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
+	"github.com/v007m/vc-rs/sdks/go/internal/rpc"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+)
+
+var (
+	toJSON   = protojson.MarshalOptions{}
+	fromJSON = protojson.UnmarshalOptions{DiscardUnknown: true}
+)
+
+// decode reads a result as its message type; unknown fields from a newer vc are ignored.
+func decode(raw json.RawMessage, into proto.Message) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		raw = json.RawMessage("{}")
+	}
+	if err := fromJSON.Unmarshal(raw, into); err != nil {
+		name := into.ProtoReflect().Descriptor().FullName()
+		return &ConnectionLostError{Reason: fmt.Sprintf("the sidecar sent a malformed %s: %v", name, err)}
+	}
+	return nil
+}
+
+// engine is typed engine.v1 calls over JSON-RPC (`engine/<rpc>`), after initialize.
+type engine struct {
+	rpc *rpc.Client
+}
+
+// call sends req as protobuf JSON and reads the result into resp.
+func (e engine) call(ctx context.Context, method string, req, resp proto.Message) error {
+	params, err := toJSON.Marshal(req)
+	if err != nil {
+		return err
+	}
+	raw, err := e.rpc.Call(ctx, method, json.RawMessage(params), nil)
+	if err != nil {
+		return public(err)
+	}
+	return decode(raw, resp)
+}
+
+func (e engine) compile(ctx context.Context, overlay map[string]string, pin bool) (*enginev1.CompileResponse, error) {
+	resp := &enginev1.CompileResponse{}
+	return resp, e.call(ctx, "engine/compile", &enginev1.CompileRequest{Overlay: overlay, Pin: pin}, resp)
+}
+
+func (e engine) release(ctx context.Context, program string) error {
+	return e.call(ctx, "engine/release", &enginev1.ReleaseRequest{Program: program}, &enginev1.ReleaseResponse{})
+}
+
+func (e engine) plan(ctx context.Context, req *enginev1.PlanRequest) (*enginev1.PlanResponse, error) {
+	resp := &enginev1.PlanResponse{}
+	return resp, e.call(ctx, "engine/plan", req, resp)
+}
+
+func (e engine) export(ctx context.Context, program string) (*enginev1.ExportResponse, error) {
+	resp := &enginev1.ExportResponse{}
+	return resp, e.call(ctx, "engine/export", &enginev1.ExportRequest{Program: program}, resp)
+}
+
+func (e engine) callAPI(ctx context.Context, req *enginev1.CallRequest) (*enginev1.CallResponse, error) {
+	resp := &enginev1.CallResponse{}
+	return resp, e.call(ctx, "engine/call", req, resp)
+}
+
+func (e engine) listRuns(ctx context.Context, req *enginev1.ListRunsRequest) (*enginev1.ListRunsResponse, error) {
+	resp := &enginev1.ListRunsResponse{}
+	return resp, e.call(ctx, "engine/listRuns", req, resp)
+}
+
+func (e engine) getRun(ctx context.Context, req *enginev1.GetRunRequest) (*enginev1.GetRunResponse, error) {
+	resp := &enginev1.GetRunResponse{}
+	return resp, e.call(ctx, "engine/getRun", req, resp)
+}

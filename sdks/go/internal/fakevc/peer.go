@@ -23,8 +23,10 @@ type Peer struct {
 func Pipe() (io.Reader, io.Writer, *Peer) {
 	toClient, fromVC := io.Pipe()
 	toVC, fromClient := io.Pipe()
-	return toClient, fromClient, &Peer{frames: rpc.NewFrameReader(toVC), w: fromVC, r: toVC}
+	return toClient, fromClient, &Peer{frames: newFrames(toVC), w: fromVC, r: toVC}
 }
+
+func newFrames(r io.Reader) *rpc.FrameReader { return rpc.NewFrameReader(r) }
 
 // Read is the next message the client sent.
 func (p *Peer) Read() (Message, error) {
