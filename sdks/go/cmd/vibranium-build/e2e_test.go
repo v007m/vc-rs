@@ -177,3 +177,18 @@ func TestAProjectWithNoBuildEntriesBuildsNothingAndPasses(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyTheEntryPackagesRunAndTheirStatusesDecide(t *testing.T) {
+	files := map[string]string{
+		"vibranium.config.yaml":         project["vibranium.config.yaml"],
+		"services/users/signup_test.go": project["services/users/signup_test.go"],
+		"services/users/main_test.go": "package users\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"testing\"\n)\n\n" +
+			"func TestMain(m *testing.M) {\n\tm.Run()\n\t_ = fmt.Sprintf(\"%d\", \"vet says no\")\n\tos.Exit(1)\n}\n",
+		"other/other_test.go":   "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(3) }\n",
+		"vetted/vetted_test.go": "package vetted\n\nimport (\n\t\"fmt\"\n\t\"testing\"\n)\n\nfunc TestIt(t *testing.T) { t.Log(fmt.Sprintf(\"%d\", \"x\")) }\n",
+	}
+	dir := scratch(t, files)
+	if code, out := vcBuild(t, dir, "build"); code != built || !strings.Contains(out, "built 1 file") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}

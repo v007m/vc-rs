@@ -22,6 +22,9 @@ import (
 func build(t *testing.T, opts Options, dir string) {
 	t.Helper()
 	status := exported(t.Context(), opts)
+	if here, err := os.Getwd(); err == nil {
+		status.Dir = here
+	}
 	if err := buildstatus.Write(dir, status); err != nil {
 		t.Fatal(err)
 	}

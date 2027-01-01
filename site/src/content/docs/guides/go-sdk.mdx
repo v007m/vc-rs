@@ -424,7 +424,7 @@ $ go test -v -run 'TestVibranium/users.typed' ./services/users
 
 ## Build for `vc run`
 
-`vc run`, the TUI and the web UI read YAML, so they see your Go tests once `vc build` has written them. It finds the Go SDK in the `go.mod` at or above the project root and runs `go test -run '^TestVibranium' ./...` with the build switched on: each `vctest.Run` in a test function named `TestVibranium…` writes its files to `.vibranium/build/go/` instead of running them, and its subtests are skipped. Other `vctest.Run` calls still run under `go test` as before.
+`vc run`, the TUI and the web UI read YAML, so they see your Go tests once `vc build` has written them. It finds the Go SDK in the `go.mod` at or above the project root and runs `go test -run '^TestVibranium'` with the build switched on, in the packages that declare such a function and no others: each `vctest.Run` in a test function named `TestVibranium…` writes its files to `.vibranium/build/go/` instead of running them, and its subtests are skipped. Other `vctest.Run` calls still run under `go test` as before.
 
 `vc build` starts the entry with `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build`, at the SDK version your `go.mod` requires. In a vendored module (one with `vendor/modules.txt`), `go` builds only what `vendor/` holds, so list the entry as a tool first; `go mod vendor` then vendors it, and the build works offline:
 

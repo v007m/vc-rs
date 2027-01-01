@@ -26,6 +26,9 @@ type Status struct {
 	RunnerOnly int `json:"runnerOnly"`
 	// Lines are what the build prints for the run, in order.
 	Lines []string `json:"lines"`
+	// Dir is the package's folder, where go test ran it, so the build knows which packages
+	// reported.
+	Dir string `json:"dir"`
 }
 
 // Write puts s in a new file in dir.

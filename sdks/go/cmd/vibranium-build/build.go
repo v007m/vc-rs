@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/buildstatus"
@@ -41,25 +42,58 @@ func build(ctx context.Context, root string, portable bool, out io.Writer) int {
 		return buildFailed
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if said, testErr := goTest(ctx, root, dir); testErr != nil {
-		say(out, "%s\nerror: go test did not build the code tests: %v", said, testErr)
-		return buildFailed
-	}
+	said, testErr := goTest(ctx, root, dir, packages)
 	statuses, err := buildstatus.Read(dir)
 	if err != nil {
 		say(out, "error: %v", err)
 		return buildFailed
 	}
+	if testErr != nil {
+		if silent := unreported(packages, statuses); len(silent) > 0 {
+			say(out, "%s\nerror: go test did not build the code tests of %s: %v", said, strings.Join(silent, ", "), testErr)
+			return buildFailed
+		}
+		say(out, "%s\nwarning: go test failed (%v) after every build entry reported", said, testErr)
+	}
 	return report(statuses, portable, out)
 }
 
-// goTest runs the build entries, the test functions named TestVibranium…, in every package.
-func goTest(ctx context.Context, root, dir string) (string, error) {
-	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "-run", "^TestVibranium", "./...")
+// goTest runs the build entries, the test functions named TestVibranium…, in the packages that
+// declare one, and no vet: the build judges by what the entries report, not by other tests.
+func goTest(ctx context.Context, root, dir string, packages []listed) (string, error) {
+	args := []string{"test", "-count=1", "-vet=off", "-run", "^" + entryPrefix}
+	for _, pkg := range packages {
+		args = append(args, pkg.ImportPath)
+	}
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), buildstatus.Env+"="+dir)
 	said, err := cmd.CombinedOutput()
 	return strings.TrimRight(string(said), "\n"), err
+}
+
+// unreported are the packages that declare a build entry but wrote no status: a package that
+// does not compile, or whose entries failed before they reported.
+func unreported(packages []listed, statuses []buildstatus.Status) []string {
+	reported := map[string]bool{}
+	for _, s := range statuses {
+		reported[resolved(s.Dir)] = true
+	}
+	var silent []string
+	for _, pkg := range packages {
+		if !reported[resolved(pkg.Dir)] {
+			silent = append(silent, pkg.ImportPath)
+		}
+	}
+	return silent
+}
+
+// resolved is dir with its links resolved, so go list's and the test binary's folders compare.
+func resolved(dir string) string {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		return real
+	}
+	return dir
 }
 
 // tally is what the build entries did, all told.

@@ -3,8 +3,9 @@
 //	go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build [--portable]
 //
 // in the project root, at the SDK version the project's go.mod requires. It clears
-// .vibranium/build/go/, then runs `go test -count=1 -run '^TestVibranium' ./...` with
-// VIBRANIUM_BUILD set, under which each vctest.Run writes its files' YAML and maps instead of
+// .vibranium/build/go/, lists the packages under the root that declare a TestVibranium function
+// (none: nothing to build), then runs `go test -count=1 -vet=off -run '^TestVibranium'` on those
+// with VIBRANIUM_BUILD set, under which each vctest.Run writes its files' YAML and maps instead of
 // running them. It exits with vc's codes, and ends stdout with them as `vibranium-build: exit N`:
 // 0 built, 1 tests left out under --portable, as only the test runner runs them, 2 the build
 // failed, 130 interrupted.
