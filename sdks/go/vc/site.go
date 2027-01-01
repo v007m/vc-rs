@@ -30,13 +30,26 @@ func (s CallSite) known() bool {
 // captureSite is the first frame on the stack outside this module's packages; the module's own
 // tests count as outside, as a user's code would.
 func captureSite() CallSite {
+	return outsideSDK(1)
+}
+
+// generatedSite is the caller of the function `vc sdk generate --lang go` wrote that called
+// GeneratedCall, which calls this: the place in the user's code, not the generated file (D1900).
+func generatedSite() CallSite {
+	return outsideSDK(3)
+}
+
+// outsideSDK is the first frame outside this module's packages past the skip frames above its
+// caller.
+func outsideSDK(skip int) CallSite {
 	pcs := make([]uintptr, deepest)
 	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs)])
 	for {
 		frame, more := frames.Next()
-		if !inSDK(frame) {
+		if skip == 0 && !inSDK(frame) {
 			return CallSite{File: frame.File, Line: frame.Line}
 		}
+		skip = max(skip-1, 0)
 		if !more {
 			return CallSite{}
 		}

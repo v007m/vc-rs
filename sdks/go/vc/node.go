@@ -50,7 +50,10 @@ type node struct {
 var defaultLead = []string{"id", "name"}
 
 func newNode(lead []string, fields ...entry) node {
-	site := captureSite()
+	return newNodeAt(captureSite(), lead, fields...)
+}
+
+func newNodeAt(site CallSite, lead []string, fields ...entry) node {
 	n := node{site: site, lead: lead}
 	return n.withAll(site, fields...)
 }

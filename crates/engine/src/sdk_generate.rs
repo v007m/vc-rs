@@ -14,7 +14,7 @@ use crate::edit::internal;
 use crate::explain::body_references;
 use crate::project::{invalid, sources_error};
 use crate::sdk_paths::response_paths;
-use crate::{Engine, EngineError, sdk_generate_py, sdk_generate_ts};
+use crate::{Engine, EngineError, sdk_generate_go, sdk_generate_py, sdk_generate_ts};
 
 /// The folder hook files live in, at the project root.
 const HOOKS: &str = "hooks/";
@@ -22,17 +22,34 @@ const HOOKS: &str = "hooks/";
 /// One SDK's files, by path, from the shapes.
 type Render = fn(&Shapes) -> BTreeMap<String, String>;
 
+/// Two of the project's api files, by path, that would write one output, and that output.
+pub struct Clash {
+    pub first: String,
+    pub second: String,
+    pub output: String,
+}
+
+/// The clash among every api file of the project, by ID and path, if the SDK has one.
+type FindClash = fn(&[(String, String)]) -> Option<Clash>;
+
 /// How `vc sdk generate` writes for one SDK: a registry entry.
 struct SdkRenderer {
     lang: SdkLang,
     render: Render,
+    clash: FindClash,
 }
 
 /// Every SDK `vc sdk generate` writes for.
-const RENDERERS: [SdkRenderer; 2] = [
-    SdkRenderer { lang: SdkLang::Ts, render: sdk_generate_ts::render },
-    SdkRenderer { lang: SdkLang::Py, render: sdk_generate_py::render },
+const RENDERERS: [SdkRenderer; 3] = [
+    SdkRenderer { lang: SdkLang::Ts, render: sdk_generate_ts::render, clash: no_clash },
+    SdkRenderer { lang: SdkLang::Py, render: sdk_generate_py::render, clash: no_clash },
+    SdkRenderer { lang: SdkLang::Go, render: sdk_generate_go::render, clash: sdk_generate_go::clash },
 ];
+
+/// An SDK whose outputs keep every file ID apart.
+const fn no_clash(_: &[(String, String)]) -> Option<Clash> {
+    None
+}
 
 /// The SDK `vc sdk generate` writes for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,6 +60,8 @@ pub enum SdkLang {
     Ts,
     /// The `vc_gen` package, for `vibranium` (D1078).
     Py,
+    /// The `vcgen` packages, for `github.com/v007m/vc-rs/sdks/go` (D1900).
+    Go,
 }
 
 /// What `vc sdk generate` asks for.
@@ -137,7 +156,11 @@ impl Engine {
             }
         };
         let renderer = RENDERERS.iter().find(|renderer| renderer.lang == request.lang);
-        let render = renderer.ok_or_else(|| internal(format!("no renderer for {:?}", request.lang)))?.render;
+        let renderer = renderer.ok_or_else(|| internal(format!("no renderer for {:?}", request.lang)))?;
+        if let Some(clash) = (renderer.clash)(&api_paths(&found)) {
+            return Err(clashing(&clash));
+        }
+        let render = renderer.render;
         let files = api_files(&program, &compiled.files);
         let shapes = Shapes { files, hooks: self.hook_names(&found)? };
         Ok(GeneratedCode { files: render(&shapes) })
@@ -174,6 +197,19 @@ fn hook_name(exports: &[(String, String)], (path, name): (&str, &str)) -> HookNa
     let under = path.strip_prefix(HOOKS).unwrap_or(path);
     let stem = under.rsplit_once('.').map_or(under, |(stem, _)| stem);
     HookName { key: format!("{}.{name}", stem.replace('/', ".")), value }
+}
+
+/// Every api file of the project, as its ID and path, whatever the selection, so an output name
+/// never depends on which files one run writes.
+fn api_paths(found: &Discovery) -> Vec<(String, String)> {
+    let apis = found.files.iter().filter(|file| file.kind() == Some(FileKind::Api));
+    apis.map(|file| (FileKind::Api.file_id(file.path.as_str()), file.path.as_str().to_owned())).collect()
+}
+
+/// The refusal of two api files that would write one output (D1911).
+fn clashing(clash: &Clash) -> EngineError {
+    let reason = format!("{} and {} would both write {}", clash.first, clash.second, clash.output);
+    refused(reason, "Rename one of the two api files, so their file IDs give different names.")
 }
 
 /// The IDs of the api files to generate for: `wanted`, each checked, or every one.

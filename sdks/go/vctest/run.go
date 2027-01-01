@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/v007m/vc-rs/sdks/go/internal/buildstatus"
 	"github.com/v007m/vc-rs/sdks/go/vc"
 )
 
@@ -51,9 +53,14 @@ type file struct {
 // Run runs the project's tests as subtests of t: one per vc test file, then one per test
 // instance, named by its label less `<fileId>#`. The instances -run keeps of each file start
 // together in one unrecorded run. A compile error fails t once, with the diagnostics at their
-// builder calls.
+// builder calls. Under `vc build`, which sets VIBRANIUM_BUILD, Run writes the Files' YAML under
+// .vibranium/build/go/ instead, and skips t.
 func Run(t *testing.T, opts Options) {
 	t.Helper()
+	if dir := os.Getenv(buildstatus.Env); dir != "" {
+		build(t, opts, dir)
+		return
+	}
 	s := &session{opts: opts}
 	p, err := open(opts, s.thrown)
 	if err != nil {

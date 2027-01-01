@@ -1,0 +1,6 @@
+syntaxVersion: 2
+vars:
+  usersUrl: http://localhost:7421
+profiles:
+  - id: local
+    default: true
