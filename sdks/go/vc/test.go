@@ -85,11 +85,7 @@ type Defaults struct {
 
 // Defaults sets what every call step starts from.
 func (t TestBuilder) Defaults(d Defaults) TestBuilder {
-	var checks any = unset{}
-	if len(d.Expect) > 0 {
-		checks = expectation{checks: d.Expect}
-	}
-	value := Obj("auth", orUnset(d.Auth), "headers", orUnset(d.Headers), "query", orUnset(d.Query), "expect", checks)
+	value := Obj("auth", orUnset(d.Auth), "headers", orUnset(d.Headers), "query", orUnset(d.Query), "expect", checksOrUnset(d.Expect))
 	return t.set("defaults", value, replaceIt)
 }
 

@@ -81,7 +81,7 @@ func Receive(expected ...Valueish) Object {
 type Polling struct {
 	// Until are the checks that end the polling.
 	Until []Check
-	// Every is the pause between tries: "1s".
+	// Every is the pause between tries: "1s"; left out when empty, as Until is.
 	Every string
 	// Timeout is how long polling may take; left out when empty.
 	Timeout string
@@ -107,7 +107,15 @@ func (r runnable[B]) Retry(retry Valueish) B { return r.set("retry", retry, repl
 
 // Poll repeats the request until the checks pass.
 func (r runnable[B]) Poll(p Polling) B {
-	return r.set("poll", Obj("until", expectation{checks: p.Until}, "every", p.Every, "timeout", optional(p.Timeout)), replaceIt)
+	return r.set("poll", Obj("until", checksOrUnset(p.Until), "every", optional(p.Every), "timeout", optional(p.Timeout)), replaceIt)
+}
+
+// checksOrUnset are checks as an expectation, left out when there are none.
+func checksOrUnset(checks []Check) any {
+	if len(checks) == 0 {
+		return unset{}
+	}
+	return expectation{checks: checks}
 }
 
 // Repeat runs the request times times.
@@ -115,10 +123,7 @@ func (r runnable[B]) Repeat(times int) B { return r.set("repeat", times, replace
 
 // Loop talks with the api's model in turns (D1350).
 func (r runnable[B]) Loop(l LoopOptions) B {
-	var until any = unset{}
-	if len(l.Until) > 0 {
-		until = expectation{checks: l.Until}
-	}
+	until := checksOrUnset(l.Until)
 	return r.set("loop", Obj("max", optional(l.Max), "until", until, "user", orUnset(l.User)), replaceIt)
 }
 
