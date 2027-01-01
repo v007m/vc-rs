@@ -206,3 +206,16 @@ func TestCallVarsAreWrittenAsTheOtherSDKsWriteThem(t *testing.T) {
 		}
 	}
 }
+
+func TestAFileBuiltUnderTrimpathNeedsItsSource(t *testing.T) {
+	p := opened(t, here(t))
+	f := TestFile("Trimmed")
+	f.n.site.File = "example.com/shop/services/users/users_test.go"
+	err := p.Add(f)
+	if err == nil || !strings.Contains(err.Error(), "-trimpath") || !strings.Contains(err.Error(), "Add(f, source)") {
+		t.Errorf("got %v, files %v", err, p.Files())
+	}
+	if err := p.Add(f, "services/users/users_test.go"); err != nil {
+		t.Errorf("with a source: %v", err)
+	}
+}

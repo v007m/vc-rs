@@ -90,6 +90,7 @@ func (p *Project) VCVersion() string {
 
 // Add adds a builder's file as an overlay at the path its Go file gives, or source when given:
 // services/users/signup_test.go gives .vibranium/build/go/services/users/signup.test.yaml.
+// Under -trimpath Go gives no path on disk, so Add without a source is an error there.
 func (p *Project) Add(f File, source ...string) error {
 	origin, err := p.origin(f, source)
 	if err != nil {
@@ -120,6 +121,10 @@ func (p *Project) origin(f File, source []string) (string, error) {
 	site := f.origin()
 	if !site.known() {
 		return "", fmt.Errorf("could not tell which Go file built this %s file: pass its path with Add(f, source)", f.Kind())
+	}
+	if !filepath.IsAbs(site.File) {
+		return "", fmt.Errorf("the Go file that built this %s file is %s, not a path on disk, as go test "+
+			"-trimpath gives it: pass its path with Add(f, source), or test without -trimpath", f.Kind(), site.File)
 	}
 	return p.inside(site.File)
 }
