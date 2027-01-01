@@ -16,7 +16,7 @@ import (
 )
 
 // Env is the variable that makes the SDK's test binary act as the fake vc, with its mode:
-// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "runner" plans and runs the program's tests; "leaves" serves after starting a child that holds its stderr; "exit", "major", "refuse", "badinit" and "garbage"
+// "serve" answers as `vc sdk serve` does; "callback" runs invoke the program's callbacks; "runner" plans and runs the program's tests; "leaves" serves after starting a child that holds its stderr; "slowstart" serves after 500 ms; "exit", "major", "refuse", "badinit" and "garbage"
 // break the start in their own ways.
 const Env = "FAKE_VC"
 
@@ -60,6 +60,8 @@ func Main() int {
 		return 3
 	}
 	switch mode {
+	case "slowstart":
+		time.Sleep(500 * time.Millisecond)
 	case "lingering":
 		time.Sleep(20 * time.Second)
 		return 0

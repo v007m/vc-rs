@@ -268,3 +268,37 @@ func TestAMalformedPinnedCompileStillReleasesItsPin(t *testing.T) {
 		t.Errorf("no handle: %v", err)
 	}
 }
+
+func TestEachCallerWaitsForTheStartUnderItsOwnContext(t *testing.T) {
+	p, err := Open(ProjectOptions{Root: t.TempDir(), Env: fakeEnv(t, "slowstart")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	first, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	begun := time.Now()
+	if _, err := p.Check(first); !errors.Is(err, context.DeadlineExceeded) || time.Since(begun) > 300*time.Millisecond {
+		t.Errorf("the first caller: %v after %s", err, time.Since(begun))
+	}
+	begun = time.Now()
+	if v := p.VCVersion(); v != "" || time.Since(begun) > 100*time.Millisecond {
+		t.Errorf("VCVersion while starting: %q after %s", v, time.Since(begun))
+	}
+	if _, err := p.Check(context.Background()); err != nil || p.VCVersion() == "" {
+		t.Errorf("the next caller: %v", err)
+	}
+}
+
+func TestAFailedStartIsTriedAgain(t *testing.T) {
+	p, err := Open(ProjectOptions{Root: t.TempDir(), Env: fakeEnv(t, "exit")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sidecar *SidecarError
+	for range 2 {
+		if _, err := p.Check(context.Background()); !errors.As(err, &sidecar) {
+			t.Errorf("got %v", err)
+		}
+	}
+}

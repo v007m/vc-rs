@@ -62,6 +62,7 @@ type Project struct {
 
 	start     sync.Mutex
 	side      *sidecar
+	starting  *startup
 	vcVersion string
 	closing   sync.WaitGroup
 }
@@ -220,13 +221,43 @@ func (p *Project) warn(code, message string) {
 	fmt.Fprintf(os.Stderr, "vibranium: %s: %s\n", code, message)
 }
 
-// engine is the running sidecar's engine, started on first use.
+// startup is one start of the sidecar that callers wait on, each under its own ctx.
+type startup struct {
+	done      chan struct{}
+	side      *sidecar
+	err       error
+	abandoned bool
+}
+
+// engine is the running sidecar's engine, started on first use. The start runs outside the lock,
+// so each caller waits for it under its own ctx; a failed start is tried again by the next caller.
 func (p *Project) engine(ctx context.Context) (engine, error) {
 	p.start.Lock()
 	if p.side != nil {
 		defer p.start.Unlock()
 		return engine{rpc: p.side.client}, nil
 	}
+	up := p.starting
+	if up == nil {
+		up = &startup{done: make(chan struct{})}
+		p.starting = up
+		// The start outlives the caller that began it: later callers wait on it too.
+		go p.startUp(context.WithoutCancel(ctx), up)
+	}
+	p.start.Unlock()
+	select {
+	case <-up.done:
+	case <-ctx.Done():
+		return engine{}, ctx.Err()
+	}
+	if up.err != nil {
+		return engine{}, up.err
+	}
+	return engine{rpc: up.side.client}, nil
+}
+
+// startUp starts the sidecar for up, and installs it unless Close gave up on it meanwhile.
+func (p *Project) startUp(ctx context.Context, up *startup) {
 	env := p.opts.Env
 	if env == nil {
 		env = os.Environ()
@@ -234,14 +265,24 @@ func (p *Project) engine(ctx context.Context) (engine, error) {
 	opts := rpc.Options{OnRefused: func(m string) { p.warn("VIBRANIUM_REFUSED", m) },
 		Handlers: map[string]rpc.Handler{"callback.invoke": p.invoke}}
 	s, err := startSidecar(ctx, p.root, sidecarArgs(p.opts.Profile, setList(p.opts.Sets)), env, opts)
-	if err != nil {
-		p.start.Unlock()
-		return engine{}, err
+	p.start.Lock()
+	if p.starting == up {
+		p.starting = nil
 	}
-	p.side, p.vcVersion = s, s.vcVersion
+	switch {
+	case err != nil:
+		up.err = err
+	case up.abandoned:
+		up.err = &ConnectionLostError{Reason: "the session is closed"}
+		defer s.close()
+	default:
+		up.side, p.side, p.vcVersion = s, s, s.vcVersion
+	}
 	p.start.Unlock()
-	s.client.OnFail(func(error) { p.retire(s.client) })
-	return engine{rpc: s.client}, nil
+	if up.side != nil {
+		s.client.OnFail(func(error) { p.retire(s.client) })
+	}
+	close(up.done)
 }
 
 // retire drops a sidecar whose connection broke, so the next operation starts a fresh one.
@@ -262,6 +303,10 @@ func (p *Project) Close() error {
 	p.start.Lock()
 	s := p.side
 	p.side = nil
+	if p.starting != nil {
+		p.starting.abandoned = true
+		p.starting = nil
+	}
 	p.start.Unlock()
 	if s != nil {
 		s.close()
