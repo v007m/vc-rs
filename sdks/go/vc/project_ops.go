@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
+	"github.com/v007m/vc-rs/sdks/go/internal/yamlin"
 )
 
 // program is a compiled program's handle ("" when the compile built none) and its diagnostics.
@@ -189,4 +190,42 @@ func (p *Project) GetRun(ctx context.Context, id string) (*RunDetail, error) {
 		return nil, err
 	}
 	return e.getRun(ctx, req)
+}
+
+// SourceMap is the `.map.json` text (D1081) of the added file at path, the overlay path Export
+// names it by, for the text Export gave it: its lines mapped to the builder calls in its Go file
+// that wrote them, so a diagnostic on the built file points at the Go line. False when no added
+// file is at path.
+func (p *Project) SourceMap(path, text string) (string, bool, error) {
+	p.mu.Lock()
+	added, ok := p.files[path]
+	p.mu.Unlock()
+	if !ok {
+		return "", false, nil
+	}
+	exported, err := yamlin.Load(text)
+	if err != nil {
+		return "", true, fmt.Errorf("%s: %w", path, err)
+	}
+	lines, err := mapLines(text, exported, added.built.Tree, added.built.Sites.within(p.inFile(added.source)))
+	if err != nil {
+		return "", true, fmt.Errorf("%s: %w", path, err)
+	}
+	mapped, err := mapJSON(added.source, lines)
+	return mapped, true, err
+}
+
+// inFile reports whether a call site lies in the Go file at the project path source, each file
+// resolved once.
+func (p *Project) inFile(source string) func(CallSite) bool {
+	seen := map[string]bool{}
+	return func(site CallSite) bool {
+		in, ok := seen[site.File]
+		if !ok {
+			rel, err := p.inside(site.File)
+			in = err == nil && rel == source
+			seen[site.File] = in
+		}
+		return in
+	}
 }

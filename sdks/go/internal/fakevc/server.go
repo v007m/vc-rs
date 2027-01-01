@@ -320,8 +320,10 @@ func getRun(_ *Server, p map[string]any) (any, error) {
 	return Message{"run": Message{"id": id}}, nil
 }
 
-// diagnosticsFor is a V2001 at each BROKEN in an overlay and a V4001 warning for a WARN; a
-// compile with an error has no program.
+// diagnosticsFor is a V2001 at each BROKEN in an overlay, in the api file on disk for a
+// YAMLFAILS, and in another package's built file for a FOREIGN (which a check finds, so the
+// compile still gives a program), and a V4001 warning for a WARN; a compile with an error in an
+// overlay or on disk has no program.
 func diagnosticsFor(overlay map[string]string) ([]any, bool) {
 	var out []any
 	failed := false
@@ -332,12 +334,27 @@ func diagnosticsFor(overlay map[string]string) ([]any, bool) {
 				failed = true
 			}
 		}
+		elsewhere, fails := outside(text)
+		out, failed = append(out, elsewhere...), failed || fails
 		if strings.Contains(text, "WARN") {
 			out = append(out, Message{"code": "V4001", "severity": "SEVERITY_WARNING", "message": "a convention",
 				"primary": Message{"span": Message{"file": file, "startLine": 1, "startColumn": 1}}})
 		}
 	}
 	return out, failed
+}
+
+// outside are the diagnostics an overlay's markers put in other files, and whether one stops the
+// compile.
+func outside(text string) ([]any, bool) {
+	var out []any
+	if strings.Contains(text, "FOREIGN") {
+		out = append(out, broken(".vibranium/build/go/other/x.test.yaml", 1, 1))
+	}
+	if strings.Contains(text, "YAMLFAILS") {
+		return append(out, broken("services/users/users.api.yaml", 2, 1)), true
+	}
+	return out, false
 }
 
 func broken(file string, line, column int) Message {

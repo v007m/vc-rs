@@ -1,4 +1,4 @@
-//! `vc sdk generate [--lang ts|py] [--out <path>] [--watch] [fileId...]` (D1077, D1078): typed
+//! `vc sdk generate [--lang ts|py|go] [--out <path>] [--watch] [fileId...]` (D1077, D1078, D1900): typed
 //! helpers for the SDKs, written from the api files. A file whose text is already what it would
 //! be is left alone, so a watch is not woken by its own writes.
 
@@ -8,6 +8,7 @@ use clap::Args;
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use vc_engine::{Engine, SdkGenerateRequest, SdkLang, SourcePath};
 
+use crate::go_detect::lists_go_module;
 use crate::{Outcome, outcome, project};
 
 /// One SDK `vc sdk generate` writes for: a registry entry.
@@ -22,7 +23,7 @@ struct Sdk {
 }
 
 /// Every SDK `vc sdk generate` writes for.
-const SDKS: [Sdk; 2] = [
+const SDKS: [Sdk; 3] = [
     Sdk {
         name: "ts",
         about: "`vc.gen.ts`, for `@v007m/vibranium-sdk`.",
@@ -35,6 +36,12 @@ const SDKS: [Sdk; 2] = [
         lang: SdkLang::Py,
         detect: |root| root.join("pyproject.toml").is_file(),
     },
+    Sdk {
+        name: "go",
+        about: "The `vcgen` packages, for `github.com/v007m/vc-rs/sdks/go`.",
+        lang: SdkLang::Go,
+        detect: lists_go_module,
+    },
 ];
 
 /// The `--lang` values, one per SDK.
@@ -45,7 +52,8 @@ fn lang_names() -> PossibleValuesParser {
 /// `vc sdk generate`.
 #[derive(Args)]
 pub struct GenerateArgs {
-    /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`.
+    /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`, `go`
+    /// when its `go.mod` requires the Go SDK, or with no manifest of its own the `go.mod` above it.
     #[arg(long, value_parser = lang_names())]
     lang: Option<String>,
     /// The folder to write into; the project root when left out.
@@ -70,7 +78,7 @@ pub fn run(args: &GenerateArgs, project: Option<&Path>) -> anyhow::Result<Outcom
     let Some(lang) = args.lang.as_deref().map_or_else(|| detected(&root), named) else {
         return Ok(Outcome::Helped(
             "cannot tell which SDK to write for".to_owned(),
-            Some("give `--lang ts` or `--lang py`".to_owned()),
+            Some("give `--lang ts`, `--lang py` or `--lang go`".to_owned()),
         ));
     };
     let out = args.out.as_ref().map_or_else(|| root.clone(), |out| vc_engine::under(&located.base, out));
@@ -139,7 +147,8 @@ fn named(name: &str) -> Option<SdkLang> {
     SDKS.iter().find(|sdk| sdk.name == name).map(|sdk| sdk.lang)
 }
 
-/// The SDK the root's manifest names: `package.json` or `pyproject.toml`, but not both.
+/// The SDK the root's manifest names: `package.json`, `pyproject.toml` or a `go.mod` requiring
+/// the Go SDK (the one above the root only for a root with no manifest of its own), but only one.
 fn detected(root: &Path) -> Option<SdkLang> {
     let mut found = SDKS.iter().filter(|sdk| (sdk.detect)(root));
     match (found.next(), found.next()) {

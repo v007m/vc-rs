@@ -181,6 +181,7 @@ mod schema;
 mod scratchpad_secrets;
 mod sdk_export;
 mod sdk_generate;
+mod sdk_generate_go;
 mod sdk_generate_py;
 mod sdk_generate_ts;
 mod sdk_paths;

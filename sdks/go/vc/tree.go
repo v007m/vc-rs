@@ -48,6 +48,17 @@ func (m *SiteMap) Nearest(path ...any) (CallSite, bool) {
 	return CallSite{}, false
 }
 
+// within is the sites keep keeps: those in one Go file, the only ones a .map.json can name.
+func (m *SiteMap) within(keep func(CallSite) bool) *SiteMap {
+	kept := newSiteMap()
+	for key, site := range m.sites {
+		if keep(site) {
+			kept.sites[key] = site
+		}
+	}
+	return kept
+}
+
 // Len is how many nodes have a call site.
 func (m *SiteMap) Len() int {
 	return len(m.sites)
