@@ -8,7 +8,7 @@ use clap::Args;
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use vc_engine::{Engine, SdkGenerateRequest, SdkLang, SourcePath};
 
-use crate::build_detect::lists_go_module;
+use crate::go_detect::lists_go_module;
 use crate::{Outcome, outcome, project};
 
 /// One SDK `vc sdk generate` writes for: a registry entry.

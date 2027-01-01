@@ -10,6 +10,7 @@ use std::process::{Command, Stdio};
 use clap::Args;
 
 use crate::build_detect::{self, NODE_SDK};
+use crate::go_detect;
 use crate::{Outcome, outcome, project};
 
 /// The exit code of an interrupted build, which stops the next one.
@@ -126,20 +127,19 @@ fn python_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
 /// Whether the Go SDK builds: listed in the module's `go.mod`, except in a vendored module that
 /// cannot run the entry and has no `TestVibranium` for it, where there is nothing to build.
 fn go_listed(root: &Path) -> bool {
-    build_detect::lists_go_module(root)
-        && (!build_detect::go_vendored_without_build(root) || build_detect::has_go_entries(root))
+    go_detect::lists_go_module(root) && (!go_detect::go_vendored_without_build(root) || go_detect::has_go_entries(root))
 }
 
 /// `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build`, at the version the
 /// project's `go.mod` requires; refused in a vendored module that does not list it as a tool.
 fn go_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
-    if build_detect::go_vendored_without_build(root) {
+    if go_detect::go_vendored_without_build(root) {
         return Err(Outcome::Helped(
             "cannot start the Go SDK's build: the module is vendored, and vendor/ has no vibranium-build".to_owned(),
-            Some(format!("add it as a tool, `go get -tool {}`, then `go mod vendor`", build_detect::GO_BUILD)),
+            Some(format!("add it as a tool, `go get -tool {}`, then `go mod vendor`", go_detect::GO_BUILD)),
         ));
     }
-    let args = ["run", build_detect::GO_BUILD].map(str::to_owned).into_iter().chain(tail).collect();
+    let args = ["run", go_detect::GO_BUILD].map(str::to_owned).into_iter().chain(tail).collect();
     Ok(Build { sdk: "Go", program: PathBuf::from("go"), args, reported: Some(GO_EXIT) })
 }
 
