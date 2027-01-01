@@ -2,6 +2,8 @@ package vc
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/v007m/vc-rs/sdks/go/internal/gen/enginev1"
@@ -44,10 +46,20 @@ func (p *Project) withProgram(ctx context.Context, needed bool, use func(program
 	return use(prog, e)
 }
 
-// releaseProgram drops a handle; a failed release retires the connection.
+// releaseProgram drops a handle. Only a lost connection retires the sidecar: a handle vc no
+// longer holds is quiet, and any other refusal is a VIBRANIUM_RELEASE warning, so one failed
+// release cannot end the runs, calls and callbacks that share the sidecar.
 func (p *Project) releaseProgram(e engine, handle string) {
-	if err := e.release(context.Background(), handle); err != nil {
+	err := e.release(context.Background(), handle)
+	var lost *ConnectionLostError
+	var engineErr *EngineError
+	switch {
+	case err == nil:
+	case errors.As(err, &lost):
 		p.retire(e.rpc)
+	case errors.As(err, &engineErr) && engineErr.ConnectCode == "not_found":
+	default:
+		p.warn("VIBRANIUM_RELEASE", fmt.Sprintf("vc could not release program %s: %v", handle, err))
 	}
 }
 

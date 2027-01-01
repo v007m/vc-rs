@@ -15,7 +15,8 @@ import (
 const MostPinned = 64
 
 // Warning is something the SDK reports without failing: VIBRANIUM_CANCEL when vc could not
-// cancel a run, VIBRANIUM_REFUSED when vc refused a message.
+// cancel a run, VIBRANIUM_RELEASE when it could not release a program, VIBRANIUM_REFUSED when it
+// refused a message.
 type Warning struct {
 	Code    string
 	Message string

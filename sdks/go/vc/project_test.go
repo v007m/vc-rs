@@ -219,3 +219,33 @@ func TestAFileBuiltUnderTrimpathNeedsItsSource(t *testing.T) {
 		t.Errorf("with a source: %v", err)
 	}
 }
+
+func TestARefusedReleaseKeepsTheSidecar(t *testing.T) {
+	if got := releaseWarnings(t, "FORGET"); len(got) != 0 {
+		t.Errorf("a not_found release warned: %v", got)
+	}
+	if got := releaseWarnings(t, "SPOIL"); len(got) != 1 || got[0].Code != "VIBRANIUM_RELEASE" || !strings.Contains(got[0].Message, "the release broke") {
+		t.Errorf("a refused release: %v", got)
+	}
+}
+
+// releaseWarnings checks a project whose file the fake vc releases as name says, and gives its
+// warnings; the sidecar must outlive the failed release.
+func releaseWarnings(t *testing.T, name string) []Warning {
+	t.Helper()
+	var warned []Warning
+	p, err := Open(ProjectOptions{Root: here(t), Env: fakeEnv(t, "serve"), OnWarning: func(w Warning) { warned = append(warned, w) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	if _, err := p.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	first := p.side
+	_ = p.Add(TestFile(name).Tests(Test("t").Call("a")))
+	if _, err := p.Check(context.Background()); err != nil || p.side != first {
+		t.Errorf("%s: %v, retired %v", name, err, p.side != first)
+	}
+	return warned
+}

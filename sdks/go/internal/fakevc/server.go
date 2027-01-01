@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -229,6 +231,15 @@ func (s *Server) known(p map[string]any) (string, error) {
 }
 
 func (s *Server) release(p map[string]any) (any, error) {
+	s.mu.Lock()
+	overlay := strings.Join(slices.Collect(maps.Values(s.overlays[fmt.Sprint(p["program"])])), "\n")
+	s.mu.Unlock()
+	if strings.Contains(overlay, "FORGET") {
+		return nil, engineError("not_found", "this session holds no program")
+	}
+	if strings.Contains(overlay, "SPOIL") {
+		return nil, engineError("internal", "the release broke")
+	}
 	handle, err := s.known(p)
 	if err == nil {
 		s.mu.Lock()
