@@ -145,4 +145,24 @@ mod unix {
         assert_eq!(vc(&project, &go, &python, &["build"]).status.code(), Some(130));
         assert!(!go_log.exists(), "an interrupted build stops the next");
     }
+
+    #[test]
+    fn a_vendored_go_module_needs_the_build_entry_as_a_tool_and_is_refused_before_go_starts_without_it() {
+        let project =
+            Project::new(&[CONFIG, GO_MOD, ("vendor/modules.txt", "# github.com/v007m/vc-rs/sdks/go v0.5.0\n")]);
+        let go = project.home().join("bin/go");
+        let log = fake(&go);
+        let refused = vc(&project, &go, &go, &["build"]);
+        assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+        assert!(
+            said(&refused).contains("go get -tool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build"),
+            "{}",
+            said(&refused)
+        );
+        assert!(!log.exists(), "go never started");
+        project.write("go.mod", &format!("{}\ntool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build\n", GO_MOD.1));
+        let built = vc(&project, &go, &go, &["build"]);
+        assert_eq!(built.status.code(), Some(0), "{}", said(&built));
+        assert!(log.exists(), "go ran the vendored tool");
+    }
 }

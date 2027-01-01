@@ -124,9 +124,14 @@ fn python_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
 }
 
 /// `go run github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build build`, at the version the
-/// project's `go.mod` requires.
-#[expect(clippy::unnecessary_wraps, reason = "a registry entry: the other SDKs' builds can be refused")]
-fn go_build(_root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
+/// project's `go.mod` requires; refused in a vendored module that does not list it as a tool.
+fn go_build(root: &Path, tail: Vec<String>) -> Result<Build, Outcome> {
+    if build_detect::go_vendored_without_build(root) {
+        return Err(Outcome::Helped(
+            "cannot start the Go SDK's build: the module is vendored, and vendor/ has no vibranium-build".to_owned(),
+            Some(format!("add it as a tool, `go get -tool {}`, then `go mod vendor`", build_detect::GO_BUILD)),
+        ));
+    }
     let args = ["run", build_detect::GO_BUILD].map(str::to_owned).into_iter().chain(tail).collect();
     Ok(Build { sdk: "Go", program: PathBuf::from("go"), args, reported: Some(GO_EXIT) })
 }

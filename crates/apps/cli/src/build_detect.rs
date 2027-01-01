@@ -43,25 +43,46 @@ fn lists_go(root: &Path) -> bool {
     std::fs::read_to_string(root.join("go.mod")).is_ok_and(|text| go_mod_requires(&text))
 }
 
+/// The nearest folder at or above the root with a `go.mod`: the module the root is in.
+fn go_module(root: &Path) -> Option<&Path> {
+    root.ancestors().find(|folder| folder.join("go.mod").is_file())
+}
+
 /// Whether the nearest `go.mod` at or above the root, the module the root is in, requires the Go
 /// SDK: how both `vc build` and `vc sdk generate` find Go (D1900, D1901).
 pub fn lists_go_module(root: &Path) -> bool {
-    root.ancestors().find(|folder| folder.join("go.mod").is_file()).is_some_and(lists_go)
+    go_module(root).is_some_and(lists_go)
 }
 
-/// Whether a `go.mod` requires the Go SDK: a `require` line, or a line of a `require ( ... )`
-/// block, whose module path is exactly the SDK's.
+/// Whether the module the root is in is vendored (`vendor/modules.txt`, so `go` builds from
+/// `vendor/` alone) without the build entry as a `tool`, which `go mod vendor` would then have
+/// vendored, so `go run` of it cannot work; `GOFLAGS` with a `-mod=` of its own leaves it to the
+/// user (D1909).
+pub fn go_vendored_without_build(root: &Path) -> bool {
+    let Some(module) = go_module(root) else { return false };
+    let own_mode = std::env::var("GOFLAGS").is_ok_and(|flags| flags.contains("-mod="));
+    let tool = std::fs::read_to_string(module.join("go.mod")).is_ok_and(|text| go_mod_lists(&text, "tool", GO_BUILD));
+    module.join("vendor").join("modules.txt").is_file() && !tool && !own_mode
+}
+
+/// Whether a `go.mod` requires the Go SDK.
 fn go_mod_requires(text: &str) -> bool {
+    go_mod_lists(text, "require", GO_SDK)
+}
+
+/// Whether a `go.mod` lists `path` under `directive`: a `<directive> <path>` line, or a line of a
+/// `<directive> ( ... )` block, whose first word is exactly `path`.
+fn go_mod_lists(text: &str, directive: &str, path: &str) -> bool {
     let mut block = false;
     text.lines().any(|line| {
         let line = line.split("//").next().unwrap_or_default().trim();
         let mut words = line.split_whitespace();
         match (block, words.next()) {
             (true, Some(")")) => block = false,
-            (true, first) => return first == Some(GO_SDK),
-            (false, Some("require")) => match words.next() {
+            (true, first) => return first == Some(path),
+            (false, Some(word)) if word == directive => match words.next() {
                 Some("(") => block = true,
-                path => return path == Some(GO_SDK),
+                found => return found == Some(path),
             },
             _ => {}
         }
@@ -258,7 +279,20 @@ fn normalized(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{go_mod_requires, lists_go_module, names_sdk, pyproject_requires, requirement_line};
+    use super::{go_mod_lists, go_mod_requires, lists_go_module, names_sdk, pyproject_requires, requirement_line};
+
+    #[test]
+    fn a_go_mod_lists_a_tool_in_a_tool_line_or_block() {
+        let entry = "github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build";
+        assert!(go_mod_lists(&format!("module shop\n\ntool {entry}\n"), "tool", entry));
+        assert!(go_mod_lists(
+            &format!("tool (\n\tgolang.org/x/tools/cmd/stringer\n\t{entry} // vc build\n)\n"),
+            "tool",
+            entry
+        ));
+        assert!(!go_mod_lists(&format!("require {entry} v0.5.0\n"), "tool", entry), "a require is not a tool");
+        assert!(!go_mod_lists("tool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build-old\n", "tool", entry));
+    }
 
     #[test]
     fn the_nearest_go_mod_at_or_above_the_root_decides() {

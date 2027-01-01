@@ -78,13 +78,19 @@ func scratch(t *testing.T, files map[string]string) string {
 // vcBuild runs the entry as vc does, in dir, with this test binary as the fake vc.
 func vcBuild(t *testing.T, dir string, args ...string) (int, string) {
 	t.Helper()
+	return vcBuildIn(t, dir, "-mod=mod", args...)
+}
+
+// vcBuildIn is vcBuild with GOFLAGS set to goflags.
+func vcBuildIn(t *testing.T, dir, goflags string, args ...string) (int, string) {
+	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), "go", append([]string{"run", "github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build"}, args...)...) //nolint:gosec // go itself
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "VIBRANIUM_BIN="+self, fakevc.Env+"=serve", "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "GOTOOLCHAIN=local")
+	cmd.Env = append(os.Environ(), "VIBRANIUM_BIN="+self, fakevc.Env+"=serve", "GOFLAGS="+goflags, "GOPROXY=off", "GOWORK=off", "GOTOOLCHAIN=local")
 	out, _ := cmd.CombinedOutput()
 	var code int
 	at := strings.LastIndex(string(out), "vibranium-build: exit")
@@ -125,6 +131,30 @@ func TestTheEntryBuildsEachTestVibraniumFunctionsFiles(t *testing.T) {
 func TestAPackageThatDoesNotBuildFailsTheBuild(t *testing.T) {
 	dir := scratch(t, map[string]string{"vibranium.config.yaml": "syntaxVersion: 2\n", "broken/broken_test.go": "package broken\n\nvar x int = \"text\"\n"})
 	if code, out := vcBuild(t, dir, "build"); code != buildFailed || !strings.Contains(out, "error: go test did not build the code tests") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+func TestAVendoredModuleBuildsOfflineWithTheEntryAsATool(t *testing.T) {
+	files := map[string]string{"vibranium.config.yaml": project["vibranium.config.yaml"],
+		"services/users/signup_test.go": project["services/users/signup_test.go"]}
+	dir := scratch(t, files)
+	mod := filepath.Join(dir, "go.mod")
+	text, err := os.ReadFile(mod) //nolint:gosec // the test's own scratch module
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(mod, append(text, "\ntool github.com/v007m/vc-rs/sdks/go/cmd/vibranium-build\n"...), 0o600); err != nil { //nolint:gosec // the scratch module's go.mod
+		t.Fatal(err)
+	}
+	for _, step := range []string{"tidy", "vendor"} {
+		cmd := exec.CommandContext(t.Context(), "go", "mod", step) //nolint:gosec // go itself
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "GOTOOLCHAIN=local")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("go mod %s: %v\n%s", step, err, out)
+		}
+	}
+	if code, out := vcBuildIn(t, dir, "-mod=vendor", "build"); code != built || !strings.Contains(out, "built 1 file") {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 }
