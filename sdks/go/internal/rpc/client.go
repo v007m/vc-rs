@@ -142,8 +142,11 @@ func (c *Client) Call(ctx context.Context, method string, params any, onEvent Ev
 
 // Stream is Call for a request that must be answered, such as a run: ctx governs only the wait
 // for a slot, and once the request is sent, onSent is called and Stream waits for vc's answer
-// (or the connection's end) whatever ctx does.
+// (or the connection's end) whatever ctx does. A busy answer is retried, and onSent runs once.
 func (c *Client) Stream(ctx context.Context, method string, params any, onEvent EventFunc, onSent func()) (json.RawMessage, error) {
+	if onSent != nil {
+		onSent = sync.OnceFunc(onSent)
+	}
 	return c.call(ctx, method, params, callOpts{onEvent: onEvent, onSent: onSent, answered: true})
 }
 

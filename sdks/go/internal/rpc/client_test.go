@@ -288,3 +288,19 @@ func TestAStreamOnceSentWaitsForItsAnswerWhateverItsContextDoes(t *testing.T) {
 		t.Errorf("an ended context: %v", err)
 	}
 }
+
+func TestABusyStreamIsRetriedButTellsOfItsSendOnce(t *testing.T) {
+	c := connect(t, rpc.Options{})
+	sent := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.client.Stream(context.Background(), "engine/run", nil, nil, func() { close(sent) })
+		done <- err
+	}()
+	_ = c.peer.Refuse(c.next(t)["id"], rpc.Busy, "busy", nil)
+	_ = c.peer.Reply(c.next(t)["id"], nil)
+	if err := <-done; err != nil {
+		t.Errorf("got %v", err)
+	}
+	<-sent
+}
