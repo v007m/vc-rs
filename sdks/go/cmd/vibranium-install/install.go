@@ -39,8 +39,8 @@ type config struct {
 	version, goos, goarch, cacheDir string
 	client                          *http.Client
 	releases, api, token            string
-	// check verifies the archive's attestations (bundles, JSON) against its SHA-256 digest.
-	check func(bundles [][]byte, digest []byte, version string) error
+	// check verifies the archive's attestations (bundles, JSON) against its name and digest.
+	check func(bundles [][]byte, want subject, version string) error
 	log   io.Writer
 }
 
@@ -98,7 +98,7 @@ func (c config) fetchVerified(ctx context.Context, a asset) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = c.check(bundles, sum[:], c.version); err != nil {
+	if err = c.check(bundles, subject{name: a.archive, digest: sum[:]}, c.version); err != nil {
 		return nil, fmt.Errorf("refusing %s: %w", a.archive, err)
 	}
 	return extract(archive, a.archive, a.binary)

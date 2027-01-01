@@ -146,7 +146,7 @@ func release(t *testing.T, archive []byte, sums map[string]string) (*httptest.Se
 	return server, &asked
 }
 
-func testConfig(server *httptest.Server, cache string, check func([][]byte, []byte, string) error) config {
+func testConfig(server *httptest.Server, cache string, check func([][]byte, subject, string) error) config {
 	return config{
 		version: "v0.5.0", goos: "linux", goarch: "arm64", cacheDir: cache, client: server.Client(),
 		releases: server.URL + "/download", api: server.URL + "/api", token: "tok", check: check, log: io.Discard,
@@ -159,9 +159,10 @@ func TestAVerifiedArchiveInstallsVcOnceIntoTheCache(t *testing.T) {
 	server, asked := release(t, archive, map[string]string{"vc-cli-aarch64-unknown-linux-musl.tar.xz.sha256": line, "sha256.sum": line})
 	cache := filepath.Join(t.TempDir(), "cache")
 	var checked [][]byte
-	c := testConfig(server, cache, func(b [][]byte, _ []byte, version string) error {
+	c := testConfig(server, cache, func(b [][]byte, want subject, version string) error {
 		checked = b
-		return map[bool]error{true: nil, false: errors.New("wrong version")}[version == "v0.5.0"]
+		ok := version == "v0.5.0" && want.name == "vc-cli-aarch64-unknown-linux-musl.tar.xz" && bytes.Equal(want.digest, digestOf(archive))
+		return map[bool]error{true: nil, false: errors.New("wrong version, name or digest")}[ok]
 	})
 	got, err := install(t.Context(), c)
 	want := filepath.Join(cache, "vibranium", "vc", "v0.5.0", "aarch64-unknown-linux-musl", "vc")
@@ -186,16 +187,16 @@ func TestAnArchiveThatDoesNotCheckOutIsRefusedAndNothingIsWritten(t *testing.T) 
 	archive := tarXZ(t, file{name: "vc", body: "vc"})
 	good := fmt.Sprintf("%x *vc-cli-aarch64-unknown-linux-musl.tar.xz\n", sha256.Sum256(archive))
 	bad := strings.Repeat("0", 64) + " *vc-cli-aarch64-unknown-linux-musl.tar.xz\n"
-	pass := func([][]byte, []byte, string) error { return nil }
+	pass := func([][]byte, subject, string) error { return nil }
 	for name, c := range map[string]struct {
 		sha, sum string
-		check    func([][]byte, []byte, string) error
+		check    func([][]byte, subject, string) error
 		says     string
 	}{
 		"a .sha256 that differs":    {bad, good, pass, ".sha256 gives SHA-256 0000"},
 		"a sha256.sum that differs": {good, bad, pass, "sha256.sum gives SHA-256 0000"},
 		"no sha256.sum":             {good, "", pass, "sha256.sum gave HTTP 404"},
-		"an attestation that fails": {good, good, func([][]byte, []byte, string) error { return errors.New("not signed by release.yml") },
+		"an attestation that fails": {good, good, func([][]byte, subject, string) error { return errors.New("not signed by release.yml") },
 			"refusing vc-cli-aarch64-unknown-linux-musl.tar.xz: not signed by release.yml"},
 	} {
 		server, _ := release(t, archive, map[string]string{"vc-cli-aarch64-unknown-linux-musl.tar.xz.sha256": c.sha, "sha256.sum": c.sum})
@@ -309,7 +310,7 @@ func TestABundleStoredAtItsURLIsFetchedOverHTTPSAndVerified(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("got %d bundles, %v", len(got), err)
 	}
-	if err = verifyBundles(trusted, got, digest, fixtureVersion); err != nil {
+	if err = verifyBundles(trusted, got, subject{fixtureName, digest}, fixtureVersion); err != nil {
 		t.Error(err)
 	}
 	plain := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -319,4 +320,9 @@ func TestABundleStoredAtItsURLIsFetchedOverHTTPSAndVerified(t *testing.T) {
 	if _, err = testConfig(plain, t.TempDir(), nil).attestations(t.Context(), digest); err == nil || !strings.Contains(err.Error(), "not HTTPS") {
 		t.Errorf("an http bundle_url gave %v", err)
 	}
+}
+
+func digestOf(data []byte) []byte {
+	sum := sha256.Sum256(data)
+	return sum[:]
 }
