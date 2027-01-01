@@ -304,3 +304,21 @@ func TestABusyStreamIsRetriedButTellsOfItsSendOnce(t *testing.T) {
 	}
 	<-sent
 }
+
+func TestAnEventFailingWhileTheClientFailsIsNoRace(t *testing.T) {
+	for range 100 {
+		c := connect(t, rpc.Options{})
+		failing := func(json.RawMessage) error { return errors.New("bad event") }
+		done := make(chan error, 1)
+		go func() {
+			_, err := c.client.Stream(context.Background(), "engine/run", nil, failing, nil)
+			done <- err
+		}()
+		m := c.next(t)
+		_ = c.peer.Send(fakevc.Message{"jsonrpc": "2.0", "method": rpc.RunEvent, "params": fakevc.Message{"id": m["id"]}})
+		c.client.Fail(errors.New("closed"))
+		if err := <-done; err == nil {
+			t.Error("the run did not fail")
+		}
+	}
+}

@@ -117,14 +117,17 @@ func (c *Client) Fail(err error) {
 	c.closed = err
 	waiting, listeners := c.pending, c.onFail
 	c.pending, c.onFail = map[int64]*pending{}, nil
+	causes := make(map[*pending]error, len(waiting))
+	for _, p := range waiting {
+		causes[p] = err
+		if p.failed != nil {
+			causes[p] = p.failed
+		}
+	}
 	close(c.done)
 	c.mu.Unlock()
 	c.stopBase()
-	for _, p := range waiting {
-		cause := err
-		if p.failed != nil {
-			cause = p.failed
-		}
+	for p, cause := range causes {
 		p.reply <- reply{err: cause}
 		p.release()
 	}

@@ -48,13 +48,17 @@ func (c *Client) answered(m message) {
 	c.mu.Lock()
 	p, ok := c.pending[id]
 	delete(c.pending, id)
+	var failed error
+	if ok {
+		failed = p.failed
+	}
 	c.mu.Unlock()
 	if !ok {
 		return
 	}
 	switch {
-	case p.failed != nil:
-		p.reply <- reply{err: p.failed}
+	case failed != nil:
+		p.reply <- reply{err: failed}
 	case len(m.Error) > 0:
 		p.reply <- reply{err: toError(m.Error)}
 	default:
@@ -93,7 +97,9 @@ func (c *Client) event(params json.RawMessage) {
 	}
 	if err := onEvent(params); err != nil {
 		c.mu.Lock()
-		p.failed, p.onEvent = err, nil
+		if c.pending[target.ID] == p {
+			p.failed, p.onEvent = err, nil
+		}
 		c.mu.Unlock()
 	}
 }
