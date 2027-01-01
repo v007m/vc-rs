@@ -1,6 +1,7 @@
-"""The cross-language contract suite (D339): each scenario runs as YAML, as Python code tests and,
-when `VIBRANIUM_NODE` names a node binary, as TypeScript code tests, and their CTRF reports must be
-equal once what differs from run to run is dropped (`normalized`).
+"""The cross-language contract suite (D339): each scenario runs as YAML, as Python code tests, as
+TypeScript code tests when `VIBRANIUM_NODE` names a node binary, and as Go code tests when
+`VIBRANIUM_GO` names a go binary, and their CTRF reports must be equal once what differs from run
+to run is dropped (`normalized`).
 
 The YAML is the site's example project (`site/src/examples`), copied for each run; the code legs
 run in a copy with no test or load YAML, so only the scenario's files run. Each run gets a fresh
@@ -31,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE.parents[1] / "site" / "src" / "examples"
 SCENARIOS = sorted(p.name for p in (HERE / "scenarios").iterdir() if (p / "scenario.py").is_file())
 PORT = "7421"
-BUILT = re.compile(r"\.vibranium/build/(?:ts|py)/")
+BUILT = re.compile(r"\.vibranium/build/(?:ts|py|go)/")
 TIMINGS = ("start", "stop", "duration")
 SOURCE = re.compile(r"""^\s*['"](services/[^'"]+)\.vc\.(?:py|ts)['"],?\s*$""", re.MULTILINE)
 
@@ -106,6 +107,8 @@ def run_yaml(scenario: str, tmp: Path) -> dict[str, Any]:
 def run_code(lang: str, scenario: str, tmp: Path) -> dict[str, Any]:
     if lang == "py":
         command = [sys.executable, str(HERE / "py" / "run.py")]
+    elif lang == "go":
+        command = [os.environ.get("VIBRANIUM_GO", ""), "-C", str(HERE), "run", "./go/run"]
     else:
         command = [os.environ.get("VIBRANIUM_NODE", ""), str(HERE / "ts" / "run.mjs")]
     root = _project(tmp / lang, keep_tests=False)
@@ -255,6 +258,33 @@ def test_python_and_typescript_report_the_same_places(scenario: str, tmp_path: P
     _node()
     want = normalized(run_code("ts", scenario, tmp_path))
     assert differences(normalized(run_code("py", scenario, tmp_path)), want) == []
+
+
+def _go() -> None:
+    if not Path(os.environ.get("VIBRANIUM_GO", "")).is_file():
+        pytest.skip("VIBRANIUM_GO names no go")
+
+
+def test_every_scenario_has_a_go_side() -> None:
+    main = (HERE / "go" / "run" / "main.go").read_text(encoding="utf-8")
+    for scenario in SCENARIOS:
+        assert (HERE / "scenarios" / scenario / "scenario.go").is_file(), scenario
+        assert f'"{scenario}":' in main, f"go/run/main.go does not import {scenario}"
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS)
+def test_go_reports_what_yaml_reports(scenario: str, tmp_path: Path) -> None:
+    _go()
+    want = normalized(run_yaml(scenario, tmp_path), places=False)
+    got = normalized(run_code("go", scenario, tmp_path), places=False)
+    assert differences(got, want) == []
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS)
+def test_go_and_python_report_the_same_places(scenario: str, tmp_path: Path) -> None:
+    _go()
+    want = normalized(run_code("py", scenario, tmp_path))
+    assert differences(normalized(run_code("go", scenario, tmp_path)), want) == []
 
 
 def test_a_run_with_no_files_added_and_no_tests_on_disk_is_refused(tmp_path: Path) -> None:

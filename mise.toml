@@ -54,7 +54,7 @@ description = "Fail when the public API of vc-model, vc-interfaces or vc-engine 
 run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss | diff -u crates/$c/public-api.txt - || exit 1; done"
 
 [tasks."sdk:go"]
-description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests (the dependency allow list included), tidiness, generated-code staleness, govulncheck and a Windows vet (D1903)"
+description = "Run the Go SDK's gates, as CI's sdk-go job does: lint, race tests (the dependency allow list included), tidiness, generated-code staleness, govulncheck, a Windows vet (D1903), and the contract suite's Go side's lint and tidiness"
 dir = "sdks/go"
 run = [
   "golangci-lint run ./...",
@@ -66,6 +66,8 @@ run = [
   '''git diff --quiet -- internal/gen && test -z "$(git ls-files --others --exclude-standard -- internal/gen)" || { git status --short -- internal/gen; echo "internal/gen is stale: run buf generate ../../proto --template buf.gen.yaml in sdks/go" >&2; exit 1; }''',
   "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
   "GOOS=windows go vet ./...",
+  # The contract suite's Go side (D339), a module of its own beside this one, under the same lint.
+  "cd ../contract && golangci-lint run --config ../go/.golangci.yml ./... && go mod tidy -diff",
 ]
 
 [tasks."release:plan"]

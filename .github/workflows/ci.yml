@@ -70,8 +70,8 @@ jobs:
         run: |
           cargo clippy -p vc-cli -p vc-server -p vc-mcp --all-targets --features vc-cli/web-ui --locked -- -D warnings
           cargo nextest run -p vc-cli -p vc-server -p vc-mcp -p vc-demo --features vc-cli/web-ui --locked
-      # #100 (D339, D1131): the contract suite runs each scenario as YAML, as Python code tests and
-      # as TypeScript code tests through the vc the step above built, and compares the CTRF
+      # #100 (D339, D1131): the contract suite runs each scenario as YAML, as Python code tests, as
+      # TypeScript code tests and, #209, as Go code tests through the vc the step above built, and compares the CTRF
       # reports. It runs here, not in the SDK jobs, so vc is built once. #168 (D1879): then the
       # editor plugin's tsserver e2e runs against that vc, with diagnose's 1 s budget.
       - name: sdk-contract
@@ -81,8 +81,9 @@ jobs:
           pipx install uv==0.13.6
           uv sync --locked
           VIBRANIUM_NODE=$(command -v node)
-          export VIBRANIUM_BIN="$GITHUB_WORKSPACE/target/debug/vc" VIBRANIUM_NODE
-          test -x "$VIBRANIUM_BIN" && test -x "$VIBRANIUM_NODE"
+          VIBRANIUM_GO=$(command -v go)
+          export VIBRANIUM_BIN="$GITHUB_WORKSPACE/target/debug/vc" VIBRANIUM_NODE VIBRANIUM_GO
+          test -x "$VIBRANIUM_BIN" && test -x "$VIBRANIUM_NODE" && test -x "$VIBRANIUM_GO"
           uv run pytest -q -p no:cacheprovider ../contract/test_contract.py
           VC_E2E=1 pnpm --filter @v007m/vibranium-ts-plugin exec vitest run test/tsserver.test.ts
       # The HTML report's committed script and style match a fresh build of `web/report`.
