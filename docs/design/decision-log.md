@@ -2734,6 +2734,12 @@ Round 183 (2 January 2027; refinements made while building the Go SDK's G5–G7,
 | D1911 | Go package clashes | Two api files whose file IDs reduce to one Go package (`a.bc` and `ab.c` both give `vcgen/abc/`) are refused by `vc sdk generate --lang go` with both paths named and help to rename one, checked over every api file of the project whatever the selection. A rename by position would give a file a name that shifts with the files chosen or added, and one run could overwrite another file's package. A renderer registry entry's `clash` finds it; TypeScript and Python keep every file ID apart and have none | refines D1900 |
 | D1912 | The root's own manifest wins | `vc build` and `vc sdk generate` find Go with one rule (`go_detect::lists_go_module`): the root's own `go.mod` decides when it has one; a `go.mod` above the root (the module it is in) counts only when the root has no `package.json`, `pyproject.toml` or `requirements*.txt` of its own. A nested TypeScript or Python project in a Go module is then that language alone: `vc sdk generate` picks it instead of exiting 2 as two SDKs, and `vc build` does not start `go` beside it; a root with a `package.json` that lists no Node SDK under a Go module lists no SDK (V5122). Two manifests at the root itself still ask for `--lang` | refines D1900, D1901 |
 
+Round 184 (2 January 2027; after the v0.5.0 release run, #209; numbered from D1913):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1913 | Go module tags are a publish job | `publish-go-module.yml` runs as a dist publish job (after `host`, beside Docker) instead of a post-announce job: `announce` waits on the npm and Homebrew publish jobs, which fail until their tokens exist (D1130), so in v0.5.0 it was skipped and the tag job with it; the tags for v0.5.0 were pushed by hand on the release commit. `announce` now also waits on the tag job | refines D1902, D1910 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
