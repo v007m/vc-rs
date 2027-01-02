@@ -2738,7 +2738,7 @@ Round 184 (2 January 2027; after the v0.5.0 release run, #209; numbered from D19
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
-| D1913 | Go module tags are a publish job | `publish-go-module.yml` runs as a dist publish job (after `host`, beside Docker) instead of a post-announce job: `announce` waits on the npm and Homebrew publish jobs, which fail until their tokens exist (D1130), so in v0.5.0 it was skipped and the tag job with it; the tags for v0.5.0 were pushed by hand on the release commit. `announce` now also waits on the tag job | refines D1902, D1910 |
+| D1913 | Go module tags are a publish job | `publish-go-module.yml` runs as a dist publish job (after `host`, beside Docker) instead of a post-announce job: `announce` waits on the npm and Homebrew publish jobs, which fail until their tokens exist (D1130), so in v0.5.0 it was skipped and the tag job with it; the tags for v0.5.0 were pushed by hand on the release commit. `announce` now also waits on the tag job. Like every publish job it skips a prerelease (`publish-prereleases` is unset), so a `-rc` tag gets no module tags: Go users of a prerelease point at its commit (`go get …/sdks/go@<sha>`) and install `vc` themselves | refines D1902, D1910 |
 
 ## Open
 
