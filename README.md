@@ -73,6 +73,8 @@ reports  /home/ada/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 `master` has milestones M0–M9 of the [implementation plan](docs/design/lld.md#implementation-plan): `vc` with functional, contract and load tests, the terminal UI, the local web UI, MCP for agents, import from OpenAPI, HAR, cURL, Postman and Bruno, and plugins with alerts. The self-hosted team server (M10) was dropped.
 
+New in 0.5.0: the [Go SDK](https://v007m.github.io/vc-rs/guides/go-sdk/) (build tests in Go, run them with `go test`, `vc build` and `vc sdk generate --lang go`, and `vibranium-install`, which checks the release's build attestation), and desktop app downloads for Windows (unsigned preview) and Linux (`.deb` and AppImage).
+
 New in 0.4.1: a signed and notarised [desktop app](https://v007m.github.io/vc-rs/guides/desktop-app/) download for macOS (Apple silicon and Intel).
 
 New in 0.4.0: the web UI's Client works without a project (the [Scratch Pad](https://v007m.github.io/vc-rs/guides/scratch-pad/), opened by `vc ui` anywhere), a [desktop app](https://v007m.github.io/vc-rs/guides/desktop-app/) for macOS (preview, built from source), a richer terminal UI, `vc import graphql` with the V3209 selection check, and vc diagnostics in TypeScript editors (`@v007m/vibranium-ts-plugin`, and `vibranium-ts-lsp` for TypeScript 7 and other editors).
