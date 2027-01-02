@@ -475,7 +475,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
     ],
     "tool": {
       "name": "vibranium",
-      "version": "0.4.1"
+      "version": "0.5.0"
     }
   },
   "specVersion": "0.2.0"
