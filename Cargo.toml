@@ -244,12 +244,12 @@ targets = [
 ]
 tap = "v007m/homebrew-tap"
 npm-scope = "@v007m"
-publish-jobs = ["homebrew", "npm", "./publish-docker"]
+publish-jobs = ["homebrew", "npm", "./publish-docker", "./publish-go-module"]
 # The SDK packages (D1133): built as workflow artifacts from this release's binaries, never published.
 # The desktop bundles (D1742): the signed macOS dmgs join the release; the rest stay workflow artifacts.
 global-artifacts-jobs = ["./build-sdk-packages", "./build-desktop"]
-# The Go module tags (D1902, D1910): pushed once the release is announced.
-post-announce-jobs = ["./publish-go-module"]
+# The Go module tags (D1902, D1910, D1913): a publish job, so a failed npm or Homebrew publish
+# (no tokens yet, D1130) cannot skip it as it skips announce.
 github-attestations = true
 # Tags only: a pull request or a push to master never runs the release workflow.
 pr-run-mode = "skip"
